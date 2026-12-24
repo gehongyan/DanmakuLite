@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Floating.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
+    <!-- WPF initializes per-monitor DPI handling through the manifest before the tray is created. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <Product>浮幕</Product>
+    <Description>浮幕 · 桌面弹幕姬</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="QRCoder" Version="1.8.0" />
+    <ProjectReference Include="../DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
+    <ProjectReference Include="../DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
+    <InternalsVisibleTo Include="DanmakuLite.Tests" />
+    <Resource Include="Assets/Floating.ico" />
+    <Resource Include="Assets/GoogleTranslate.png" />
+    <Resource Include="Assets/GoogleTranslateShort.png" />
+    <EmbeddedResource Include="Effects/TextContrast.ps" LogicalName="TextContrast.ps" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="DanmakuLite.LICENSE" />
+    <EmbeddedResource Include="Updates/UpdateKey.txt" LogicalName="DanmakuLite.UpdateKey" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="../DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt" Link="Speech/THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+</Project>

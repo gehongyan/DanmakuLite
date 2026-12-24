@@ -1,0 +1,105 @@
+using System.Text.Json;
+using DanmakuLite.Bilibili.Messages;
+
+namespace DanmakuLite.Bilibili.Tests.Protocol;
+
+public sealed class LiveMessageReaderTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+
+    private static List<LiveMessage> Read(object command)
+    {
+        var messages = new List<LiveMessage>();
+        LiveMessageReader.Read(JsonSerializer.SerializeToElement(command), Now, messages.Add);
+        return messages;
+    }
+
+    [Theory]
+    [InlineData("用***", 7, false, "用***")]
+    [InlineData("", 7, false, "显示名")]
+    [InlineData("", 7, true, "")]
+    [InlineData("", 8, false, "")]
+    public void NestedChatPreservesMaskedNamesAndOnlyFallsBackToThePublicSender(
+        string name, int profileId, bool mystery, string expected)
+    {
+        var meta = new object[16];
+        meta[4] = 1_799_999_998;
+        meta[13] = new { emoticon_unique = "sample" };
+        meta[15] = new { user = new { uid = profileId, @base = new { name = "显示名", is_mystery = mystery } } };
+        var packet = new { cmd = "DANMU_MSG:3:7", msg_id = "345", info = new object[] { meta, "赞", new object[] { 7, name } } };
+        Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7),
+            Assert.Single(Read(new { msg = packet })));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(512, true)]
+    [InlineData(513, false)]
+    public void EmptyOrOversizeChatIsIgnoredAndClockSkewIsClamped(int length, bool accepted)
+    {
+        var body = new string('字', length);
+        var messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new long[] { 0, 0, 0, 0, long.MaxValue }, body } });
+        if (accepted) Assert.Equal(new LiveMessage(MessageKind.Chat, "", body, Now), Assert.Single(messages));
+        else Assert.Empty(messages);
+    }
+
+    [Fact]
+    public void GiftWireVersionsShareAnOpaqueTransactionIdAndPreserveAllBatchItems()
+    {
+        // Fixed wire sample so changes to protobuf tag numbers cannot change the fixture in lockstep.
+        var bytes = Convert.FromHexString(
+            "08071203E794B2" +
+            "521C1203E88AB1180228AC4D4204676F6C644A047469643150FFA3A7DA06" +
+            "521D1203E6989F18032864420673696C7665724A047469643250FEA3A7DA06");
+        var batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
+        var data = new
+        {
+            giftName = "花", uid = 7, uname = "甲", num = 2, price = 9900, timestamp = 1799999999,
+            tid = "tid1", coin_type = "gold"
+        };
+        var direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        Assert.NotNull(direct.Id);
+        Assert.DoesNotContain("tid1", direct.Id);
+        Assert.Equal(new LiveMessage(MessageKind.Gift, "甲", "花", Now.AddSeconds(-1), direct.Id, 2, 19.8m, 7), direct);
+        Assert.Collection(batch, first => Assert.Equal(direct, first), second =>
+        {
+            Assert.NotNull(second.Id);
+            Assert.NotEqual(direct.Id, second.Id);
+            Assert.Equal(new LiveMessage(MessageKind.Gift, "甲", "星", Now.AddSeconds(-2), second.Id, 3, 0, 7), second);
+        });
+        Assert.Empty(Read(new { cmd = "COMBO_SEND", data }));
+    }
+
+    [Fact]
+    public void InvalidGiftFieldsAreIgnoredWithoutDroppingOtherEvents()
+    {
+        Assert.Empty(Read(new { cmd = "SEND_GIFT_V2", data = new { pb = "invalid base64" } }));
+        Assert.Empty(Read(new { cmd = "SEND_GIFT_V2", data = new { pb = "Uv8=" } }));
+        Assert.Empty(Read(new { cmd = "SEND_GIFT", data = new { giftName = "花", num = 0 } }));
+        Assert.Empty(Read(new { cmd = "SEND_GIFT", data = new { giftName = "", num = 3 } }));
+        Assert.Empty(Read(new { cmd = "SEND_GIFT", data = new { giftName = "花", num = long.MaxValue } }));
+        var item = new { gift_name = "应援棒", num = "3", coin_type = "silver", price = 100 };
+        Assert.Equal(new LiveMessage(MessageKind.Gift, "", "应援棒", Now, Count: 3),
+            Assert.Single(Read(new { cmd = "SEND_GIFT", data = item })));
+    }
+
+    [Fact]
+    public void SuperChatAndBatchRecallShareExactLargeIdsAndIgnoreDuplicateTranslation()
+    {
+        var data = new
+        {
+            id = 25633924938475009L, message = "留言", price = 30, start_time = 1799999999,
+            uid = 83, user_info = new { uname = "乙" }
+        };
+        var message = Assert.Single(Read(new { cmd = "SUPER_CHAT_MESSAGE", data }));
+        Assert.Equal(new LiveMessage(MessageKind.SuperChat, "乙", "留言", Now.AddSeconds(-1),
+            "sc-25633924938475009", Price: 30, UserId: 83), message);
+        Assert.Empty(Read(new { cmd = "SUPER_CHAT_MESSAGE_JPN", data }));
+        var ids = new object[] { "25633924938475009", 932, -1, "malformed" };
+        var removed = Read(new { cmd = "SUPER_CHAT_MESSAGE_DELETE", data = new { ids } });
+        Assert.Collection(removed,
+            first => Assert.Equal(new LiveMessage(MessageKind.SuperChatDelete, "", "", Now, message.Id), first),
+            second => Assert.Equal(new LiveMessage(MessageKind.SuperChatDelete, "", "", Now, "sc-932"), second));
+    }
+}

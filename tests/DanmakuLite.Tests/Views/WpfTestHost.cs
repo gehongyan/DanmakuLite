@@ -1,0 +1,55 @@
+using System.Windows;
+
+namespace DanmakuLite.Tests.Views;
+
+// 同一个测试进程只创建一个 Application。在 STA 上加载真实的公共样式，不启动主窗口。
+public sealed class WpfTestHost : IAsyncLifetime
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    private readonly TaskCompletionSource<Application> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task InitializeAsync()
+    {
+        var thread = new Thread(Run) { IsBackground = true, Name = "WPF controls" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return _ready.Task.WaitAsync(Timeout);
+    }
+
+    private void Run()
+    {
+        try
+        {
+            var application = new Application
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown,
+                Resources = new ResourceDictionary
+                {
+                    Source = new Uri("/DanmakuLite;component/Themes/Controls.xaml", UriKind.Relative)
+                }
+            };
+            application.Startup += (_, _) => _ready.SetResult(application);
+            application.Run();
+            _stopped.SetResult();
+        }
+        catch (Exception ex)
+        {
+            if (!_ready.TrySetException(ex)) _stopped.TrySetException(ex);
+        }
+    }
+
+    public async Task RunAsync(Action action)
+    {
+        var application = await _ready.Task;
+        await application.Dispatcher.InvokeAsync(action).Task.WaitAsync(Timeout);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (!_ready.Task.IsCompletedSuccessfully) return;
+        var application = await _ready.Task;
+        await application.Dispatcher.InvokeAsync(application.Shutdown).Task.WaitAsync(Timeout);
+        await _stopped.Task.WaitAsync(Timeout);
+    }
+}

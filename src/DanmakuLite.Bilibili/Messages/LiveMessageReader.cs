@@ -1,0 +1,169 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Gifts;
+using ProtoBuf;
+
+namespace DanmakuLite.Bilibili.Messages;
+
+internal static class LiveMessageReader
+{
+    internal static string? Read(JsonElement packet, DateTimeOffset now, Action<LiveMessage> publish)
+    {
+        if (Property(packet, "cmd").ValueKind != JsonValueKind.String)
+            packet = Property(packet, "msg");
+
+        var command = Text(Property(packet, "cmd"));
+        if (command is null) return null;
+        var suffix = command.IndexOf(':');
+        if (suffix >= 0) command = command[..suffix];
+
+        var data = Property(packet, "data");
+        switch (command)
+        {
+            case "DANMU_MSG":
+                if (Chat(packet, now) is { } chat) publish(chat);
+                break;
+            case "SEND_GIFT":
+                var item = new GiftItem
+                {
+                    Name = Text(Property(data, "giftName")) ?? Text(Property(data, "gift_name")),
+                    Count = Number(Property(data, "num")),
+                    Timestamp = Number(Property(data, "timestamp")),
+                    CoinType = Text(Property(data, "coin_type")),
+                    UnitPrice = Number(Property(data, "price")),
+                    Transaction = Text(Property(data, "tid"))
+                };
+                var giftUid = Number(Property(data, "uid"));
+                var badge = FanMedal.Read(Property(data, "medal_info"), Property(data, "sender_uinfo"), giftUid);
+                if (Gift(item, Text(Property(data, "uname")), giftUid, now, badge) is { } gift)
+                    publish(gift);
+                break;
+            case "SEND_GIFT_V2":
+                if (ReadBroadcast(Text(Property(data, "pb"))) is not { } broadcast) break;
+                var medal = broadcast.Sender?.Medal?.Read() ?? broadcast.Medal?.Read();
+                foreach (var reward in broadcast.Gifts)
+                {
+                    if (Gift(reward, broadcast.Nickname, broadcast.UserId, now, medal) is { } message)
+                        publish(message);
+                }
+                break;
+            case "SUPER_CHAT_MESSAGE":
+                if (Number(Property(data, "id")) is > 0 and var id &&
+                    Number(Property(data, "price")) is > 0 and var price &&
+                    Text(Property(data, "message")) is { Length: > 0 and <= 512 } body)
+                {
+                    var sender = Text(Property(Property(data, "user_info"), "uname"));
+                    var senderId = Number(Property(data, "uid"));
+                    var sent = SentAt(Number(Property(data, "start_time")), now);
+                    publish(new(MessageKind.SuperChat, Name(sender), body, sent, $"sc-{id}",
+                        Price: price, UserId: senderId)
+                    {
+                        Medal = FanMedal.Read(Property(data, "medal_info"), Property(data, "uinfo"), senderId)
+                    });
+                }
+                break;
+            case "SUPER_CHAT_MESSAGE_DELETE":
+                var ids = Property(data, "ids");
+                if (ids.ValueKind != JsonValueKind.Array) break;
+                foreach (var value in ids.EnumerateArray())
+                {
+                    if (Number(value) is > 0 and var removed)
+                        publish(new(MessageKind.SuperChatDelete, "", "", now, $"sc-{removed}"));
+                }
+                break;
+            // COMBO_SEND and SUPER_CHAT_MESSAGE_JPN repeat previously reported events.
+        }
+        return command;
+    }
+
+    private static LiveMessage? Chat(JsonElement packet, DateTimeOffset now)
+    {
+        var info = Property(packet, "info");
+        if (Text(At(info, 1)) is not { Length: > 0 and <= 512 } body) return null;
+        var metadata = At(info, 0);
+        var sender = At(info, 2);
+        var uid = Number(At(sender, 0));
+        var nickname = Text(At(sender, 1));
+        var details = At(metadata, 15);
+
+        // Preserve the platform's masked name. Only use a matching public profile as a fallback.
+        if (string.IsNullOrEmpty(nickname) && uid > 0)
+        {
+            var user = Property(details, "user");
+            var profile = Property(user, "base");
+            if (Number(Property(user, "uid")) == uid &&
+                Property(user, "anon").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined &&
+                Property(profile, "is_mystery").ValueKind == JsonValueKind.False)
+                nickname = Text(Property(profile, "name"));
+        }
+
+        var emote = At(metadata, 13);
+        if (Property(emote, "emoticon_unique").ValueKind == JsonValueKind.String &&
+            !(body.StartsWith('[') && body.EndsWith(']')))
+            body = $"[{body}]";
+
+        var key = Text(Property(packet, "msg_id")) ?? Text(Property(details, "id_str"));
+        var id = key is { Length: > 0 and <= 256 } && key != "0" ? $"chat-{key}" : null;
+        return new(MessageKind.Chat, Name(nickname), body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
+        {
+            Emoticons = ChatEmoticon.Read(body, emote, details),
+            Medal = FanMedal.Read(At(info, 3), Property(details, "user"), uid)
+        };
+    }
+
+    private static LiveMessage? Gift(GiftItem item, string? nickname, long uid, DateTimeOffset now, FanMedal? medal)
+    {
+        if (item.Name?.Trim() is not { Length: > 0 and <= 128 } label ||
+            item.Count is <= 0 or > int.MaxValue) return null;
+
+        // Both wire versions can carry the same transaction. Keep only an opaque key for de-duplication.
+        var id = item.Transaction is { Length: > 0 and <= 256 } tid && tid != "0"
+            ? "gift-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tid)).AsSpan(0, 12))
+            : null;
+        var price = item.CoinType == "gold" && item.UnitPrice > 0 ? item.UnitPrice / 1000m * item.Count : 0;
+        return new(MessageKind.Gift, Name(nickname), label, SentAt(item.Timestamp, now), id,
+            (int)item.Count, price, uid) { Medal = medal };
+    }
+
+    private static GiftBroadcast? ReadBroadcast(string? encoded)
+    {
+        if (encoded is not { Length: > 0 and <= 131072 }) return null;
+        try
+        {
+            return Serializer.Deserialize<GiftBroadcast>(Convert.FromBase64String(encoded).AsSpan());
+        }
+        catch (Exception error) when (error is FormatException or IOException or ProtoException or OverflowException
+            or ArgumentException or InvalidOperationException)
+        {
+            // An invalid gift must not discard later messages in the same packet.
+            return null;
+        }
+    }
+
+    private static string Name(string? value) =>
+        value?.Trim() is { Length: > 0 and <= 96 } name ? name : "";
+
+    private static DateTimeOffset SentAt(long stamp, DateTimeOffset now)
+    {
+        if (stamp <= 0) return now;
+        if (stamp < 10_000_000_000) stamp *= 1000;
+        return stamp >= now.ToUnixTimeMilliseconds() ? now : DateTimeOffset.FromUnixTimeMilliseconds(stamp);
+    }
+
+    private static JsonElement Property(JsonElement value, string name) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var item) ? item : default;
+
+    private static JsonElement At(JsonElement value, int index) =>
+        value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > index ? value[index] : default;
+
+    private static string? Text(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
+
+    private static long Number(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Number when value.TryGetInt64(out var number) => number,
+        JsonValueKind.String when long.TryParse(value.GetString(), out var number) => number,
+        _ => 0
+    };
+}

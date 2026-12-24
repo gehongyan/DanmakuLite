@@ -1,0 +1,39 @@
+using DanmakuLite.Bilibili.Api;
+
+namespace DanmakuLite.Tests.Views;
+
+internal sealed class ScriptedRoomDirectory : IRoomDirectory
+{
+    private readonly Queue<Task<RoomPage>> _pages = new();
+    internal List<int> FollowingPages { get; } = [];
+    internal List<(string Keyword, int Page)> Searches { get; } = [];
+    internal CancellationToken LastRequest { get; private set; }
+
+    internal void QueuePage(bool more, params long[] ids) =>
+        _pages.Enqueue(Task.FromResult(Page(more, ids)));
+
+    // 即使调用方已经取消，也允许返回迟到的结果。
+    internal TaskCompletionSource<RoomPage> QueuePending()
+    {
+        var pending = new TaskCompletionSource<RoomPage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pages.Enqueue(pending.Task);
+        return pending;
+    }
+
+    internal static RoomPage Page(bool more, params long[] ids) =>
+        new(ids.Select(id => new Room(id, id, $"主播{id}", "晚间聊天", true, null)).ToArray(), more);
+
+    public Task<RoomPage> GetFollowingPageAsync(int page, CancellationToken ct)
+    {
+        FollowingPages.Add(page);
+        LastRequest = ct;
+        return _pages.Dequeue();
+    }
+
+    public Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct)
+    {
+        Searches.Add((keyword, page));
+        LastRequest = ct;
+        return _pages.Dequeue();
+    }
+}

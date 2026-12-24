@@ -1,0 +1,50 @@
+using System.Text.Json;
+using static DanmakuLite.Bilibili.Api.ApiFields;
+
+namespace DanmakuLite.Bilibili.Messages;
+
+public sealed record ChatEmoticon(string Label, string Url)
+{
+    internal static IReadOnlyList<ChatEmoticon>? Read(string body, JsonElement emote, JsonElement details)
+    {
+        try
+        {
+            // 独立表情使用整条消息作为替代文字，混排表情按正文中的短码匹配。
+            if (ImageUrl(Text(emote, "url")) is { } original) return [new(body, original)];
+            if (!body.Contains('[')) return null;
+
+            var extra = Field(details, "extra");
+            if (extra.ValueKind == JsonValueKind.Object) return ReadInline(body, extra);
+            if (extra.ValueKind != JsonValueKind.String || extra.GetString() is not { Length: > 0 and <= 65536 } json)
+                return null;
+
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+            return ReadInline(body, document.RootElement);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // 额外字段损坏时保留原弹幕。
+            return null;
+        }
+    }
+
+    private static IReadOnlyList<ChatEmoticon>? ReadInline(string body, JsonElement extra)
+    {
+        var entries = Field(extra, "emots");
+        if (entries.ValueKind != JsonValueKind.Object) return null;
+
+        List<ChatEmoticon> matches = [];
+        foreach (var entry in entries.EnumerateObject().Take(64))
+        {
+            var label = entry.Name;
+            if (label.Length is < 3 or > 128 || label[0] != '[' || label[^1] != ']' ||
+                label.AsSpan(1, label.Length - 2).ContainsAny('[', ']') || label.Any(char.IsControl) ||
+                !body.Contains(label, StringComparison.Ordinal) || matches.Any(item => item.Label == label))
+                continue;
+            if (ImageUrl(Text(entry.Value, "url")) is not { } url) continue;
+            matches.Add(new(label, url));
+            if (matches.Count == 16) break;
+        }
+        return matches.Count == 0 ? null : matches;
+    }
+}

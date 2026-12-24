@@ -1,0 +1,594 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using DanmakuLite.Bilibili.Api;
+using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Models;
+using DanmakuLite.Themes;
+using DanmakuLite.ViewModels;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public class ChatViewTests(WpfTestHost host)
+{
+    [Fact]
+    public Task WindowIconIsAvailableAsAWpfResource() => host.RunAsync(() =>
+    {
+        var icon = new Uri("/DanmakuLite;component/Assets/Floating.ico", UriKind.Relative);
+        using var stream = Application.GetResourceStream(icon).Stream;
+        Assert.True(stream.Length > 0);
+    });
+
+    private static ChatView CreateView(MessageTimeline? timeline = null)
+    {
+        var view = new ChatView();
+        view.Attach(101, timeline ?? new MessageTimeline());
+        view.Status(live: true, loggedIn: true);
+        view.Measure(new Size(336, 388));
+        view.Arrange(new Rect(0, 0, 336, 388));
+        view.UpdateLayout();
+        return view;
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task GuestComposerOnlyOffersScanToLogin(bool compact, bool inputOnly) => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Configure(new AppSettings(), compact, inputOnly);
+        view.Input.Text = "未发的草稿";
+        int logins = 0, sends = 0;
+        view.LoginRequested += () => logins++;
+        view.SendRequested += _ => sends++;
+        view.Status(live: true, loggedIn: false);
+        view.Measure(new Size(238, 120));
+        view.Arrange(new Rect(0, 0, 238, 120));
+        view.UpdateLayout();
+        Assert.False(view.Composer.IsEnabled);
+        Assert.False(view.Input.IsEnabled);
+        Assert.False(view.Send.IsEnabled);
+        Assert.False(view.EmojiButton.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, view.TextEntry.Visibility);
+        Assert.Equal(Visibility.Visible, view.LoginPrompt.Visibility);
+        Assert.True(view.LoginPrompt.IsEnabled);
+        var promptEnd = view.LoginPrompt.TranslatePoint(new Point(view.LoginPrompt.ActualWidth, 0), view);
+        var next = inputOnly ? view.Send : view.EmojiButton;
+        Assert.True(promptEnd.X <= next.TranslatePoint(new Point(), view).X);
+        Click(view.Send);
+        Click(view.EmojiButton);
+        Assert.Equal(0, sends);
+        Assert.Equal(Visibility.Collapsed, view.EmojiPanel.Visibility);
+        Assert.Equal(0, logins);
+        Click(view.LoginPrompt);
+        Assert.Equal(1, logins);
+        view.Status(live: false, loggedIn: true);
+        Assert.False(view.Composer.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, view.LoginPrompt.Visibility);
+        view.Status(live: true, loggedIn: true);
+        Assert.True(view.Composer.IsEnabled);
+        Assert.True(view.Input.IsEnabled);
+        Assert.Equal(Visibility.Visible, view.TextEntry.Visibility);
+        Assert.Equal("未发的草稿", view.Input.Text);
+    });
+
+    [Fact]
+    public Task PickingAnEmoticonSendsItOnceWithoutReplacingTheDraft() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Input.Text = "稍后发";
+        var item = new LiveEmoticon("房间专属", "比心", "room_101_1", null, category: EmoticonCategory.Room);
+        view.EmojiPanel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([item]);
+        var sent = new List<LiveEmoticon?>();
+        view.SendRequested += selected => { sent.Add(selected); view.SetSending(true); };
+        Click(view.EmojiButton);
+        var panel = view.EmojiPanel;
+        panel.Measure(new Size(268, 400));
+        panel.Arrange(new Rect(panel.DesiredSize));
+        panel.UpdateLayout();
+        Assert.True(panel.RoomTab.IsChecked);
+        var button = FindButton(panel.Rows);
+        Click(button);
+        Assert.Same(item, Assert.Single(sent));
+        Assert.Equal(Visibility.Visible, view.TextEntry.Visibility);
+        Assert.Equal(Visibility.Collapsed, panel.Visibility);
+        Assert.Equal("稍后发", view.Input.Text);
+        Click(button);
+        Click(view.Send);
+        Assert.Single(sent);
+        view.Sent(emoticon: true);
+        view.SetSending(false);
+        Assert.Equal("稍后发", view.Draft);
+        Click(view.Send);
+        Assert.Equal(2, sent.Count);
+        Assert.Null(sent[1]);
+    });
+
+    [Fact]
+    public Task FourCategoriesStaySeparateAndUnavailableChargePacksDisappearOnRefresh() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        var panel = view.EmojiPanel;
+        LiveEmoticon[] items =
+        [
+            new("通用表情", "好", "official_1", null),
+            new("房间专属", "好", "room_1", null, category: EmoticonCategory.Room),
+            new("充电表情", "好", "upower_1", null, category: EmoticonCategory.Charge),
+            new("装扮", "好", "upower_2", null, 2, true)
+        ];
+        panel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
+        Click(view.EmojiButton);
+        Assert.Equal(Visibility.Visible, panel.ChargeTab.Visibility);
+        Assert.Equal("通用", panel.GeneralTab.Content);
+        Assert.Equal("房间专属", panel.RoomTab.Content);
+        Assert.Equal("充电", panel.ChargeTab.Content);
+        Assert.Equal("装扮收藏集", panel.PersonalTab.Content);
+        void Select(RadioButton button)
+        {
+            button.IsChecked = true;
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        LiveEmoticon Only() => Assert.Single(panel.Rows.Items.Cast<EmoticonRow>().SelectMany(r => r.Items));
+        Assert.Same(items[0], Only());
+        Select(panel.RoomTab);
+        Assert.Same(items[1], Only());
+        Select(panel.PersonalTab);
+        Assert.Same(items[3], Assert.Single(Assert.Single(panel.Packages.Items.Cast<EmoticonPack>()).Items));
+        Select(panel.ChargeTab);
+        Assert.Same(items[2], Only());
+        items = [items[0], items[1], items[3]];
+        Click(panel.Refresh);
+        Assert.Equal(Visibility.Collapsed, panel.ChargeTab.Visibility);
+        Assert.True(panel.GeneralTab.IsChecked);
+        Assert.Same(items[0], Only());
+    });
+
+    private static Button FindButton(DependencyObject root)
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.TryDequeue(out var element))
+        {
+            if (element is Button button) return button;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+                queue.Enqueue(VisualTreeHelper.GetChild(element, i));
+        }
+        throw new InvalidOperationException("找不到表情按钮。");
+    }
+
+    [Fact]
+    public Task PersonalTabSearchesNamesAndKeepsSameTitlePackagesSeparate() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        var picker = view.EmojiPanel;
+        LiveEmoticon[] items =
+        [
+            new("通用", "欢迎", "official_1", null),
+            new("月光旅行", "比心", "upower_1", null, 11, true),
+            new("月光旅行", "鼓掌", "upower_2", null, 12, true),
+            new("夏日收藏集", "比心", "upower_3", null, 13, true)
+        ];
+        picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
+        Click(view.EmojiButton);
+        Assert.Equal("通用", Assert.IsType<EmoticonRow>(Assert.Single(picker.Rows.Items.Cast<object>())).Title);
+        picker.PersonalTab.IsChecked = true;
+        picker.PersonalTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(3, picker.Packages.Items.Count);
+        picker.Search.Text = "月光";
+        var results = picker.Rows.Items.Cast<EmoticonRow>().ToArray();
+        Assert.Equal([11L, 12L], results.Select(row => row.Items.Single().PackageId));
+        picker.Search.Text = "不存在";
+        Assert.Equal(Visibility.Visible, picker.Hint.Visibility);
+        Assert.Equal(Visibility.Visible, picker.SearchBox.Visibility);
+        picker.Search.Text = "比心";
+        Assert.Equal(["upower_1", "upower_3"], picker.Rows.Items.Cast<EmoticonRow>().SelectMany(r => r.Items).Select(i => i.Unique));
+        Click(picker.ClearSearch);
+        Assert.Equal(Visibility.Visible, picker.Packages.Visibility);
+        Assert.Empty(picker.Search.Text);
+        view.CloseComposer();
+        Assert.Empty(picker.Packages.Items);
+    });
+
+    [Fact]
+    public Task OpeningAPackRechecksPermissionAndForgetsItAfterChangingRooms() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        var picker = view.EmojiPanel;
+        var official = new LiveEmoticon("通用", "欢迎", "official_1", null);
+        var first = new LiveEmoticon("夏日装扮", "加油", "upower_1", null, 11, true);
+        var second = new LiveEmoticon("冬日收藏集", "加油", "upower_2", null, 12, true);
+        LiveEmoticon[] items = [official, first, second];
+        picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
+        Click(view.EmojiButton);
+        picker.PersonalTab.IsChecked = true;
+        picker.PersonalTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Layout()
+        {
+            picker.Measure(new Size(268, 400));
+            picker.Arrange(new Rect(picker.DesiredSize));
+            picker.UpdateLayout();
+        }
+        Layout();
+        Click(FindButton(picker.Packages));
+        Assert.Equal("夏日装扮", picker.PackTitle.Text);
+        Assert.Equal(Visibility.Visible, picker.PackHeader.Visibility);
+        Assert.Equal(Visibility.Collapsed, picker.SearchBox.Visibility);
+        Click(picker.PackBack);
+        Layout();
+        Click(FindButton(picker.Packages));
+        Layout();
+        LiveEmoticon? sent = null;
+        view.SendRequested += item => sent = item;
+        Click(FindButton(picker.Rows));
+        Assert.Same(first, sent);
+        Click(view.EmojiButton);
+        Assert.Equal(Visibility.Visible, picker.PackHeader.Visibility);
+        items = [official, second];
+        Click(picker.Refresh);
+        Assert.Equal(Visibility.Collapsed, picker.PackHeader.Visibility);
+        Assert.Equal(12, picker.Packages.Items.Cast<EmoticonPack>().Single().Id);
+        Assert.Empty(picker.Rows.Items);
+        view.Attach(202, new MessageTimeline());
+        view.Status(true, true);
+        Click(view.EmojiButton);
+        Assert.True(picker.GeneralTab.IsChecked);
+        Assert.Equal(Visibility.Collapsed, picker.Packages.Visibility);
+        view.CloseComposer();
+    });
+
+    [Fact]
+    public Task ClosingOrSwitchingRoomsCancelsEmoticonLoading() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        CancellationToken pending = default;
+        long requested = 0;
+        view.EmojiPanel.LoadItems = (room, token) =>
+        {
+            pending = token;
+            requested = room;
+            var source = new TaskCompletionSource<IReadOnlyList<LiveEmoticon>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            token.Register(() => source.SetCanceled(token));
+            return source.Task;
+        };
+        Click(view.EmojiButton);
+        Assert.Equal(101, requested);
+        Assert.False(pending.IsCancellationRequested);
+        view.Attach(202, new MessageTimeline());
+        Assert.True(pending.IsCancellationRequested);
+        view.Status(true, true);
+        Click(view.EmojiButton);
+        Assert.Equal(202, requested);
+        Assert.True(view.CloseComposer());
+        Assert.True(pending.IsCancellationRequested);
+        Assert.Equal(Visibility.Collapsed, view.EmojiPanel.Visibility);
+        Assert.Empty(view.EmojiPanel.Rows.Items);
+    });
+
+    private static ChatLine[] Lines(ChatView view) => view.Feed.Items.Cast<ChatLine>().ToArray();
+
+    private static void SelectTab(ChatView view, MessageKind kind)
+    {
+        var tabs = Assert.IsType<StackPanel>(view.AllTab.Parent).Children.OfType<RadioButton>();
+        tabs.Single(tab => Equals(tab.Tag, kind.ToString())).IsChecked = true;
+    }
+
+    private static MessageTimeline MixedFeed()
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "小冬", "鲜花", DateTimeOffset.UnixEpoch, Count: 3));
+        timeline.Accept(new LiveMessage(MessageKind.SuperChat, "小秋", "加油", DateTimeOffset.UnixEpoch, "sc1", Price: 30));
+        return timeline;
+    }
+
+    [Fact]
+    public Task SamplingUsesTransparentGapsBetweenChatGiftAndSuperChat() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        var points = BackdropPoints.BetweenRows(view.Feed, 0);
+        Assert.InRange(points.Length, 8, 12);
+        AssertTransparent(view, view.Feed, points);
+    });
+
+    [Theory]
+    [InlineData(240)]
+    [InlineData(324)]
+    public Task StripSamplesAboveAndBelowTheComposerWithoutHittingTheDraft(int width) => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Configure(new AppSettings(), compact: false, inputOnly: true);
+        view.Input.Text = "输入框不应影响亮度";
+        view.Measure(new Size(width, 52));
+        view.Arrange(new Rect(0, 0, width, 52));
+        view.UpdateLayout();
+        var points = BackdropPoints.AroundComposer(view.Composer);
+        Assert.Equal(8, points.Length);
+        AssertTransparent(view, view.Composer, points);
+    });
+
+    private static void AssertTransparent(ChatView view, FrameworkElement relativeTo, Point[] points)
+    {
+        var image = new RenderTargetBitmap((int)view.ActualWidth, (int)view.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        image.Render(view);
+        var pixel = new byte[4];
+        foreach (var point in points)
+        {
+            var location = relativeTo.TranslatePoint(point, view);
+            var rect = new Int32Rect((int)Math.Round(location.X), (int)Math.Round(location.Y), 1, 1);
+            image.CopyPixels(rect, pixel, 4, 0);
+            Assert.Equal(0, pixel[3]);
+        }
+    }
+
+    [Fact]
+    public Task TextBoxDraftFollowsRoomAndSendingClearsOnlyThatRoom() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Input.Text = "一号房间";
+        Assert.Equal("一号房间", view.Draft);
+
+        view.Attach(202, new MessageTimeline());
+        Assert.Empty(view.Input.Text);
+        view.Input.Text = "二号房间";
+        view.Attach(101, new MessageTimeline());
+        Assert.Equal("一号房间", view.Input.Text);
+        view.Sent();
+        Assert.Empty(view.Input.Text);
+
+        view.Attach(202, new MessageTimeline());
+        Assert.Equal("二号房间", view.Draft);
+        view.Attach(101, new MessageTimeline());
+        Assert.Empty(view.Draft);
+    });
+
+    [Fact]
+    public Task DetachingTheAccountDropsAllDraftsAndMessages() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Input.Text = "甲";
+        view.Attach(202, MixedFeed());
+        view.Input.Text = "乙";
+
+        view.Attach(0, new MessageTimeline());
+
+        Assert.Empty(view.Input.Text);
+        Assert.Empty(view.Feed.Items);
+        view.Attach(101, new MessageTimeline());
+        Assert.Empty(view.Draft);
+        view.Attach(202, new MessageTimeline());
+        Assert.Empty(view.Draft);
+    });
+
+    [Fact]
+    public Task CompactModeRestoresMixedFeedAndKeepsComposerVisible() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        var settings = new AppSettings { FontSize = 16, ShowTime = true };
+        view.Input.Text = "未发送";
+        SelectTab(view, MessageKind.Gift);
+        var gift = Assert.Single(Lines(view));
+        Assert.Equal("鲜花", gift.Text);
+        Assert.Equal("× 3", gift.Count);
+        SelectTab(view, MessageKind.SuperChat);
+        Assert.Equal("¥ 30", Assert.Single(Lines(view)).Price);
+
+        view.Configure(settings, compact: true);
+
+        Assert.Equal(Visibility.Collapsed, view.Tabs.Visibility);
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+        Assert.Equal(15d, view.Feed.FontSize);
+        Assert.Equal(["晚上好", "鲜花", "加油"], Lines(view).Select(line => line.Text));
+        view.Compose();
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+        Assert.Equal("未发送", view.Input.Text);
+
+        view.Configure(settings, compact: false);
+        Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+        Assert.Equal(16d, view.Feed.FontSize);
+        Assert.True(Assert.IsType<ChatViewModel>(view.DataContext).ShowTime);
+    });
+
+    [Fact]
+    public Task CompactComposerSurvivesAlertsEscapeSendingAndRoomSwitching() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        view.Configure(new AppSettings(), compact: true);
+        view.Status(true, true, "连接断开");
+        view.Measure(new Size(238, 120));
+        view.Arrange(new Rect(0, 0, 238, 120));
+        view.UpdateLayout();
+        Assert.True(view.Input.ActualWidth > 100);
+        Assert.Equal(35, view.Send.ActualHeight);
+        Assert.True(view.Composer.TranslatePoint(new Point(0, 36), view).Y <= 120);
+        Assert.True(view.Messages.ActualHeight > 0);
+        Click(view.EmojiButton);
+        Assert.True(view.CloseComposer());
+        Assert.False(view.CloseComposer());
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+
+        view.Input.Text = "发送";
+        view.Sent();
+        Assert.Empty(view.Draft);
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+        view.Attach(202, MixedFeed());
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+    });
+
+    [Fact]
+    public Task InputOnlyFitsTheMinimumWindowAndEnterSubmitsOneDraft() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        Click(view.EmojiButton);
+        view.Configure(new AppSettings(), compact: true, inputOnly: true);
+        view.Status(true, true, "连接断开");
+        view.Measure(new Size(238, 52));
+        view.Arrange(new Rect(0, 0, 238, 52));
+        view.UpdateLayout();
+        Assert.Equal(Visibility.Collapsed, view.Tabs.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Messages.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Alert.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.EmojiPanel.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.EmojiButton.Visibility);
+        Assert.Equal(new Thickness(21, 8, 8, 8), view.Composer.Margin);
+        Assert.Equal(36, view.Composer.ActualHeight);
+        Assert.True(view.Input.ActualWidth > 140);
+        Assert.Equal(42, view.Send.ActualWidth);
+        Assert.False(view.CloseComposer());
+
+        var drafts = new List<string>();
+        view.SendRequested += _ => drafts.Add(view.Draft);
+        view.Input.Text = "回车发送";
+        using var source = new HwndSource(new HwndSourceParameters("Composer") { WindowStyle = 0 });
+        var enter = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
+        view.Input.RaiseEvent(enter);
+        Assert.True(enter.Handled);
+        Assert.Equal(["回车发送"], drafts);
+        view.Sent();
+        view.ShowSendConfirmation(true);
+        Assert.Empty(view.Input.Text);
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+        Assert.Equal(Visibility.Visible, view.SentIcon.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.SendIcon.Visibility);
+        view.ShowSendConfirmation(false);
+        Assert.Equal(Visibility.Collapsed, view.SentIcon.Visibility);
+        Assert.Equal(Visibility.Visible, view.SendIcon.Visibility);
+    });
+
+    [Fact]
+    public Task InputOnlyCatchesUpWithOriginalFilterDraftAndStatusOnReturn() => host.RunAsync(() =>
+    {
+        var timeline = MixedFeed();
+        var view = CreateView(timeline);
+        var settings = new AppSettings();
+        SelectTab(view, MessageKind.Gift);
+        view.Input.Text = "草稿";
+        view.Configure(settings, compact: true, inputOnly: true);
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "略过", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "小冬", "星星", DateTimeOffset.UnixEpoch));
+        view.Status(true, true, "重连中");
+        view.Configure(settings, compact: false, inputOnly: true);
+        Assert.Equal("鲜花", Assert.Single(Lines(view)).Text);
+        view.Configure(settings, compact: false);
+        Assert.Equal(["鲜花", "星星"], Lines(view).Select(line => line.Text));
+        Assert.Equal("草稿", view.Draft);
+        Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
+        Assert.Equal(Visibility.Visible, view.Messages.Visibility);
+        Assert.Equal(Visibility.Visible, view.EmojiButton.Visibility);
+        Assert.Equal(Visibility.Visible, view.Alert.Visibility);
+        Assert.Equal("重连中", view.AlertText.Text);
+    });
+
+    [Fact]
+    public Task ReturningFromInputOnlyPreservesPauseAndAppliesScRecall() => host.RunAsync(() =>
+    {
+        var timeline = MixedFeed();
+        var view = CreateView(timeline);
+        var settings = new AppSettings();
+        Click(view.Pause);
+        view.Configure(settings, compact: false, inputOnly: true);
+        timeline.Accept(new LiveMessage(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc1"));
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "补充消息", DateTimeOffset.UnixEpoch));
+
+        view.Configure(settings, compact: false);
+        Assert.Equal(["晚上好", "鲜花"], Lines(view).Select(line => line.Text));
+        Assert.Equal(Visibility.Visible, view.Jump.Visibility);
+        Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
+        Click(view.Jump);
+        Assert.Equal(["晚上好", "鲜花", "补充消息"], Lines(view).Select(line => line.Text));
+    });
+
+    [Fact]
+    public Task InputOnlyDefersRoomRenderingUntilCompactModeReturns() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        var settings = new AppSettings();
+        view.Input.Text = "房间一";
+        view.Configure(settings, compact: true, inputOnly: true);
+        view.ShowSendConfirmation(true);
+        view.Attach(202, MixedFeed());
+        Assert.Empty(Lines(view));
+        Assert.Empty(view.Draft);
+        Assert.Equal(Visibility.Visible, view.SendIcon.Visibility);
+        view.Input.Text = "房间二";
+        view.Attach(101, MixedFeed());
+        Assert.Equal("房间一", view.Draft);
+        view.Configure(settings, compact: true);
+        Assert.Equal(["晚上好", "鲜花", "加油"], Lines(view).Select(line => line.Text));
+        Assert.Equal(Visibility.Collapsed, view.Tabs.Visibility);
+        Assert.Equal(Visibility.Visible, view.Composer.Visibility);
+    });
+
+    [Fact]
+    public Task ChangingRoomWithAFilterSelectedShowsTheNewRoomsExistingMessagesImmediately() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        SelectTab(view, MessageKind.Gift);
+        Assert.Equal("鲜花", Assert.Single(Lines(view)).Text);
+        var next = new MessageTimeline();
+        next.Accept(new LiveMessage(MessageKind.Chat, "小秋", "房间二", DateTimeOffset.UnixEpoch));
+
+        view.Attach(202, next);
+
+        Assert.True(view.AllTab.IsChecked);
+        Assert.Equal("房间二", Assert.Single(Lines(view)).Text);
+        Assert.Equal(Visibility.Collapsed, view.EmptyHint.Visibility);
+    });
+
+    [Fact]
+    public Task PauseHoldsNewMessagesButRemovesRecalledScThenJumpCatchesUp() => host.RunAsync(() =>
+    {
+        var timeline = MixedFeed();
+        var view = CreateView(timeline);
+        // 模拟下一次界面刷新前到达的消息，避免真实窗口和定时等待。
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小冬", "第一条", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new LiveMessage(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc1"));
+        Click(view.Pause);
+
+        Assert.Equal(["晚上好", "鲜花"], Lines(view).Select(line => line.Text));
+        Assert.Equal(Visibility.Visible, view.Jump.Visibility);
+        Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
+
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小秋", "第二条", DateTimeOffset.UnixEpoch));
+        Click(view.Jump);
+        Assert.Equal(["晚上好", "鲜花", "第一条", "第二条"], Lines(view).Select(line => line.Text));
+        Assert.Equal(Visibility.Collapsed, view.Jump.Visibility);
+    });
+
+    [Fact]
+    public Task SendIsBlockedWhileOfflineOrBusyAndFailureLeavesDraftEditable() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        int sends = 0;
+        view.SendRequested += _ => sends++;
+        view.Input.Text = "准备发送";
+
+        view.Status(live: false, loggedIn: true);
+        Assert.False(view.Input.IsEnabled);
+        Assert.False(view.Send.IsEnabled);
+        Click(view.Send);
+        Assert.Equal(0, sends);
+
+        view.Status(live: true, loggedIn: true);
+        Click(view.Send);
+        Assert.Equal(1, sends);
+        view.SetSending(true);
+        Assert.True(view.Input.IsReadOnly);
+        Assert.False(view.Send.IsEnabled);
+        Click(view.Send);
+        Assert.Equal(1, sends);
+
+        view.SetSending(false);
+        Assert.False(view.Input.IsReadOnly);
+        Assert.True(view.Send.IsEnabled);
+        Assert.Equal("准备发送", view.Input.Text);
+    });
+}

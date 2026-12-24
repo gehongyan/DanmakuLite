@@ -1,0 +1,137 @@
+name: Release Windows x64
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: danmaku-lite-stable
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') && github.event.deleted != true
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release tag and prevent rollback
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $pattern = '^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$'
+          if ($tag -cnotmatch $pattern) { throw 'Expected a stable tag vX.Y.Z' }
+          $version = [version]$tag.Substring(1)
+          if ([Math]::Max($version.Major, [Math]::Max($version.Minor, $version.Build)) -gt 65535) {
+            throw 'Version is outside the Windows file version range'
+          }
+          $head = git rev-parse HEAD
+          $target = git rev-parse --verify "refs/tags/$tag^{commit}"
+          if ($LASTEXITCODE -ne 0 -or $head -ne $target) { throw 'Tag and checked-out commit differ' }
+          $json = gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' --jq '.[] | select(.prerelease == false) | {tagName: .tag_name, isDraft: .draft}'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot check GitHub Releases' }
+          $releases = $json | ForEach-Object { if ($_) { $_ | ConvertFrom-Json } }
+          foreach ($item in $releases) {
+            if (!$item.isDraft -and $item.tagName -cmatch $pattern -and [version]$item.tagName.Substring(1) -gt $version) {
+              throw 'Refusing to downgrade the GitHub release channel'
+            }
+          }
+          $existing = $releases | Where-Object tagName -CEQ $tag
+          if ($existing.isDraft) { throw 'Check the incomplete GitHub draft before retrying' }
+          "reused=$(if ($existing) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+          "INSTALLER=DanmakuLite-$version-win-x64-Setup.exe" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Test release ordering and integrity checks
+        run: python -B -m unittest discover -s tests/release
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.release.outputs.reused != 'true'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install NSIS
+        if: steps.release.outputs.reused != 'true'
+        run: choco install nsis.install --version=3.12.0 --yes --no-progress --allow-downgrade
+
+      - name: Test and package
+        if: steps.release.outputs.reused != 'true'
+        run: pwsh -NoProfile -File scripts/pack.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Sign update manifest
+        if: steps.release.outputs.reused != 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if (!$env:UPDATE_SIGNING_KEY) { throw 'Missing UPDATE_SIGNING_KEY' }
+          pwsh -NoProfile -File scripts/sign-manifest.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Verify signed package
+        if: steps.release.outputs.reused != 'true'
+        run: pwsh -NoProfile -File scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Publish GitHub Release
+        if: steps.release.outputs.reused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME "artifacts/$env:INSTALLER" artifacts/latest.json `
+            --title "浮幕 $env:GITHUB_REF_NAME" --verify-tag --generate-notes --latest
+
+      # Rebuilding a published version can change the installer bytes and the signature.
+      - name: Reuse existing GitHub assets on retry
+        if: steps.release.outputs.reused == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:GITHUB_REF_NAME --dir artifacts --pattern $env:INSTALLER --pattern latest.json
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path "artifacts/$env:INSTALLER") -or !(Test-Path artifacts/latest.json)) {
+            throw 'Published release assets are incomplete'
+          }
+          pwsh -NoProfile -File scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Check OSS configuration
+        id: oss
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+        run: |
+          if (!$env:OSS_ACCESS_KEY_ID -and !$env:OSS_ACCESS_KEY_SECRET) {
+            $message = 'OSS upload skipped because no OSS credentials were configured. GitHub Release is available.'
+            Write-Output "::notice::$message"
+            $message >> $env:GITHUB_STEP_SUMMARY
+          } elseif (!$env:OSS_ACCESS_KEY_ID -or !$env:OSS_ACCESS_KEY_SECRET) {
+            throw 'Incomplete OSS credentials'
+          } else {
+            'enabled=true' >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Install Aliyun OSS SDK
+        if: steps.oss.outputs.enabled == 'true'
+        run: python -m pip install --disable-pip-version-check oss2==2.19.1
+
+      - name: Publish and verify OSS mirror
+        if: steps.oss.outputs.enabled == 'true'
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+        run: python scripts/publish-oss.py $env:GITHUB_REF_NAME

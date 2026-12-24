@@ -1,0 +1,17 @@
+using System.Security.Cryptography;
+
+namespace DanmakuLite.Speech;
+
+internal sealed record SpeechFile(string Name, int Size, string Sha256)
+{
+    internal bool HasExpectedSize(string folder) =>
+        new FileInfo(Path.Combine(folder, Name)) is { Exists: true } file && file.Length == Size;
+
+    internal async Task<bool> VerifyAsync(string folder, CancellationToken ct)
+    {
+        if (!HasExpectedSize(folder)) return false;
+        await using var file = File.OpenRead(Path.Combine(folder, Name));
+        var actual = await SHA256.HashDataAsync(file, ct).ConfigureAwait(false);
+        return Convert.ToHexString(actual) == Sha256;
+    }
+}

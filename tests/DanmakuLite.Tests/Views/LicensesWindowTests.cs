@@ -1,0 +1,47 @@
+using DanmakuLite.Models;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public sealed class LicensesWindowTests(WpfTestHost host)
+{
+    [Fact]
+    public void EmbeddedNoticesIdentifyTheProgramLibrariesAndSeparateModelTerms()
+    {
+        var notices = LicenseNotice.Load();
+        var byName = notices.ToDictionary(item => item.Name);
+        Assert.Equal("MIT", notices[0].License);
+        Assert.Contains("DanmakuLite Developers and Contributors", notices[0].Text);
+        Assert.Contains("Copyright © .NET Foundation", byName["CommunityToolkit.Mvvm"].Text);
+        Assert.Contains("Raffael Herrmann", byName["QRCoder"].Text);
+        Assert.Contains("END OF TERMS AND CONDITIONS", byName["protobuf-net / Core"].Text);
+        Assert.Contains("Xiaomi Corporation", byName["sherpa-onnx 与 Zipformer"].Text);
+        Assert.Contains("Copyright (c) Microsoft Corporation", byName["ONNX Runtime"].Text);
+        Assert.Contains("THIRD PARTY SOFTWARE NOTICES", byName["ONNX Runtime 依赖"].Text);
+        Assert.Equal("可选下载", byName["SenseVoiceSmall"].Scope);
+        Assert.Contains("FunASR Model Open Source License Agreement", byName["SenseVoiceSmall"].Text);
+        Assert.Contains("SPECIAL EXCEPTION FOR LZMA", byName["NSIS"].Text);
+        Assert.Equal("外部程序", byName["FFmpeg"].Scope);
+        Assert.Equal("协议参考", byName["@laplace.live/ws"].Scope);
+        Assert.Contains("MinVer", byName["构建与测试"].Text);
+    }
+
+    [Fact]
+    public Task SelectingComponentsSwitchesTheReadOnlyTextWithoutOpeningABrowser() => host.RunAsync(() =>
+    {
+        var window = new LicensesWindow();
+        try
+        {
+            Assert.True(window.NoticeText.IsReadOnly);
+            Assert.StartsWith("MIT License", window.NoticeText.Text);
+            foreach (var item in window.Components.Items.Cast<LicenseNotice>())
+            {
+                window.Components.SelectedItem = item;
+                Assert.False(string.IsNullOrWhiteSpace(item.Text));
+                Assert.Equal(item.Text, window.NoticeText.Text.ReplaceLineEndings("\n"));
+            }
+        }
+        finally { window.Close(); }
+    });
+}

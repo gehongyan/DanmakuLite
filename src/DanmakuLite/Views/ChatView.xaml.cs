@@ -1,0 +1,469 @@
+using System.Collections.ObjectModel;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using DanmakuLite.Models;
+using DanmakuLite.Translation;
+using DanmakuLite.ViewModels;
+
+namespace DanmakuLite.Views;
+
+public partial class ChatView : UserControl
+{
+    private readonly ObservableCollection<ChatLine> _lines = [];
+    private readonly IncomingChatTranslation _incoming = new();
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private readonly Dictionary<long, string> _drafts = [];
+    private ChatViewModel Model => (ChatViewModel)DataContext;
+    private MessageTimeline _timeline = new();
+    private MessageKind? _filter;
+    private long _room;
+    private long _revision = -1;
+    private long _last;
+    private bool _paused;
+    private bool _compact;
+    private bool _inputOnly;
+    private bool _canSend;
+    private bool _loggedIn;
+    private Func<string, CancellationToken, Task<string>>? _translateDraft;
+    private CancellationTokenSource? _draftRequest;
+    private bool _draftUsesGoogle;
+    private bool _scrollPending;
+    private ScrollViewer? _scroll;
+
+    public event Action<LiveEmoticon?>? SendRequested;
+    public event Action? RetryRequested;
+    internal event Action<string>? IncomingTranslationFailed;
+    internal event Action? LoginRequested;
+    public string Draft => Model.Draft;
+    public bool Sending => Model.Sending;
+
+    public ChatView()
+    {
+        InitializeComponent();
+        Feed.ItemsSource = _lines;
+        Feed.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
+        _incoming.Failed += message => IncomingTranslationFailed?.Invoke(message);
+        _clock.Tick += (_, _) =>
+        {
+            // 等上一轮追加的弹幕完成布局和滚动，再判断该行是否仍然可见。
+            _ = _incoming.TickAsync(IsReading);
+            Refresh(translateNew: true);
+        };
+        IsVisibleChanged += (_, _) =>
+        {
+            _clock.IsEnabled = IsVisible && !_inputOnly;
+            if (_clock.IsEnabled) Refresh();
+            else
+            {
+                _incoming.Cancel();
+                ClearTranslations();
+                ClosePicker();
+            }
+        };
+        EmojiPanel.Selected += SelectEmoticon;
+        Input.TextChanged += (_, _) =>
+        {
+            CloseDraftPreview();
+            UpdateComposerActions();
+        };
+        Unloaded += (_, _) => CloseDraftPreview();
+    }
+
+    internal void ConfigureIncomingTranslation(Func<string, CancellationToken, Task<string>>? translate,
+        bool google, bool showOriginal = false)
+    {
+        _incoming.Configure(translate, showOriginal);
+        ClearTranslations();
+        // 只翻译开启之后的新弹幕，不把之前的消息发给新服务。
+        Refresh();
+    }
+
+    private void ClearTranslations()
+    {
+        foreach (var line in _lines)
+            if (line.Translation != null) line.SetTranslation(null);
+    }
+
+    private bool IsReading(ChatLine line)
+    {
+        if (_room == 0 || _inputOnly || _paused || !Feed.IsVisible || Feed.ActualHeight <= 0 ||
+            Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row) return false;
+        double top = row.TranslatePoint(default, Feed).Y;
+        return top < Feed.ActualHeight && top + row.ActualHeight > 0;
+    }
+
+    internal void Configure(AppSettings settings, bool compact, bool inputOnly = false)
+    {
+        Model.ShowTime = settings.ShowTime;
+        Model.ShowMedals = settings.ShowMedals;
+        Model.TextSize = settings.FontSize - (compact ? 1 : 0);
+        if (_compact == compact && _inputOnly == inputOnly) return;
+        bool returning = _inputOnly && !inputOnly;
+        if (inputOnly)
+        {
+            _incoming.Cancel();
+            ClearTranslations();
+        }
+        _compact = compact;
+        _inputOnly = inputOnly;
+        Tabs.Visibility = compact || inputOnly ? Visibility.Collapsed : Visibility.Visible;
+        Messages.Visibility = EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
+        Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8) :
+            compact ? new Thickness(9, 4, 10, 8) : new Thickness(13, 8, 14, 12);
+        Feed.Margin = compact ? new Thickness(8, 2, 5, 1) : new Thickness(12, 4, 8, 0);
+        UpdateAlert();
+        _clock.IsEnabled = IsVisible && !inputOnly;
+        if (inputOnly) ClosePicker();
+        else if (returning)
+        {
+            _revision = -1;
+            Refresh();
+        }
+        else if (compact) AllTab.IsChecked = true;
+    }
+
+    internal void ShowSendConfirmation(bool show)
+    {
+        SendIcon.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        SentIcon.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void Attach(long room, MessageTimeline timeline)
+    {
+        _incoming.Cancel();
+        if (_room != 0 && Model.Draft.Length > 0) _drafts[_room] = Model.Draft;
+        else _drafts.Remove(_room);
+        if (room == 0) _drafts.Clear();
+        while (_drafts.Count > 50) _drafts.Remove(_drafts.Keys.First());
+        _room = room;
+        EmojiPanel.ForgetSelection();
+        _timeline = timeline;
+        Model.Draft = _drafts.GetValueOrDefault(room, "");
+        Model.Sending = false;
+        _paused = false;
+        _last = 0;
+        _revision = -1;
+        _lines.Clear();
+        ClosePicker();
+        ShowSendConfirmation(false);
+        AllTab.IsChecked = true;
+        Refresh();
+    }
+
+    public void Status(bool live, bool loggedIn, string? problem = null, bool retry = true)
+    {
+        if (!live || !loggedIn) ClosePicker();
+        if (!loggedIn) EmojiPanel.ForgetSelection();
+        _loggedIn = loggedIn;
+        Composer.IsEnabled = _canSend = live && loggedIn;
+        TextEntry.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
+        LoginPrompt.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
+        Model.Placeholder = live ? "发条弹幕…" : "主播未开播";
+        EmptyHint.Text = live ? "等待新消息" : "主播未开播";
+        AlertText.Text = problem;
+        UpdateAlert();
+        Retry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        Retry.Content = loggedIn ? "重试" : "登录";
+        SetSending(Model.Sending);
+    }
+
+    private void UpdateAlert() =>
+        Alert.Visibility = _inputOnly || string.IsNullOrEmpty(AlertText.Text) ? Visibility.Collapsed : Visibility.Visible;
+
+    public void SetSending(bool value)
+    {
+        if (value) ShowSendConfirmation(false);
+        Model.Sending = value;
+        if (value) CloseDraftPreview();
+        Input.IsEnabled = _canSend;
+        UpdateComposerActions();
+    }
+
+    internal void ConfigureDraftTranslation(Func<string, CancellationToken, Task<string>>? translate, bool google)
+    {
+        CloseDraftPreview();
+        _translateDraft = translate;
+        _draftUsesGoogle = google;
+        UpdateComposerActions();
+    }
+
+    private void UpdateComposerActions()
+    {
+        bool canAct = _canSend && !Sending && DraftPreview.Visibility != Visibility.Visible;
+        EmojiButton.IsEnabled = Send.IsEnabled = canAct;
+        TranslateDraft.Visibility = _loggedIn && _translateDraft != null ? Visibility.Visible : Visibility.Collapsed;
+        TranslateDraft.IsEnabled = canAct && _translateDraft != null && !string.IsNullOrWhiteSpace(Input.Text);
+    }
+
+    private async void TranslateDraftClick(object sender, RoutedEventArgs e) => await PreviewDraftAsync();
+
+    internal async Task PreviewDraftAsync()
+    {
+        if (!TranslateDraft.IsEnabled || _room == 0 || _translateDraft is not { } translate) return;
+        ClosePicker();
+        using var request = _draftRequest = new CancellationTokenSource();
+        DraftOriginal.Text = Input.Text;
+        DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        DraftResult.Text = "正在翻译…";
+        DraftPreview.Visibility = Visibility.Visible;
+        DraftPopup.IsOpen = IsVisible;
+        OriginalScroll.ScrollToHome();
+        TranslationScroll.ScrollToHome();
+        UpdateComposerActions();
+        try
+        {
+            var translated = await translate(DraftOriginal.Text.Trim(), request.Token);
+            // 网络请求即使在取消后才返回，也不得覆盖新的草稿或预览。
+            if (_draftRequest != request) return;
+            if (string.IsNullOrWhiteSpace(translated)) throw new InvalidOperationException("未返回译文，请重试。");
+            DraftResult.Text = translated.Trim().ReplaceLineEndings(" ");
+            DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
+            DraftGoogleBadge.Visibility = _draftUsesGoogle ? Visibility.Visible : Visibility.Collapsed;
+            AdoptTranslation.IsEnabled = true;
+        }
+        catch (Exception error)
+        {
+            if (_draftRequest != request) return;
+            DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Gold");
+            DraftResult.Text = error is InvalidOperationException ? error.Message : "翻译失败，请检查翻译设置或稍后重试。";
+        }
+        finally
+        {
+            if (_draftRequest == request) _draftRequest = null;
+        }
+    }
+
+    private void AdoptTranslationClick(object sender, RoutedEventArgs e)
+    {
+        if (!AdoptTranslation.IsEnabled || !_canSend || Sending || Input.Text != DraftOriginal.Text) return;
+        var translated = DraftResult.Text;
+        CloseDraftPreview();
+        Model.Draft = translated;
+        if (IsVisible) Input.Focus();
+        Input.CaretIndex = translated.Length;
+    }
+
+    private void CancelTranslationClick(object sender, RoutedEventArgs e)
+    {
+        CloseDraftPreview();
+        if (_canSend && IsVisible) Input.Focus();
+    }
+
+    private void DraftPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        CancelTranslationClick(sender, e);
+    }
+
+    private void DraftPopupClosed(object? sender, EventArgs e)
+    {
+        if (!DraftPopup.IsOpen) CloseDraftPreview();
+    }
+
+    private void CloseDraftPreview()
+    {
+        if (DraftPreview.Visibility != Visibility.Visible) return;
+        var pending = _draftRequest;
+        _draftRequest = null;
+        DraftPreview.Visibility = Visibility.Collapsed;
+        DraftPopup.IsOpen = false;
+        AdoptTranslation.IsEnabled = false;
+        DraftGoogleBadge.Visibility = Visibility.Collapsed;
+        DraftOriginal.Text = DraftResult.Text = "";
+        UpdateComposerActions();
+        pending?.Cancel();
+    }
+
+    public void Sent(bool emoticon = false)
+    {
+        if (!emoticon)
+        {
+            Model.Draft = "";
+            _drafts.Remove(_room);
+        }
+        ClosePicker();
+        if (emoticon && IsVisible) Input.Focus();
+    }
+
+    public void Compose()
+    {
+        if (!_canSend || Input.IsKeyboardFocused) return;
+        Input.Focus();
+        Input.CaretIndex = Model.Draft.Length;
+    }
+
+    public bool CloseComposer()
+    {
+        if (EmojiPanel.Visibility != Visibility.Visible && DraftPreview.Visibility != Visibility.Visible) return false;
+        ClosePicker();
+        return true;
+    }
+
+    internal void ClosePicker()
+    {
+        CloseDraftPreview();
+        if (EmojiPanel.Visibility != Visibility.Visible) return;
+        EmojiPanel.Visibility = Visibility.Collapsed;
+        EmojiPopup.IsOpen = false;
+        EmojiPanel.Reset();
+    }
+
+    private void SelectEmoticon(LiveEmoticon item)
+    {
+        if (EmojiPanel.Visibility != Visibility.Visible || !_canSend || !_loggedIn || Sending) return;
+        ClosePicker();
+        SendRequested?.Invoke(item);
+    }
+
+    private void PickerClosed(object? sender, EventArgs e)
+    {
+        if (EmojiPanel.Visibility == Visibility.Visible && !EmojiPopup.IsOpen) ClosePicker();
+    }
+
+    private void PickerKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        ClosePicker();
+        Compose();
+    }
+
+    private void InputKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        if (!e.IsRepeat) SendClick(sender, e);
+    }
+
+    private void SendClick(object sender, RoutedEventArgs e)
+    {
+        if (DraftPreview.Visibility == Visibility.Visible) return;
+        ClosePicker();
+        if (!Model.Sending && _canSend) SendRequested?.Invoke(null);
+    }
+
+    private void RetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
+
+    private void LoginClick(object sender, RoutedEventArgs e)
+    {
+        if (!_loggedIn && !Sending) LoginRequested?.Invoke();
+    }
+
+    private async void EmojiClick(object sender, RoutedEventArgs e)
+    {
+        if (_inputOnly || !_canSend || Sending || _room == 0 || DraftPreview.Visibility == Visibility.Visible) return;
+        if (EmojiPanel.Visibility == Visibility.Visible) { ClosePicker(); return; }
+        EmojiPanel.Visibility = Visibility.Visible;
+        EmojiPopup.IsOpen = IsVisible;
+        await EmojiPanel.LoadAsync(_room);
+    }
+
+    private void FilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized || e.OriginalSource is not RadioButton tab) return;
+        _incoming.Cancel();
+        _filter = Enum.TryParse<MessageKind>(tab.Tag?.ToString(), out var kind) ? kind : null;
+        _lines.Clear();
+        Resume();
+    }
+
+    private void PauseClick(object sender, RoutedEventArgs e)
+    {
+        if (_paused) Resume();
+        else SetPaused();
+    }
+
+    private void ResumeClick(object sender, RoutedEventArgs e) => Resume();
+
+    private void Resume()
+    {
+        _paused = false;
+        _revision = -1;
+        Refresh();
+    }
+
+    private void SetPaused()
+    {
+        _incoming.Cancel();
+        _paused = true;
+        _revision = -1;
+        Refresh();
+    }
+
+    private void FeedWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta > 0 && !_paused && _scroll is { ScrollableHeight: > 0 }) SetPaused();
+        else if (e.Delta < 0 && _paused && _scroll is { } s && s.ScrollableHeight - s.VerticalOffset < 1) Resume();
+    }
+
+    private void FeedScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (_inputOnly || e.OriginalSource is not ScrollViewer scroller) return;
+        _scroll = scroller;
+        if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
+        {
+            if (!_paused) QueueScroll();
+            return;
+        }
+        if (e.VerticalChange > 0 && _paused && scroller.ScrollableHeight - scroller.VerticalOffset < 1) Resume();
+    }
+
+    private void ScrollBarMoved(object sender, ScrollEventArgs e)
+    {
+        // Restoring the message panel also moves the viewport. Only pause for user input.
+        if (_inputOnly || e.OriginalSource is not ScrollBar { Orientation: Orientation.Vertical } bar) return;
+        if (!_paused && e.NewValue < bar.Maximum - 1) SetPaused();
+        else if (_paused && e.NewValue >= bar.Maximum - 1) Resume();
+    }
+
+    private void QueueScroll()
+    {
+        if (_inputOnly || _scrollPending || !IsVisible || _lines.Count == 0) return;
+        _scrollPending = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            _scrollPending = false;
+            if (_inputOnly || _paused || !IsVisible || _lines.Count == 0) return;
+            if (_scroll is null) Feed.ScrollIntoView(_lines[^1]);
+            else _scroll.ScrollToEnd();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void Refresh(bool translateNew = false)
+    {
+        if (_inputOnly) return;
+        var revision = _timeline.Revision;
+        if (revision == _revision) return;
+        _revision = revision;
+        var snapshot = _timeline.Read(_filter);
+        var known = snapshot.Select(x => x.Sequence).ToHashSet();
+        if (!_paused && (_lines.Count > 0 && (snapshot.Length == 0 || _lines[^1].Sequence < snapshot[0].Sequence)))
+            _lines.Clear();
+        for (var i = _lines.Count - 1; i >= 0; i--)
+        {
+            var line = _lines[i];
+            if (!known.Contains(line.Sequence) && (!_paused || line.Kind == MessageKind.SuperChat))
+                _lines.RemoveAt(i);
+        }
+        if (!_paused)
+        {
+            long tail = _lines.LastOrDefault()?.Sequence ?? 0;
+            foreach (var entry in snapshot)
+            {
+                if (entry.Sequence <= tail) continue;
+                var line = new ChatLine(entry);
+                _lines.Add(line);
+                if (translateNew && _room > 0 && IsVisible) _incoming.Enqueue(line);
+            }
+            _last = snapshot.LastOrDefault()?.Sequence ?? 0;
+            QueueScroll();
+        }
+        int unread = snapshot.Count(m => m.Sequence > _last);
+        Jump.Content = unread > 0 ? $"↓  {unread} 条新消息" : "↓  回到最新";
+        Jump.Visibility = _paused ? Visibility.Visible : Visibility.Collapsed;
+        Pause.Content = _paused ? "\uE768" : "\uE769";
+        Pause.ToolTip = _paused ? "继续滚动" : "暂停滚动";
+        EmptyHint.Visibility = _lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+}

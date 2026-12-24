@@ -1,0 +1,128 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Controls;
+using DanmakuLite.Models;
+using DanmakuLite.Tests.Views;
+using DanmakuLite.ViewModels;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Controls;
+
+[Collection(nameof(WpfCollection))]
+public sealed class MessageTextTests(WpfTestHost host)
+{
+    private static ChatLine Line(LiveMessage message) => new(new TimelineEntry(1, message));
+
+    [Fact]
+    public void MedalCssAlphaIsTheLastByte()
+    {
+        Assert.Equal(Color.FromArgb(0x99, 0xA7, 0x73, 0xF1), MedalBadge.ParseColor("#A773F199"));
+        Assert.Equal(Color.FromRgb(0x11, 0x77, 0xFF), MedalBadge.ParseColor("#1177FF"));
+        Assert.Null(MedalBadge.ParseColor("#12"));
+        Assert.Null(MedalBadge.ParseColor("not a color"));
+    }
+
+    [Fact]
+    public Task GuardIconPrecedesNameAndLevelInsideTheBadge() => host.RunAsync(() =>
+    {
+        const string url = "https://i0.hdslb.com/guard.png";
+        var badge = new MedalBadge(new FanMedal("晚间", 32, 3, url));
+        var row = Assert.Single(badge.Children.OfType<StackPanel>());
+        var guard = Assert.IsType<EmoticonImage>(row.Children[0]);
+        Assert.Equal(url, guard.Url);
+        Assert.Equal("舰长", guard.Label);
+        Assert.Equal("晚间", Assert.IsType<TextBlock>(row.Children[1]).Text);
+        Assert.Equal("32", Assert.IsType<TextBlock>(Assert.IsType<Border>(row.Children[2]).Child).Text);
+        var fallback = new MedalBadge(new FanMedal("晚间", 32, 3));
+        var fallbackRow = Assert.Single(fallback.Children.OfType<StackPanel>());
+        Assert.Equal("舰长", Assert.IsType<TextBlock>(fallbackRow.Children[0]).Text);
+    });
+
+    [Fact]
+    public Task RepeatedImagesAndUnknownShortcodesRetainTheirOrderWhenRecycling() => host.RunAsync(() =>
+    {
+        var message = new LiveMessage(MessageKind.Chat, "小海", "来[花][花]啦[微笑]", DateTimeOffset.Now)
+        {
+            Emoticons = [new ChatEmoticon("[花]", "https://i0.hdslb.com/flower.png")],
+            Medal = new FanMedal("小花", 16, ColorStart: "#A773F199", ColorEnd: "#1177FF99")
+        };
+        var block = new MessageText { DataContext = Line(message) };
+        var root = new Grid { Children = { block } };
+        root.Measure(new Size(210, 110));
+        root.Arrange(new Rect(0, 0, 210, 110));
+        root.UpdateLayout();
+        var visuals = block.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
+        var badge = Assert.IsType<MedalBadge>(visuals[0]);
+        Assert.Equal("小花 · 16 级", badge.ToolTip);
+        Assert.True(WindowDrag.CanStart(root, badge));
+        Assert.Equal(3, visuals.Length);
+        foreach (var visual in visuals.Skip(1))
+        {
+            var image = Assert.IsType<EmoticonImage>(visual);
+            Assert.Equal("[花]", image.Label);
+            Assert.IsType<EmoticonPreview>(image.ToolTip);
+            Assert.True(WindowDrag.CanStart(root, image));
+        }
+        Assert.Equal("啦[微笑]", Assert.IsType<Run>(block.Inlines.LastInline).Text);
+        block.ShowMedals = false;
+        Assert.Equal(2, block.Inlines.OfType<InlineUIContainer>().Count());
+        block.DataContext = Line(new LiveMessage(MessageKind.Chat, "小鹿", "早安", DateTimeOffset.Now));
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        Assert.Equal("早安", Assert.IsType<Run>(block.Inlines.LastInline).Text);
+        Assert.Equal("小鹿", Assert.IsType<Run>(block.Inlines.FirstInline).Text);
+    });
+
+    [Theory]
+    [InlineData(MessageKind.Chat)]
+    [InlineData(MessageKind.Gift)]
+    [InlineData(MessageKind.SuperChat)]
+    public Task MedalVisibilityCanChangeForExistingMessages(MessageKind kind) => host.RunAsync(() =>
+    {
+        var block = new MessageText
+        {
+            DataContext = Line(new LiveMessage(kind, "小鹿", "你好", DateTimeOffset.Now)
+            {
+                Medal = new FanMedal("晚间", 32, 3)
+            })
+        };
+        Assert.IsType<MedalBadge>(Assert.IsType<InlineUIContainer>(block.Inlines.FirstInline).Child);
+        block.ShowMedals = false;
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        block.ShowMedals = true;
+        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+    });
+
+    [Fact]
+    public Task TogglingTheSettingUpdatesTheRenderedList() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "听众", "早上好", DateTimeOffset.UtcNow)
+        {
+            Medal = new FanMedal("歌友", 42)
+        });
+        var chat = new ChatView();
+        chat.Attach(1, timeline);
+        chat.Measure(new Size(336, 380));
+        chat.Arrange(new Rect(0, 0, 336, 380));
+        chat.UpdateLayout();
+        static MessageText? FindText(DependencyObject element)
+        {
+            if (element is MessageText text) return text;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+                if (FindText(VisualTreeHelper.GetChild(element, i)) is { } found) return found;
+            return null;
+        }
+        var block = Assert.IsType<MessageText>(FindText(chat.Feed));
+        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+        chat.Configure(new AppSettings { ShowMedals = false }, false);
+        chat.UpdateLayout();
+        Assert.False(block.ShowMedals);
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        chat.Configure(new AppSettings(), false);
+        chat.UpdateLayout();
+        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+    });
+}

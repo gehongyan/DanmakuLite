@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The normal package depends on native runtimes for every platform. Only ship the C# binding. -->
+    <PackageDownload Include="org.k2fsa.sherpa.onnx" Version="[2.0.4]" />
+    <Reference Include="sherpa-onnx">
+      <HintPath>$(NuGetPackageRoot)/org.k2fsa.sherpa.onnx/2.0.4/lib/net10.0/sherpa-onnx.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

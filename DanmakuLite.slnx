@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
+    <Project Path="src/DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
+    <Project Path="src/DanmakuLite/DanmakuLite.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DanmakuLite.Bilibili.Tests/DanmakuLite.Bilibili.Tests.csproj" />
+    <Project Path="tests/DanmakuLite.Tests/DanmakuLite.Tests.csproj" />
+  </Folder>
+</Solution>

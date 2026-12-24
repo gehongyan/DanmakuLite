@@ -1,0 +1,194 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using DanmakuLite.Bilibili.Api;
+using DanmakuLite.Models;
+using DanmakuLite.ViewModels;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public sealed class RoomsViewTests(WpfTestHost host)
+{
+    private static RoomsView Open(ScriptedRoomDirectory client, Account? account = null)
+    {
+        var view = new RoomsView { SearchDelay = TimeSpan.Zero };
+        view.Open(client, new AppSettings(), account, 0, false);
+        return view;
+    }
+
+    private static long[] Ids(RoomsView view) =>
+        view.Matches.Items.Cast<RoomItem>().Select(item => item.Room.RoomId).Order().ToArray();
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [Fact]
+    public Task ScrollingNearTheBottomRequestsOnlyOneAdditionalPage() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(true, Enumerable.Range(1, 10).Select(i => (long)i).ToArray());
+        client.QueuePage(true, Enumerable.Range(11, 10).Select(i => (long)i).ToArray());
+        client.QueuePage(false, 21);
+        var view = Open(client, new Account(1, "甲", null));
+        view.Measure(new Size(336, 390));
+        view.Arrange(new Rect(0, 0, 336, 390));
+        view.UpdateLayout();
+        DependencyObject node = view.Matches;
+        while (node is not ScrollViewer) node = VisualTreeHelper.GetChild(node, 0);
+        var scroll = (ScrollViewer)node;
+        Assert.True(scroll.ScrollableHeight > 100);
+        scroll.ScrollToVerticalOffset(20);
+        view.UpdateLayout();
+        Assert.Equal([1], client.FollowingPages);
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight - 20);
+        view.UpdateLayout();
+        Assert.Equal([1, 2], client.FollowingPages);
+        Assert.Equal(20, view.Matches.Items.Count);
+        Assert.True(scroll.VerticalOffset > 20);
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);
+        view.UpdateLayout();
+        Assert.Equal([1, 2, 3], client.FollowingPages);
+        Assert.Equal(21, view.Matches.Items.Count);
+    });
+
+    [Fact]
+    public Task RequestingLoginAfterGuestRestrictionDoesNotShowAnEmptyResult() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePending().SetException(new BilibiliException(-352, "受限"));
+        var view = Open(client);
+        view.Query.Text = "晚间";
+        Assert.Equal(Visibility.Visible, view.ErrorText.Visibility);
+        Assert.Equal(Visibility.Visible, view.ReLogin.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.NoResults.Visibility);
+        view.Query.Clear();
+        Assert.Equal(Visibility.Collapsed, view.ReLogin.Visibility);
+        Assert.Equal(Visibility.Visible, view.Guest.Visibility);
+    });
+
+    [Fact]
+    public Task FollowingLoadsOnePageAtATimeAndMergesOverlappingRooms() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(true, 101, 102);
+        client.QueuePage(false, 102, 103);
+        var view = Open(client, new Account(1, "甲", null));
+        Assert.Equal([1], client.FollowingPages);
+        Assert.Equal([101L, 102L], Ids(view));
+        Assert.Equal(Visibility.Visible, view.LoadMore.Visibility);
+        Click(view.LoadMore);
+        Assert.Equal([1, 2], client.FollowingPages);
+        Assert.Equal([101L, 102L, 103L], Ids(view));
+        Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
+        Assert.Empty(client.Searches);
+    });
+
+    [Fact]
+    public Task GuestCanPageThroughPublicResultsAndReturnToLogin() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(true, 201);
+        client.QueuePage(false, 201, 202);
+        var view = Open(client);
+        Assert.Equal(Visibility.Visible, view.Guest.Visibility);
+        view.Query.Text = "晚间";
+        Assert.Equal(Visibility.Collapsed, view.Guest.Visibility);
+        Assert.Equal(Visibility.Visible, view.Matches.Visibility);
+        Assert.Equal([201L], Ids(view));
+        Click(view.LoadMore);
+        Assert.Equal([("晚间", 1), ("晚间", 2)], client.Searches);
+        Assert.Equal([201L, 202L], Ids(view));
+        Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
+        view.Query.Clear();
+        Assert.Equal(Visibility.Visible, view.Guest.Visibility);
+        Assert.True(view.Login.IsEnabled);
+        Assert.Empty(Ids(view));
+        Assert.Empty(client.FollowingPages);
+    });
+
+    [Fact]
+    public async Task LateSearchResultsCannotReplaceANewKeywordOrRestoredFollowings()
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(true, 101);
+        var stale = client.QueuePending();
+        client.QueuePage(false, 202);
+        var cleared = client.QueuePending();
+        RoomsView view = null!;
+        await host.RunAsync(() =>
+        {
+            view = Open(client, new Account(1, "甲", null));
+            view.Query.Text = "主播1";
+            var request = client.LastRequest;
+            view.Query.Text = "主播2";
+            Assert.True(request.IsCancellationRequested);
+            Assert.Equal([202L], Ids(view));
+        });
+        stale.SetResult(ScriptedRoomDirectory.Page(true, 199));
+        await host.RunAsync(() =>
+        {
+            Assert.Equal([202L], Ids(view));
+            view.Query.Text = "主播3";
+            var request = client.LastRequest;
+            view.Query.Clear();
+            Assert.True(request.IsCancellationRequested);
+        });
+        cleared.SetResult(ScriptedRoomDirectory.Page(false, 303));
+        await host.RunAsync(() =>
+        {
+            Assert.Equal([101L], Ids(view));
+            Assert.Equal(Visibility.Visible, view.LoadMore.Visibility);
+            Assert.Equal([1], client.FollowingPages);
+            Assert.Equal([("主播1", 1), ("主播2", 1), ("主播3", 1)], client.Searches);
+        });
+    }
+
+    [Fact]
+    public Task ExactAnchorNameComesBeforeTitleMatchesWhenEnteringWithGo() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(false, 201, 202, 203);
+        var view = Open(client);
+        long selected = 0;
+        view.Selected += room => selected = room;
+        view.Query.Text = "主播202";
+        Click(view.Go);
+        Assert.Equal(202, selected);
+        Assert.Equal([202L, 201L, 203L], view.Matches.Items.Cast<RoomItem>().Select(item => item.Room.RoomId));
+    });
+
+    [Fact]
+    public Task SwitchingAccountsDropsThePreviousPageAndStartsAtOne() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(true, 101);
+        client.QueuePage(false, 909);
+        var view = Open(client, new Account(1, "甲", null));
+        view.Open(client, new AppSettings(), new Account(2, "乙", null), 0, false);
+        Assert.Equal([1, 1], client.FollowingPages);
+        Assert.Equal([909L], Ids(view));
+        Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
+    });
+
+    [Fact]
+    public Task NumberAndLinkGoDirectlyToTheRoomWithoutSearching() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        var view = Open(client);
+        var selected = new List<long>();
+        view.Selected += selected.Add;
+        view.Query.Text = "123";
+        Click(view.Go);
+        view.Query.Text = "https://live.bilibili.com/blanc/456?from=share";
+        using var source = new HwndSource(new HwndSourceParameters("Query") { WindowStyle = 0 });
+        var enter = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
+        view.Query.RaiseEvent(enter);
+        Assert.True(enter.Handled);
+        Assert.Equal([123L, 456L], selected);
+        Assert.Empty(client.Searches);
+        Assert.Empty(client.FollowingPages);
+    });
+}

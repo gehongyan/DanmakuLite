@@ -1,0 +1,163 @@
+using DanmakuLite.Services;
+
+namespace DanmakuLite.Tests.Services;
+
+public sealed class CaptionHistoryTests
+{
+    [Fact]
+    public void BlankReportsAndLiveStatusDoNotCreateHistory()
+    {
+        var history = new CaptionHistory();
+        history.Report(" ", false);
+        history.Report("", true);
+        Assert.Empty(history.Current);
+        Assert.False(history.Previous());
+        Assert.False(history.Next());
+        Assert.False(history.Resume());
+        history.Report("第一句", true);
+        Assert.False(history.Previous());
+        Assert.False(history.Reviewing);
+        Assert.Equal("第一句", history.Current);
+    }
+
+    [Fact]
+    public void PartialRevisionsAndFinalResultOccupyOneLine()
+    {
+        var history = new CaptionHistory();
+        history.Report("开场", true);
+        history.Report("新", false);
+        history.Report("新句", false);
+        Assert.Equal("新句", history.Current);
+        history.Report("新句子", true);
+        Assert.True(history.Previous());
+        Assert.Equal("开场", history.Current);
+        Assert.False(history.Previous());
+        Assert.True(history.Next());
+        Assert.Equal("新句子", history.Current);
+        Assert.False(history.Reviewing);
+        Assert.False(history.Next());
+    }
+
+    [Fact]
+    public void ReviewStaysOnTheSameLineUntilResumedEvenWhenFinalLinesRepeat()
+    {
+        var history = new CaptionHistory();
+        history.Report("开场", true);
+        history.Report("谢谢", true);
+        Assert.True(history.Previous());
+        history.Report("谢谢", true);
+        Assert.Equal(2, history.Behind);
+        history.Report("下", false);
+        history.Report("下一首", false);
+        Assert.Equal("开场", history.Current);
+        Assert.Equal(3, history.Behind);
+        history.Report("下一首歌", true);
+        Assert.Equal(3, history.Behind);
+        Assert.True(history.Next());
+        Assert.Equal("谢谢", history.Current);
+        history.Report("晚安", false);
+        Assert.True(history.Resume());
+        Assert.Equal("晚安", history.Current);
+        Assert.Equal(0, history.Behind);
+        Assert.False(history.Resume());
+    }
+
+    [Fact]
+    public void TwoHundredFinalsFitAlongsideAPartialAndEvictionClampsToOldestLine()
+    {
+        var history = new CaptionHistory();
+        for (int i = 1; i <= 200; i++) history.Report($"第{i}句", true);
+        history.Report("临时", false);
+        for (int i = 0; i < 200; i++) Assert.True(history.Previous());
+        Assert.False(history.Previous());
+        Assert.Equal("第1句", history.Current);
+        history.Report("第201句", true);
+        Assert.Equal("第2句", history.Current);
+        Assert.Equal(199, history.Behind);
+        Assert.True(history.Next());
+        history.Report("第202句", true);
+        Assert.Equal("第3句", history.Current);
+        Assert.False(history.Previous());
+        Assert.True(history.Resume());
+        Assert.Equal("第202句", history.Current);
+    }
+
+    [Fact]
+    public void LateTranslationsFollowFinalIdsEvenForRepeatedLinesWhileReviewing()
+    {
+        var history = new CaptionHistory();
+        Assert.Null(history.Report(" ", true));
+        Assert.Null(history.Report("早", false));
+        var first = Assert.IsType<long>(history.Report("早上好", true));
+        var second = Assert.IsType<long>(history.Report("早上好", true));
+        Assert.True(first > 0 && second > first);
+        Assert.True(history.SetTranslation(second, "Good morning"));
+        Assert.Equal("Good morning", history.Translation);
+        Assert.True(history.Previous());
+        Assert.Null(history.Translation);
+        Assert.Null(history.Report("正在识别", false));
+        Assert.True(history.SetTranslation(first, "Morning"));
+        Assert.Equal("早上好", history.Current);
+        Assert.Equal("Morning", history.Translation);
+        Assert.Equal(2, history.Behind);
+        Assert.True(history.Next());
+        Assert.Equal("Good morning", history.Translation);
+        Assert.True(history.Next());
+        Assert.Null(history.Translation);
+        Assert.False(history.SetTranslation(second + 1, "Too soon"));
+        Assert.False(history.SetTranslation(0, "Ignored"));
+    }
+
+    [Fact]
+    public void ClearingTranslationsPreservesReviewPositionAndOriginals()
+    {
+        var history = new CaptionHistory();
+        var first = Assert.IsType<long>(history.Report("早上好", true));
+        var second = Assert.IsType<long>(history.Report("晚安", true));
+        Assert.True(history.SetTranslation(first, "Morning"));
+        Assert.True(history.SetTranslation(second, "Good night"));
+        Assert.True(history.Previous());
+        history.ClearTranslations();
+        Assert.Null(history.Translation);
+        Assert.Equal("早上好", history.Current);
+        Assert.Equal(1, history.Behind);
+        Assert.False(history.SetTranslation(first, " "));
+        Assert.True(history.SetTranslation(first, "おはよう"));
+        Assert.Equal("おはよう", history.Translation);
+        Assert.True(history.Resume());
+        Assert.Equal("晚安", history.Current);
+        Assert.Null(history.Translation);
+    }
+
+    [Fact]
+    public void EvictedAndClearedIdsCannotReceiveLateTranslations()
+    {
+        var history = new CaptionHistory();
+        var evicted = Assert.IsType<long>(history.Report("最早", true));
+        for (int i = 0; i < 199; i++) history.Report("内容", true);
+        var previous = Assert.IsType<long>(history.Report("最后", true));
+        Assert.False(history.SetTranslation(evicted, "Too late"));
+        Assert.True(history.SetTranslation(previous, "Last"));
+        history.Clear();
+        Assert.Null(history.Translation);
+        var next = Assert.IsType<long>(history.Report("新房间", true));
+        Assert.True(next > previous);
+        Assert.False(history.SetTranslation(previous, "Old room"));
+        Assert.Null(history.Translation);
+    }
+
+    [Fact]
+    public void ClearDropsBothReviewPositionAndPartialText()
+    {
+        var history = new CaptionHistory();
+        history.Report("之前", true);
+        history.Report("识别中", false);
+        Assert.True(history.Previous());
+        history.Clear();
+        Assert.Empty(history.Current);
+        Assert.False(history.Reviewing);
+        history.Report("新房间", true);
+        Assert.Equal("新房间", history.Current);
+        Assert.False(history.Previous());
+    }
+}

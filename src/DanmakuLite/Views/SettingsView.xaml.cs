@@ -1,0 +1,303 @@
+using DanmakuLite.Bilibili.Audio;
+using DanmakuLite.Effects;
+using DanmakuLite.Interop;
+using DanmakuLite.Models;
+using DanmakuLite.Speech;
+using DanmakuLite.Translation;
+using DanmakuLite.Updates;
+
+namespace DanmakuLite.Views;
+
+public partial class SettingsView : UserControl
+{
+    private AppSettings? _settings;
+    private bool _keyReady;
+    private bool _light;
+    private int _ffmpegCheck;
+    internal bool Recording { get; private set; }
+    public event Action? Changed;
+    public event Func<string, bool>? RegisterKey;
+    public event Action? AccountRequested;
+    public event Action? ResetRequested;
+    public event Action? ExitRequested;
+    public event Action? SpeechRequested;
+    internal event Action? UpdateRequested;
+    internal event Action? LicensesRequested;
+    internal event Action<TranslationArea>? TranslationRequested;
+    internal event Action? ManualModelRequested;
+    public event Action<SpeechLanguage>? LanguageChanged;
+
+    public SettingsView()
+    {
+        InitializeComponent();
+        VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
+        IsVisibleChanged += (_, _) => { if (!IsVisible) CancelRecording(); };
+    }
+
+    internal void Open(AppSettings settings, Account? account, bool registered)
+    {
+        _settings = null;
+        DisplayName.Text = account?.Name ?? "尚未登录";
+        Face.NameText = account?.Name ?? "我";
+        Face.Url = account?.Avatar;
+        AccountAction.Content = account == null ? "扫码登录" : "退出登录";
+        DarkMode.IsChecked = settings.Theme == WindowTheme.Dark;
+        LightMode.IsChecked = settings.Theme == WindowTheme.Light;
+        SystemMode.IsChecked = settings.Theme == WindowTheme.FollowSystem;
+        BackgroundMode.IsChecked = settings.Theme == WindowTheme.FollowBackground;
+        OpacitySlider.Value = settings.Opacity;
+        ForegroundSlider.Value = settings.ForegroundOpacity;
+        HighContrast.IsChecked = settings.HighContrast;
+        FontSlider.Value = settings.FontSize;
+        OnTop.IsChecked = settings.OnTop;
+        ShowTime.IsChecked = settings.ShowTime;
+        ShowMedals.IsChecked = settings.ShowMedals;
+        AutoUpdate.IsChecked = settings.CheckForUpdates;
+        SelectLanguage(settings.SpeechLanguage);
+        _settings = settings;
+        CheckFfmpeg();
+        UpdatePreview();
+        _keyReady = registered;
+        EndRecording();
+    }
+
+    private void ChangeKey(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null) return;
+        if (Recording) { EndRecording(); return; }
+        KeyChoice.Focus();
+        Recording = true;
+        KeyChoice.Content = "请按快捷键…";
+        ShowHint("按组合键或功能键，Esc 取消，Delete 清除");
+        KeyChoice.BringIntoView();
+    }
+
+    private void CaptureKey(object sender, KeyEventArgs e)
+    {
+        if (!Recording) return;
+        e.Handled = true;
+        if (e.IsRepeat) return;
+        RecordKey(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
+    }
+
+    internal void RecordKey(Key key, ModifierKeys modifiers)
+    {
+        if (!Recording) return;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
+            or Key.LWin or Key.RWin) return;
+        if (key == Key.Escape) { EndRecording(); return; }
+        if (modifiers == ModifierKeys.None && key is Key.Delete or Key.Back) { SetKey(""); return; }
+        if (!HotKeyGesture.TryCreate(key, modifiers, out var gesture))
+        {
+            ShowHint("请使用 Ctrl 或 Alt 组合键，或功能键（F12 除外）");
+            return;
+        }
+        SetKey(gesture.ToString());
+    }
+
+    private void SetKey(string next)
+    {
+        if (_settings == null) return;
+        if (RegisterKey?.Invoke(next) != true)
+        {
+            ShowHint(next.Length == 0 ? "清除失败，原快捷键已保留" : "组合已被占用或不可用，请换一组，Esc 取消");
+            return;
+        }
+        _keyReady = true;
+        _settings.HotKey = next;
+        EndRecording();
+        Changed?.Invoke();
+    }
+
+    private void ShowHint(string text)
+    {
+        KeyHint.Text = text;
+        KeyHint.Visibility = Visibility.Visible;
+    }
+
+    private void EndRecording()
+    {
+        Recording = false;
+        var current = _settings?.HotKey ?? "";
+        KeyChoice.Content = current.Length == 0 ? "点击设置" : current;
+        ClearKey.Visibility = current.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (!_keyReady && current.Length != 0) ShowHint("老板键不可用，请点击重新设置");
+        else KeyHint.Visibility = Visibility.Collapsed;
+    }
+
+    internal void CancelRecording()
+    {
+        if (Recording) EndRecording();
+    }
+
+    private void StopRecording(object sender, KeyboardFocusChangedEventArgs e) => CancelRecording();
+    private void ClearKeyClick(object sender, RoutedEventArgs e) => SetKey("");
+
+    private void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Update();
+    private void CheckChanged(object sender, RoutedEventArgs e) => Update();
+
+    internal void SetLightTheme(bool light)
+    {
+        _light = light;
+        UpdatePreview();
+    }
+
+    private void UpdatePreview()
+    {
+        if (_settings == null) return;
+        bool light = _settings.Theme switch
+        {
+            WindowTheme.Dark => false,
+            WindowTheme.Light => true,
+            _ => _light
+        };
+        TextContrastEffect.Apply(ForegroundPreview, _settings.HighContrast, _settings.ForegroundOpacity / 100d, light);
+    }
+
+    private void Update()
+    {
+        if (_settings == null) return;
+        _settings.ShowTime = ShowTime.IsChecked == true;
+        _settings.ShowMedals = ShowMedals.IsChecked == true;
+        _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
+        _settings.OnTop = OnTop.IsChecked == true;
+        _settings.Opacity = (int)OpacitySlider.Value;
+        _settings.ForegroundOpacity = (int)ForegroundSlider.Value;
+        _settings.HighContrast = HighContrast.IsChecked == true;
+        _settings.Theme = SystemMode.IsChecked == true ? WindowTheme.FollowSystem :
+            BackgroundMode.IsChecked == true ? WindowTheme.FollowBackground :
+            LightMode.IsChecked == true ? WindowTheme.Light : WindowTheme.Dark;
+        UpdatePreview();
+        _settings.FontSize = (int)FontSlider.Value;
+        Changed?.Invoke();
+    }
+
+    private void AccountClick(object sender, RoutedEventArgs e) => AccountRequested?.Invoke();
+    private void SpeechClick(object sender, RoutedEventArgs e) => SpeechRequested?.Invoke();
+    private void UpdateClick(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
+    private void LicensesClick(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
+    private void TranslationClick(object sender, RoutedEventArgs e) => TranslationRequested?.Invoke(
+        sender == IncomingAction ? TranslationArea.Incoming :
+        sender == DraftAction ? TranslationArea.Draft : TranslationArea.Captions);
+
+    internal void ShowTranslation(TranslationArea area, TranslationOptions options)
+    {
+        var action = area switch
+        {
+            TranslationArea.Incoming => IncomingAction,
+            TranslationArea.Draft => DraftAction,
+            _ => TranslationAction
+        };
+        string service = options.Mode switch
+        {
+            TranslationMode.OpenAI => "兼容 API",
+            TranslationMode.Ollama => "本机",
+            TranslationMode.Baidu => "百度",
+            TranslationMode.Google => "Google Cloud",
+            _ => ""
+        };
+        action.Content = service.Length == 0 ? "关闭 · 设置" : $"{service} · {options.Source} → {options.Target}";
+    }
+    private void ManualModelClick(object sender, RoutedEventArgs e) => ManualModelRequested?.Invoke();
+
+    internal void ShowUpdate(string button, string? message = null, bool busy = false)
+    {
+        UpdateAction.Content = button;
+        UpdateAction.IsEnabled = !busy;
+        UpdateStatus.Text = message;
+        UpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+        if (IsVisible && !busy && !string.IsNullOrEmpty(message)) UpdateStatus.BringIntoView();
+    }
+
+    private void ChooseFfmpegClick(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null) return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "选择 FFmpeg 可执行文件",
+            Filter = "FFmpeg (ffmpeg.exe)|ffmpeg.exe",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        if (FfmpegLocator.Find(dialog.FileName) == null)
+        {
+            FfmpegStatus.Text = "请选择本机的 ffmpeg.exe，已保留原设置";
+            return;
+        }
+        _settings.FfmpegPath = dialog.FileName;
+        CheckFfmpeg();
+        Changed?.Invoke();
+    }
+
+    private void AutoFfmpegClick(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null) return;
+        _settings.FfmpegPath = null;
+        CheckFfmpeg();
+        Changed?.Invoke();
+    }
+
+    private async void CheckFfmpeg()
+    {
+        var check = ++_ffmpegCheck;
+        var preferred = _settings?.FfmpegPath;
+        FfmpegStatus.Text = "正在检查安装位置…";
+        var path = await Task.Run(() => FfmpegLocator.Find(preferred));
+        if (check != _ffmpegCheck) return;
+        FfmpegStatus.Text = path ?? (string.IsNullOrWhiteSpace(preferred)
+            ? "未找到，请安装 FFmpeg 或选择 ffmpeg.exe"
+            : "指定文件不可用，请重新选择或自动检测");
+    }
+
+    private void SelectLanguage(SpeechLanguage language)
+    {
+        bool simple = language == SpeechLanguage.LightweightChinese;
+        SimpleChinese.IsChecked = simple;
+        Multilingual.IsChecked = !simple;
+        LanguagePanel.Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var option in Languages.Children.OfType<RadioButton>())
+            option.IsChecked = Equals(option.Tag, language);
+    }
+
+    private void LanguageClick(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null || e.Source is not RadioButton { Tag: SpeechLanguage language } choice) return;
+        var previous = _settings.SpeechLanguage;
+        if (!SpeechChoices.IsEnabled || (choice == Multilingual && previous != SpeechLanguage.LightweightChinese))
+            language = previous;
+        SelectLanguage(language);
+        if (previous == language) return;
+        _settings.SpeechLanguage = language;
+        LanguageChanged?.Invoke(language);
+        Changed?.Invoke();
+    }
+
+    internal void ShowSpeech(SpeechController speech, bool live)
+    {
+        bool multi = _settings != null && _settings.SpeechLanguage != SpeechLanguage.LightweightChinese;
+        SpeechChoices.IsEnabled = !speech.Installing && !speech.Listening;
+        ManualModel.IsEnabled = SpeechChoices.IsEnabled;
+        AutoFfmpeg.IsEnabled = ChooseFfmpeg.IsEnabled = !speech.Listening;
+        SpeechChoices.Opacity = SpeechChoices.IsEnabled ? 1 : 0.6;
+        SpeechProgress.Visibility = speech.Installing ? Visibility.Visible : Visibility.Collapsed;
+        SpeechProgress.Value = speech.Percent;
+        SpeechError.Text = speech.Error ?? speech.TranslationError;
+        SpeechError.Visibility = string.IsNullOrEmpty(SpeechError.Text) ? Visibility.Collapsed : Visibility.Visible;
+        SpeechAction.IsEnabled = !speech.Installed || live || speech.Listening;
+        (SpeechAction.Content, SpeechStatus.Text) = speech switch
+        {
+            { Installing: true } => ("取消", $"正在下载安装 · {speech.Percent}%"),
+            { Installed: false } => ("下载安装", multi ? "SenseVoice · 约 249 MB · 分段识别" : "本机中文模型 · 约 34 MB"),
+            { Listening: true } => ("停止", "本机转写中 · 停止后可切换语言"),
+            _ when multi => (live ? "开启字幕" : "已安装", "SenseVoice · 本机分段识别"),
+            _ when live => ("开启字幕", "当前直播间 · 仅在本机识别"),
+            _ => ("已安装", "进入开播的房间后可开启字幕")
+        };
+        SpeechAction.ToolTip = speech.Installed
+            ? "使用本机 FFmpeg 读取当前直播间的语音，不保存音频"
+            : multi ? "五种语言共用同一个模型，自动模式会逐段判断语种。字幕翻译可单独开启。"
+                : "下载中文 Zipformer 模型和本机推理组件，安装后可在语音直播间开启字幕";
+    }
+    private void ExitClick(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
+    private void ResetClick(object sender, RoutedEventArgs e) => ResetRequested?.Invoke();
+}

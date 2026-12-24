@@ -1,0 +1,267 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using DanmakuLite.Effects;
+using DanmakuLite.Models;
+using DanmakuLite.Services;
+using DanmakuLite.Speech;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public sealed class SettingsViewTests(WpfTestHost host)
+{
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [Fact]
+    public Task VersionAndUpdateActionsUseTheAssemblyAndPersistThePreference() => host.RunAsync(() =>
+    {
+        var view = new SettingsView();
+        var settings = new AppSettings();
+        view.Open(settings, null, true);
+        Assert.True(view.AutoUpdate.IsChecked);
+        Assert.StartsWith("浮幕 v" + DanmakuLite.Updates.AppVersion.Current, view.VersionLabel.Text);
+        view.AutoUpdate.IsChecked = false;
+        view.AutoUpdate.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        Assert.False(settings.CheckForUpdates);
+        int checks = 0, licenses = 0;
+        view.UpdateRequested += () => checks++;
+        view.LicensesRequested += () => licenses++;
+        Click(view.UpdateAction);
+        Click(view.Licenses);
+        Assert.Equal((1, 1), (checks, licenses));
+        view.ShowUpdate("下载中…", "正在校验", true);
+        Assert.False(view.UpdateAction.IsEnabled);
+        Assert.Equal(Visibility.Visible, view.UpdateStatus.Visibility);
+        view.ShowUpdate("检查更新");
+        Assert.True(view.UpdateAction.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, view.UpdateStatus.Visibility);
+        view.Open(settings, null, true);
+        Assert.False(view.AutoUpdate.IsChecked);
+    });
+
+    [Fact]
+    public Task MultilingualStartsWithAutomaticAndKeepsAnExplicitSelection() => host.RunAsync(() =>
+    {
+        var view = new SettingsView();
+        var settings = new AppSettings();
+        var selected = new List<SpeechLanguage>();
+        view.LanguageChanged += selected.Add;
+        view.Open(settings, null, true);
+        Assert.True(view.SimpleChinese.IsChecked);
+        Assert.True(view.ShowMedals.IsChecked);
+        view.Multilingual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(SpeechLanguage.Auto, settings.SpeechLanguage);
+        Assert.Equal(Visibility.Visible, view.LanguagePanel.Visibility);
+        var japanese = view.Languages.Children.OfType<RadioButton>().Single(r => Equals(r.Tag, SpeechLanguage.Japanese));
+        japanese.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Multilingual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(SpeechLanguage.Japanese, settings.SpeechLanguage);
+        view.Open(settings, null, true);
+        Assert.True(japanese.IsChecked);
+        view.SimpleChinese.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(Visibility.Collapsed, view.LanguagePanel.Visibility);
+        Assert.Equal([SpeechLanguage.Auto, SpeechLanguage.Japanese, SpeechLanguage.LightweightChinese], selected);
+    });
+
+    [Fact]
+    public Task ManuallyConfiguredFfmpegCanReturnToAutomaticDetection() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { FfmpegPath = @"C:\旧版\ffmpeg.exe" };
+        var view = new SettingsView();
+        int changes = 0;
+        view.Changed += () => changes++;
+        view.Open(settings, null, true);
+        Click(view.AutoFfmpeg);
+        Assert.Null(settings.FfmpegPath);
+        Assert.Equal(1, changes);
+    });
+
+    [Fact]
+    public Task SpeechRequiresAnExplicitStartInAnActiveRoom() => host.RunAsync(() =>
+    {
+        var view = new SettingsView();
+        view.Open(new AppSettings(), null, true);
+        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, _, _) => Task.CompletedTask);
+        view.ShowSpeech(speech, false);
+        Assert.Equal("已安装", view.SpeechAction.Content);
+        Assert.False(view.SpeechAction.IsEnabled);
+        view.ShowSpeech(speech, true);
+        Assert.Equal("开启字幕", view.SpeechAction.Content);
+        Assert.True(view.SpeechAction.IsEnabled);
+        Assert.False(speech.Listening);
+    });
+
+    [Fact]
+    public Task OpacitySlidersAreIndependentAndPreviewRemainsReadable() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { Opacity = 45, ForegroundOpacity = 60 };
+        var view = new SettingsView();
+        var changes = 0;
+        view.Changed += () => changes++;
+        view.Open(settings, null, true);
+        Assert.Equal(0, changes);
+        Assert.Equal(0.60, view.ForegroundPreview.Opacity);
+        view.ForegroundSlider.Value = 20;
+        Assert.Equal(20, settings.ForegroundOpacity);
+        Assert.Equal(45, settings.Opacity);
+        Assert.Equal(0.20, view.ForegroundPreview.Opacity);
+        Assert.Equal(1, view.Opacity);
+        view.OpacitySlider.Value = 89;
+        Assert.Equal(89, settings.Opacity);
+        Assert.Equal(20, settings.ForegroundOpacity);
+        Assert.Equal(2, changes);
+        Assert.Equal(14, settings.FontSize);
+    });
+
+    [Fact]
+    public Task AppearanceSwitchesIndependentlyOfContrastAndOpacity() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { Opacity = 0, ForegroundOpacity = 5, HighContrast = true };
+        var view = new SettingsView();
+        view.Open(settings, null, true);
+        Assert.True(view.DarkMode.IsChecked);
+        view.LightMode.IsChecked = true;
+        view.LightMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(WindowTheme.Light, settings.Theme);
+        view.SystemMode.IsChecked = true;
+        view.SystemMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Open(settings, null, true);
+        view.SetLightTheme(false);
+        Assert.Equal(WindowTheme.FollowSystem, settings.Theme);
+        Assert.True(view.SystemMode.IsChecked);
+        Assert.False(view.BackgroundMode.IsChecked);
+        view.BackgroundMode.IsChecked = true;
+        view.BackgroundMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Open(settings, null, true);
+        view.SetLightTheme(true);
+        Assert.Equal(WindowTheme.FollowBackground, settings.Theme);
+        Assert.True(view.BackgroundMode.IsChecked);
+        Assert.False(view.SystemMode.IsChecked);
+        Assert.True(settings.HighContrast);
+        Assert.Equal(0, settings.Opacity);
+        Assert.Equal(5, settings.ForegroundOpacity);
+    });
+
+    [Fact]
+    public Task AllFourThemeLabelsFitTheSettingsWindow() => host.RunAsync(() =>
+    {
+        var view = new SettingsView { FontSize = 13 };
+        view.Open(new AppSettings(), null, true);
+        view.Measure(new Size(334, 517));
+        view.Arrange(new Rect(0, 0, 334, 517));
+        view.UpdateLayout();
+        foreach (var option in new[] { view.DarkMode, view.LightMode, view.SystemMode, view.BackgroundMode })
+        {
+            var label = new TextBlock { Text = (string)option.Content, FontFamily = option.FontFamily, FontSize = option.FontSize };
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.True(label.DesiredSize.Width <= option.ActualWidth);
+            Assert.True(option.TranslatePoint(new Point(option.ActualWidth, 0), view).X <= view.ActualWidth);
+        }
+    });
+
+    [Fact]
+    public Task HighContrastUpdatesThePreviewAndRestoresTheSelectedOpacityWhenDisabled() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { Opacity = 0, ForegroundOpacity = 47 };
+        var view = new SettingsView();
+        view.Open(settings, null, true);
+        view.HighContrast.IsChecked = true;
+        view.HighContrast.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        Assert.True(settings.HighContrast);
+        Assert.Equal(47, settings.ForegroundOpacity);
+        Assert.Equal(0, settings.Opacity);
+        Assert.Equal(1, view.ForegroundPreview.Opacity);
+        Assert.Equal(0.47, Assert.IsType<TextContrastEffect>(view.ForegroundPreview.Effect).ForegroundOpacity);
+
+        view.ForegroundSlider.Value = 15;
+        Assert.Equal(0.15, Assert.IsType<TextContrastEffect>(view.ForegroundPreview.Effect).ForegroundOpacity);
+        view.HighContrast.IsChecked = false;
+        view.HighContrast.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        Assert.False(settings.HighContrast);
+        Assert.Null(view.ForegroundPreview.Effect);
+        Assert.Equal(0.15, view.ForegroundPreview.Opacity);
+        Assert.Equal(15, settings.ForegroundOpacity);
+        Assert.Equal(0, settings.Opacity);
+    });
+
+    [Fact]
+    public Task BackgroundCanBeClearedAndRestoredWithoutChangingMinimumForeground() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        var view = new SettingsView();
+        view.Open(settings, null, true);
+        view.ForegroundSlider.Value = 0;
+        view.OpacitySlider.Value = 0;
+        Assert.Equal(0, settings.Opacity);
+        Assert.Equal(5, settings.ForegroundOpacity);
+        Assert.Equal(0.05, view.ForegroundPreview.Opacity);
+
+        view.Open(settings, null, true);
+        Assert.Equal(0, view.OpacitySlider.Value);
+        view.OpacitySlider.Value = 100;
+        Assert.Equal(100, settings.Opacity);
+        Assert.Equal(5, settings.ForegroundOpacity);
+    });
+
+    [Fact]
+    public Task RecordingAcceptsCombinationAndClearReleasesIt() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        var view = new SettingsView();
+        List<string> requests = [];
+        view.RegisterKey += value => { requests.Add(value); return true; };
+        view.Open(settings, null, true);
+        Assert.Equal(Visibility.Collapsed, view.ClearKey.Visibility);
+        Click(view.KeyChoice);
+        view.RecordKey(Key.LeftCtrl, ModifierKeys.Control);
+        Assert.True(view.Recording);
+        Assert.Empty(requests);
+        view.RecordKey(Key.F8, ModifierKeys.Control | ModifierKeys.Shift);
+        Assert.False(view.Recording);
+        Assert.Equal("Ctrl+Shift+F8", settings.HotKey);
+        Assert.Equal(settings.HotKey, view.KeyChoice.Content);
+        Assert.Equal(Visibility.Visible, view.ClearKey.Visibility);
+        Click(view.ClearKey);
+        Assert.Empty(settings.HotKey);
+        Assert.Equal(["Ctrl+Shift+F8", ""], requests);
+    });
+
+    [Fact]
+    public Task InvalidKeyAndConflictLeaveTheOldBindingUntilCancelled() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { HotKey = "Ctrl+F9" };
+        var view = new SettingsView();
+        var attempts = 0;
+        view.RegisterKey += _ => { attempts++; return false; };
+        view.Open(settings, null, true);
+        Click(view.KeyChoice);
+        view.RecordKey(Key.X, ModifierKeys.None);
+        Assert.Equal(0, attempts);
+        view.RecordKey(Key.F8, ModifierKeys.Alt);
+        Assert.Equal(1, attempts);
+        Assert.True(view.Recording);
+        Assert.Equal(Visibility.Visible, view.KeyHint.Visibility);
+        view.RecordKey(Key.Escape, ModifierKeys.None);
+        Assert.False(view.Recording);
+        Assert.Equal("Ctrl+F9", settings.HotKey);
+        Assert.Equal("Ctrl+F9", view.KeyChoice.Content);
+        Assert.Equal(Visibility.Collapsed, view.KeyHint.Visibility);
+    });
+
+    [Fact]
+    public Task DeleteWhileRecordingClearsAConflictingSavedKey() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { HotKey = "Alt+F9" };
+        var view = new SettingsView();
+        view.RegisterKey += value => value == "";
+        view.Open(settings, null, false);
+        Assert.Equal(Visibility.Visible, view.KeyHint.Visibility);
+        Click(view.KeyChoice);
+        view.RecordKey(Key.Delete, ModifierKeys.None);
+        Assert.Empty(settings.HotKey);
+        Assert.False(view.Recording);
+        Assert.Equal(Visibility.Collapsed, view.KeyHint.Visibility);
+    });
+}

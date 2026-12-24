@@ -1,0 +1,130 @@
+using DanmakuLite.Bilibili.Api;
+
+namespace DanmakuLite.Bilibili.Tests.Api;
+
+public sealed class RoomApiTests
+{
+    private const string RoomReply = """
+        {"code":0,"data":{"room_id":123456,"short_id":12,"uid":789,"title":"夜聊","live_status":1}}
+        """;
+
+    [Theory]
+    [InlineData(12)]
+    [InlineData(123456)]
+    public async Task RoomResolutionCanonicalizesBothNumberFormatsAndVerifiesTheOwner(long id)
+    {
+        var handler = new ApiHandler();
+        handler.Queue(RoomReply);
+        handler.Queue((req, _) =>
+        {
+            Assert.Equal("/live_user/v1/Master/info?uid=789", req.RequestUri!.PathAndQuery);
+            return Task.FromResult(ApiHandler.Reply("""
+                {"code":0,"data":{"info":{"uid":789,"uname":"小松","face":"https://other.test/not-an-avatar"}}}
+                """));
+        });
+        using var client = new BilibiliClient(handler);
+        var room = await client.GetRoomAsync(id, default);
+        Assert.Equal(new Room(123456, 789, "小松", "夜聊", true, null), room);
+    }
+
+    [Fact]
+    public async Task RoomResolutionRejectsUnrelatedIdAndOwner()
+    {
+        var handler = new ApiHandler();
+        handler.Queue(RoomReply);
+        handler.Queue(RoomReply);
+        handler.Queue("""{"code":0,"data":{"info":{"uid":444,"uname":"他人"}}}""");
+        using var client = new BilibiliClient(handler);
+        await Assert.ThrowsAsync<BilibiliException>(() => client.GetRoomAsync(55, default));
+        await Assert.ThrowsAsync<BilibiliException>(() => client.GetRoomAsync(12, default));
+    }
+
+    [Fact]
+    public async Task OnlineFollowingsSkipReplaysDuplicatesAndInvalidRoomNumbers()
+    {
+        var handler = new ApiHandler();
+        handler.Queue("""
+            {"code":0,"data":{"rooms":[],"list":[
+              {"uid":8,"uname":"直播","room_id":501,"live_status":1},
+              {"uid":8,"uname":"重复","room_id":501,"live_status":1},
+              {"uid":9,"uname":"轮播","room_id":502,"live_status":2},
+              {"uid":10,"uname":"无效","roomid":0,"live_status":1}
+            ]}}
+            """);
+        using var client = handler.SignedIn();
+        var live = await client.GetLiveFollowingsAsync(default);
+        Assert.Equal(new Room(501, 8, "直播", "", true, null), Assert.Single(live));
+    }
+
+    [Theory]
+    [InlineData("totalPage", 3, true)]
+    [InlineData("totalPage", 2, false)]
+    [InlineData("totalCount", 21, true)]
+    [InlineData("total", 20, false)]
+    public async Task FollowingPageRequestsOnlyTheSpecifiedPage(string field, int value, bool hasMore)
+    {
+        var handler = new ApiHandler();
+        handler.Queue((req, _) =>
+        {
+            Assert.Equal("/xlive/web-ucenter/user/following?page=2&page_size=10&ignoreRecord=1&hit_ab=true",
+                req.RequestUri!.PathAndQuery);
+            return Task.FromResult(ApiHandler.Reply($$$"""
+                {"code":0,"data":{"{{{field}}}":{{{value}}},"list":[{"uid":8,"roomid":99,"nickname":"星海"}]}}
+                """));
+        });
+        using var client = handler.SignedIn();
+        var page = await client.GetFollowingPageAsync(2, default);
+        Assert.Equal(new Room(99, 8, "星海", "", false, null), Assert.Single(page.Items));
+        Assert.Equal(hasMore, page.HasMore);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(9, false)]
+    public async Task FollowingPageUsesRawPageLengthBeforeDeduplicationWhenTotalsAreMissing(int count, bool hasMore)
+    {
+        var handler = new ApiHandler();
+        var rows = string.Join(",", Enumerable.Repeat("""{"uid":8,"roomid":99}""", count));
+        handler.Queue($$$"""{"code":0,"data":{"list":[{{{rows}}}]}}""");
+        using var client = handler.SignedIn();
+        var page = await client.GetFollowingPageAsync(1, default);
+        Assert.Single(page.Items);
+        Assert.Equal(hasMore, page.HasMore);
+    }
+
+    [Fact]
+    public async Task FollowingPageRejectsInvalidPageAndGuestBeforeRequesting()
+    {
+        var handler = new ApiHandler();
+        using var client = handler.SignedIn();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetFollowingPageAsync(0, default));
+        client.ClearSession();
+        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetFollowingPageAsync(1, default));
+        Assert.Equal(-101, error.Code);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task FollowsIncludeOfflineRoomsAndIgnoreOverlappingEntriesAcrossPages()
+    {
+        var handler = new ApiHandler();
+        handler.Queue("""
+            {"code":0,"data":{"totalPage":2,"list":[{"uid":8,"roomid":99,"nickname":"星海","live_status":0}]}}
+            """);
+        handler.Queue((req, _) =>
+        {
+            Assert.Contains("page=2&", req.RequestUri!.Query);
+            return Task.FromResult(ApiHandler.Reply("""
+                {"code":0,"data":{"totalPage":2,"list":[
+                  {"uid":8,"roomid":99,"nickname":"星海","live_status":0},
+                  {"uid":9,"roomid":"101","uname":"兔子","live_status":1}
+                ]}}
+                """));
+        });
+        using var client = handler.SignedIn();
+        List<Room> rooms = [];
+        await foreach (var page in client.GetFollowingsAsync(default)) rooms.AddRange(page);
+        Assert.Equal([new Room(99, 8, "星海", "", false, null), new Room(101, 9, "兔子", "", true, null)], rooms);
+    }
+}
