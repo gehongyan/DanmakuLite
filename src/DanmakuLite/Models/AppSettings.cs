@@ -22,6 +22,8 @@ internal sealed class AppSettings
     public bool ShowEmoticons { get; set; } = true;
     public bool ShowGiftIcon { get; set; } = true;
     public bool ShowGiftCount { get; set; } = true;
+    public bool ShowGiftPrice { get; set; } = true;
+    public bool ShowBlindBox { get; set; } = true;
     public bool ShowSuperChatLabel { get; set; } = true;
     public bool ShowSuperChatPrice { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;

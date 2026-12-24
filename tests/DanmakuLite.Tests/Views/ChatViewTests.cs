@@ -290,17 +290,56 @@ public class ChatViewTests(WpfTestHost host)
         return timeline;
     }
 
+    private static IEnumerable<TextBlock> Texts(DependencyObject element)
+    {
+        if (element is TextBlock text) yield return text;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            foreach (var child in Texts(VisualTreeHelper.GetChild(element, i))) yield return child;
+    }
+
+    [Fact]
+    public Task GiftPricesAndBoxSourceCanBeHiddenIndependentlyOnExistingRows() => host.RunAsync(() =>
+    {
+        var timeline = MixedFeed();
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "小夏", "花束", DateTimeOffset.UnixEpoch, Count: 2, Price: 19.8m)
+        {
+            BoxName = "惊喜盲盒", BoxUnitPrice = 5m
+        });
+        var view = CreateView(timeline);
+        var texts = Texts(view.Feed).ToArray();
+        var total = texts.Single(item => item.Text == "¥ 19.8");
+        var unit = texts.Single(item => item.Text == "¥ 5/盒");
+        var source = Assert.IsType<DockPanel>(texts.Single(item => item.Text == "来自 惊喜盲盒").Parent);
+        Assert.Same(source, unit.Parent);
+        Assert.All(new FrameworkElement[] { total, unit, source }, item => Assert.Equal(Visibility.Visible, item.Visibility));
+        Assert.DoesNotContain(texts, item => item.Text == "¥ 0");
+
+        var settings = new AppSettings { ShowGiftPrice = false };
+        view.Configure(settings, false);
+        view.UpdateLayout();
+        Assert.Equal(Visibility.Collapsed, total.Visibility);
+        Assert.Equal(Visibility.Collapsed, unit.Visibility);
+        Assert.Equal(Visibility.Visible, source.Visibility);
+        Assert.Equal(Visibility.Visible, texts.Single(item => item.Text == "¥ 30").Visibility);
+
+        settings.ShowGiftPrice = true;
+        settings.ShowBlindBox = false;
+        view.Configure(settings, false);
+        view.UpdateLayout();
+        Assert.Equal(Visibility.Visible, total.Visibility);
+        Assert.Equal(Visibility.Collapsed, source.Visibility);
+        SelectTab(view, MessageKind.Gift);
+        view.UpdateLayout();
+        var filtered = Texts(view.Feed).ToArray();
+        Assert.Equal(Visibility.Visible, filtered.Single(item => item.Text == "¥ 19.8").Visibility);
+        Assert.Equal(Visibility.Collapsed, Assert.IsType<DockPanel>(filtered.Single(item => item.Text == "¥ 5/盒").Parent).Visibility);
+    });
+
     [Fact]
     public Task DisplayOptionsUpdateExistingRowsWithoutChangingMessagesOrDraft() => host.RunAsync(() =>
     {
         var view = CreateView(MixedFeed());
         view.Input.Text = "草稿";
-        static IEnumerable<TextBlock> Texts(DependencyObject element)
-        {
-            if (element is TextBlock text) yield return text;
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-                foreach (var child in Texts(VisualTreeHelper.GetChild(element, i))) yield return child;
-        }
         var texts = Texts(view.Feed).ToArray();
         var time = texts.Where(item => item.Text == Lines(view)[0].Time).ToArray();
         Assert.Equal(3, time.Length);

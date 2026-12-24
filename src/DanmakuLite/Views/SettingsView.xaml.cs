@@ -60,6 +60,8 @@ public partial class SettingsView : UserControl
         ShowEmoticons.IsChecked = settings.ShowEmoticons;
         ShowGiftIcon.IsChecked = settings.ShowGiftIcon;
         ShowGiftCount.IsChecked = settings.ShowGiftCount;
+        ShowGiftPrice.IsChecked = settings.ShowGiftPrice;
+        ShowBlindBox.IsChecked = settings.ShowBlindBox;
         ShowSuperChatLabel.IsChecked = settings.ShowSuperChatLabel;
         ShowSuperChatPrice.IsChecked = settings.ShowSuperChatPrice;
         AutoUpdate.IsChecked = settings.CheckForUpdates;
@@ -175,6 +177,8 @@ public partial class SettingsView : UserControl
         _settings.ShowEmoticons = ShowEmoticons.IsChecked == true;
         _settings.ShowGiftIcon = ShowGiftIcon.IsChecked == true;
         _settings.ShowGiftCount = ShowGiftCount.IsChecked == true;
+        _settings.ShowGiftPrice = ShowGiftPrice.IsChecked == true;
+        _settings.ShowBlindBox = ShowBlindBox.IsChecked == true;
         _settings.ShowSuperChatLabel = ShowSuperChatLabel.IsChecked == true;
         _settings.ShowSuperChatPrice = ShowSuperChatPrice.IsChecked == true;
         _settings.CheckForUpdates = AutoUpdate.IsChecked == true;

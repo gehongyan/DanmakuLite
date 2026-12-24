@@ -13,6 +13,8 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty] private bool _showEmoticons = true;
     [ObservableProperty] private bool _showGiftIcon = true;
     [ObservableProperty] private bool _showGiftCount = true;
+    [ObservableProperty] private bool _showGiftPrice = true;
+    [ObservableProperty] private bool _showBlindBox = true;
     [ObservableProperty] private bool _showSuperChatLabel = true;
     [ObservableProperty] private bool _showSuperChatPrice = true;
     [ObservableProperty] private bool _sending;

@@ -28,7 +28,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.UpdateLayout();
         Assert.Equal(Visibility.Visible, view.MessageDisplayOptions.Visibility);
         var switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
-        Assert.Equal(10, switches.Length);
+        Assert.Equal(12, switches.Length);
         Assert.Same(view.ShowTime, Assert.Single(switches, item => item.IsChecked != true));
 
         int changes = 0;
@@ -59,13 +59,20 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Toggle(view.ShowEmoticons);
         Toggle(view.ShowGiftIcon);
         Toggle(view.ShowGiftCount);
+        Toggle(view.ShowGiftPrice);
+        Assert.False(settings.ShowGiftPrice);
+        Assert.True(settings.ShowBlindBox);
+        Assert.True(settings.ShowSuperChatPrice);
+        Toggle(view.ShowBlindBox);
         Toggle(view.ShowSuperChatLabel);
         Toggle(view.ShowSuperChatPrice);
-        Assert.Equal(11, changes);
+        Assert.Equal(13, changes);
         Assert.False(settings.ShowGuardIcon);
         Assert.False(settings.ShowEmoticons);
         Assert.False(settings.ShowGiftIcon);
         Assert.False(settings.ShowGiftCount);
+        Assert.False(settings.ShowGiftPrice);
+        Assert.False(settings.ShowBlindBox);
         Assert.False(settings.ShowSuperChatLabel);
         Assert.False(settings.ShowSuperChatPrice);
         view.Open(new AppSettings(), null, true);

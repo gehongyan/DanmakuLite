@@ -14,6 +14,9 @@ public sealed class ChatLine(TimelineEntry entry) : ObservableObject
     public IReadOnlyList<ChatEmoticon>? Emoticons => entry.Message.Emoticons;
     public string Time => entry.Message.SentAt.ToLocalTime().ToString("HH:mm ");
     public string Price => $"¥ {entry.Message.Price:0.##}";
+    public string? GiftPrice => entry.Message.Price > 0 ? $"¥ {entry.Message.Price:0.###}" : null;
+    public string? BoxSource => entry.Message.BoxName is { Length: > 0 } box ? $"来自 {box}" : null;
+    public string? BoxPrice => entry.Message.BoxUnitPrice is > 0 and var price ? $"¥ {price:0.###}/盒" : null;
     public string Count => $"× {entry.Message.Count}";
     public string? Translation => _translation;
     public bool ShowOriginal { get; private set; }

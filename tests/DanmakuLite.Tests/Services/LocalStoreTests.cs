@@ -149,15 +149,18 @@ public sealed class LocalStoreTests : IDisposable
         Assert.False(settings.ShowMedals);
         Assert.True(settings.ShowNickname && settings.ShowGuardIcon && settings.ShowMedalLevel && settings.ShowEmoticons);
         Assert.True(settings.ShowGiftIcon && settings.ShowGiftCount && settings.ShowSuperChatLabel && settings.ShowSuperChatPrice);
+        Assert.True(settings.ShowGiftPrice && settings.ShowBlindBox);
 
         settings.ShowNickname = settings.ShowGuardIcon = settings.ShowMedalLevel = settings.ShowEmoticons = false;
         settings.ShowGiftIcon = settings.ShowGiftCount = settings.ShowSuperChatLabel = settings.ShowSuperChatPrice = false;
+        settings.ShowGiftPrice = settings.ShowBlindBox = false;
         store.SaveSettings(settings);
         var saved = new LocalStore(_folder).ReadSettings();
         Assert.True(saved.ShowTime);
         Assert.False(saved.ShowMedals);
         Assert.False(saved.ShowNickname || saved.ShowGuardIcon || saved.ShowMedalLevel || saved.ShowEmoticons);
         Assert.False(saved.ShowGiftIcon || saved.ShowGiftCount || saved.ShowSuperChatLabel || saved.ShowSuperChatPrice);
+        Assert.False(saved.ShowGiftPrice || saved.ShowBlindBox);
     }
 
     [Fact]

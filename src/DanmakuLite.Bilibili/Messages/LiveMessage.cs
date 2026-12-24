@@ -12,4 +12,6 @@ public sealed record LiveMessage(
 {
     public IReadOnlyList<ChatEmoticon>? Emoticons { get; init; }
     public FanMedal? Medal { get; init; }
+    public string? BoxName { get; init; }
+    public decimal? BoxUnitPrice { get; init; }
 }

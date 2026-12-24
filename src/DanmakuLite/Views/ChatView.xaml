@@ -52,15 +52,50 @@
                 <controls:MessageText Style="{StaticResource Message}" Translation="{Binding Translation}"/>
             </DockPanel>
         </DataTemplate>
+        <Style x:Key="GiftAmount" TargetType="TextBlock">
+            <Setter Property="Margin" Value="7,0,0,0"/>
+            <Setter Property="MaxWidth" Value="106"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding DataContext.ShowGiftPrice, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <DataTemplate x:Key="Gift">
             <Border Background="{DynamicResource AccentPanel}" CornerRadius="8" Margin="0,3" Padding="8,6">
-                <DockPanel TextElement.Foreground="{DynamicResource Mint}">
-                    <TextBlock Style="{StaticResource When}"/>
-                    <TextBlock DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Count}"
-                               Visibility="{Binding DataContext.ShowGiftCount, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Visibility}}"/>
-                    <controls:MessageText Style="{StaticResource Message}"/>
-                </DockPanel>
+                <StackPanel>
+                    <DockPanel TextElement.Foreground="{DynamicResource Mint}">
+                        <TextBlock Style="{StaticResource When}"/>
+                        <WrapPanel DockPanel.Dock="Right" MaxWidth="112" VerticalAlignment="Top" TextElement.FontWeight="SemiBold">
+                            <TextBlock Margin="6,0,0,0" Text="{Binding Count}"
+                                       Visibility="{Binding DataContext.ShowGiftCount, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Visibility}}"/>
+                            <TextBlock Style="{StaticResource GiftAmount}" Text="{Binding GiftPrice}" Foreground="{DynamicResource Ink}">
+                                <TextBlock.ToolTip>
+                                    <TextBlock Text="{Binding GiftPrice, StringFormat='礼物标价合计 {0}'}"/>
+                                </TextBlock.ToolTip>
+                            </TextBlock>
+                        </WrapPanel>
+                        <controls:MessageText Style="{StaticResource Message}"/>
+                    </DockPanel>
+                    <DockPanel x:Name="Box" Margin="0,3,0,0" TextElement.Foreground="{DynamicResource Muted}" TextElement.FontSize="12">
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource GiftAmount}" Text="{Binding BoxPrice}"
+                                   ToolTip="盲盒单价"/>
+                        <TextBlock Text="{Binding BoxSource}" TextWrapping="Wrap"/>
+                    </DockPanel>
+                </StackPanel>
             </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding BoxSource}" Value="{x:Null}">
+                    <Setter TargetName="Box" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.ShowBlindBox, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False">
+                    <Setter TargetName="Box" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="SuperChat">
             <Border Background="{DynamicResource GoldPanel}" CornerRadius="9" BorderBrush="{DynamicResource GoldLine}" BorderThickness="1" Padding="10,7" Margin="0,3">

@@ -166,6 +166,8 @@
                 <CheckBox x:Name="ShowEmoticons" Content="图片表情" ToolTip="关闭后在弹幕中显示表情的文字短码"/>
                 <CheckBox x:Name="ShowGiftIcon" Content="礼物图标"/>
                 <CheckBox x:Name="ShowGiftCount" Content="礼物数量"/>
+                <CheckBox x:Name="ShowGiftPrice" Content="礼物金额" ToolTip="显示礼物标价合计，开启盲盒来源时也显示每盒标价"/>
+                <CheckBox x:Name="ShowBlindBox" Content="盲盒来源" ToolTip="显示开出这件礼物的盲盒名称，关闭后仍保留礼物本身"/>
                 <CheckBox x:Name="ShowSuperChatLabel" Content="SC 标识"/>
                 <CheckBox x:Name="ShowSuperChatPrice" Content="SC 金额"/>
             </UniformGrid>

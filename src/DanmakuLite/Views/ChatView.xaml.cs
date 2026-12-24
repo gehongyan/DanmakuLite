@@ -105,6 +105,8 @@ public partial class ChatView : UserControl
         Model.ShowEmoticons = settings.ShowEmoticons;
         Model.ShowGiftIcon = settings.ShowGiftIcon;
         Model.ShowGiftCount = settings.ShowGiftCount;
+        Model.ShowGiftPrice = settings.ShowGiftPrice;
+        Model.ShowBlindBox = settings.ShowBlindBox;
         Model.ShowSuperChatLabel = settings.ShowSuperChatLabel;
         Model.ShowSuperChatPrice = settings.ShowSuperChatPrice;
         Model.TextSize = settings.FontSize - (compact ? 1 : 0);

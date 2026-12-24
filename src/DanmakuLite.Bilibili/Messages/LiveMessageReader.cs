@@ -25,18 +25,25 @@ internal static class LiveMessageReader
                 if (Chat(packet, now) is { } chat) publish(chat);
                 break;
             case "SEND_GIFT":
+                var blind = Property(data, "blind_gift");
+                var box = blind.ValueKind == JsonValueKind.Object ? new BlindBox
+                {
+                    Name = Text(Property(blind, "original_gift_name")),
+                    UnitPrice = Number(Property(blind, "original_gift_price"))
+                } : null;
+                var unitPrice = Number(Property(data, "price"));
                 var item = new GiftItem
                 {
                     Name = Text(Property(data, "giftName")) ?? Text(Property(data, "gift_name")),
                     Count = Number(Property(data, "num")),
                     Timestamp = Number(Property(data, "timestamp")),
                     CoinType = Text(Property(data, "coin_type")),
-                    UnitPrice = Number(Property(data, "price")),
+                    UnitPrice = unitPrice > 0 ? unitPrice : Number(Property(blind, "gift_tip_price")),
                     Transaction = Text(Property(data, "tid"))
                 };
                 var giftUid = Number(Property(data, "uid"));
                 var badge = FanMedal.Read(Property(data, "medal_info"), Property(data, "sender_uinfo"), giftUid);
-                if (Gift(item, Text(Property(data, "uname")), giftUid, now, badge) is { } gift)
+                if (Gift(item, Text(Property(data, "uname")), giftUid, now, badge, box) is { } gift)
                     publish(gift);
                 break;
             case "SEND_GIFT_V2":
@@ -44,7 +51,7 @@ internal static class LiveMessageReader
                 var medal = broadcast.Sender?.Medal?.Read() ?? broadcast.Medal?.Read();
                 foreach (var reward in broadcast.Gifts)
                 {
-                    if (Gift(reward, broadcast.Nickname, broadcast.UserId, now, medal) is { } message)
+                    if (Gift(reward, broadcast.Nickname, broadcast.UserId, now, medal, broadcast.Box) is { } message)
                         publish(message);
                 }
                 break;
@@ -112,7 +119,8 @@ internal static class LiveMessageReader
         };
     }
 
-    private static LiveMessage? Gift(GiftItem item, string? nickname, long uid, DateTimeOffset now, FanMedal? medal)
+    private static LiveMessage? Gift(GiftItem item, string? nickname, long uid, DateTimeOffset now, FanMedal? medal,
+        BlindBox? box)
     {
         if (item.Name?.Trim() is not { Length: > 0 and <= 128 } label ||
             item.Count is <= 0 or > int.MaxValue) return null;
@@ -121,9 +129,17 @@ internal static class LiveMessageReader
         var id = item.Transaction is { Length: > 0 and <= 256 } tid && tid != "0"
             ? "gift-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tid)).AsSpan(0, 12))
             : null;
-        var price = item.CoinType == "gold" && item.UnitPrice > 0 ? item.UnitPrice / 1000m * item.Count : 0;
+        // total_coin 可能受折扣或盲盒影响。礼物显示标价合计，盲盒只显示每盒标价。
+        bool gold = item.CoinType == "gold";
+        var price = gold && item.UnitPrice > 0 ? item.UnitPrice / 1000m * item.Count : 0;
+        var boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl) ? title : null;
         return new(MessageKind.Gift, Name(nickname), label, SentAt(item.Timestamp, now), id,
-            (int)item.Count, price, uid) { Medal = medal };
+            (int)item.Count, price, uid)
+        {
+            Medal = medal,
+            BoxName = boxName,
+            BoxUnitPrice = gold && boxName != null && box is { UnitPrice: > 0 } ? box.UnitPrice / 1000m : null
+        };
     }
 
     private static GiftBroadcast? ReadBroadcast(string? encoded)

@@ -72,6 +72,63 @@ public sealed class LiveMessageReaderTests
     }
 
     [Fact]
+    public void BlindBoxBatchKeepsEachRewardValueAndDeduplicatesItsJsonDelivery()
+    {
+        // Broadcast field 9 is shared by both rewards (field 10). Their total_coin differs from their value.
+        var bytes = Convert.FromHexString(
+            "08071203E794B24A111A0CE6838AE5969CE79BB2E79B92308827" +
+            "52191203E88AB1180228AC4D3888274204676F6C644A0474696431" +
+            "52181203E6989F180328643888274204676F6C644A0474696432");
+        var batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
+        var data = new
+        {
+            giftName = "花", uid = 7, uname = "甲", num = 2, price = 9900, total_coin = 5000, coin_type = "gold", tid = "tid1",
+            blind_gift = new { original_gift_name = "惊喜盲盒", original_gift_price = "5000", gift_tip_price = 1 }
+        };
+        var direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        Assert.Equal(direct, batch[0]);
+        Assert.All(batch, gift =>
+        {
+            Assert.Equal("惊喜盲盒", gift.BoxName);
+            Assert.Equal(5m, gift.BoxUnitPrice);
+        });
+        var timeline = new MessageTimeline();
+        timeline.Accept(direct);
+        foreach (var gift in batch) timeline.Accept(gift);
+        Assert.Equal([19.8m, 0.3m], timeline.Read().Select(line => line.Message.Price));
+    }
+
+    [Fact]
+    public void MissingGiftPriceUsesTipPriceAndNeverUsesTheBoxCost()
+    {
+        var data = new
+        {
+            giftName = "花", num = 3, coin_type = "gold", total_coin = 15000,
+            blind_gift = new { original_gift_name = "惊喜盲盒", gift_tip_price = "1250" }
+        };
+        var gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        Assert.Equal(3.75m, gift.Price);
+        Assert.Equal("惊喜盲盒", gift.BoxName);
+        Assert.Null(gift.BoxUnitPrice);
+    }
+
+    [Theory]
+    [InlineData("silver", 100, "盲盒", 5000, "盲盒")]
+    [InlineData("gold", 0, "盲盒", -1, "盲盒")]
+    [InlineData("gold", 0, " ", 5000, null)]
+    public void IncompleteOrFreeRewardsKeepTheGiftWithoutInventingPrices(
+        string coinType, int price, string name, int boxPrice, string? expectedName)
+    {
+        var data = new
+        {
+            giftName = "星", num = 2, coin_type = coinType, price, total_coin = 10000,
+            blind_gift = new { original_gift_name = name, original_gift_price = boxPrice }
+        };
+        var gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        Assert.Equal(new LiveMessage(MessageKind.Gift, "", "星", Now, Count: 2) { BoxName = expectedName }, gift);
+    }
+
+    [Fact]
     public void InvalidGiftFieldsAreIgnoredWithoutDroppingOtherEvents()
     {
         Assert.Empty(Read(new { cmd = "SEND_GIFT_V2", data = new { pb = "invalid base64" } }));
