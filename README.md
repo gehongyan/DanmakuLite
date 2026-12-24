@@ -5,9 +5,11 @@
 **[下载最新版](https://github.com/gehongyan/DanmakuLite/releases/latest)** · [使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
 
 <p>
-  <img src="design/native-chat.png" alt="深色弹幕窗，显示粉丝牌、图片表情、礼物和醒目留言" width="336">
-  <img src="design/native-light.png" alt="浅色弹幕窗" width="336">
+  <img src="design/native-chat.png" alt="戈小荷 881666 的深色弹幕窗，演示粉丝牌、礼物和醒目留言" width="336">
+  <img src="design/native-light.png" alt="戈小荷 881666 的浅色弹幕窗" width="336">
 </p>
+
+截图使用「戈小荷 · 881666」演示。弹幕、礼物、醒目留言、字幕和直播状态均为模拟内容。
 
 ## 开始使用
 
@@ -85,4 +87,4 @@ dotnet publish src/DanmakuLite/DanmakuLite.csproj -c Release -r win-x64 --self-c
 
 项目自有代码采用 [MIT 许可证](LICENSE)。协议实现参考了 [@laplace.live/ws](https://github.com/laplace-live/ws)。依赖和按需下载的模型分别遵循各自的许可条款，详见[第三方声明](THIRD-PARTY-NOTICES.txt)和[语音组件与模型许可](src/DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt)，也可在「设置 → 开源许可」离线查阅。
 
-截图中的房间和消息为演示数据。平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
+平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
