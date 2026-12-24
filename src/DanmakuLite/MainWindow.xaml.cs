@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -107,6 +108,7 @@ public partial class MainWindow : Window
         };
         Settings.ResetRequested += ResetBounds;
         Settings.ExitRequested += Exit;
+        Settings.RepositoryRequested += OpenRepository;
         Settings.LicensesRequested += () => new LicensesWindow { Owner = this }.ShowDialog();
         Settings.UpdateRequested += () => RunUpdate(manual: true);
         _updateTimer.Tick += (_, _) => RunUpdate(manual: false);
@@ -853,6 +855,18 @@ public partial class MainWindow : Window
         OwnedWindows.OfType<Window>().FirstOrDefault()?.Activate();
         UpdateHoverFrame();
         if (hidden && _page == Screen.Login) Login.Start();
+    }
+
+    private void OpenRepository(string url)
+    {
+        try
+        {
+            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            Toast($"无法打开默认浏览器，请手动访问 {url}");
+        }
     }
 
     private async void RunUpdate(bool manual)

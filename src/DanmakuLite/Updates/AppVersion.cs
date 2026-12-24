@@ -4,6 +4,8 @@ namespace DanmakuLite.Updates;
 
 internal static class AppVersion
 {
+    public const string RepositoryUrl = "https://github.com/gehongyan/DanmakuLite";
+
     public static string Display { get; } = typeof(AppVersion).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
 

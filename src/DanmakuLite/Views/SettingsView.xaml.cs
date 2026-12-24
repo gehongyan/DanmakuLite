@@ -22,6 +22,7 @@ public partial class SettingsView : UserControl
     public event Action? ExitRequested;
     public event Action? SpeechRequested;
     internal event Action? UpdateRequested;
+    internal event Action<string>? RepositoryRequested;
     internal event Action? LicensesRequested;
     internal event Action<TranslationArea>? TranslationRequested;
     internal event Action? ManualModelRequested;
@@ -31,6 +32,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
+        RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
         IsVisibleChanged += (_, _) => { if (!IsVisible) CancelRecording(); };
     }
 
@@ -175,6 +177,7 @@ public partial class SettingsView : UserControl
     private void AccountClick(object sender, RoutedEventArgs e) => AccountRequested?.Invoke();
     private void SpeechClick(object sender, RoutedEventArgs e) => SpeechRequested?.Invoke();
     private void UpdateClick(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
+    private void RepositoryClick(object sender, RoutedEventArgs e) => RepositoryRequested?.Invoke(AppVersion.RepositoryUrl);
     private void LicensesClick(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
     private void TranslationClick(object sender, RoutedEventArgs e) => TranslationRequested?.Invoke(
         sender == IncomingAction ? TranslationArea.Incoming :

@@ -15,6 +15,23 @@ public sealed class SettingsViewTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
+    public Task RepositoryButtonRequestsTheProjectHomeWhileCheckingForUpdates() => host.RunAsync(() =>
+    {
+        const string repository = "https://github.com/gehongyan/DanmakuLite";
+        var view = new SettingsView();
+        view.Open(new AppSettings(), null, true);
+        List<string> requests = [];
+        view.RepositoryRequested += requests.Add;
+        view.ShowUpdate("检查中…", busy: true);
+        Assert.Empty(requests);
+        Assert.True(view.RepositoryButton.IsEnabled);
+        Assert.Equal(repository, view.RepositoryButton.ToolTip);
+        Click(view.RepositoryButton);
+        Assert.Equal(repository, Assert.Single(requests));
+        Assert.False(view.UpdateAction.IsEnabled);
+    });
+
+    [Fact]
     public Task VersionAndUpdateActionsUseTheAssemblyAndPersistThePreference() => host.RunAsync(() =>
     {
         var view = new SettingsView();

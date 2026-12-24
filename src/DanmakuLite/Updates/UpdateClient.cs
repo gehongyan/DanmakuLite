@@ -8,7 +8,7 @@ namespace DanmakuLite.Updates;
 internal sealed class UpdateClient : IDisposable
 {
     private const string Oss = "https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/";
-    private const string GitHub = "https://github.com/gehongyan/DanmakuLite/releases/";
+    private const string GitHub = AppVersion.RepositoryUrl + "/releases/";
     private readonly HttpClient _oss = CreateClient(false);
     private readonly HttpClient _github = CreateClient(true);
     private readonly string _key;

@@ -223,6 +223,8 @@
                     </DockPanel>
                     <DockPanel>
                         <Button x:Name="Licenses" DockPanel.Dock="Right" Click="LicensesClick" Style="{StaticResource Link}" Content="开源许可"/>
+                        <Button x:Name="RepositoryButton" DockPanel.Dock="Right" Click="RepositoryClick" Style="{StaticResource Link}"
+                                Content="代码仓库" AutomationProperties.Name="在默认浏览器中打开浮幕的 GitHub 代码仓库"/>
                         <Button x:Name="UpdateAction" DockPanel.Dock="Right" Click="UpdateClick" Style="{StaticResource Link}" Content="检查更新"/>
                         <TextBlock x:Name="VersionLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}"/>
