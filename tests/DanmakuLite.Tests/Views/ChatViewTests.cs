@@ -582,6 +582,51 @@ public class ChatViewTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task FiltersKeepTranslatedChatAndLateRepliesUntilTheRoomChanges() => host.RunAsync(() =>
+    {
+        var timeline = MixedFeed();
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小秋", "晚上好", DateTimeOffset.UnixEpoch));
+        var view = CreateView(timeline);
+        var first = Lines(view)[0];
+        var last = Lines(view)[^1];
+        first.SetTranslation("Good evening", showOriginal: true);
+        SelectTab(view, MessageKind.Chat);
+        Assert.Equal(["Good evening", null], Lines(view).Select(line => line.Translation));
+        SelectTab(view, MessageKind.Gift);
+        Assert.Equal(MessageKind.Gift, Assert.Single(Lines(view)).Kind);
+        last.SetTranslation("Evening!");
+        SelectTab(view, MessageKind.SuperChat);
+        Assert.Equal(MessageKind.SuperChat, Assert.Single(Lines(view)).Kind);
+        view.AllTab.IsChecked = true;
+        Assert.Equal(["Good evening", null, null, "Evening!"], Lines(view).Select(line => line.Translation));
+        Assert.True(Lines(view)[0].ShowOriginal);
+        Assert.False(Lines(view)[^1].ShowOriginal);
+        view.Attach(202, MixedFeed());
+        Assert.All(Lines(view), line => Assert.Null(line.Translation));
+    });
+
+    [Fact]
+    public Task ChangingTheServiceClearsHiddenTranslationsAndFiltersRespectEviction() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline(capacity: 2);
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "第一句", DateTimeOffset.UnixEpoch));
+        var view = CreateView(timeline);
+        Assert.Single(Lines(view)).SetTranslation("first");
+        SelectTab(view, MessageKind.Gift);
+        view.ConfigureIncomingTranslation(null, false);
+        SelectTab(view, MessageKind.Chat);
+        Assert.Null(Assert.Single(Lines(view)).Translation);
+        Assert.Single(Lines(view)).SetTranslation("first");
+        SelectTab(view, MessageKind.SuperChat);
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "小冬", "鲜花", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "下一句", DateTimeOffset.UnixEpoch));
+        SelectTab(view, MessageKind.Chat);
+        var current = Assert.Single(Lines(view));
+        Assert.Equal("下一句", current.Text);
+        Assert.Null(current.Translation);
+    });
+
+    [Fact]
     public Task ChangingRoomWithAFilterSelectedShowsTheNewRoomsExistingMessagesImmediately() => host.RunAsync(() =>
     {
         var view = CreateView(MixedFeed());

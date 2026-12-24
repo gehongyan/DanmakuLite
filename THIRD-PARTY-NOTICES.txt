@@ -470,7 +470,7 @@ https://github.com/ollama/ollama/blob/main/LICENSE
 
 ### Qwen3:1.7b | Apache-2.0 | 可选下载
 
-本机字幕和弹幕翻译使用 Qwen3-1.7B。用户可以让本机 Ollama 下载 qwen3:1.7b，也可以使用已安装的同名模型。
+浮幕为本机 Ollama 提供的默认下载模型为 Qwen3-1.7B。用户也可选择其他已有模型，所选模型遵循各自的许可条款。
 模型文件由 Ollama 管理，不随浮幕分发。模型信息与上游许可见以下页面。
 https://ollama.com/library/qwen3:1.7b
 https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE

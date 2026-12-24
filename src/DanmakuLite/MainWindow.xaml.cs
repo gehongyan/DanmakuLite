@@ -363,11 +363,16 @@ public partial class MainWindow : Window
         PooledConnectionLifetime = TimeSpan.FromMinutes(10)
     }) { Timeout = Timeout.InfiniteTimeSpan };
 
+    private CaptionTranslator TranslatorFor(TranslationOptions options)
+    {
+        bool local = options.Mode == TranslationMode.Ollama || options.Mode == TranslationMode.OpenAI &&
+            Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var endpoint) && endpoint.IsLoopback;
+        return new CaptionTranslator(local ? _localTranslation : _onlineTranslation);
+    }
+
     private void OpenTranslation(TranslationArea area)
     {
-        var dialog = new TranslationWindow(_translation.For(area), !string.IsNullOrEmpty(_translation.ApiKey),
-            new CaptionTranslator(_localTranslation).PullAsync,
-            !string.IsNullOrEmpty(_translation.BaiduSecret), !string.IsNullOrEmpty(_translation.GoogleKey), area) { Owner = this };
+        var dialog = new TranslationWindow(_translation, area, TranslatorFor) { Owner = this };
         if (dialog.ShowDialog() != true || _exiting) return;
         try
         {
@@ -404,9 +409,7 @@ public partial class MainWindow : Window
             if (previous != null && previous.SameService(_translation, area) &&
                 (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal)) continue;
             var key = _translation.KeyFor(options.Mode);
-            bool local = options.Mode == TranslationMode.Ollama || options.Mode == TranslationMode.OpenAI &&
-                Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var endpoint) && endpoint.IsLoopback;
-            var translator = new CaptionTranslator(local ? _localTranslation : _onlineTranslation);
+            var translator = TranslatorFor(options);
             Func<string, CancellationToken, Task<string>>? translate = options.Mode == TranslationMode.Off
                 ? null : (line, ct) => translator.TranslateAsync(options, key, line, ct);
             switch (area)

@@ -55,6 +55,8 @@
 
 三个区域都可使用本机 Ollama、OpenAI 兼容服务、百度通用翻译或 Google Cloud Translation Basic v2。Google Cloud 模式由 [Google Translate](https://cloud.google.com/translate) 提供机器翻译，当前暂不支持指定粤语。来源标识见 [Google 官方说明](https://docs.cloud.google.com/translate/attribution)。
 
+选择 Ollama 或 OpenAI 兼容服务后，展开「翻译模型」即可加载列表，也可以手动填写。四种服务都能在保存前点「测试翻译」，用示例句检查当前设置。测试不会读取直播内容或草稿，也不会发弹幕。
+
 **使用远程翻译时，所选服务会收到对应的文字，可能产生费用。** 同一服务的凭据在三个区域间共用，直播音频留在本机。详见[翻译配置和计费说明](docs/usage.md#字幕和弹幕翻译-可选)。
 
 <details>

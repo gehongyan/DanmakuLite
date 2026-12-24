@@ -5,6 +5,23 @@ namespace DanmakuLite.Tests.Translation;
 public sealed class TranslationProfileTests
 {
     [Fact]
+    public void OldProfilesKeepTheDefaultAndChangingOllamaOnlyAffectsLocalRoutes()
+    {
+        var original = System.Text.Json.JsonSerializer.Deserialize<TranslationProfile>("""{"Model":"chat-remote"}""")!;
+        var local = original.For(TranslationArea.Incoming) with { Mode = TranslationMode.Ollama };
+        Assert.Equal("qwen3:1.7b", local.OllamaModel);
+        var profile = original.Change(TranslationArea.Captions, local, null)
+            .Change(TranslationArea.Incoming, local, null)
+            .Change(TranslationArea.Draft, local with { Mode = TranslationMode.OpenAI }, "example");
+        var changed = profile.Change(TranslationArea.Incoming, local with { OllamaModel = "other:latest" }, null);
+        Assert.False(profile.SameService(changed, TranslationArea.Captions));
+        Assert.False(profile.SameService(changed, TranslationArea.Incoming));
+        Assert.True(profile.SameService(changed, TranslationArea.Draft));
+        Assert.Equal("other:latest", changed.For(TranslationArea.Captions).OllamaModel);
+        Assert.Equal("chat-remote", changed.For(TranslationArea.Draft).Model);
+    }
+
+    [Fact]
     public void EachAreaStartsOffAndKeepsItsOwnLanguagePairAndDisplayPreference()
     {
         var profile = new TranslationProfile();

@@ -9,6 +9,7 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
     private readonly Queue<(ChatLine Line, string Text)> _pending = new();
     private Func<string, CancellationToken, Task<string>>? _translate;
     private CancellationTokenSource? _current;
+    private bool _filterChanged;
     private bool _showOriginal;
     private long _nextRequest;
     private long _retryAfter;
@@ -34,7 +35,7 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
 
     internal void Enqueue(ChatLine line)
     {
-        if (_translate == null || line.Kind != MessageKind.Chat || Now < _retryAfter) return;
+        if (_translate == null || line.Kind != MessageKind.Chat || line.Translation != null || Now < _retryAfter) return;
         string text = line.Text;
         if (line.Emoticons != null)
             foreach (var item in line.Emoticons)
@@ -45,6 +46,9 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
         _pending.Enqueue((line, text));
     }
 
+    // 切换标签会暂时移除行容器，即使切回「全部」也要等下一轮布局才能判断可见性。
+    internal void OnFilterChanged() => _filterChanged = true;
+
     internal async Task TickAsync(Func<ChatLine, bool> visible)
     {
         if (_translate == null || _current != null || _pending.Count == 0 || Now < _nextRequest) return;
@@ -52,11 +56,12 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
         {
             if (!visible(item.Line)) continue;
             using var request = _current = new CancellationTokenSource();
+            _filterChanged = false;
             _nextRequest = Now + 1000;
             try
             {
                 var result = await _translate(item.Text, request.Token);
-                if (_current == request && visible(item.Line) && !string.IsNullOrWhiteSpace(result))
+                if (_current == request && (_filterChanged || visible(item.Line)) && !string.IsNullOrWhiteSpace(result))
                     item.Line.SetTranslation(result, _showOriginal);
             }
             catch (Exception) when (_current != request) { }

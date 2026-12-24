@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using DanmakuLite.Models;
@@ -10,6 +11,8 @@ namespace DanmakuLite.Views;
 public partial class ChatView : UserControl
 {
     private readonly ObservableCollection<ChatLine> _lines = [];
+    // 同一条时间线记录在各标签间复用。弱键让被时间线淘汰的消息和译文一起释放。
+    private readonly ConditionalWeakTable<TimelineEntry, ChatLine> _chatLines = new();
     private readonly IncomingChatTranslation _incoming = new();
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly Dictionary<long, string> _drafts = [];
@@ -80,7 +83,7 @@ public partial class ChatView : UserControl
 
     private void ClearTranslations()
     {
-        foreach (var line in _lines)
+        foreach (var (_, line) in _chatLines)
             if (line.Translation != null) line.SetTranslation(null);
     }
 
@@ -139,6 +142,7 @@ public partial class ChatView : UserControl
     public void Attach(long room, MessageTimeline timeline)
     {
         _incoming.Cancel();
+        _chatLines.Clear();
         if (_room != 0 && Model.Draft.Length > 0) _drafts[_room] = Model.Draft;
         else _drafts.Remove(_room);
         if (room == 0) _drafts.Clear();
@@ -370,7 +374,7 @@ public partial class ChatView : UserControl
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized || e.OriginalSource is not RadioButton tab) return;
-        _incoming.Cancel();
+        _incoming.OnFilterChanged();
         _filter = Enum.TryParse<MessageKind>(tab.Tag?.ToString(), out var kind) ? kind : null;
         _lines.Clear();
         Resume();
@@ -460,7 +464,9 @@ public partial class ChatView : UserControl
             foreach (var entry in snapshot)
             {
                 if (entry.Sequence <= tail) continue;
-                var line = new ChatLine(entry);
+                var line = entry.Message.Kind == MessageKind.Chat
+                    ? _chatLines.GetValue(entry, static item => new ChatLine(item))
+                    : new ChatLine(entry);
                 _lines.Add(line);
                 if (translateNew && _room > 0 && IsVisible) _incoming.Enqueue(line);
             }

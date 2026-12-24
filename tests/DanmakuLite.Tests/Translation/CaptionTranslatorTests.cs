@@ -78,6 +78,16 @@ public sealed class CaptionTranslatorTests
     }
 
     [Fact]
+    public async Task LocalChatUsesTheSelectedOllamaModelIndependentlyOfTheCloudModel()
+    {
+        var handler = new TranslationHandler("""{"message":{"content":"你好"},"done":true}""");
+        using var http = new HttpClient(handler);
+        var local = Cloud with { Mode = TranslationMode.Ollama, OllamaModel = "custom:latest" };
+        await new CaptionTranslator(http).TranslateAsync(local, null, "hello", default);
+        Assert.Equal("custom:latest", handler.Body.GetProperty("model").GetString());
+    }
+
+    [Fact]
     public async Task InvalidOptionsNeverContactAProvider()
     {
         var handler = new TranslationHandler("");
@@ -85,7 +95,8 @@ public sealed class CaptionTranslatorTests
         foreach (var options in new[]
         {
             Cloud with { Mode = TranslationMode.Off }, Cloud with { Target = Cloud.Source },
-            Cloud with { Target = "自动检测" }, Cloud with { Model = "" }
+            Cloud with { Target = "自动检测" }, Cloud with { Model = "" },
+            Cloud with { Mode = TranslationMode.Ollama, OllamaModel = " " }
         })
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 new CaptionTranslator(http).TranslateAsync(options, "test-key", "hello", default));

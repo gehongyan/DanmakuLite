@@ -7,6 +7,7 @@ internal sealed class TranslationProfile
     public TranslationRoute Draft { get; init; } = new(Source: "中文", Target: "日语");
     public string Endpoint { get; init; } = "https://api.openai.com/v1";
     public string Model { get; init; } = "";
+    public string OllamaModel { get; init; } = CaptionTranslator.DefaultOllamaModel;
     public string BaiduAppId { get; init; } = "";
     public string? ApiKey { get; init; }
     public string? BaiduSecret { get; init; }
@@ -21,7 +22,8 @@ internal sealed class TranslationProfile
             TranslationArea.Draft => Draft,
             _ => throw new ArgumentOutOfRangeException(nameof(area))
         };
-        return new TranslationOptions(route.Mode, route.Source, route.Target, Endpoint, Model, BaiduAppId, route.ShowOriginal);
+        return new TranslationOptions(route.Mode, route.Source, route.Target, Endpoint, Model, BaiduAppId,
+            route.ShowOriginal, OllamaModel);
     }
 
     public string? KeyFor(TranslationMode mode) => mode switch
@@ -38,6 +40,7 @@ internal sealed class TranslationProfile
         var next = other.For(area);
         return current.Mode == next.Mode && current.Source == next.Source && current.Target == next.Target &&
             KeyFor(current.Mode) == other.KeyFor(current.Mode) &&
+            (current.Mode != TranslationMode.Ollama || OllamaModel == other.OllamaModel) &&
             (current.Mode != TranslationMode.OpenAI || Endpoint == other.Endpoint && Model == other.Model) &&
             (current.Mode != TranslationMode.Baidu || BaiduAppId == other.BaiduAppId);
     }
@@ -64,7 +67,7 @@ internal sealed class TranslationProfile
             Captions = ChangeRoute(TranslationArea.Captions, Captions),
             Incoming = ChangeRoute(TranslationArea.Incoming, Incoming),
             Draft = ChangeRoute(TranslationArea.Draft, Draft),
-            Endpoint = next.Endpoint, Model = next.Model, BaiduAppId = next.BaiduAppId,
+            Endpoint = next.Endpoint, Model = next.Model, OllamaModel = next.OllamaModel, BaiduAppId = next.BaiduAppId,
             ApiKey = newKey?.Trim() ?? ApiKey,
             BaiduSecret = newBaiduSecret?.Trim() ?? BaiduSecret, GoogleKey = newGoogleKey?.Trim() ?? GoogleKey
         };

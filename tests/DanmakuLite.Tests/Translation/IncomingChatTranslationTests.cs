@@ -87,6 +87,33 @@ public sealed class IncomingChatTranslationTests
     }
 
     [Fact]
+    public async Task FiltersKeepInFlightResultsWithoutSubmittingHiddenOrTranslatedChat()
+    {
+        long now = 0;
+        var queue = new IncomingChatTranslation(() => now);
+        var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sent = new List<string>();
+        queue.Configure((text, _) => { sent.Add(text); return reply.Task; }, true);
+        var line = Line(1, "hello");
+        queue.Enqueue(line);
+        bool visible = true;
+        var pending = queue.TickAsync(_ => visible);
+        visible = false;
+        queue.OnFilterChanged();
+        reply.SetResult("你好");
+        await pending;
+        Assert.Equal("你好", line.Translation);
+        Assert.True(line.ShowOriginal);
+        now = 1000;
+        queue.Enqueue(Line(2, "hidden"));
+        await queue.TickAsync(_ => false);
+        queue.OnFilterChanged();
+        queue.Enqueue(line);
+        await queue.TickAsync(_ => true);
+        Assert.Equal(["hello"], sent);
+    }
+
+    [Fact]
     public async Task ReadingPositionIsCheckedAgainBeforeShowingTheTranslatedLine()
     {
         var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);

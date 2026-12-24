@@ -48,10 +48,14 @@
         <StackPanel DockPanel.Dock="Bottom">
             <TextBlock x:Name="Error" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
                        Foreground="{DynamicResource Gold}" AutomationProperties.LiveSetting="Assertive"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-                <Button Content="取消" Width="72" Margin="0,0,6,0" IsCancel="True"/>
-                <Button x:Name="Save" Content="保存" Width="82" Style="{StaticResource Primary}" Click="SaveClick"/>
-            </StackPanel>
+            <DockPanel Margin="0,14,0,0">
+                <Button x:Name="Test" DockPanel.Dock="Left" Width="96" Content="测试翻译" Click="TestClick"
+                        ToolTip="用当前配置翻译一句示例，不保存设置，不发送弹幕。在线服务可能收费。"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="取消" Width="72" Margin="0,0,6,0" IsCancel="True"/>
+                    <Button x:Name="Save" Content="保存" Width="82" Style="{StaticResource Primary}" Click="SaveClick"/>
+                </StackPanel>
+            </DockPanel>
         </StackPanel>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel>
@@ -78,36 +82,11 @@
                 <TextBlock x:Name="OffHint" Style="{StaticResource Note}" Text="选择翻译服务后，可设置原文和目标语言。"/>
                 <CheckBox x:Name="ShowOriginal" Content="同时显示原文和译文" Foreground="{DynamicResource Ink}"
                           VerticalContentAlignment="Center" Margin="2,0,0,10"/>
-                <StackPanel x:Name="Local" Visibility="Collapsed">
-                    <Border Background="{DynamicResource AccentPanel}" Padding="12,9" CornerRadius="9">
-                        <StackPanel>
-                            <DockPanel>
-                                <Button x:Name="Download" DockPanel.Dock="Right" Content="下载模型" Click="DownloadClick"
-                                        Style="{StaticResource Link}" Margin="8,0,0,0"/>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="qwen3:1.7b" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="DownloadStatus" Style="{StaticResource Note}" Text="约 1.4 GB · 已有模型可直接使用"/>
-                                </StackPanel>
-                            </DockPanel>
-                            <ProgressBar x:Name="ProgressBar" Height="4" Margin="0,8,0,2" BorderThickness="0"
-                                         Visibility="Collapsed" Background="{DynamicResource Line}" Foreground="{DynamicResource Mint}"/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Style="{StaticResource Note}" Margin="0,9,0,0"
-                               Text="请先安装并启动 Ollama。翻译在本机完成。"/>
-                    <TextBox x:Name="DownloadHelp" IsReadOnly="True" IsUndoEnabled="False" Margin="0,8,0,0"
-                             Visibility="Collapsed" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Gold}"
-                             AutomationProperties.Name="手动下载 Ollama 模型的方法"/>
-                </StackPanel>
                 <StackPanel x:Name="Remote" Visibility="Collapsed">
                     <TextBlock Text="API 地址" Margin="0,0,0,4"/>
                     <Border Style="{StaticResource Field}">
                         <TextBox x:Name="Endpoint" TextChanged="EndpointChanged" MaxLength="2048"
                                  AutomationProperties.Name="OpenAI 兼容 API 地址" ToolTip="例如 https://api.openai.com/v1"/>
-                    </Border>
-                    <TextBlock Text="模型名称" Margin="0,8,0,4"/>
-                    <Border Style="{StaticResource Field}">
-                        <TextBox x:Name="Model" MaxLength="256" AutomationProperties.Name="模型名称"/>
                     </Border>
                     <DockPanel Margin="0,5,0,1">
                         <Button x:Name="ClearKey" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="ClearKeyClick"
@@ -120,7 +99,40 @@
                             <PasswordBox x:Name="ApiKey" PasswordChanged="KeyChanged" AutomationProperties.Name="新 API 密钥"/>
                         </Grid>
                     </Border>
-                    <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" Text="请确认服务地址可信。"/>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,5,0,4" Text="请确认地址可信。加载模型列表时会使用当前密钥。"/>
+                </StackPanel>
+                <StackPanel x:Name="ModelSettings" Visibility="Collapsed">
+                    <DockPanel Margin="0,0,0,2">
+                        <Button x:Name="RefreshModels" DockPanel.Dock="Right" Style="{StaticResource Link}"
+                                Content="刷新列表" Click="RefreshModelsClick"/>
+                        <TextBlock Text="翻译模型" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ComboBox x:Name="Model" Style="{StaticResource ModelPicker}" IsEditable="True" IsTextSearchEnabled="False"
+                              DropDownOpened="ModelsOpened" AutomationProperties.Name="OpenAI 兼容模型名称"/>
+                    <ComboBox x:Name="LocalModel" Style="{StaticResource ModelPicker}" IsEditable="True" IsTextSearchEnabled="False"
+                              DropDownOpened="ModelsOpened" AutomationProperties.Name="Ollama 模型名称"/>
+                    <TextBlock x:Name="ModelHint" Style="{StaticResource Note}" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <StackPanel x:Name="Local" Visibility="Collapsed">
+                    <Border Background="{DynamicResource AccentPanel}" Padding="12,9" CornerRadius="9" Margin="0,10,0,0">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="Download" DockPanel.Dock="Right" Content="下载模型" Click="DownloadClick"
+                                        Style="{StaticResource Link}" Margin="8,0,0,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="默认模型 · qwen3:1.7b" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="DownloadStatus" Style="{StaticResource Note}" Text="约 1.4 GB · 已有模型可直接使用"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <ProgressBar x:Name="ProgressBar" Height="4" Margin="0,8,0,2" BorderThickness="0"
+                                         Visibility="Collapsed" Background="{DynamicResource Line}" Foreground="{DynamicResource Mint}"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Note}" Margin="0,9,0,0"
+                               Text="请先启动本机 Ollama。选用云模型时，原文会发送到云端，可能产生费用。"/>
+                    <TextBox x:Name="DownloadHelp" IsReadOnly="True" IsUndoEnabled="False" Margin="0,8,0,0"
+                             Visibility="Collapsed" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Gold}"
+                             AutomationProperties.Name="手动下载 Ollama 模型的方法"/>
                 </StackPanel>
                 <StackPanel x:Name="BaiduSettings" Visibility="Collapsed">
                     <TextBlock Text="百度通用翻译 App ID" Margin="0,0,0,4"/>
@@ -157,6 +169,16 @@
                                Text="Google Cloud Translation Basic v2 模式暂不支持指定粤语。"/>
                 </StackPanel>
                 <TextBlock x:Name="RemoteNote" Style="{StaticResource Note}" Margin="0,6,0,0"/>
+                <Border x:Name="TestPreview" Visibility="Collapsed" Margin="0,10,0,0" CornerRadius="9"
+                        Padding="12,9" Background="{DynamicResource AccentPanel}">
+                    <StackPanel>
+                        <TextBlock x:Name="Sample" Style="{StaticResource Note}"/>
+                        <TextBlock x:Name="TestResult" Margin="0,4,0,0" TextWrapping="Wrap" MaxHeight="68"
+                                   TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                        <Image x:Name="GoogleCredit" Visibility="Collapsed" Source="../Assets/GoogleTranslateShort.png" Height="12"
+                               HorizontalAlignment="Left" Margin="0,6,0,0" AutomationProperties.Name="Powered by Google Translate"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

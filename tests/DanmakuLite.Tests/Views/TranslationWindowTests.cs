@@ -1,5 +1,7 @@
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using DanmakuLite.Tests.Translation;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
 
@@ -10,8 +12,16 @@ public sealed class TranslationWindowTests(WpfTestHost host)
 {
     private static readonly TranslationOptions Saved = new(TranslationMode.OpenAI, Model: "sample-model");
 
-    private static TranslationWindow Create() =>
-        new(Saved, true, (_, _) => throw new InvalidOperationException("不能自动下载模型"));
+    private static TranslationWindow Create(TranslationOptions? options = null, string? apiKey = "saved-openai",
+        string? baiduSecret = null, string? googleKey = null)
+    {
+        var profile = new TranslationProfile().Change(TranslationArea.Captions, options ?? Saved, apiKey, baiduSecret, googleKey);
+        return new(profile, TranslationArea.Captions, _ => throw new InvalidOperationException("不能自动下载模型"));
+    }
+
+    private static TranslationWindow CreateOllama(HttpClient http) =>
+        new(new TranslationProfile { Captions = new(TranslationMode.Ollama) },
+            TranslationArea.Captions, _ => new CaptionTranslator(http));
 
     [Fact]
     public Task SavedKeyIsNeverDisplayedAndOnlyRetainedOnItsOriginalEndpoint() => host.RunAsync(() =>
@@ -86,7 +96,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     public Task BaiduRequiresAMatchingAppIdAndNeverUsesAnotherServicesKey() => host.RunAsync(() =>
     {
         var options = Saved with { Mode = TranslationMode.Baidu, BaiduAppId = "12345" };
-        var view = new TranslationWindow(options, true, (_, _) => Task.CompletedTask, hasBaiduSecret: true);
+        var view = Create(options, baiduSecret: "saved-baidu");
         try
         {
             Assert.Equal(Visibility.Visible, view.BaiduSettings.Visibility);
@@ -126,8 +136,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData(false)]
     public Task OnlyTheActiveServiceCanClearItsOwnKey(bool baidu) => host.RunAsync(() =>
     {
-        var view = new TranslationWindow(Saved with { BaiduAppId = "123" }, true,
-            (_, _) => Task.CompletedTask, hasBaiduSecret: true, hasGoogleKey: true);
+        var view = Create(Saved with { BaiduAppId = "123" }, baiduSecret: "saved-baidu", googleKey: "saved-google");
         try
         {
             view.ClearKey.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -151,8 +160,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData("自动检测", "粤语")]
     public Task GoogleRejectsCantoneseForEitherLanguage(string source, string target) => host.RunAsync(() =>
     {
-        var view = new TranslationWindow(new(TranslationMode.Google, source, target), false,
-            (_, _) => Task.CompletedTask, hasGoogleKey: true);
+        var view = Create(new(TranslationMode.Google, source, target), apiKey: null, googleKey: "saved-google");
         try
         {
             Assert.Equal(Visibility.Visible, view.GoogleSettings.Visibility);
@@ -174,11 +182,12 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     public Task PullIsExplicitAndAFailureOffersManualInstallation() => host.RunAsync(() =>
     {
         int calls = 0;
-        var view = new TranslationWindow(new(TranslationMode.Ollama), false, (_, _) =>
+        using var http = new HttpClient(new TranslationRequestHandler((_, _) =>
         {
             calls++;
-            return Task.FromException(new InvalidOperationException());
-        });
+            return Task.FromException<HttpResponseMessage>(new HttpRequestException());
+        }));
+        var view = CreateOllama(http);
         try
         {
             string prompt = "";
@@ -205,13 +214,15 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     {
         var pull = Task.CompletedTask;
         CancellationToken token = default;
+        using var http = new HttpClient(new TranslationRequestHandler(async (_, ct) =>
+        {
+            token = ct;
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new InvalidOperationException("下载应已取消");
+        }));
         await host.RunAsync(() =>
         {
-            var view = new TranslationWindow(new(TranslationMode.Ollama), false, (_, ct) =>
-            {
-                token = ct;
-                return Task.Delay(Timeout.Infinite, ct);
-            });
+            var view = CreateOllama(http);
             try
             {
                 pull = view.RequestDownloadAsync(_ => true);
