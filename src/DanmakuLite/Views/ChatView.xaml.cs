@@ -95,7 +95,15 @@ public partial class ChatView : UserControl
     internal void Configure(AppSettings settings, bool compact, bool inputOnly = false)
     {
         Model.ShowTime = settings.ShowTime;
+        Model.ShowNickname = settings.ShowNickname;
         Model.ShowMedals = settings.ShowMedals;
+        Model.ShowMedalLevel = settings.ShowMedalLevel;
+        Model.ShowGuardIcon = settings.ShowGuardIcon;
+        Model.ShowEmoticons = settings.ShowEmoticons;
+        Model.ShowGiftIcon = settings.ShowGiftIcon;
+        Model.ShowGiftCount = settings.ShowGiftCount;
+        Model.ShowSuperChatLabel = settings.ShowSuperChatLabel;
+        Model.ShowSuperChatPrice = settings.ShowSuperChatPrice;
         Model.TextSize = settings.FontSize - (compact ? 1 : 0);
         if (_compact == compact && _inputOnly == inputOnly) return;
         bool returning = _inputOnly && !inputOnly;

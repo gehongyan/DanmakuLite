@@ -15,6 +15,66 @@ public sealed class SettingsViewTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
+    public Task MessageDisplayStartsWithOnlyTimeHiddenAndPreservesMedalDetails() => host.RunAsync(() =>
+    {
+        var view = new SettingsView();
+        var settings = new AppSettings();
+        view.Open(settings, null, true);
+        view.Measure(new Size(336, 864));
+        view.Arrange(new Rect(0, 0, 336, 864));
+        view.UpdateLayout();
+        Assert.Equal(Visibility.Collapsed, view.MessageDisplayOptions.Visibility);
+        view.MessageDisplayToggle.IsChecked = true;
+        view.UpdateLayout();
+        Assert.Equal(Visibility.Visible, view.MessageDisplayOptions.Visibility);
+        var switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
+        Assert.Equal(10, switches.Length);
+        Assert.Same(view.ShowTime, Assert.Single(switches, item => item.IsChecked != true));
+
+        int changes = 0;
+        view.Changed += () => changes++;
+        void Toggle(CheckBox box)
+        {
+            Assert.True(box.IsEnabled);
+            box.IsChecked = !box.IsChecked;
+            box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            view.UpdateLayout();
+        }
+        Toggle(view.ShowTime);
+        Toggle(view.ShowNickname);
+        Toggle(view.ShowMedalLevel);
+        Toggle(view.ShowMedals);
+        Assert.False(view.ShowMedalLevel.IsEnabled);
+        Assert.False(view.ShowGuardIcon.IsEnabled);
+        Assert.True(settings.ShowTime);
+        Assert.False(settings.ShowNickname);
+        Assert.False(settings.ShowMedals);
+        Assert.False(settings.ShowMedalLevel);
+        Assert.True(settings.ShowGuardIcon);
+        Toggle(view.ShowMedals);
+        Assert.True(view.ShowMedalLevel.IsEnabled);
+        Assert.False(view.ShowMedalLevel.IsChecked);
+        Assert.True(view.ShowGuardIcon.IsChecked);
+        Toggle(view.ShowGuardIcon);
+        Toggle(view.ShowEmoticons);
+        Toggle(view.ShowGiftIcon);
+        Toggle(view.ShowGiftCount);
+        Toggle(view.ShowSuperChatLabel);
+        Toggle(view.ShowSuperChatPrice);
+        Assert.Equal(11, changes);
+        Assert.False(settings.ShowGuardIcon);
+        Assert.False(settings.ShowEmoticons);
+        Assert.False(settings.ShowGiftIcon);
+        Assert.False(settings.ShowGiftCount);
+        Assert.False(settings.ShowSuperChatLabel);
+        Assert.False(settings.ShowSuperChatPrice);
+        view.Open(new AppSettings(), null, true);
+        Assert.Same(view.ShowTime, Assert.Single(switches, item => item.IsChecked != true));
+        view.Open(settings, null, true);
+        Assert.Equal([view.ShowTime, view.ShowMedals], switches.Where(item => item.IsChecked == true));
+    });
+
+    [Fact]
     public Task RepositoryButtonRequestsTheProjectHomeWhileCheckingForUpdates() => host.RunAsync(() =>
     {
         const string repository = "https://github.com/gehongyan/DanmakuLite";

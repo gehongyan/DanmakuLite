@@ -15,7 +15,15 @@ internal sealed class AppSettings
     public WindowTheme Theme { get; set; }
     public int FontSize { get; set; } = 14;
     public bool ShowTime { get; set; }
+    public bool ShowNickname { get; set; } = true;
     public bool ShowMedals { get; set; } = true;
+    public bool ShowMedalLevel { get; set; } = true;
+    public bool ShowGuardIcon { get; set; } = true;
+    public bool ShowEmoticons { get; set; } = true;
+    public bool ShowGiftIcon { get; set; } = true;
+    public bool ShowGiftCount { get; set; } = true;
+    public bool ShowSuperChatLabel { get; set; } = true;
+    public bool ShowSuperChatPrice { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
     public SpeechLanguage SpeechLanguage { get; set; } = SpeechLanguage.LightweightChinese;
     public string? FfmpegPath { get; set; }

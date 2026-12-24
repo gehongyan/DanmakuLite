@@ -6,17 +6,25 @@
     <UserControl.Resources>
         <Style TargetType="CheckBox">
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Track" Background="#596D7D" CornerRadius="12" Width="34" Height="20" Cursor="Hand">
-                            <Ellipse x:Name="Dot" Fill="White" Width="14" Height="14" HorizontalAlignment="Left" Margin="3"/>
-                        </Border>
+                        <DockPanel Background="Transparent">
+                            <Border x:Name="Track" DockPanel.Dock="Right" Background="#596D7D" CornerRadius="12" Width="34" Height="20">
+                                <Ellipse x:Name="Dot" Fill="White" Width="14" Height="14" HorizontalAlignment="Left" Margin="3"/>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </DockPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
                                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource OnMint}"/>
                                 <Setter TargetName="Track" Property="Background" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -119,16 +127,48 @@
                     <CheckBox x:Name="OnTop" AutomationProperties.Name="窗口置顶" HorizontalAlignment="Right" Click="CheckChanged"/>
                 </Grid>
             </Border>
-            <Grid Height="36">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="显示时间" VerticalAlignment="Center"/>
-                <CheckBox x:Name="ShowTime" AutomationProperties.Name="显示时间" HorizontalAlignment="Right" Margin="0,0,14,0" Click="CheckChanged"/>
-                <TextBlock Grid.Column="1" Text="粉丝牌" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                <CheckBox Grid.Column="1" x:Name="ShowMedals" AutomationProperties.Name="显示粉丝牌和等级" HorizontalAlignment="Right" Click="CheckChanged"/>
-            </Grid>
+            <ToggleButton x:Name="MessageDisplayToggle" Height="36" Cursor="Hand" AutomationProperties.Name="消息显示">
+                <ToggleButton.Template>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <DockPanel Background="Transparent">
+                            <TextBlock x:Name="Title" Text="消息显示" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
+                            <TextBlock x:Name="Chevron" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       Text="&#xE70D;" FontSize="12" Margin="9,0,1,0" VerticalAlignment="Center" Foreground="{DynamicResource Mint}"/>
+                            <TextBlock Text="时间戳、昵称、粉丝牌等" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       FontSize="12" Foreground="{DynamicResource Muted}"/>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;"/>
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </ToggleButton.Template>
+            </ToggleButton>
+            <UniformGrid x:Name="MessageDisplayOptions" Columns="2" Margin="-12,0,-12,6" ButtonBase.Click="CheckChanged"
+                         Visibility="{Binding IsChecked, ElementName=MessageDisplayToggle, Converter={StaticResource Visibility}}">
+                <UniformGrid.Resources>
+                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                        <Setter Property="Margin" Value="12,0"/>
+                        <Setter Property="Height" Value="32"/>
+                    </Style>
+                </UniformGrid.Resources>
+                <CheckBox x:Name="ShowTime" Content="时间戳"/>
+                <CheckBox x:Name="ShowNickname" Content="用户昵称"/>
+                <CheckBox x:Name="ShowMedals" Content="粉丝团牌子" ToolTip="关闭后同时隐藏牌子里的等级和大航海图标，保留各自设置。"/>
+                <CheckBox x:Name="ShowMedalLevel" Content="牌子等级" IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"/>
+                <CheckBox x:Name="ShowGuardIcon" Content="大航海图标" IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"
+                          ToolTip="在粉丝团牌子内显示舰长、提督或总督标识"/>
+                <CheckBox x:Name="ShowEmoticons" Content="图片表情" ToolTip="关闭后在弹幕中显示表情的文字短码"/>
+                <CheckBox x:Name="ShowGiftIcon" Content="礼物图标"/>
+                <CheckBox x:Name="ShowGiftCount" Content="礼物数量"/>
+                <CheckBox x:Name="ShowSuperChatLabel" Content="SC 标识"/>
+                <CheckBox x:Name="ShowSuperChatPrice" Content="SC 金额"/>
+            </UniformGrid>
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Height="43">
                 <DockPanel>
                     <TextBlock Text="老板键" VerticalAlignment="Center"/>

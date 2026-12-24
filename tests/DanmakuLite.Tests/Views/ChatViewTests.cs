@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Themes;
 using DanmakuLite.ViewModels;
@@ -288,6 +289,59 @@ public class ChatViewTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.SuperChat, "小秋", "加油", DateTimeOffset.UnixEpoch, "sc1", Price: 30));
         return timeline;
     }
+
+    [Fact]
+    public Task DisplayOptionsUpdateExistingRowsWithoutChangingMessagesOrDraft() => host.RunAsync(() =>
+    {
+        var view = CreateView(MixedFeed());
+        view.Input.Text = "草稿";
+        static IEnumerable<TextBlock> Texts(DependencyObject element)
+        {
+            if (element is TextBlock text) yield return text;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+                foreach (var child in Texts(VisualTreeHelper.GetChild(element, i))) yield return child;
+        }
+        var texts = Texts(view.Feed).ToArray();
+        var time = texts.Where(item => item.Text == Lines(view)[0].Time).ToArray();
+        Assert.Equal(3, time.Length);
+        var count = texts.Single(item => item.Text == "× 3");
+        var price = texts.Single(item => item.Text == "¥ 30");
+        var label = Assert.IsType<Border>(texts.Single(item => item.Text == "SC").Parent);
+        var header = Assert.IsType<DockPanel>(label.Parent);
+        var messages = texts.OfType<MessageText>().ToArray();
+        Assert.Equal(3, messages.Length);
+        Assert.All(time, item => Assert.Equal(Visibility.Collapsed, item.Visibility));
+        Assert.All(new FrameworkElement[] { count, price, label }, item => Assert.Equal(Visibility.Visible, item.Visibility));
+
+        var settings = new AppSettings
+        {
+            ShowNickname = false, ShowMedals = false, ShowMedalLevel = false, ShowGuardIcon = false,
+            ShowEmoticons = false, ShowGiftIcon = false, ShowGiftCount = false, ShowSuperChatLabel = false,
+            ShowSuperChatPrice = false
+        };
+        view.Configure(settings, false);
+        view.UpdateLayout();
+        Assert.All(messages, item =>
+        {
+            Assert.False(item.ShowNickname || item.ShowMedals || item.ShowMedalLevel || item.ShowGuardIcon);
+            Assert.False(item.ShowEmoticons || item.ShowGiftIcon);
+        });
+        Assert.Equal(Visibility.Collapsed, count.Visibility);
+        Assert.Equal(Visibility.Collapsed, price.Visibility);
+        Assert.Equal(Visibility.Collapsed, label.Visibility);
+        Assert.Equal(0, header.ActualHeight);
+        Assert.Equal(["晚上好", "鲜花", "加油"], Lines(view).Select(line => line.Text));
+        Assert.Equal("草稿", view.Input.Text);
+
+        settings.ShowTime = settings.ShowSuperChatPrice = settings.ShowGiftCount = true;
+        view.Configure(settings, false);
+        view.UpdateLayout();
+        Assert.All(time, item => Assert.Equal(Visibility.Visible, item.Visibility));
+        Assert.Equal(Visibility.Visible, count.Visibility);
+        Assert.Equal(Visibility.Visible, price.Visibility);
+        Assert.Equal(Visibility.Collapsed, label.Visibility);
+        Assert.True(header.ActualHeight > 0);
+    });
 
     [Fact]
     public Task SamplingUsesTransparentGapsBetweenChatGiftAndSuperChat() => host.RunAsync(() =>

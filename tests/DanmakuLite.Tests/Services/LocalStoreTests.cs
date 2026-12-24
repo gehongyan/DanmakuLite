@@ -139,6 +139,28 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public void PreviousTimeAndMedalChoicesSurviveUpgradeAndNewComponentsDefaultToVisible()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowTime":true,"ShowMedals":false}""");
+        var store = new LocalStore(_folder);
+        var settings = store.ReadSettings();
+        Assert.True(settings.ShowTime);
+        Assert.False(settings.ShowMedals);
+        Assert.True(settings.ShowNickname && settings.ShowGuardIcon && settings.ShowMedalLevel && settings.ShowEmoticons);
+        Assert.True(settings.ShowGiftIcon && settings.ShowGiftCount && settings.ShowSuperChatLabel && settings.ShowSuperChatPrice);
+
+        settings.ShowNickname = settings.ShowGuardIcon = settings.ShowMedalLevel = settings.ShowEmoticons = false;
+        settings.ShowGiftIcon = settings.ShowGiftCount = settings.ShowSuperChatLabel = settings.ShowSuperChatPrice = false;
+        store.SaveSettings(settings);
+        var saved = new LocalStore(_folder).ReadSettings();
+        Assert.True(saved.ShowTime);
+        Assert.False(saved.ShowMedals);
+        Assert.False(saved.ShowNickname || saved.ShowGuardIcon || saved.ShowMedalLevel || saved.ShowEmoticons);
+        Assert.False(saved.ShowGiftIcon || saved.ShowGiftCount || saved.ShowSuperChatLabel || saved.ShowSuperChatPrice);
+    }
+
+    [Fact]
     public void InvalidSettingsDoNotPreventStartupOrTheNextSave()
     {
         var store = new LocalStore(_folder);

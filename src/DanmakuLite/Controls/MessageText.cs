@@ -5,14 +5,50 @@ namespace DanmakuLite.Controls;
 
 public sealed class MessageText : TextBlock
 {
-    public static readonly DependencyProperty ShowMedalsProperty = DependencyProperty.Register(
-        nameof(ShowMedals), typeof(bool), typeof(MessageText),
-        new PropertyMetadata(true, (sender, _) => ((MessageText)sender).Rebuild()));
+    private static DependencyProperty DisplayOption(string name) => DependencyProperty.Register(
+        name, typeof(bool), typeof(MessageText), new PropertyMetadata(true, (sender, _) => ((MessageText)sender).Rebuild()));
+
+    public static readonly DependencyProperty ShowMedalsProperty = DisplayOption(nameof(ShowMedals));
+    public static readonly DependencyProperty ShowNicknameProperty = DisplayOption(nameof(ShowNickname));
+    public static readonly DependencyProperty ShowMedalLevelProperty = DisplayOption(nameof(ShowMedalLevel));
+    public static readonly DependencyProperty ShowGuardIconProperty = DisplayOption(nameof(ShowGuardIcon));
+    public static readonly DependencyProperty ShowEmoticonsProperty = DisplayOption(nameof(ShowEmoticons));
+    public static readonly DependencyProperty ShowGiftIconProperty = DisplayOption(nameof(ShowGiftIcon));
 
     public bool ShowMedals
     {
         get => (bool)GetValue(ShowMedalsProperty);
         set => SetValue(ShowMedalsProperty, value);
+    }
+
+    public bool ShowNickname
+    {
+        get => (bool)GetValue(ShowNicknameProperty);
+        set => SetValue(ShowNicknameProperty, value);
+    }
+
+    public bool ShowMedalLevel
+    {
+        get => (bool)GetValue(ShowMedalLevelProperty);
+        set => SetValue(ShowMedalLevelProperty, value);
+    }
+
+    public bool ShowGuardIcon
+    {
+        get => (bool)GetValue(ShowGuardIconProperty);
+        set => SetValue(ShowGuardIconProperty, value);
+    }
+
+    public bool ShowEmoticons
+    {
+        get => (bool)GetValue(ShowEmoticonsProperty);
+        set => SetValue(ShowEmoticonsProperty, value);
+    }
+
+    public bool ShowGiftIcon
+    {
+        get => (bool)GetValue(ShowGiftIconProperty);
+        set => SetValue(ShowGiftIconProperty, value);
     }
 
     public static readonly DependencyProperty TranslationProperty = DependencyProperty.Register(
@@ -36,26 +72,38 @@ public sealed class MessageText : TextBlock
         Inlines.Clear();
         ToolTip = null;
         if (DataContext is not ChatLine line) return;
-        if (ShowMedals && line.Medal != null)
-            Inlines.Add(new InlineUIContainer(new MedalBadge(line.Medal)) { BaselineAlignment = BaselineAlignment.Center });
-        if (line.Kind == MessageKind.Gift)
+        var medal = ShowMedals ? line.Medal : null;
+        // SC 正文由模板单独显示，隐藏空的标题文字以免留下空行。
+        Visibility = line.Kind == MessageKind.SuperChat && !ShowNickname && medal == null
+            ? Visibility.Collapsed : Visibility.Visible;
+        if (Visibility == Visibility.Collapsed) return;
+        if (medal != null)
+            Inlines.Add(new InlineUIContainer(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon))
+                { BaselineAlignment = BaselineAlignment.Center });
+        if (line.Kind == MessageKind.Gift && ShowGiftIcon)
             Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
-        var nickname = new Run(line.Nickname) { FontWeight = FontWeights.SemiBold };
-        if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
-        Inlines.Add(nickname);
+        if (ShowNickname)
+        {
+            var nickname = new Run(line.Nickname) { FontWeight = FontWeights.SemiBold };
+            if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
+            Inlines.Add(nickname);
+            if (line.Kind == MessageKind.Gift)
+            {
+                var verb = new Run(" 送出 ");
+                verb.SetResourceReference(ForegroundProperty, "Ink");
+                Inlines.Add(verb);
+            }
+            else if (line.Kind == MessageKind.Chat) Inlines.Add(new Run("  "));
+        }
         if (line.Kind == MessageKind.SuperChat) return;
         if (line.Kind == MessageKind.Gift)
         {
-            var verb = new Run(" 送出 ");
-            verb.SetResourceReference(ForegroundProperty, "Ink");
-            Inlines.Add(verb);
             Inlines.Add(new Run(line.Text) { FontWeight = FontWeights.SemiBold });
             return;
         }
-        Inlines.Add(new Run("  "));
         if (line.Translation == null || line.ShowOriginal)
         {
-            if (line.Emoticons is not { Count: > 0 } emotes) Inlines.Add(new Run(line.Text));
+            if (!ShowEmoticons || line.Emoticons is not { Count: > 0 } emotes) Inlines.Add(new Run(line.Text));
             else AddEmoticons(line.Text, emotes);
         }
         if (line.Translation == null) return;

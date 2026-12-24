@@ -53,7 +53,15 @@ public partial class SettingsView : UserControl
         FontSlider.Value = settings.FontSize;
         OnTop.IsChecked = settings.OnTop;
         ShowTime.IsChecked = settings.ShowTime;
+        ShowNickname.IsChecked = settings.ShowNickname;
         ShowMedals.IsChecked = settings.ShowMedals;
+        ShowMedalLevel.IsChecked = settings.ShowMedalLevel;
+        ShowGuardIcon.IsChecked = settings.ShowGuardIcon;
+        ShowEmoticons.IsChecked = settings.ShowEmoticons;
+        ShowGiftIcon.IsChecked = settings.ShowGiftIcon;
+        ShowGiftCount.IsChecked = settings.ShowGiftCount;
+        ShowSuperChatLabel.IsChecked = settings.ShowSuperChatLabel;
+        ShowSuperChatPrice.IsChecked = settings.ShowSuperChatPrice;
         AutoUpdate.IsChecked = settings.CheckForUpdates;
         SelectLanguage(settings.SpeechLanguage);
         _settings = settings;
@@ -160,7 +168,15 @@ public partial class SettingsView : UserControl
     {
         if (_settings == null) return;
         _settings.ShowTime = ShowTime.IsChecked == true;
+        _settings.ShowNickname = ShowNickname.IsChecked == true;
         _settings.ShowMedals = ShowMedals.IsChecked == true;
+        _settings.ShowMedalLevel = ShowMedalLevel.IsChecked == true;
+        _settings.ShowGuardIcon = ShowGuardIcon.IsChecked == true;
+        _settings.ShowEmoticons = ShowEmoticons.IsChecked == true;
+        _settings.ShowGiftIcon = ShowGiftIcon.IsChecked == true;
+        _settings.ShowGiftCount = ShowGiftCount.IsChecked == true;
+        _settings.ShowSuperChatLabel = ShowSuperChatLabel.IsChecked == true;
+        _settings.ShowSuperChatPrice = ShowSuperChatPrice.IsChecked == true;
         _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
         _settings.OnTop = OnTop.IsChecked == true;
         _settings.Opacity = (int)OpacitySlider.Value;

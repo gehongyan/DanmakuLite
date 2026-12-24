@@ -5,10 +5,10 @@ namespace DanmakuLite.Controls;
 
 internal sealed class MedalBadge : Grid
 {
-    internal MedalBadge(FanMedal medal)
+    internal MedalBadge(FanMedal medal, bool showLevel = true, bool showGuardIcon = true)
     {
-        string guard = medal.GuardLevel switch { 1 => "总督", 2 => "提督", 3 => "舰长", _ => "" };
-        ToolTip = $"{medal.Name} · {medal.Level} 级" + (guard.Length > 0 ? $" · {guard}" : "");
+        string guard = showGuardIcon ? medal.GuardLevel switch { 1 => "总督", 2 => "提督", 3 => "舰长", _ => "" } : "";
+        ToolTip = medal.Name + (showLevel ? $" · {medal.Level} 级" : "") + (guard.Length > 0 ? $" · {guard}" : "");
         System.Windows.Automation.AutomationProperties.SetName(this, (string)ToolTip);
         Margin = new Thickness(guard.Length > 0 ? 4 : 0, 0, 5, 0);
         Height = 18;
@@ -16,7 +16,7 @@ internal sealed class MedalBadge : Grid
         TextElement.SetFontWeight(this, FontWeights.Bold);
         var surface = new Border { CornerRadius = new CornerRadius(9) };
         var fill = new Border { CornerRadius = surface.CornerRadius };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, 2, 0) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, showLevel ? 2 : 7, 0) };
         Children.Add(surface);
         Children.Add(fill);
         Children.Add(row);
@@ -35,17 +35,7 @@ internal sealed class MedalBadge : Grid
             Text = medal.Name, VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 66, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis
         });
-        var level = new Border
-        {
-            Height = 14, MinWidth = 16, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(7),
-            Child = new TextBlock
-            {
-                Text = medal.Level.ToString(CultureInfo.InvariantCulture), Foreground = Brushes.White,
-                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
-            }
-        };
-        row.Children.Add(level);
+        Color levelColor;
         // 与 gujiujiu.fans 一样，半透明渐变叠在固定深色底上，外层仍跟随窗口前景透明度。
         if (ParseColor(medal.ColorStart) is { } start)
         {
@@ -55,14 +45,26 @@ internal sealed class MedalBadge : Grid
             fill.BorderBrush = new SolidColorBrush(ParseColor(medal.ColorBorder) ?? start);
             fill.BorderThickness = new Thickness(1);
             TextElement.SetForeground(row, new SolidColorBrush(ParseColor(medal.ColorText) ?? Colors.White));
-            level.Background = new SolidColorBrush(ParseColor(medal.ColorLevel) ?? Color.FromArgb(56, 16, 24, 51));
+            levelColor = ParseColor(medal.ColorLevel) ?? Color.FromArgb(56, 16, 24, 51);
         }
         else
         {
             surface.SetResourceReference(Border.BackgroundProperty, "MedalFill");
             row.SetResourceReference(TextElement.ForegroundProperty, "MedalInk");
-            level.Background = new SolidColorBrush(Color.FromRgb(65, 104, 153));
+            levelColor = Color.FromRgb(65, 104, 153);
         }
+        if (!showLevel) return;
+        row.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(levelColor),
+            Height = 14, MinWidth = 16, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(7),
+            Child = new TextBlock
+            {
+                Text = medal.Level.ToString(CultureInfo.InvariantCulture), Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
+            }
+        });
     }
 
     internal static Color? ParseColor(string? value)

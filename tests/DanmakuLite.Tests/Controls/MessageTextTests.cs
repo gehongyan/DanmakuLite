@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -15,6 +16,98 @@ namespace DanmakuLite.Tests.Controls;
 public sealed class MessageTextTests(WpfTestHost host)
 {
     private static ChatLine Line(LiveMessage message) => new(new TimelineEntry(1, message));
+    private static IEnumerable<string> Runs(MessageText block) => block.Inlines.OfType<Run>().Select(run => run.Text);
+
+    [Fact]
+    public Task MedalDetailsToggleIndependentlyIncludingAccessibleText() => host.RunAsync(() =>
+    {
+        var message = new LiveMessage(MessageKind.Chat, "听众", "你好", DateTimeOffset.UtcNow)
+        {
+            Medal = new FanMedal("听歌", 12, 3, "https://i0.hdslb.com/guard.png")
+        };
+        var block = new MessageText { DataContext = Line(message), ShowNickname = false };
+        StackPanel Row(string description)
+        {
+            var badge = Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+            Assert.Equal(description, badge.ToolTip);
+            Assert.Equal(description, AutomationProperties.GetName(badge));
+            var row = Assert.Single(badge.Children.OfType<StackPanel>());
+            Assert.Equal("听歌", Assert.Single(row.Children.OfType<TextBlock>()).Text);
+            return row;
+        }
+        Assert.Equal(3, Row("听歌 · 12 级 · 舰长").Children.Count);
+        block.ShowMedalLevel = false;
+        Assert.IsType<EmoticonImage>(Row("听歌 · 舰长").Children[0]);
+        block.ShowGuardIcon = false;
+        Assert.Single(Row("听歌").Children.Cast<UIElement>());
+        block.ShowMedalLevel = true;
+        Assert.IsType<Border>(Row("听歌 · 12 级").Children[1]);
+        block.ShowMedals = false;
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        Assert.Equal(["你好"], Runs(block));
+    });
+
+    [Fact]
+    public Task HidingNicknameKeepsGiftNameWithoutAnOrphanVerb() => host.RunAsync(() =>
+    {
+        var block = new MessageText { DataContext = Line(new LiveMessage(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UtcNow)) };
+        Assert.Equal(["🎁 ", "听众", " 送出 ", "小花花"], Runs(block));
+        block.ShowNickname = false;
+        Assert.Equal(["🎁 ", "小花花"], Runs(block));
+        block.ShowGiftIcon = false;
+        Assert.Equal(["小花花"], Runs(block));
+        block.ShowNickname = true;
+        Assert.Equal(["听众", " 送出 ", "小花花"], Runs(block));
+    });
+
+    [Fact]
+    public Task EmptySuperChatHeaderCollapsesAndReappearsWhenRecycled() => host.RunAsync(() =>
+    {
+        var message = new LiveMessage(MessageKind.SuperChat, "听众", "晚上好", DateTimeOffset.UtcNow);
+        var block = new MessageText { DataContext = Line(message), ShowNickname = false };
+        Assert.Equal(Visibility.Collapsed, block.Visibility);
+        Assert.Empty(block.Inlines.Cast<Inline>());
+        block.DataContext = Line(message with { Medal = new FanMedal("听歌", 12) });
+        Assert.Equal(Visibility.Visible, block.Visibility);
+        Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+        Assert.Empty(Runs(block));
+        block.ShowMedals = false;
+        Assert.Equal(Visibility.Collapsed, block.Visibility);
+        block.ShowNickname = true;
+        Assert.Equal(Visibility.Visible, block.Visibility);
+        Assert.Equal(["听众"], Runs(block));
+        block.ShowNickname = false;
+        block.DataContext = Line(message with { Kind = MessageKind.Chat });
+        Assert.Equal(Visibility.Visible, block.Visibility);
+        Assert.Equal(["晚上好"], Runs(block));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task HiddenEmoticonsKeepShortcodesAndTranslationWithoutLeadingSpaces(bool bilingual) => host.RunAsync(() =>
+    {
+        var line = Line(new LiveMessage(MessageKind.Chat, "听众", "hello[花]", DateTimeOffset.UtcNow)
+        {
+            Emoticons = [new ChatEmoticon("[花]", "https://i0.hdslb.com/flower.png")]
+        });
+        var block = new MessageText { ShowNickname = false, ShowEmoticons = false, DataContext = line };
+        Assert.Equal(["hello[花]"], Runs(block));
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        block.ShowEmoticons = true;
+        Assert.IsType<EmoticonImage>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+        block.ShowEmoticons = false;
+        line.SetTranslation("你好", bilingual);
+        block.Translation = line.Translation;
+        Assert.IsType<TranslationMark>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+        Assert.Equal(bilingual, block.Inlines.OfType<LineBreak>().Any());
+        if (bilingual) Assert.Equal(["hello[花]", "你好"], Runs(block));
+        else
+        {
+            Assert.Equal(["你好"], Runs(block));
+            Assert.Equal("hello[花]", block.ToolTip);
+        }
+    });
 
     [Fact]
     public void MedalCssAlphaIsTheLastByte()
