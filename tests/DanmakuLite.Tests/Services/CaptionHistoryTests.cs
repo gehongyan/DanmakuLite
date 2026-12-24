@@ -1,9 +1,41 @@
+using System.Collections.Specialized;
 using DanmakuLite.Services;
 
 namespace DanmakuLite.Tests.Services;
 
 public sealed class CaptionHistoryTests
 {
+    [Fact]
+    public void HistoryListUpdatesPartialAndTranslatedRowsWithoutRebuildingTheList()
+    {
+        var history = new CaptionHistory();
+        var lines = history.Lines;
+        var changes = new List<(NotifyCollectionChangedAction Action, int Index)>();
+        ((INotifyCollectionChanged)lines).CollectionChanged += (_, e) => changes.Add((e.Action, e.NewStartingIndex));
+        var first = Assert.IsType<long>(history.Report("早上好", true));
+        history.Report("早", false);
+        history.Report("早上", false);
+        Assert.Equal(new CaptionLine(null, "早上", null), lines[^1]);
+        var second = Assert.IsType<long>(history.Report("早上好", true));
+        Assert.True(history.SetTranslation(first, "Morning"));
+        Assert.Equal(new CaptionLine(first, "早上好", "Morning"), lines[0]);
+        Assert.Equal(new CaptionLine(second, "早上好", null), lines[1]);
+        history.ClearTranslations();
+        Assert.All(lines, line => Assert.Null(line.Translation));
+        history.Clear();
+        Assert.Same(lines, history.Lines);
+        Assert.Empty(lines);
+        Assert.Equal([
+            (NotifyCollectionChangedAction.Add, 0),
+            (NotifyCollectionChangedAction.Add, 1),
+            (NotifyCollectionChangedAction.Replace, 1),
+            (NotifyCollectionChangedAction.Replace, 1),
+            (NotifyCollectionChangedAction.Replace, 0),
+            (NotifyCollectionChangedAction.Replace, 0),
+            (NotifyCollectionChangedAction.Reset, -1)
+        ], changes);
+    }
+
     [Fact]
     public void BlankReportsAndLiveStatusDoNotCreateHistory()
     {
@@ -68,10 +100,15 @@ public sealed class CaptionHistoryTests
         var history = new CaptionHistory();
         for (int i = 1; i <= 200; i++) history.Report($"第{i}句", true);
         history.Report("临时", false);
+        Assert.Equal(201, history.Lines.Count);
+        Assert.Null(history.Lines[^1].Id);
         for (int i = 0; i < 200; i++) Assert.True(history.Previous());
         Assert.False(history.Previous());
         Assert.Equal("第1句", history.Current);
         history.Report("第201句", true);
+        Assert.Equal(200, history.Lines.Count);
+        Assert.Equal("第2句", history.Lines[0].Text);
+        Assert.Equal("第201句", history.Lines[^1].Text);
         Assert.Equal("第2句", history.Current);
         Assert.Equal(199, history.Behind);
         Assert.True(history.Next());

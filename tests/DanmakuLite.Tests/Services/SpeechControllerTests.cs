@@ -41,13 +41,72 @@ public sealed class SpeechControllerTests
         await Report("第二句", true);
         Assert.Equal(["第一句", "第二句"], calls);
         Assert.Equal("第二句的翻译", controller.Translation);
+        Assert.Equal(keepHistory ? null : "第二句的翻译", controller.LiveOnlyTranslation);
+        Assert.All(controller.CaptionLines, line => Assert.Equal(keepHistory ? line.Text + "的翻译" : null, line.Translation));
         controller.ScrollCaptions(1);
+        Assert.Null(controller.LiveOnlyTranslation);
         Assert.Equal("第一句", controller.TranslationOriginal);
         Assert.Equal(keepHistory ? "第一句的翻译" : null, controller.Translation);
         controller.ConfigureTranslation(null);
         Assert.Null(controller.Translation);
+        controller.ResumeCaptions();
+        Assert.Null(controller.LiveOnlyTranslation);
+        Assert.All(controller.CaptionLines, line => Assert.Null(line.Translation));
         controller.Stop();
         await stream;
+        Assert.Empty(controller.CaptionLines);
+    }
+
+    [Fact]
+    public async Task ADelayedLiveOnlyTranslationCannotAttachToALaterIdenticalSentence()
+    {
+        Action<string, bool> emit = null!;
+        var controller = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
+        {
+            emit = report;
+            return Task.Delay(Timeout.Infinite, ct);
+        });
+        var first = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var updates = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
+        controller.ConfigureTranslation((_, _) =>
+        {
+            if (++calls == 1) return first.Task;
+            secondRequested.TrySetResult();
+            return second.Task;
+        }, keepHistory: false);
+        controller.Changed += () => updates.TrySetResult();
+        var stream = controller.ListenAsync(12);
+        try
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                updates = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                emit("早上好", true);
+                await updates.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+            first.SetResult("Morning");
+            await secondRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(controller.LiveOnlyTranslation);
+            updates = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            second.SetResult("Good morning");
+            await updates.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal("Good morning", controller.LiveOnlyTranslation);
+            updates = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            emit("早上好", false);
+            await updates.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(controller.LiveOnlyTranslation);
+            Assert.All(controller.CaptionLines, line => Assert.Null(line.Translation));
+        }
+        finally
+        {
+            controller.Stop();
+            await stream.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        Assert.Null(controller.LiveOnlyTranslation);
+        Assert.Empty(controller.CaptionLines);
     }
 
     [Fact]

@@ -4,9 +4,22 @@ namespace DanmakuLite.Views;
 
 internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Listening, bool StreamError)
 {
+    internal const double ExpandedMinHeight = 308;
     public bool Visible => Listening || (!Strip && StreamError);
     public bool SingleLine => Strip || Compact;
     public double StripHeight => Listening ? 80 : 54;
+
+    public double ListHeight(double windowHeight, bool badge, bool alert)
+    {
+        if (!Listening) return 0;
+        if (Strip) return 144;
+        windowHeight = Math.Max(windowHeight, ExpandedMinHeight);
+        // 保留标题、字幕工具条、弹幕分类和输入行。缩小时先让出弹幕列表的空间。
+        double reserved = 2 + (Compact ? 38 : 55) + 26 + (Compact ? 52 : 35 + 56);
+        if (badge) reserved += 12;
+        if (alert) reserved += 42;
+        return Math.Clamp(windowHeight - reserved, 0, Math.Min(240, Math.Floor(windowHeight * .38)));
+    }
 
     public string Fit(string text, double windowWidth)
     {

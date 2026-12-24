@@ -1,11 +1,16 @@
+using System.Collections.ObjectModel;
+
 namespace DanmakuLite.Services;
 
 internal sealed class CaptionHistory
 {
     private const int Capacity = 200;
-    private readonly List<(long? Id, string Text, string? Translation)> _lines = [];
+    private readonly ObservableCollection<CaptionLine> _lines = [];
     private long _sequence;
 
+    public CaptionHistory() => Lines = new(_lines);
+
+    public ReadOnlyObservableCollection<CaptionLine> Lines { get; }
     public string Current => _lines.Count == 0 ? "" : _lines[^(Behind + 1)].Text;
     public string? Translation => _lines.Count == 0 ? null : _lines[^(Behind + 1)].Translation;
     public bool Reviewing => Behind > 0;
@@ -15,17 +20,18 @@ internal sealed class CaptionHistory
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         long? id = final ? ++_sequence : null;
-        if (_lines.Count > 0 && _lines[^1].Id == null) _lines[^1] = (id, text, null);
+        var line = new CaptionLine(id, text, null);
+        if (_lines.Count > 0 && _lines[^1].Id == null) _lines[^1] = line;
         else
         {
-            _lines.Add((id, text, null));
             // 回看时只在新句开始时增加距离，同一句的修订和定稿不移动阅读位置。
             if (Reviewing) Behind++;
+            _lines.Add(line);
         }
         if (final && _lines.Count > Capacity)
         {
+            Behind = Math.Min(Behind, Capacity - 1);
             _lines.RemoveAt(0);
-            Behind = Math.Min(Behind, _lines.Count - 1);
         }
         return id;
     }
@@ -33,16 +39,19 @@ internal sealed class CaptionHistory
     public bool SetTranslation(long id, string translated)
     {
         if (id <= 0 || string.IsNullOrWhiteSpace(translated)) return false;
-        int index = _lines.FindIndex(line => line.Id == id);
-        if (index < 0) return false;
-        _lines[index] = (id, _lines[index].Text, translated);
-        return true;
+        for (int i = _lines.Count - 1; i >= 0; i--)
+        {
+            if (_lines[i].Id != id) continue;
+            _lines[i] = _lines[i] with { Translation = translated };
+            return true;
+        }
+        return false;
     }
 
     public void ClearTranslations()
     {
         for (int i = 0; i < _lines.Count; i++)
-            _lines[i] = (_lines[i].Id, _lines[i].Text, null);
+            if (_lines[i].Translation != null) _lines[i] = _lines[i] with { Translation = null };
     }
 
     public bool Previous()
@@ -69,7 +78,7 @@ internal sealed class CaptionHistory
     public void Clear()
     {
         // 保留递增序号，防止上个房间迟到的译文关联到新字幕。
-        _lines.Clear();
         Behind = 0;
+        _lines.Clear();
     }
 }

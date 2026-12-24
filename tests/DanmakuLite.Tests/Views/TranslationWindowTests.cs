@@ -24,6 +24,25 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             TranslationArea.Captions, _ => new CaptionTranslator(http));
 
     [Fact]
+    public Task BaiduHistoryNoticeIsSpecificToCaptionSettings() => host.RunAsync(() =>
+    {
+        foreach (var area in Enum.GetValues<TranslationArea>())
+        {
+            var view = new TranslationWindow(new TranslationProfile(), area, _ => throw new InvalidOperationException());
+            try
+            {
+                view.Baidu.IsChecked = true;
+                Assert.Equal(area == TranslationArea.Captions ? Visibility.Visible : Visibility.Collapsed, view.BaiduHistory.Visibility);
+                Assert.Contains("缓存", view.BaiduHistory.Text);
+                Assert.Contains("原文", view.BaiduHistory.Text);
+                view.Google.IsChecked = true;
+                Assert.Equal(Visibility.Collapsed, view.BaiduSettings.Visibility);
+            }
+            finally { view.Close(); }
+        }
+    });
+
+    [Fact]
     public Task SavedKeyIsNeverDisplayedAndOnlyRetainedOnItsOriginalEndpoint() => host.RunAsync(() =>
     {
         var view = Create();

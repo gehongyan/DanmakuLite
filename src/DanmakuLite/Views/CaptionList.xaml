@@ -1,0 +1,41 @@
+<UserControl x:Class="DanmakuLite.Views.CaptionList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:DanmakuLite.Controls"
+    xmlns:views="clr-namespace:DanmakuLite.Views" Focusable="False">
+    <UserControl.Resources>
+        <views:CaptionTranslationConverter x:Key="CaptionTranslation"/>
+    </UserControl.Resources>
+    <Grid>
+        <ListBox x:Name="Rows" AutomationProperties.Name="字幕历史" Focusable="False"
+                 ScrollViewer.ScrollChanged="Scrolled" PreviewMouseWheel="Wheel">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel x:Name="Line" Margin="0,3,6,4">
+                        <StackPanel.Tag>
+                            <MultiBinding Converter="{StaticResource CaptionTranslation}">
+                                <Binding/>
+                                <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                            </MultiBinding>
+                        </StackPanel.Tag>
+                        <TextBlock x:Name="Original" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="19"/>
+                        <DockPanel x:Name="Translated" Margin="0,2,0,1">
+                            <controls:TranslationMark VerticalAlignment="Top" Margin="0,2,5,0"/>
+                            <TextBlock Text="{Binding Tag, ElementName=Line}" TextWrapping="Wrap" LineHeight="19"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tag, ElementName=Line}" Value="{x:Null}">
+                            <Setter TargetName="Translated" Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Id}" Value="{x:Null}">
+                            <Setter TargetName="Original" Property="Foreground" Value="{DynamicResource Mint}"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="Empty" Text="正在连接语音…" VerticalAlignment="Center" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource Muted}" FontSize="12" IsHitTestVisible="False"/>
+    </Grid>
+</UserControl>

@@ -17,6 +17,29 @@ public sealed class CaptionLayoutTests
     }
 
     [Fact]
+    public void ExpandedStripAddsRoomForSeveralCaptionsWithoutChangingTheComposerHeight()
+    {
+        var strip = new CaptionLayout(true, false, true, false);
+        Assert.Equal(144, strip.ListHeight(80, false, false));
+        Assert.Equal(80, strip.StripHeight);
+        Assert.Equal(0, (strip with { Listening = false }).ListHeight(224, false, false));
+    }
+
+    [Theory]
+    [InlineData(160, true, false, false, 117)]
+    [InlineData(160, true, true, true, 117)]
+    [InlineData(260, false, true, false, 117)]
+    [InlineData(260, false, true, true, 80)]
+    [InlineData(448, false, false, false, 170)]
+    [InlineData(900, false, false, false, 240)]
+    public void ExpandedListLeavesRoomForTheComposerAndWindowControls(
+        double height, bool compact, bool badge, bool alert, double expected)
+    {
+        var layout = new CaptionLayout(false, compact, true, false);
+        Assert.Equal(expected, layout.ListHeight(height, badge, alert));
+    }
+
+    [Fact]
     public void StripKeepsTheLatestWordsOnResizeWithoutBreakingEmoji()
     {
         var strip = new CaptionLayout(true, false, true, false);

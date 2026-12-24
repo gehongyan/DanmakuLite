@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace DanmakuLite.Services;
 
 // All state changes happen on the UI thread. Ignore queued progress from a previous room.
@@ -12,6 +14,7 @@ internal sealed class SpeechController(Func<bool> installed, Func<IProgress<int>
     private CancellationTokenSource? _translating;
     private string? _latestTranslation;
     private string? _latestOriginal;
+    private long _latestTranslationId;
     private long _retryAfter;
     private long _translatedAt;
     private bool _keepTranslations;
@@ -25,6 +28,10 @@ internal sealed class SpeechController(Func<bool> installed, Func<IProgress<int>
     public bool StreamError { get; private set; }
     public string Caption => Listening && _history.Current.Length == 0 ? "正在连接语音…" : _history.Current;
     public int CaptionsBehind => _history.Behind;
+    public ReadOnlyObservableCollection<CaptionLine> CaptionLines => _history.Lines;
+    // 仅实时显示的译文不得附到历史行。新一句即使原文相同，也必须等待自己的译文。
+    public string? LiveOnlyTranslation => !_keepTranslations && !_history.Reviewing && CaptionLines.Count > 0 &&
+        CaptionLines[^1].Id == _latestTranslationId ? Translation : null;
     public string? Translation => _history.Reviewing ? _history.Translation :
         _history.Translation ?? (Environment.TickCount64 - _translatedAt < 8000 ? _latestTranslation : null);
     public string TranslationOriginal => _history.Reviewing ? _history.Current : _latestOriginal ?? Caption;
@@ -45,6 +52,7 @@ internal sealed class SpeechController(Func<bool> installed, Func<IProgress<int>
         _translating = null;
         _pending.Clear();
         _latestTranslation = _latestOriginal = TranslationError = null;
+        _latestTranslationId = 0;
         _retryAfter = 0;
         previous?.Cancel();
     }
@@ -64,6 +72,7 @@ internal sealed class SpeechController(Func<bool> installed, Func<IProgress<int>
                 var result = await translate(line.Text, batch.Token);
                 if (_translating != batch) return;
                 if (_keepTranslations && !_history.SetTranslation(line.Id, result)) continue;
+                _latestTranslationId = line.Id;
                 _latestOriginal = line.Text;
                 _latestTranslation = result;
                 _translatedAt = Environment.TickCount64;
@@ -77,6 +86,7 @@ internal sealed class SpeechController(Func<bool> installed, Func<IProgress<int>
             if (_translating != batch) return;
             _pending.Clear();
             _latestOriginal = _latestTranslation = null;
+            _latestTranslationId = 0;
             TranslationError = error is InvalidOperationException ? error.Message : "翻译暂不可用，已保留原文";
             _retryAfter = Environment.TickCount64 + 30000;
             Changed?.Invoke();

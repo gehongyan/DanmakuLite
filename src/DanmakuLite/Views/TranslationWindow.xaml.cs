@@ -5,6 +5,7 @@ namespace DanmakuLite.Views;
 
 public partial class TranslationWindow : Window
 {
+    internal const string BaiduCaptionNotice = "百度翻译服务协议不允许客户端缓存译文。仅当前句显示译文，回看只显示原文。";
     private readonly TranslationProfile _profile;
     private readonly TranslationOptions _original;
     private readonly Func<TranslationOptions, CaptionTranslator> _translator;
@@ -36,9 +37,14 @@ public partial class TranslationWindow : Window
         AreaNote.Text = purpose;
         RemoteNote.Text = $"所选服务会收到{data}，可能产生费用。同一服务的凭据和接口配置在三个区域共用。";
         BaiduHistory.Visibility = area == TranslationArea.Captions ? Visibility.Visible : Visibility.Collapsed;
+        BaiduHistory.Text = BaiduCaptionNotice;
         ShowOriginal.IsChecked = options.ShowOriginal;
         if (area == TranslationArea.Draft) ShowOriginal.Visibility = Visibility.Collapsed;
-        if (area == TranslationArea.Captions) ShowOriginal.ToolTip = "迷你模式优先显示单行译文，悬停查看原文。";
+        if (area == TranslationArea.Captions)
+        {
+            ShowOriginal.Content = "收起字幕列表时同时显示原文和译文";
+            ShowOriginal.ToolTip = "展开后，已有译文与原文会一同显示。仅能显示一行时优先显示译文。";
+        }
         MaxHeight = SystemParameters.WorkArea.Height;
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         AddLanguages(Sources, ["自动检测", "中文", "粤语", "英语", "日语", "韩语"], options.Source);
