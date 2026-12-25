@@ -27,6 +27,7 @@ public partial class ChatView : UserControl
     private bool _inputOnly;
     private bool _canSend;
     private bool _loggedIn;
+    private string? _pendingDraft;
     private Func<string, CancellationToken, Task<string>>? _translateDraft;
     private CancellationTokenSource? _draftRequest;
     private bool _draftUsesGoogle;
@@ -64,8 +65,11 @@ public partial class ChatView : UserControl
             }
         };
         EmojiPanel.Selected += SelectEmoticon;
+        // 输入法开始组词时，TextChanged 可能还没触发。此后不能用上条发送失败的草稿覆盖输入。
+        TextCompositionManager.AddPreviewTextInputStartHandler(Input, (_, _) => _pendingDraft = null);
         Input.TextChanged += (_, _) =>
         {
+            _pendingDraft = null;
             CloseDraftPreview();
             UpdateComposerActions();
         };
@@ -152,6 +156,7 @@ public partial class ChatView : UserControl
         _room = room;
         EmojiPanel.ForgetSelection();
         _timeline = timeline;
+        _pendingDraft = null;
         Model.Draft = _drafts.GetValueOrDefault(room, "");
         Model.Sending = false;
         _paused = false;
@@ -178,18 +183,38 @@ public partial class ChatView : UserControl
         UpdateAlert();
         Retry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
         Retry.Content = loggedIn ? "重试" : "登录";
-        SetSending(Model.Sending);
+        UpdateComposerActions();
     }
 
     private void UpdateAlert() =>
         Alert.Visibility = _inputOnly || string.IsNullOrEmpty(AlertText.Text) ? Visibility.Collapsed : Visibility.Visible;
 
-    public void SetSending(bool value)
+    public void BeginSend(bool emoticon = false)
     {
-        if (value) ShowSendConfirmation(false);
-        Model.Sending = value;
-        if (value) CloseDraftPreview();
-        Input.IsEnabled = _canSend;
+        // 在按钮禁用前归还焦点。切换只读会让 WPF 结束输入法组合，只锁发送操作。
+        if (IsVisible) Compose();
+        Model.Sending = true;
+        ShowSendConfirmation(false);
+        CloseDraftPreview();
+        if (!emoticon)
+        {
+            var draft = Model.Draft;
+            Model.Draft = "";
+            _drafts.Remove(_room);
+            _pendingDraft = draft;
+        }
+        UpdateComposerActions();
+    }
+
+    public void EndSend(bool success)
+    {
+        if (!success && _pendingDraft is { } draft)
+        {
+            Model.Draft = draft;
+            Input.CaretIndex = draft.Length;
+        }
+        _pendingDraft = null;
+        Model.Sending = false;
         UpdateComposerActions();
     }
 
@@ -289,17 +314,6 @@ public partial class ChatView : UserControl
         pending?.Cancel();
     }
 
-    public void Sent(bool emoticon = false)
-    {
-        if (!emoticon)
-        {
-            Model.Draft = "";
-            _drafts.Remove(_room);
-        }
-        ClosePicker();
-        if (emoticon && IsVisible) Input.Focus();
-    }
-
     public void Compose()
     {
         if (!_canSend || Input.IsKeyboardFocused) return;
@@ -354,7 +368,7 @@ public partial class ChatView : UserControl
     {
         if (DraftPreview.Visibility == Visibility.Visible) return;
         ClosePicker();
-        if (!Model.Sending && _canSend) SendRequested?.Invoke(null);
+        if (!Sending && _canSend) SendRequested?.Invoke(null);
     }
 
     private void RetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();

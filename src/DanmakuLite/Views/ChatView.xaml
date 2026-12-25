@@ -189,7 +189,7 @@
                             </TextBlock.Style>
                         </TextBlock>
                         <TextBox x:Name="Input" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" KeyDown="InputKeyDown"
-                                 IsReadOnly="{Binding Sending}" AutomationProperties.Name="弹幕内容"/>
+                                 AutomationProperties.Name="弹幕内容"/>
                     </Grid>
                 </DockPanel>
             </Border>

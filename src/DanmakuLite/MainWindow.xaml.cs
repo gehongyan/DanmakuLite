@@ -606,38 +606,34 @@ public partial class MainWindow : Window
         if (_account == null) { OpenLogin(); return; }
         var text = emoticon == null ? Chat.Draft.Trim() : "";
         if (emoticon == null && text.Length == 0) { Toast("请输入弹幕内容"); Chat.Compose(); return; }
-        Chat.SetSending(true);
+        Chat.BeginSend(emoticon != null);
         try
         {
             if (emoticon != null) await _client.SendEmoticonAsync(session.Room.RoomId, emoticon, _lifetime.Token);
             else await _client.SendAsync(session.Room.RoomId, text, _lifetime.Token);
-            if (_session != session || _exiting) return;
-            Chat.Sent(emoticon != null);
-            if (_inputOnly && IsVisible)
-            {
-                Dismiss();
-                Chat.ShowSendConfirmation(true);
-                _noticeTimer.Start();
-                Chat.Compose();
-            }
-            else Toast(emoticon == null ? "弹幕已提交" : "表情已提交");
         }
         catch (Exception error)
         {
             if (_session != session || _exiting) return;
+            Chat.EndSend(success: false);
             if (Feedback.NeedsLogin(error))
             {
                 SessionExpired();
-                Chat.SetSending(false);
                 if (IsVisible && _page == Screen.Chat) OpenLogin();
                 Toast("登录已失效，草稿已保留");
             }
             else Toast(error is BilibiliException ? Feedback.Describe(error) : "发送结果未确认，请检查直播间后再试");
+            return;
         }
-        finally
+        if (_session != session || _exiting) return;
+        Chat.EndSend(success: true);
+        if (_inputOnly && IsVisible)
         {
-            if (_session == session && !_exiting) Chat.SetSending(false);
+            Dismiss();
+            Chat.ShowSendConfirmation(true);
+            _noticeTimer.Start();
         }
+        else Toast(emoticon == null ? "弹幕已提交" : "表情已提交");
     }
 
     private void OpenLogin()

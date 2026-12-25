@@ -95,9 +95,12 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         view.Status(false, true);
         Click(view.TranslateDraft);
         view.Status(true, true);
-        view.SetSending(true);
+        view.BeginSend();
+        view.Input.Text = "新的草稿";
+        Assert.False(view.TranslateDraft.IsEnabled);
         Click(view.TranslateDraft);
-        view.SetSending(false);
+        view.EndSend(success: false);
+        Assert.True(view.TranslateDraft.IsEnabled);
         view.ConfigureDraftTranslation(null, false);
         Assert.Equal(Visibility.Collapsed, view.TranslateDraft.Visibility);
         Click(view.TranslateDraft);
@@ -133,7 +136,7 @@ public sealed class DraftTranslationTests(WpfTestHost host)
                 case "room": view.Attach(102, new MessageTimeline()); break;
                 case "config": view.ConfigureDraftTranslation(null, false); break;
                 case "logout": view.Status(true, false); break;
-                case "sending": view.SetSending(true); break;
+                case "sending": view.BeginSend(); break;
                 case "cancel": Click(view.CancelTranslation); break;
                 case "escape": Assert.True(view.CloseComposer()); break;
                 case "exit": view.ClosePicker(); break;
@@ -143,7 +146,7 @@ public sealed class DraftTranslationTests(WpfTestHost host)
             Assert.Equal(Visibility.Collapsed, view.DraftPreview.Visibility);
             Assert.Empty(view.DraftOriginal.Text);
             view.Status(true, true);
-            view.SetSending(false);
+            if (view.Sending) view.EndSend(success: false);
             view.ConfigureDraftTranslation((_, _) => Task.FromResult("新的译文"), google: false);
             view.Input.Text = "第二条";
             Click(view.TranslateDraft);

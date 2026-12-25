@@ -89,7 +89,7 @@ public class ChatViewTests(WpfTestHost host)
         var item = new LiveEmoticon("房间专属", "比心", "room_101_1", null, category: EmoticonCategory.Room);
         view.EmojiPanel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([item]);
         var sent = new List<LiveEmoticon?>();
-        view.SendRequested += selected => { sent.Add(selected); view.SetSending(true); };
+        view.SendRequested += selected => { sent.Add(selected); view.BeginSend(selected != null); };
         Click(view.EmojiButton);
         var panel = view.EmojiPanel;
         panel.Measure(new Size(268, 400));
@@ -101,12 +101,12 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Same(item, Assert.Single(sent));
         Assert.Equal(Visibility.Visible, view.TextEntry.Visibility);
         Assert.Equal(Visibility.Collapsed, panel.Visibility);
+        Assert.False(view.Input.IsReadOnly);
         Assert.Equal("稍后发", view.Input.Text);
         Click(button);
         Click(view.Send);
         Assert.Single(sent);
-        view.Sent(emoticon: true);
-        view.SetSending(false);
+        view.EndSend(success: true);
         Assert.Equal("稍后发", view.Draft);
         Click(view.Send);
         Assert.Equal(2, sent.Count);
@@ -433,7 +433,8 @@ public class ChatViewTests(WpfTestHost host)
         view.Input.Text = "二号房间";
         view.Attach(101, new MessageTimeline());
         Assert.Equal("一号房间", view.Input.Text);
-        view.Sent();
+        view.BeginSend();
+        view.EndSend(success: true);
         Assert.Empty(view.Input.Text);
 
         view.Attach(202, new MessageTimeline());
@@ -509,7 +510,8 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, view.Composer.Visibility);
 
         view.Input.Text = "发送";
-        view.Sent();
+        view.BeginSend();
+        view.EndSend(success: true);
         Assert.Empty(view.Draft);
         Assert.Equal(Visibility.Visible, view.Composer.Visibility);
         view.Attach(202, MixedFeed());
@@ -541,11 +543,16 @@ public class ChatViewTests(WpfTestHost host)
         view.SendRequested += _ => drafts.Add(view.Draft);
         view.Input.Text = "回车发送";
         using var source = new HwndSource(new HwndSourceParameters("Composer") { WindowStyle = 0 });
+        var composing = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.ImeProcessed) { RoutedEvent = Keyboard.KeyDownEvent };
+        view.Input.RaiseEvent(composing);
+        Assert.False(composing.Handled);
+        Assert.Empty(drafts);
         var enter = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
         view.Input.RaiseEvent(enter);
         Assert.True(enter.Handled);
         Assert.Equal(["回车发送"], drafts);
-        view.Sent();
+        view.BeginSend();
+        view.EndSend(success: true);
         view.ShowSendConfirmation(true);
         Assert.Empty(view.Input.Text);
         Assert.Equal(Visibility.Visible, view.Composer.Visibility);
@@ -701,6 +708,71 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Collapsed, view.Jump.Visibility);
     });
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task PendingSendAllowsTypingButNotResubmitting(bool compact, bool inputOnly) => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Configure(new AppSettings(), compact, inputOnly);
+        using var source = new HwndSource(new HwndSourceParameters("Composer") { WindowStyle = 0 });
+        void PressEnter() => view.Input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
+            { RoutedEvent = Keyboard.KeyDownEvent });
+        var drafts = new List<string>();
+        view.SendRequested += _ =>
+        {
+            drafts.Add(view.Draft);
+            view.BeginSend();
+        };
+        view.Input.Text = "第一条";
+        PressEnter();
+
+        Assert.True(view.Input.IsEnabled);
+        Assert.True(view.Input.IsInputMethodEnabled);
+        Assert.False(view.Input.IsReadOnly);
+        Assert.Empty(view.Input.Text);
+        view.Input.Text = "第二条";
+        view.Status(live: true, loggedIn: true);
+        PressEnter();
+        Click(view.Send);
+        Assert.Equal(["第一条"], drafts);
+
+        view.EndSend(success: true);
+        Assert.Equal("第二条", view.Draft);
+        PressEnter();
+        Assert.Equal(["第一条", "第二条"], drafts);
+        view.EndSend(success: true);
+        Assert.Empty(view.Draft);
+    });
+
+    [Theory]
+    [InlineData("新草稿")]
+    [InlineData("")]
+    public Task FailedSendDoesNotReplaceSubsequentEdits(string next) => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Input.Text = "第一条";
+        view.BeginSend();
+        view.Input.Text = "修改中";
+        view.Input.Text = next;
+        view.EndSend(success: false);
+        Assert.Equal(next, view.Draft);
+    });
+
+    [Fact]
+    public Task FailedSendDoesNotInterruptAnUncommittedComposition() => host.RunAsync(() =>
+    {
+        var view = CreateView();
+        view.Input.Text = "首条";
+        view.BeginSend();
+        var composing = new TextComposition(InputManager.Current, view.Input, "", TextCompositionAutoComplete.Off);
+        view.Input.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, composing)
+            { RoutedEvent = TextCompositionManager.PreviewTextInputStartEvent });
+        view.EndSend(success: false);
+        Assert.Empty(view.Input.Text);
+    });
+
     [Fact]
     public Task SendIsBlockedWhileOfflineOrBusyAndFailureLeavesDraftEditable() => host.RunAsync(() =>
     {
@@ -718,15 +790,18 @@ public class ChatViewTests(WpfTestHost host)
         view.Status(live: true, loggedIn: true);
         Click(view.Send);
         Assert.Equal(1, sends);
-        view.SetSending(true);
-        Assert.True(view.Input.IsReadOnly);
+        view.BeginSend();
+        Assert.False(view.Input.IsReadOnly);
+        Assert.Empty(view.Input.Text);
         Assert.False(view.Send.IsEnabled);
         Click(view.Send);
         Assert.Equal(1, sends);
 
-        view.SetSending(false);
+        view.Status(live: true, loggedIn: true);
+        view.EndSend(success: false);
         Assert.False(view.Input.IsReadOnly);
         Assert.True(view.Send.IsEnabled);
         Assert.Equal("准备发送", view.Input.Text);
+        Assert.Equal(view.Input.Text.Length, view.Input.CaretIndex);
     });
 }
