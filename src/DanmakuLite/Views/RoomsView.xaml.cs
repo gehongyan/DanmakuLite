@@ -16,6 +16,8 @@ public partial class RoomsView : UserControl
     private long _owner;
     private DateTime _lastRefresh;
     private bool _busy;
+    private Version? _updateVersion;
+    private Version? _deferredVersion;
 
     internal TimeSpan SearchDelay { get; init; } = TimeSpan.FromMilliseconds(350);
 
@@ -23,8 +25,26 @@ public partial class RoomsView : UserControl
     public event Action? RequestLogin;
     public event Action? SessionExpired;
     public event Action? FavoritesChanged;
+    internal event Action? UpdateRequested;
 
     public RoomsView() => InitializeComponent();
+
+    internal void ShowUpdate(Version? version, bool busy = false)
+    {
+        _updateVersion = version;
+        UpdateTitle.Text = version == null ? "" : $"发现新版 v{version}";
+        UpdateBanner.Visibility = version != null && version != _deferredVersion ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNow.IsEnabled = !busy && version != null;
+    }
+
+    private void UpdateNowClick(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
+
+    private void UpdateLaterClick(object sender, RoutedEventArgs e)
+    {
+        _deferredVersion = _updateVersion;
+        UpdateBanner.Visibility = Visibility.Collapsed;
+        Query.Focus();
+    }
 
     internal void Open(IRoomDirectory client, AppSettings settings, Account? account, long current, bool restoring,
         bool keepQuery = false)

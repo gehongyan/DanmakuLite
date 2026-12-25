@@ -82,6 +82,12 @@ public partial class MainWindow : Window
         Rooms.RequestLogin += OpenLogin;
         Rooms.SessionExpired += SessionExpired;
         Rooms.FavoritesChanged += ScheduleSave;
+        Rooms.UpdateRequested += () =>
+        {
+            if (_updating || _available == null) return;
+            Navigate(Screen.Settings);
+            RunUpdate(manual: true);
+        };
         Chat.SendRequested += SendMessage;
         Chat.RetryRequested += Reconnect;
         Chat.LoginRequested += OpenLogin;
@@ -937,6 +943,7 @@ public partial class MainWindow : Window
     {
         if (_exiting || _updating || (!manual && !_settings.CheckForUpdates)) return;
         _updating = true;
+        Rooms.ShowUpdate(_available?.Version, busy: true);
         var token = _lifetime.Token;
         string? status = null;
         try
@@ -953,7 +960,6 @@ public partial class MainWindow : Window
                 }
                 if (_available?.Version >= next.Version) return;
                 _available = next;
-                if (!manual) Toast($"发现浮幕 v{next.Version}，可在设置中更新");
                 return;
             }
 
@@ -985,9 +991,17 @@ public partial class MainWindow : Window
         finally
         {
             _updating = false;
-            if (!_exiting)
-                Settings.ShowUpdate(_available == null ? "检查更新" : $"更新至 {_available.Version}", status);
+            if (!_exiting) ShowUpdateStatus(status);
         }
+    }
+
+    private void ShowUpdateStatus(string? status)
+    {
+        var version = _available?.Version;
+        Rooms.ShowUpdate(version);
+        UpdateDot.Visibility = VisibleWhen(version != null);
+        SettingsButton.ToolTip = version == null ? "设置" : $"设置 · 可更新至 v{version}";
+        Settings.ShowUpdate(version == null ? "检查更新" : $"更新至 {version}", status);
     }
 
     private void Toast(string message)

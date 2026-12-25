@@ -26,6 +26,53 @@ public sealed class RoomsViewTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
+    public Task UpdateAppearsAboveSearchAndOnlyStartsOnClick() => host.RunAsync(() =>
+    {
+        var view = Open(new ScriptedRoomDirectory());
+        int requests = 0;
+        view.UpdateRequested += () => requests++;
+        Assert.Equal(Visibility.Collapsed, view.UpdateBanner.Visibility);
+        view.Query.Text = "101";
+        var version = new Version(1, 2, 3);
+        view.ShowUpdate(version, busy: true);
+        Assert.False(view.UpdateNow.IsEnabled);
+        view.ShowUpdate(version);
+        view.Measure(new Size(334, 397));
+        view.Arrange(new Rect(0, 0, 334, 397));
+        view.UpdateLayout();
+        Assert.Equal(Visibility.Visible, view.UpdateBanner.Visibility);
+        Assert.Contains("1.2.3", view.UpdateTitle.Text);
+        Assert.True(view.UpdateNow.IsEnabled);
+        Assert.True(view.UpdateBanner.TranslatePoint(new Point(0, view.UpdateBanner.ActualHeight), view).Y
+            <= view.Query.TranslatePoint(new Point(), view).Y);
+        Assert.Equal("101", view.Query.Text);
+        Assert.Equal(0, requests);
+        Click(view.UpdateNow);
+        Assert.Equal(1, requests);
+        view.ShowUpdate(null);
+        Assert.Equal(Visibility.Collapsed, view.UpdateBanner.Visibility);
+    });
+
+    [Fact]
+    public Task LaterOnlyDismissesThisVersionForThisRun() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        var view = Open(client);
+        var version = new Version(1, 2, 3);
+        view.ShowUpdate(version);
+        Click(view.UpdateLater);
+        Assert.Equal(Visibility.Collapsed, view.UpdateBanner.Visibility);
+        view.Open(client, new AppSettings(), null, 0, false);
+        view.ShowUpdate(new Version(1, 2, 3));
+        Assert.Equal(Visibility.Collapsed, view.UpdateBanner.Visibility);
+        view.ShowUpdate(new Version(1, 2, 4));
+        Assert.Equal(Visibility.Visible, view.UpdateBanner.Visibility);
+        var nextRun = Open(client);
+        nextRun.ShowUpdate(version);
+        Assert.Equal(Visibility.Visible, nextRun.UpdateBanner.Visibility);
+    });
+
+    [Fact]
     public Task ScrollingNearTheBottomRequestsOnlyOneAdditionalPage() => host.RunAsync(() =>
     {
         var client = new ScriptedRoomDirectory();

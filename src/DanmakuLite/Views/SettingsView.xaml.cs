@@ -229,7 +229,7 @@ public partial class SettingsView : UserControl
         UpdateAction.IsEnabled = !busy;
         UpdateStatus.Text = message;
         UpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
-        if (IsVisible && !busy && !string.IsNullOrEmpty(message)) UpdateStatus.BringIntoView();
+        if (IsVisible && !string.IsNullOrEmpty(message)) SettingsScroll.ScrollToBottom();
     }
 
     private void ChooseFfmpegClick(object sender, RoutedEventArgs e)
