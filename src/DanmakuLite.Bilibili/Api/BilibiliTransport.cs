@@ -28,23 +28,20 @@ internal sealed class BilibiliTransport : IDisposable
     }
 
     internal async Task<JsonElement> RequestAsync(LoginSession session, string url, CancellationToken ct,
-        string referer = LiveHome, IReadOnlyDictionary<string, string>? form = null, bool allowGuest = false)
+        string referer = LiveHome, HttpContent? content = null, bool allowGuest = false)
     {
-        using var request = new HttpRequestMessage(form is null ? HttpMethod.Get : HttpMethod.Post, url);
+        using var request = new HttpRequestMessage(content is null ? HttpMethod.Get : HttpMethod.Post, url)
+            { Content = content };
         var uri = request.RequestUri!;
         if (uri.Scheme != "https" || !uri.IsDefaultPort ||
             uri.Host is not ("passport.bilibili.com" or "api.bilibili.com" or "api.live.bilibili.com") &&
-            !(uri.Host == "live-trace.bilibili.com" && uri.AbsolutePath == RoomPresence.HeartbeatPath && form == null))
+            !(uri.Host == "live-trace.bilibili.com" && uri.AbsolutePath == RoomPresence.HeartbeatPath && content == null))
             throw new InvalidOperationException("不支持的哔哩哔哩接口地址。");
 
         request.Headers.Referrer = new Uri(referer);
         var cookies = session.Cookies.GetCookieHeader(uri);
         if (cookies.Length != 0) request.Headers.Add("Cookie", cookies);
-        if (form is not null)
-        {
-            request.Headers.Add("Origin", "https://live.bilibili.com");
-            request.Content = new FormUrlEncodedContent(form);
-        }
+        if (content is not null) request.Headers.Add("Origin", "https://live.bilibili.com");
 
         try
         {

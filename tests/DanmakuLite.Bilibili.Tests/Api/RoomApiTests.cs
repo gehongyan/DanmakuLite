@@ -80,6 +80,26 @@ public sealed class RoomApiTests
     }
 
     [Theory]
+    [InlineData("12", 12)]
+    [InlineData("\"10\"", 10)]
+    [InlineData("0", 0)]
+    [InlineData("null", null)]
+    [InlineData("-1", null)]
+    [InlineData("2147483648", null)]
+    public async Task FollowingPagesReadLiveTotalIndependentlyOfTheFollowingCount(string value, int? expected)
+    {
+        var handler = new ApiHandler();
+        handler.Queue($$$"""
+            {"code":0,"data":{"totalPage":8,"count":76,"live_count":{{{value}}},
+                "list":[{"uid":8,"roomid":99,"live_status":0}]}}
+            """);
+        using var client = handler.SignedIn();
+        var page = await client.GetFollowingPageAsync(1, default);
+        Assert.Equal(expected, page.LiveCount);
+        Assert.True(page.HasMore);
+    }
+
+    [Theory]
     [InlineData(10, true)]
     [InlineData(9, false)]
     public async Task FollowingPageUsesRawPageLengthBeforeDeduplicationWhenTotalsAreMissing(int count, bool hasMore)
@@ -90,6 +110,7 @@ public sealed class RoomApiTests
         using var client = handler.SignedIn();
         var page = await client.GetFollowingPageAsync(1, default);
         Assert.Single(page.Items);
+        Assert.Null(page.LiveCount);
         Assert.Equal(hasMore, page.HasMore);
     }
 

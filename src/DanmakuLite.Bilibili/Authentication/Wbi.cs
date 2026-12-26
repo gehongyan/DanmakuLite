@@ -36,7 +36,7 @@ internal sealed class Wbi
     internal bool IsFresh(DateTimeOffset now) =>
         now >= _fetchedAt && now - _fetchedAt < TimeSpan.FromMinutes(10);
 
-    // WBI signs the URL query only. POST bodies and credentials stay out of the URL.
+    // WBI signs the URL query only. POST body fields are not included.
     internal string Sign(long timestamp, params ReadOnlySpan<(string Name, string Value)> parameters)
     {
         var sorted = new SortedDictionary<string, string>(StringComparer.Ordinal)

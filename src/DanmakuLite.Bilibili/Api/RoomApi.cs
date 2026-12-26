@@ -61,7 +61,8 @@ internal sealed class RoomApi(BilibiliTransport transport)
         var hasMore = pages.HasValue ? page < pages.Value
             : total.HasValue ? (long)page * pageSize < total.Value
             : list.GetArrayLength() >= pageSize;
-        return new RoomPage(items, hasMore);
+        var liveCount = Number(data, "live_count");
+        return new RoomPage(items, hasMore, liveCount is >= 0 and <= int.MaxValue ? (int)liveCount : null);
     }
 
     internal async IAsyncEnumerable<IReadOnlyList<Room>> PagesAsync(LoginSession session,

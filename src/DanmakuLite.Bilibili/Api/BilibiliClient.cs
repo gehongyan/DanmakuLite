@@ -136,18 +136,31 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
     public Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct) =>
         MaintainPresenceAsync(roomId, userId, progress, ct, Task.Delay);
 
-    internal Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct,
+    internal async Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct,
         Func<TimeSpan, CancellationToken, Task> delay)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         var session = _session;
-        void CheckLogin()
+        string RequireLogin()
         {
             ct.ThrowIfCancellationRequested();
-            if (session != _session || !session.IsSignedIn) throw BilibiliException.FromCode(-101);
+            var csrf = session.Get("bili_jct");
+            if (session != _session || !session.IsSignedIn || string.IsNullOrWhiteSpace(csrf))
+                throw BilibiliException.FromCode(-101);
             EnsureIdentity(session, userId);
+            return csrf;
         }
 
-        return RoomPresence.RunAsync(_transport, session, roomId, progress, CheckLogin, delay, ct);
+        var signer = session.Signer;
+        if (signer is null || !signer.IsFresh(DateTimeOffset.UtcNow))
+        {
+            RequireLogin();
+            var refreshed = await RefreshSignerAsync(session, ct).ConfigureAwait(false);
+            if (refreshed.UserId != userId) throw BilibiliException.FromCode(-101);
+            signer = refreshed.Signer;
+        }
+        await RoomPresence.RunAsync(_transport, session, signer, roomId, userId, progress, RequireLogin, delay, ct)
+            .ConfigureAwait(false);
     }
 
     public async Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct)
@@ -316,7 +329,7 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
         if (emoticon != null) form["dm_type"] = "1";
 
         var reply = await _transport.RequestAsync(session, LiveApi + "/msg/send?" + query, ct,
-            $"https://live.bilibili.com/{roomId}", form).ConfigureAwait(false);
+            $"https://live.bilibili.com/{roomId}", new FormUrlEncodedContent(form)).ConfigureAwait(false);
         // Some moderation responses carry a zero business code and a nonempty message.
         if (Text(reply, "message") is not ("" or "0" or "success" or "OK") ||
             Text(reply, "msg") is not ("" or "0" or "success" or "OK"))

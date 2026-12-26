@@ -1,12 +1,22 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using DanmakuLite.Bilibili.Api;
 
 namespace DanmakuLite.Bilibili.Tests.Api;
 
 public sealed class RoomPresenceTests
 {
+    private const string Navigation = """
+        {"code":0,"data":{"mid":789,"isLogin":true,"wbi_img":{
+           "img_url":"https://i0.hdslb.com/images/0123456789abcdef0123456789abcdef.png",
+           "sub_url":"https://i0.hdslb.com/images/123456789abcdef0123456789abcdef0.png"
+        }}}
+        """;
+    private const string UserInfo = """{"code":0,"data":{"info":{"uid":789}}}""";
+    private const string EntryAccepted = """{"code":0,"data":null}""";
     private const string Success = """{"code":0,"data":{}}""";
+    private const string RoomApi = "https://api.live.bilibili.com/xlive/web-room/v1/index/";
     private const string Heartbeat = "https://live-trace.bilibili.com/xlive/rdata-interface/v1/heartbeat/webHeartBeat";
     private const long RoomId = 8765432109;
 
@@ -14,20 +24,14 @@ public sealed class RoomPresenceTests
     public async Task EntryAndHeartbeatUseTheSameRoomAndSignedInAccount()
     {
         var handler = new ApiHandler();
-        handler.Queue(async (req, ct) =>
+        handler.Queue((req, _) =>
         {
-            Assert.Equal(HttpMethod.Post, req.Method);
-            Assert.Equal("https://api.live.bilibili.com/xlive/web-room/v1/index/roomEntryAction", req.RequestUri!.AbsoluteUri);
-            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer!.AbsoluteUri);
-            Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
-            Assert.Equal("application/x-www-form-urlencoded", req.Content!.Headers.ContentType!.MediaType);
-            var form = Parameters(await req.Content.ReadAsStringAsync(ct));
-            Assert.Equal("8765432109", form["room_id"]);
-            Assert.Equal("pc", form["platform"]);
-            Assert.Equal("test-csrf", form["csrf"]);
-            Assert.Equal("test-csrf", form["csrf_token"]);
-            return ApiHandler.Reply(Success);
+            Assert.Equal(HttpMethod.Get, req.Method);
+            Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri!.AbsoluteUri);
+            AssertAccount(req, "test-csrf");
+            return Task.FromResult(ApiHandler.Reply(Navigation));
         });
+        QueueSignedEntry(handler);
         handler.Queue((req, _) =>
         {
             AssertHeartbeat(req, 60);
@@ -35,6 +39,18 @@ public sealed class RoomPresenceTests
         });
 
         await RunUntilLastDelayAsync(handler, 60, 90);
+    }
+
+    [Fact]
+    public async Task EntryReusesDanmakuSignerAndReadsLatestCsrfAfterUserInfo()
+    {
+        var handler = new ApiHandler();
+        handler.Queue(Navigation);
+        handler.Queue("""{"code":0,"data":{"token":"test-ticket","host_list":[{"host":"one.chat.bilibili.com"}]}}""");
+        using var client = handler.SignedIn();
+        await client.GetDanmakuConnectionAsync(RoomId, default);
+        QueueSignedEntry(handler, "refreshed-csrf");
+        await RunUntilLastDelayAsync(handler, client, 4, 60);
     }
 
     [Theory]
@@ -46,7 +62,7 @@ public sealed class RoomPresenceTests
     public async Task NextIntervalUsesOnlyValuesWithinBounds(string interval, int seconds)
     {
         var handler = new ApiHandler();
-        handler.Queue(Success);
+        QueueAcceptedEntry(handler);
         handler.Queue($$$"""{"code":0,"data":{"next_interval":{{{interval}}}}}""");
         await RunUntilLastDelayAsync(handler, 60, seconds);
     }
@@ -55,18 +71,20 @@ public sealed class RoomPresenceTests
     public async Task UnconfirmedEntryDoesNotRepeatThePostOrStartHeartbeats()
     {
         var handler = new ApiHandler();
+        handler.Queue(Navigation);
+        handler.Queue(UserInfo);
         handler.Queue((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
         using var client = handler.SignedIn();
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) => Task.CompletedTask));
-        Assert.Equal(1, handler.RequestCount);
+        Assert.Equal(3, handler.RequestCount);
     }
 
     [Fact]
     public async Task TemporaryOutageWaitsForTheNextHeartbeatWithoutRepeatingEntry()
     {
         var handler = new ApiHandler();
-        handler.Queue(Success);
+        QueueAcceptedEntry(handler);
         handler.Queue("""{"code":0,"data":{"next_interval":45}}""");
         handler.Queue((req, _) =>
         {
@@ -91,6 +109,23 @@ public sealed class RoomPresenceTests
         Assert.Equal(0, handler.RequestCount);
     }
 
+    [Fact]
+    public async Task CancellationWhileLoadingUserInfoStopsBeforeEntryPost()
+    {
+        using var stop = new CancellationTokenSource();
+        var handler = new ApiHandler();
+        handler.Queue(Navigation);
+        handler.Queue((_, _) =>
+        {
+            stop.Cancel();
+            return Task.FromResult(ApiHandler.Reply(UserInfo));
+        });
+        using var client = handler.SignedIn();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), stop.Token));
+        Assert.Equal(2, handler.RequestCount);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("""[{"Name":"SESSDATA","Value":"test-session"},{"Name":"DedeUserID","Value":"789"}]""")]
@@ -107,20 +142,67 @@ public sealed class RoomPresenceTests
     }
 
     [Fact]
+    public async Task NavigationMustMatchRequestedUserEvenWithoutUserIdCookie()
+    {
+        var handler = new ApiHandler();
+        handler.Queue(Navigation.Replace("\"mid\":789", "\"mid\":456"));
+        using var client = new BilibiliClient(handler);
+        client.ImportSession("""[{"Name":"SESSDATA","Value":"test-session"},{"Name":"bili_jct","Value":"test-csrf"}]""");
+        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default));
+        Assert.Equal(-101, error.Code);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData("""{"code":0,"data":{"info":{"uid":456}}}""", -101)]
+    [InlineData("""{"code":0,"data":{"info":{"uid":0}}}""", -101)]
+    [InlineData("""{"code":0,"data":{}}""", -1)]
+    [InlineData("""{"code":-101,"data":null}""", -101)]
+    public async Task InvalidRoomIdentityStopsBeforeEntryPost(string reply, int code)
+    {
+        var handler = new ApiHandler();
+        handler.Queue(Navigation);
+        handler.Queue(reply);
+        using var client = handler.SignedIn();
+        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default));
+        Assert.Equal(code, error.Code);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task SessionChangeWhileLoadingUserInfoStopsBeforeEntryPost()
+    {
+        var handler = new ApiHandler();
+        using var client = handler.SignedIn();
+        handler.Queue(Navigation);
+        handler.Queue((_, _) =>
+        {
+            client.ImportSession(client.ExportSession());
+            return Task.FromResult(ApiHandler.Reply(UserInfo));
+        });
+        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default));
+        Assert.Equal(-101, error.Code);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task ReplacingTheSessionBetweenHeartbeatsStopsTheOldLoop()
     {
         var handler = new ApiHandler();
-        handler.Queue(Success);
+        QueueAcceptedEntry(handler);
         handler.Queue(Success);
         using var client = handler.SignedIn();
         var error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) =>
             {
-                if (handler.RequestCount == 2) client.ImportSession(client.ExportSession());
+                if (handler.RequestCount == 4) client.ImportSession(client.ExportSession());
                 return Task.CompletedTask;
             }));
         Assert.Equal(-101, error.Code);
-        Assert.Equal(2, handler.RequestCount);
+        Assert.Equal(4, handler.RequestCount);
     }
 
     [Theory]
@@ -130,14 +212,98 @@ public sealed class RoomPresenceTests
     public async Task RejectionStopsWithoutRetry(bool afterEntry, int code)
     {
         var handler = new ApiHandler();
-        if (afterEntry) handler.Queue(Success);
+        handler.Queue(Navigation);
+        handler.Queue(UserInfo);
+        if (afterEntry) handler.Queue(EntryAccepted);
         handler.Queue($$"""{"code":{{code}},"message":"discard-me"}""");
         using var client = handler.SignedIn();
         var error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) => Task.CompletedTask));
         Assert.Equal(code, error.Code);
         Assert.DoesNotContain("discard-me", error.Message);
-        Assert.Equal(afterEntry ? 2 : 1, handler.RequestCount);
+        Assert.Equal(afterEntry ? 4 : 3, handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task VoucherOnUserInfoEntryOrHeartbeatStopsEvenWithSuccessCode(int rejectedRequest)
+    {
+        var handler = new ApiHandler();
+        handler.Queue(Navigation);
+        if (rejectedRequest > 2) handler.Queue(UserInfo);
+        if (rejectedRequest > 3) handler.Queue(EntryAccepted);
+        handler.Queue("""{"code":0,"data":{"v_voucher":"discard-me"}}""");
+        using var client = handler.SignedIn();
+        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) => Task.CompletedTask));
+        Assert.Equal(-352, error.Code);
+        Assert.DoesNotContain("discard-me", error.Message);
+        Assert.Equal(rejectedRequest, handler.RequestCount);
+    }
+
+    private static void QueueAcceptedEntry(ApiHandler handler)
+    {
+        handler.Queue(Navigation);
+        handler.Queue(UserInfo);
+        handler.Queue(EntryAccepted);
+    }
+
+    private static void QueueSignedEntry(ApiHandler handler, string? refreshedCsrf = null)
+    {
+        handler.Queue((req, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            Assert.Equal(RoomApi + "getInfoByUser", req.RequestUri!.GetLeftPart(UriPartial.Path));
+            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer!.AbsoluteUri);
+            AssertAccount(req, "test-csrf");
+            var query = SignedQuery(req);
+            Assert.Equal(["from", "not_mock_enter_effect", "room_id", "w_rid", "web_location", "wts"],
+                query.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal("8765432109", query["room_id"]);
+            Assert.Equal("0", query["from"]);
+            Assert.Equal("1", query["not_mock_enter_effect"]);
+            Assert.Equal("0.0", query["web_location"]);
+            return Task.FromResult(refreshedCsrf is null
+                ? ApiHandler.Reply(UserInfo)
+                : ApiHandler.Reply(UserInfo, $"bili_jct={refreshedCsrf}"));
+        });
+        handler.Queue(async (req, ct) =>
+        {
+            Assert.Equal(HttpMethod.Post, req.Method);
+            Assert.Equal(RoomApi + "roomEntryAction", req.RequestUri!.GetLeftPart(UriPartial.Path));
+            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer!.AbsoluteUri);
+            Assert.Equal("https://live.bilibili.com", req.Headers.GetValues("Origin").Single());
+            var csrf = refreshedCsrf ?? "test-csrf";
+            AssertAccount(req, csrf);
+            var query = SignedQuery(req);
+            Assert.Equal(["csrf", "w_rid", "wts"], query.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal(csrf, query["csrf"]);
+            Assert.Equal("application/json", req.Content!.Headers.ContentType!.MediaType);
+            using var document = JsonDocument.Parse(await req.Content.ReadAsStringAsync(ct));
+            var body = document.RootElement;
+            Assert.Equal(["platform", "room_id"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(RoomId, body.GetProperty("room_id").GetInt64());
+            Assert.Equal("pc", body.GetProperty("platform").GetString());
+            return ApiHandler.Reply(EntryAccepted);
+        });
+    }
+
+    private static void AssertAccount(HttpRequestMessage req, string csrf)
+    {
+        var cookies = req.Headers.GetValues("Cookie").Single();
+        Assert.Contains("SESSDATA=test-session", cookies);
+        Assert.Contains("DedeUserID=789", cookies);
+        Assert.Contains($"bili_jct={csrf}", cookies);
+    }
+
+    private static Dictionary<string, string> SignedQuery(HttpRequestMessage req)
+    {
+        var query = Parameters(req.RequestUri!.Query[1..]);
+        Assert.Matches("^[0-9a-f]{32}$", query["w_rid"]);
+        Assert.Matches("^[0-9]+$", query["wts"]);
+        return query;
     }
 
     private static void AssertHeartbeat(HttpRequestMessage req, int seconds)
@@ -159,12 +325,18 @@ public sealed class RoomPresenceTests
     private static async Task RunUntilLastDelayAsync(ApiHandler handler, params int[] seconds)
     {
         using var client = handler.SignedIn();
+        await RunUntilLastDelayAsync(handler, client, 3, seconds);
+    }
+
+    private static async Task RunUntilLastDelayAsync(ApiHandler handler, BilibiliClient client, int entryRequestCount,
+        params int[] seconds)
+    {
         using var stop = new CancellationTokenSource();
         int index = 0;
         Task Delay(TimeSpan duration, CancellationToken ct)
         {
             Assert.Equal(stop.Token, ct);
-            Assert.Equal(index + 1, handler.RequestCount);
+            Assert.Equal(entryRequestCount + index, handler.RequestCount);
             Assert.Equal(TimeSpan.FromSeconds(seconds[index++]), duration);
             if (index < seconds.Length) return Task.CompletedTask;
             stop.Cancel();
@@ -174,6 +346,6 @@ public sealed class RoomPresenceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), stop.Token, Delay));
         Assert.Equal(seconds.Length, index);
-        Assert.Equal(seconds.Length, handler.RequestCount);
+        Assert.Equal(entryRequestCount + seconds.Length - 1, handler.RequestCount);
     }
 }

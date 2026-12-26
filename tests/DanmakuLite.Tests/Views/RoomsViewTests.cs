@@ -15,7 +15,7 @@ public sealed class RoomsViewTests(WpfTestHost host)
 {
     private static RoomsView Open(ScriptedRoomDirectory client, Account? account = null)
     {
-        var view = new RoomsView { SearchDelay = TimeSpan.Zero };
+        var view = new RoomsView { SearchDelay = TimeSpan.Zero, FollowingDelay = TimeSpan.Zero };
         view.Open(client, new AppSettings(), account, 0, false);
         return view;
     }
@@ -24,6 +24,20 @@ public sealed class RoomsViewTests(WpfTestHost host)
         view.Matches.Items.Cast<RoomItem>().Select(item => item.Room.RoomId).Order().ToArray();
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    private static void Layout(RoomsView view)
+    {
+        view.Measure(new Size(336, 390));
+        view.Arrange(new Rect(0, 0, 336, 390));
+        view.UpdateLayout();
+    }
+
+    private static IEnumerable<T> Elements<T>(DependencyObject root) where T : FrameworkElement
+    {
+        if (root is T element) yield return element;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            foreach (var child in Elements<T>(VisualTreeHelper.GetChild(root, i))) yield return child;
+    }
 
     [Fact]
     public Task UpdateAppearsAboveSearchAndOnlyStartsOnClick() => host.RunAsync(() =>
@@ -73,19 +87,16 @@ public sealed class RoomsViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task ScrollingNearTheBottomRequestsOnlyOneAdditionalPage() => host.RunAsync(() =>
+    public Task WithNoLiveRoomsScrollingNearTheBottomRequestsOneOfflinePageAtATime() => host.RunAsync(() =>
     {
         var client = new ScriptedRoomDirectory();
-        client.QueuePage(true, Enumerable.Range(1, 10).Select(i => (long)i).ToArray());
-        client.QueuePage(true, Enumerable.Range(11, 10).Select(i => (long)i).ToArray());
-        client.QueuePage(false, 21);
+        client.QueueFollowingPage(true, 0, [], Enumerable.Range(1, 10).Select(i => (long)i).ToArray());
+        client.QueueFollowingPage(true, 0, [], Enumerable.Range(11, 10).Select(i => (long)i).ToArray());
+        client.QueueFollowingPage(false, 0, [], 21);
         var view = Open(client, new Account(1, "甲", null));
-        view.Measure(new Size(336, 390));
-        view.Arrange(new Rect(0, 0, 336, 390));
-        view.UpdateLayout();
-        DependencyObject node = view.Matches;
-        while (node is not ScrollViewer) node = VisualTreeHelper.GetChild(node, 0);
-        var scroll = (ScrollViewer)node;
+        Assert.Equal(10, view.Matches.Items.Count);
+        Layout(view);
+        var scroll = Assert.Single(Elements<ScrollViewer>(view.Matches));
         Assert.True(scroll.ScrollableHeight > 100);
         scroll.ScrollToVerticalOffset(20);
         view.UpdateLayout();
@@ -117,21 +128,115 @@ public sealed class RoomsViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task FollowingLoadsOnePageAtATimeAndMergesOverlappingRooms() => host.RunAsync(() =>
+    public Task FollowingLoadsAllDistinctLiveRoomsThenRevealsCachedOfflineRoomsBeforePaging() => host.RunAsync(() =>
     {
         var client = new ScriptedRoomDirectory();
-        client.QueuePage(true, 101, 102);
-        client.QueuePage(false, 102, 103);
+        client.QueueFollowingPage(true, 4, [101, 102], 103, 105);
+        client.QueueFollowingPage(true, 4, [102, 103], 106);
+        client.QueueFollowingPage(true, 4, [104]);
+        client.QueueFollowingPage(false, 4, [], 107);
         var view = Open(client, new Account(1, "甲", null));
-        Assert.Equal([1], client.FollowingPages);
-        Assert.Equal([101L, 102L], Ids(view));
+        Assert.Equal([1, 2, 3], client.FollowingPages);
+        Assert.Equal([101L, 102L, 103L, 104L], Ids(view));
+        Assert.All(view.Matches.Items.Cast<RoomItem>(), item => Assert.True(item.Room.IsLive));
         Assert.Equal(Visibility.Visible, view.LoadMore.Visibility);
         Click(view.LoadMore);
-        Assert.Equal([1, 2], client.FollowingPages);
-        Assert.Equal([101L, 102L, 103L], Ids(view));
+        Assert.Equal([1, 2, 3], client.FollowingPages);
+        Assert.Equal([101L, 102L, 103L, 104L, 105L, 106L], Ids(view));
+        Click(view.LoadMore);
+        Assert.Equal([1, 2, 3, 4], client.FollowingPages);
+        Assert.Equal(7, view.Matches.Items.Count);
         Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
         Assert.Empty(client.Searches);
     });
+
+    [Fact]
+    public Task WithoutALiveCountOnlyAllLivePagesContinueAutomaticallyAndRefreshRestarts() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueuePage(true, 101);
+        client.QueueFollowingPage(true, null, [102], 103);
+        client.QueuePage(true, 201);
+        client.QueueFollowingPage(false, null, [202], 203);
+        var view = Open(client, new Account(1, "甲", null));
+        Assert.Equal([1, 2], client.FollowingPages);
+        Assert.Equal([101L, 102L], Ids(view));
+        Click(view.Refresh);
+        Assert.Equal([1, 2, 1, 2], client.FollowingPages);
+        Assert.Equal([201L, 202L], Ids(view));
+        Assert.Equal(Visibility.Visible, view.LoadMore.Visibility);
+        Click(view.LoadMore);
+        Assert.Equal([201L, 202L, 203L], Ids(view));
+        Assert.Equal([1, 2, 1, 2], client.FollowingPages);
+        Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
+    });
+
+    [Fact]
+    public Task FailedPrefetchKeepsTheFirstPageAndRetriesOnlyTheMissingPage() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueueFollowingPage(true, 11, Enumerable.Range(1, 10).Select(i => (long)i).ToArray());
+        client.QueuePending().SetException(new TimeoutException());
+        client.QueueFollowingPage(true, 11, [10, 11], 12);
+        var view = new RoomsView { FollowingDelay = TimeSpan.Zero };
+        view.Open(client, new AppSettings { Stars = [11] }, new Account(1, "甲", null), 0, false);
+        Assert.Equal(10, view.Matches.Items.Count);
+        Assert.Equal(Visibility.Visible, view.ErrorText.Visibility);
+        Assert.True(view.LoadMore.IsEnabled);
+        Click(view.LoadMore);
+        Assert.Equal([1, 2, 2], client.FollowingPages);
+        Assert.Equal(Visibility.Collapsed, view.ErrorText.Visibility);
+        Assert.Equal(11, view.Matches.Items.Count);
+        Assert.Equal(11, ((RoomItem)view.Matches.Items[0]).Room.RoomId);
+        Assert.Contains("直播中 11", view.CountLabel.Text);
+    });
+
+    [Fact]
+    public Task RepeatedPageStopsAutomaticRequestsEvenIfTheTotalIsStale() => host.RunAsync(() =>
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueueFollowingPage(true, 3, [101, 102]);
+        client.QueueFollowingPage(true, 3, [101, 102]);
+        var view = Open(client, new Account(1, "甲", null));
+        Assert.Equal([1, 2], client.FollowingPages);
+        Assert.Equal([101L, 102L], Ids(view));
+        Assert.True(view.LoadMore.IsEnabled);
+        Assert.Equal(Visibility.Visible, view.LoadMore.Visibility);
+    });
+
+    [Fact]
+    public async Task LivePrefetchKeepsRoomsClickableAndResumesAfterClearingSearch()
+    {
+        var client = new ScriptedRoomDirectory();
+        client.QueueFollowingPage(true, 2, [101]);
+        var stale = client.QueuePending();
+        client.QueuePage(false, 201);
+        client.QueueFollowingPage(true, 2, [102]);
+        RoomsView view = null!;
+        await host.RunAsync(() =>
+        {
+            view = Open(client, new Account(1, "甲", null));
+            Assert.Equal([1, 2], client.FollowingPages);
+            Assert.DoesNotContain("加载中", view.CountLabel.Text);
+            Assert.True(view.Query.IsEnabled);
+            Layout(view);
+            var choose = Assert.Single(Elements<Button>(view.Matches), button => button.Content is DockPanel);
+            Assert.True(choose.IsEnabled);
+            long selected = 0;
+            view.Selected += id => selected = id;
+            Click(choose);
+            Assert.Equal(101, selected);
+
+            var request = client.LastRequest;
+            view.Query.Text = "主播";
+            Assert.True(request.IsCancellationRequested);
+            Assert.Equal([201L], Ids(view));
+            view.Query.Clear();
+            Assert.Equal([1, 2, 2], client.FollowingPages);
+        });
+        stale.SetResult(ScriptedRoomDirectory.Page(false, 199));
+        await host.RunAsync(() => Assert.Equal([101L, 102L], Ids(view)));
+    }
 
     [Fact]
     public Task GuestCanPageThroughPublicResultsAndReturnToLogin() => host.RunAsync(() =>
@@ -160,7 +265,7 @@ public sealed class RoomsViewTests(WpfTestHost host)
     public async Task LateSearchResultsCannotReplaceANewKeywordOrRestoredFollowings()
     {
         var client = new ScriptedRoomDirectory();
-        client.QueuePage(true, 101);
+        client.QueueFollowingPage(true, 1, [101]);
         var stale = client.QueuePending();
         client.QueuePage(false, 202);
         var cleared = client.QueuePending();
@@ -207,18 +312,38 @@ public sealed class RoomsViewTests(WpfTestHost host)
         Assert.Equal([202L, 201L, 203L], view.Matches.Items.Cast<RoomItem>().Select(item => item.Room.RoomId));
     });
 
-    [Fact]
-    public Task SwitchingAccountsDropsThePreviousPageAndStartsAtOne() => host.RunAsync(() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeavingCancelsPrefetchAndOnlyTheSameAccountResumesIt(bool changeAccount)
     {
         var client = new ScriptedRoomDirectory();
-        client.QueuePage(true, 101);
+        client.QueueFollowingPage(true, 2, [101]);
+        var stale = client.QueuePending();
         client.QueuePage(false, 909);
-        var view = Open(client, new Account(1, "甲", null));
-        view.Open(client, new AppSettings(), new Account(2, "乙", null), 0, false);
-        Assert.Equal([1, 1], client.FollowingPages);
-        Assert.Equal([909L], Ids(view));
-        Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
-    });
+        RoomsView view = null!;
+        await host.RunAsync(() =>
+        {
+            var account = new Account(1, "甲", null);
+            view = Open(client, account);
+            var request = client.LastRequest;
+            if (!changeAccount)
+            {
+                view.StopLoading();
+                Assert.True(request.IsCancellationRequested);
+            }
+            view.Open(client, new AppSettings(), changeAccount ? new Account(2, "乙", null) : account, 0, false);
+            Assert.True(request.IsCancellationRequested);
+        });
+        stale.SetResult(ScriptedRoomDirectory.Page(false, 102));
+        await host.RunAsync(() =>
+        {
+            Assert.Equal([1, 2, changeAccount ? 1 : 2], client.FollowingPages);
+            long[] expected = changeAccount ? [909L] : [101L, 909L];
+            Assert.Equal(expected, Ids(view));
+            Assert.Equal(Visibility.Collapsed, view.LoadMore.Visibility);
+        });
+    }
 
     [Fact]
     public Task NumberAndLinkGoDirectlyToTheRoomWithoutSearching() => host.RunAsync(() =>

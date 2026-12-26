@@ -12,6 +12,12 @@ internal sealed class ScriptedRoomDirectory : IRoomDirectory
     internal void QueuePage(bool more, params long[] ids) =>
         _pages.Enqueue(Task.FromResult(Page(more, ids)));
 
+    internal void QueueFollowingPage(bool more, int? liveCount, long[] live, params long[] offline)
+    {
+        var rooms = live.Select(LiveRoom).Concat(offline.Select(id => new Room(id, id, $"主播{id}", "", false, null)));
+        _pages.Enqueue(Task.FromResult(new RoomPage(rooms.ToArray(), more, liveCount)));
+    }
+
     // 即使调用方已经取消，也允许返回迟到的结果。
     internal TaskCompletionSource<RoomPage> QueuePending()
     {
@@ -20,8 +26,9 @@ internal sealed class ScriptedRoomDirectory : IRoomDirectory
         return pending;
     }
 
-    internal static RoomPage Page(bool more, params long[] ids) =>
-        new(ids.Select(id => new Room(id, id, $"主播{id}", "晚间聊天", true, null)).ToArray(), more);
+    private static Room LiveRoom(long id) => new(id, id, $"主播{id}", "晚间聊天", true, null);
+
+    internal static RoomPage Page(bool more, params long[] ids) => new(ids.Select(LiveRoom).ToArray(), more);
 
     public Task<RoomPage> GetFollowingPageAsync(int page, CancellationToken ct)
     {

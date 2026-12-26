@@ -20,6 +20,7 @@ public partial class RoomsView : UserControl
     private Version? _deferredVersion;
 
     internal TimeSpan SearchDelay { get; init; } = TimeSpan.FromMilliseconds(350);
+    internal TimeSpan FollowingDelay { get; init; } = TimeSpan.FromMilliseconds(300);
 
     public event Action<long>? Selected;
     public event Action? RequestLogin;
@@ -135,26 +136,37 @@ public partial class RoomsView : UserControl
         Matches.ItemsSource = _listing?.Items;
         Matches.Visibility = Summary.Visibility = _listing == null ? Visibility.Collapsed : Visibility.Visible;
         _scroll?.ScrollToTop();
-        if (_listing is { NextPage: 1 }) LoadPage(delay: _listing.IsSearch && !refresh);
+        if (_listing is { NextPage: 1 } or { NeedsMoreLive: true }) LoadPage(delay: _listing.IsSearch && !refresh);
         else UpdateSummary();
     }
 
     private async void LoadPage(bool delay = false)
     {
-        if (_busy || _loading != null || _client == null || _listing is not { HasMore: true } listing) return;
+        if (_busy || _loading != null || _client is not { } client || _listing is not { HasMore: true } listing) return;
+        Error(null);
+        if (listing.RevealOffline(_settings, _current))
+        {
+            UpdateSummary();
+            return;
+        }
         using var loading = _loading = new CancellationTokenSource();
         var ct = loading.Token;
-        Error(null);
         UpdateSummary();
         try
         {
             if (delay) await Task.Delay(SearchDelay, ct);
-            var page = listing.IsSearch
-                ? await _client.SearchRoomsAsync(listing.Keyword, listing.NextPage, ct)
-                : await _client.GetFollowingPageAsync(listing.NextPage, ct);
-            if (ct.IsCancellationRequested) return;
-            if (!listing.IsSearch && listing.NextPage == 1) _lastRefresh = DateTime.UtcNow;
-            listing.Append(page, _settings, _current);
+            while (true)
+            {
+                var page = listing.IsSearch
+                    ? await client.SearchRoomsAsync(listing.Keyword, listing.NextPage, ct)
+                    : await client.GetFollowingPageAsync(listing.NextPage, ct);
+                if (ct.IsCancellationRequested) return;
+                if (!listing.IsSearch && listing.NextPage == 1) _lastRefresh = DateTime.UtcNow;
+                listing.Append(page, _settings, _current);
+                if (!listing.NeedsMoreLive) break;
+                UpdateSummary();
+                await Task.Delay(FollowingDelay, ct);
+            }
         }
         catch (Exception e)
         {
@@ -183,14 +195,16 @@ public partial class RoomsView : UserControl
     private void UpdateSummary()
     {
         bool loading = _loading != null;
-        bool more = _listing is { HasMore: true, NextPage: > 1 } && ReLogin.Visibility != Visibility.Visible;
+        bool background = loading && _listing is { NeedsMoreLive: true };
+        bool more = !background && _listing is { HasMore: true, NextPage: > 1 } && ReLogin.Visibility != Visibility.Visible;
         LoadMore.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
-        LoadMore.IsEnabled = Refresh.IsEnabled = !loading && !_busy;
+        LoadMore.IsEnabled = !loading && !_busy;
+        Refresh.IsEnabled = (!loading || background) && !_busy;
         if (_listing == null) return;
         var items = _listing.Items;
         CountLabel.Text = _listing.IsSearch ? $"全站搜索  ·  {items.Count} 个结果" :
-            $"关注已加载 {items.Count}  ·  直播中 {items.Count(x => x.Room.IsLive)}";
-        if (loading) CountLabel.Text += "  ·  加载中…";
+            $"关注已加载 {items.Count}  ·  直播中 {_listing.LiveCount}";
+        if (loading && !background) CountLabel.Text += "  ·  加载中…";
         if (!loading && items.Count == 0 && ErrorText.Visibility != Visibility.Visible)
             ShowHint(_listing.IsSearch ? "未找到匹配的主播或直播间" : "暂无关注的直播间");
         else NoResults.Visibility = Visibility.Collapsed;
