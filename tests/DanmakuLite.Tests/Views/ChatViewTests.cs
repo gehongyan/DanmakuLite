@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -71,9 +72,20 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(0, logins);
         Click(view.LoginPrompt);
         Assert.Equal(1, logins);
-        view.Status(live: false, loggedIn: true);
+        view.Status(live: false, loggedIn: false);
         Assert.False(view.Composer.IsEnabled);
+        Assert.Equal(Visibility.Visible, view.LoginPrompt.Visibility);
+        Click(view.Send);
+        Click(view.EmojiButton);
+        Assert.Equal(0, sends);
+        Assert.Equal(Visibility.Collapsed, view.EmojiPanel.Visibility);
+        view.Status(live: false, loggedIn: true);
+        Assert.True(view.Composer.IsEnabled);
+        Assert.True(view.Input.IsEnabled);
+        Assert.True(view.Send.IsEnabled);
         Assert.Equal(Visibility.Collapsed, view.LoginPrompt.Visibility);
+        Click(view.Send);
+        Assert.Equal(1, sends);
         view.Status(live: true, loggedIn: true);
         Assert.True(view.Composer.IsEnabled);
         Assert.True(view.Input.IsEnabled);
@@ -81,10 +93,14 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal("未发的草稿", view.Input.Text);
     });
 
-    [Fact]
-    public Task PickingAnEmoticonSendsItOnceWithoutReplacingTheDraft() => host.RunAsync(() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task PickingAnEmoticonSendsItOnceWithoutReplacingTheDraft(bool live) => host.RunAsync(() =>
     {
         var view = CreateView();
+        view.Status(live, loggedIn: true);
+        Assert.True(view.EmojiButton.IsEnabled);
         view.Input.Text = "稍后发";
         var item = new LiveEmoticon("房间专属", "比心", "room_101_1", null, category: EmoticonCategory.Room);
         view.EmojiPanel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([item]);
@@ -296,6 +312,118 @@ public class ChatViewTests(WpfTestHost host)
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
             foreach (var child in Texts(VisualTreeHelper.GetChild(element, i))) yield return child;
     }
+
+    [Fact]
+    public Task InteractionTabAndOtherFiltersRefreshWhenVisibleKindsChange() => host.RunAsync(() =>
+    {
+        var timeline = MixedFeed();
+        timeline.Accept(new LiveMessage(MessageKind.Interaction, "春", "关注了主播", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.Follow });
+        timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "开播了", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.LiveStart });
+        var view = CreateView(timeline);
+        var tabs = Assert.IsType<StackPanel>(view.AllTab.Parent).Children.OfType<RadioButton>().ToArray();
+        Assert.Equal(5, tabs.Length);
+        Assert.Equal("互动", tabs[^1].Content);
+        Assert.Equal(5, Lines(view).Length);
+        SelectTab(view, MessageKind.Interaction);
+        Assert.Equal(["关注", "直播"], Lines(view).Select(line => line.EventLabel));
+        Assert.Empty(Lines(view)[1].Nickname);
+
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Follow, false);
+        view.Configure(settings, compact: false);
+        Assert.True(tabs[^1].IsChecked);
+        Assert.Equal(LiveEventKind.LiveStart, Assert.Single(Lines(view)).Event);
+        SelectTab(view, MessageKind.Gift);
+        settings.SetEventVisible(LiveEventKind.Gift, false);
+        view.Configure(settings, compact: false);
+        Assert.Empty(Lines(view));
+        settings.ResetEventVisibility();
+        view.Configure(settings, compact: false);
+        Assert.Equal("鲜花", Assert.Single(Lines(view)).Text);
+        view.AllTab.IsChecked = true;
+        Assert.Equal(5, Lines(view).Length);
+    });
+
+    [Fact]
+    public Task StatisticsRefreshIndependentlyOfVisibleMessagesAndClearWithTheRoom() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        var view = CreateView(timeline);
+        void Set(LiveEventKind kind, string text) =>
+            timeline.Accept(new LiveMessage(MessageKind.Statistic, "", text, DateTimeOffset.UnixEpoch) { Event = kind });
+        Set(LiveEventKind.Online, "129");
+        Set(LiveEventKind.Watched, "1.2万");
+        Set(LiveEventKind.LikeCount, "301");
+        Click(view.Pause);
+        Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
+        Assert.Empty(view.StatisticsText.Text);
+
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Online, true);
+        settings.SetEventVisible(LiveEventKind.Watched, true);
+        view.Configure(settings, compact: false);
+        Assert.Equal(Visibility.Visible, view.StatisticsBar.Visibility);
+        Assert.Contains("在线 129", view.StatisticsText.Text);
+        Assert.Contains("看过 1.2万", view.StatisticsText.Text);
+        Assert.DoesNotContain("301", view.StatisticsText.Text);
+        Assert.Empty(Lines(view));
+
+        Set(LiveEventKind.Online, "131");
+        Click(view.Pause);
+        Assert.DoesNotContain("129", view.StatisticsText.Text);
+        Assert.Contains("在线 131", view.StatisticsText.Text);
+        Assert.Empty(Lines(view));
+        timeline.ClearStatistics();
+        Click(view.Pause);
+        Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
+        Assert.Empty(view.StatisticsText.Text);
+
+        view.Configure(settings, compact: true, inputOnly: true);
+        Set(LiveEventKind.Watched, "421");
+        Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
+        view.Configure(settings, compact: true);
+        Assert.Equal(Visibility.Visible, view.StatisticsBar.Visibility);
+        Assert.Equal("看过 421", view.StatisticsText.Text);
+        view.Attach(202, MixedFeed());
+        Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
+        Assert.Empty(view.StatisticsText.Text);
+    });
+
+    [Fact]
+    public Task NicknameSettingImmediatelyAffectsExistingInteractionsAndRank() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.Follow });
+        timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "小秋", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.Rank });
+        var view = CreateView(timeline);
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Rank, true);
+        view.Configure(settings, compact: false);
+        view.Measure(new Size(336, 388));
+        view.Arrange(new Rect(0, 0, 336, 388));
+        view.UpdateLayout();
+        var text = Assert.Single(Texts(view.Feed).OfType<MessageText>());
+        IEnumerable<string> Runs() => text.Inlines.OfType<Run>().Select(run => run.Text);
+        Assert.Contains("小夏", Runs());
+        Assert.Contains("小秋", view.StatisticsText.Text);
+
+        settings.ShowNickname = false;
+        view.Configure(settings, compact: false);
+        view.UpdateLayout();
+        Assert.Equal("关注了主播", Assert.Single(Runs()));
+        Assert.Empty(view.StatisticsText.Text);
+        Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
+        settings.ShowNickname = true;
+        view.Configure(settings, compact: false);
+        view.UpdateLayout();
+        Assert.Contains("小夏", Runs());
+        Assert.Contains("小秋", view.StatisticsText.Text);
+        Assert.Equal(Visibility.Visible, view.StatisticsBar.Visibility);
+    });
 
     [Fact]
     public Task GiftPricesAndBoxSourceCanBeHiddenIndependentlyOnExistingRows() => host.RunAsync(() =>
@@ -588,6 +716,41 @@ public class ChatViewTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task PausedChatKeepsEvictedRowsButRemovesExplicitRecallsEvenWhenStatisticsAreEnabled() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline(2);
+        void Add(string id) => timeline.Accept(new(MessageKind.Chat, "小夏", id, DateTimeOffset.UnixEpoch, id));
+        Add("1");
+        Add("2");
+        var view = CreateView(timeline);
+        var settings = new AppSettings();
+        Click(view.Pause);
+        view.Configure(settings, compact: false, inputOnly: true);
+        Add("3");
+        Add("4");
+        timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, "2"));
+        settings.SetEventVisible(LiveEventKind.Watched, true);
+        view.Configure(settings, compact: false);
+        Assert.Equal("1", Assert.Single(Lines(view)).Text);
+        Assert.Equal(Visibility.Visible, view.Jump.Visibility);
+        Click(view.Jump);
+        Assert.Equal(["3", "4"], Lines(view).Select(line => line.Text));
+    });
+
+    [Fact]
+    public Task HiddenNicknamesKeepOnlyTheNumberOfWinners() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "天选开奖 · 小夏中奖", DateTimeOffset.Now)
+            { Event = LiveEventKind.LotteryAward, TextWithoutNames = "天选开奖 · 1 人中奖" });
+        var view = CreateView(timeline);
+        view.Configure(new AppSettings { ShowNickname = false }, compact: false);
+        view.UpdateLayout();
+        var text = Assert.Single(Texts(view.Feed).OfType<MessageText>());
+        Assert.Equal("天选开奖 · 1 人中奖", Assert.Single(text.Inlines.OfType<Run>()).Text);
+    });
+
+    [Fact]
     public Task ReturningFromInputOnlyPreservesPauseAndAppliesScRecall() => host.RunAsync(() =>
     {
         var timeline = MixedFeed();
@@ -774,20 +937,20 @@ public class ChatViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task SendIsBlockedWhileOfflineOrBusyAndFailureLeavesDraftEditable() => host.RunAsync(() =>
+    public Task GuestOrBusySendIsBlockedAndFailureRestoresDraftEvenWhenNotLive() => host.RunAsync(() =>
     {
         var view = CreateView();
         int sends = 0;
         view.SendRequested += _ => sends++;
         view.Input.Text = "准备发送";
 
-        view.Status(live: false, loggedIn: true);
+        view.Status(live: false, loggedIn: false);
         Assert.False(view.Input.IsEnabled);
         Assert.False(view.Send.IsEnabled);
         Click(view.Send);
         Assert.Equal(0, sends);
 
-        view.Status(live: true, loggedIn: true);
+        view.Status(live: false, loggedIn: true);
         Click(view.Send);
         Assert.Equal(1, sends);
         view.BeginSend();
@@ -797,7 +960,7 @@ public class ChatViewTests(WpfTestHost host)
         Click(view.Send);
         Assert.Equal(1, sends);
 
-        view.Status(live: true, loggedIn: true);
+        view.Status(live: false, loggedIn: true);
         view.EndSend(success: false);
         Assert.False(view.Input.IsReadOnly);
         Assert.True(view.Send.IsEnabled);

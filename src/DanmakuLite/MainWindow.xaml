@@ -46,10 +46,33 @@
                             <Image Source="{StaticResource Logo}" x:Name="Mark" Height="24" Width="24" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                             <TextBlock x:Name="PageTitle" Text="浮幕" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <Button x:Name="RoomButton" HorizontalAlignment="Left" Padding="3,0" Margin="0,0,6,0"
-                            Visibility="Collapsed" Click="RoomsClick" HorizontalContentAlignment="Left" ToolTip="切换直播间">
-                            <DockPanel>
-                                <controls:Avatar x:Name="Avatar" Width="34" Height="34" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                        <DockPanel>
+                            <Button x:Name="AvatarButton" Visibility="Collapsed" Margin="2,0,3,0" MinHeight="0" VerticalAlignment="Center"
+                                    ToolTip="打开直播间" AutomationProperties.Name="打开直播间">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Ring" CornerRadius="24" Padding="1" BorderThickness="1"
+                                                BorderBrush="Transparent" Background="Transparent">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="Ring" Property="Opacity" Value=".68"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <controls:Avatar x:Name="Avatar" Width="34" Height="34"/>
+                            </Button>
+                            <Button x:Name="RoomButton" HorizontalAlignment="Left" Padding="3,0" Margin="0,0,6,0"
+                                    Visibility="Collapsed" Click="RoomsClick" HorizontalContentAlignment="Left" ToolTip="切换直播间"
+                                    AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
                                 <StackPanel VerticalAlignment="Center">
                                     <DockPanel HorizontalAlignment="Left">
                                         <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="4,0,0,0"/>
@@ -61,8 +84,8 @@
                                         <TextBlock x:Name="Number" Margin="6,0,0,0" Foreground="{DynamicResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
                                 </StackPanel>
-                            </DockPanel>
-                        </Button>
+                            </Button>
+                        </DockPanel>
                     </Grid>
                 </DockPanel>
             </Border>
@@ -113,7 +136,8 @@
             </Grid>
             <Border x:Name="StripHandle" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5,0,0,0" Width="16" Height="52"
                     Background="Transparent" Visibility="Collapsed" Cursor="SizeAll"
-                    MouseLeftButtonDown="StripHandleClick" MouseRightButtonUp="RestoreChat">
+                    MouseLeftButtonDown="StripHandleClick" Focusable="True" KeyboardNavigation.IsTabStop="True"
+                    AutomationProperties.Name="移动窗口，右键打开直播间操作菜单，双击还原窗口">
                 <Path Stroke="{DynamicResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                       HorizontalAlignment="Center" VerticalAlignment="Center"
                       Data="M1,1 h0.2 M6,1 h0.2 M1,6 h0.2 M6,6 h0.2 M1,11 h0.2 M6,11 h0.2"/>

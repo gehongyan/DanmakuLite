@@ -69,7 +69,7 @@ public sealed class DanmakuSocketTests
         var seen = new List<string>();
         await DanmakuSocket.ListenAsync(socket, Connection, () => { }, row => seen.Add(row.Text),
             CancellationToken.None);
-        Assert.Equal(["再见", "花"], seen);
+        Assert.Equal(["再见", "主播下播了", "花"], seen);
     }
 
     [Fact]

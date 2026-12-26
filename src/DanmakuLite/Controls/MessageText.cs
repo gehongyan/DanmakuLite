@@ -82,7 +82,13 @@ public sealed class MessageText : TextBlock
                 { BaselineAlignment = BaselineAlignment.Center });
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
             Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
-        if (ShowNickname)
+        if (line.Event == LiveEventKind.Mirror)
+        {
+            var source = new Run("跨房  ") { FontWeight = FontWeights.SemiBold };
+            source.SetResourceReference(ForegroundProperty, "Mint");
+            Inlines.Add(source);
+        }
+        if (ShowNickname && line.Nickname.Length != 0)
         {
             var nickname = new Run(line.Nickname) { FontWeight = FontWeights.SemiBold };
             if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
@@ -93,7 +99,7 @@ public sealed class MessageText : TextBlock
                 verb.SetResourceReference(ForegroundProperty, "Ink");
                 Inlines.Add(verb);
             }
-            else if (line.Kind == MessageKind.Chat) Inlines.Add(new Run("  "));
+            else if (line.Kind is MessageKind.Chat or MessageKind.Interaction) Inlines.Add(new Run("  "));
         }
         if (line.Kind == MessageKind.SuperChat) return;
         if (line.Kind == MessageKind.Gift)
@@ -103,7 +109,8 @@ public sealed class MessageText : TextBlock
         }
         if (line.Translation == null || line.ShowOriginal)
         {
-            if (!ShowEmoticons || line.Emoticons is not { Count: > 0 } emotes) Inlines.Add(new Run(line.Text));
+            if (!ShowEmoticons || line.Emoticons is not { Count: > 0 } emotes)
+                Inlines.Add(new Run(ShowNickname ? line.Text : line.TextWithoutNames));
             else AddEmoticons(line.Text, emotes);
         }
         if (line.Translation == null) return;

@@ -33,7 +33,8 @@ internal sealed class BilibiliTransport : IDisposable
         using var request = new HttpRequestMessage(form is null ? HttpMethod.Get : HttpMethod.Post, url);
         var uri = request.RequestUri!;
         if (uri.Scheme != "https" || !uri.IsDefaultPort ||
-            uri.Host is not ("passport.bilibili.com" or "api.bilibili.com" or "api.live.bilibili.com"))
+            uri.Host is not ("passport.bilibili.com" or "api.bilibili.com" or "api.live.bilibili.com") &&
+            !(uri.Host == "live-trace.bilibili.com" && uri.AbsolutePath == RoomPresence.HeartbeatPath && form == null))
             throw new InvalidOperationException("不支持的哔哩哔哩接口地址。");
 
         request.Headers.Referrer = new Uri(referer);

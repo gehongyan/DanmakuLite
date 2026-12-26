@@ -18,6 +18,8 @@ public partial class ChatView : UserControl
     private readonly Dictionary<long, string> _drafts = [];
     private ChatViewModel Model => (ChatViewModel)DataContext;
     private MessageTimeline _timeline = new();
+    private HashSet<LiveEventKind> _visibleEvents = Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.DefaultVisible).ToHashSet();
+    private long _statisticsRevision = -1;
     private MessageKind? _filter;
     private long _room;
     private long _revision = -1;
@@ -102,7 +104,12 @@ public partial class ChatView : UserControl
     internal void Configure(AppSettings settings, bool compact, bool inputOnly = false)
     {
         Model.ShowTime = settings.ShowTime;
-        Model.ShowNickname = settings.ShowNickname;
+        if (Model.ShowNickname != settings.ShowNickname)
+        {
+            Model.ShowNickname = settings.ShowNickname;
+            _statisticsRevision = -1;
+            RefreshStatistics();
+        }
         Model.ShowMedals = settings.ShowMedals;
         Model.ShowMedalLevel = settings.ShowMedalLevel;
         Model.ShowGuardIcon = settings.ShowGuardIcon;
@@ -114,6 +121,21 @@ public partial class ChatView : UserControl
         Model.ShowSuperChatLabel = settings.ShowSuperChatLabel;
         Model.ShowSuperChatPrice = settings.ShowSuperChatPrice;
         Model.TextSize = settings.FontSize - (compact ? 1 : 0);
+        var visible = Enum.GetValues<LiveEventKind>().Where(settings.IsEventVisible).ToHashSet();
+        if (!_visibleEvents.SetEquals(visible))
+        {
+            bool updateFeed = Enum.GetValues<LiveEventKind>().Any(kind =>
+                !LiveEventOptions.IsStatistic(kind) && visible.Contains(kind) != _visibleEvents.Contains(kind));
+            _visibleEvents = visible;
+            _timeline.SetVisibleEvents(visible);
+            RefreshStatistics();
+            if (updateFeed)
+            {
+                _incoming.Cancel();
+                _lines.Clear();
+                Resume();
+            }
+        }
         if (_compact == compact && _inputOnly == inputOnly) return;
         bool returning = _inputOnly && !inputOnly;
         if (inputOnly)
@@ -123,6 +145,8 @@ public partial class ChatView : UserControl
         }
         _compact = compact;
         _inputOnly = inputOnly;
+        _statisticsRevision = -1;
+        RefreshStatistics();
         Tabs.Visibility = compact || inputOnly ? Visibility.Collapsed : Visibility.Visible;
         Messages.Visibility = EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
         Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8) :
@@ -156,6 +180,11 @@ public partial class ChatView : UserControl
         _room = room;
         EmojiPanel.ForgetSelection();
         _timeline = timeline;
+        _timeline.SetVisibleEvents(_visibleEvents);
+        _statisticsRevision = -1;
+        StatisticsBar.Visibility = Visibility.Collapsed;
+        StatisticsText.Text = "";
+        StatisticsScroll.ScrollToLeftEnd();
         _pendingDraft = null;
         Model.Draft = _drafts.GetValueOrDefault(room, "");
         Model.Sending = false;
@@ -171,13 +200,13 @@ public partial class ChatView : UserControl
 
     public void Status(bool live, bool loggedIn, string? problem = null, bool retry = true)
     {
-        if (!live || !loggedIn) ClosePicker();
+        if (!loggedIn) ClosePicker();
         if (!loggedIn) EmojiPanel.ForgetSelection();
         _loggedIn = loggedIn;
-        Composer.IsEnabled = _canSend = live && loggedIn;
+        Composer.IsEnabled = _canSend = loggedIn;
         TextEntry.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
         LoginPrompt.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
-        Model.Placeholder = live ? "发条弹幕…" : "主播未开播";
+        Model.Placeholder = "发条弹幕…";
         EmptyHint.Text = live ? "等待新消息" : "主播未开播";
         AlertText.Text = problem;
         UpdateAlert();
@@ -458,24 +487,52 @@ public partial class ChatView : UserControl
         }, DispatcherPriority.Loaded);
     }
 
+    private void StatisticsWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (StatisticsScroll.ScrollableWidth <= 0) return;
+        StatisticsScroll.ScrollToHorizontalOffset(StatisticsScroll.HorizontalOffset - Math.Sign(e.Delta) * 90);
+        e.Handled = true;
+    }
+
+    private void RefreshStatistics()
+    {
+        if (_inputOnly)
+        {
+            StatisticsBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var revision = _timeline.StatisticsRevision;
+        if (_statisticsRevision == revision) return;
+        _statisticsRevision = revision;
+        var stats = _timeline.ReadStatistics();
+        var fields = stats.OrderBy(pair => pair.Key)
+            .Where(pair => pair.Key != LiveEventKind.Rank || Model.ShowNickname)
+            .Select(pair => $"{LiveEventOptions.Label(pair.Key)} {pair.Value}");
+        StatisticsText.Text = string.Join(_compact ? "  ·  " : "    ·    ", fields);
+        StatisticsBar.Visibility = StatisticsText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void Refresh(bool translateNew = false)
     {
         if (_inputOnly) return;
+        RefreshStatistics();
         var revision = _timeline.Revision;
         if (revision == _revision) return;
         _revision = revision;
         var snapshot = _timeline.Read(_filter);
-        var known = snapshot.Select(x => x.Sequence).ToHashSet();
-        if (!_paused && (_lines.Count > 0 && (snapshot.Length == 0 || _lines[^1].Sequence < snapshot[0].Sequence)))
-            _lines.Clear();
-        for (var i = _lines.Count - 1; i >= 0; i--)
+        if (_paused)
         {
-            var line = _lines[i];
-            if (!known.Contains(line.Sequence) && (!_paused || line.Kind == MessageKind.SuperChat))
-                _lines.RemoveAt(i);
+            var recalled = _timeline.ReadRecalledIds();
+            for (var i = _lines.Count - 1; i >= 0; i--)
+                if (_lines[i].Id is { } id && recalled.Contains(id)) _lines.RemoveAt(i);
         }
-        if (!_paused)
+        else
         {
+            if (_lines.Count > 0 && (snapshot.Length == 0 || _lines[^1].Sequence < snapshot[0].Sequence))
+                _lines.Clear();
+            var known = snapshot.Select(x => x.Sequence).ToHashSet();
+            for (var i = _lines.Count - 1; i >= 0; i--)
+                if (!known.Contains(_lines[i].Sequence)) _lines.RemoveAt(i);
             long tail = _lines.LastOrDefault()?.Sequence ?? 0;
             foreach (var entry in snapshot)
             {

@@ -60,6 +60,7 @@ internal sealed class LocalStore
             settings.Height = Math.Clamp(settings.Height, 160, SystemParameters.VirtualScreenHeight);
             settings.Opacity = Math.Clamp(settings.Opacity, 0, 100);
             settings.ForegroundOpacity = Math.Clamp(settings.ForegroundOpacity, 5, 100);
+            settings.EventVisibility ??= new();
             if (!Enum.IsDefined(settings.Theme)) settings.Theme = WindowTheme.Dark;
             if (!Enum.IsDefined(settings.SpeechLanguage)) settings.SpeechLanguage = Speech.SpeechLanguage.LightweightChinese;
             settings.FontSize = Math.Clamp(settings.FontSize, 12, 19);

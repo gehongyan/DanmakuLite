@@ -133,6 +133,23 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
     public Task<Room> GetRoomAsync(long roomId, CancellationToken ct) =>
         _rooms.ResolveAsync(_session, roomId, ct);
 
+    public Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct) =>
+        MaintainPresenceAsync(roomId, userId, progress, ct, Task.Delay);
+
+    internal Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct,
+        Func<TimeSpan, CancellationToken, Task> delay)
+    {
+        var session = _session;
+        void CheckLogin()
+        {
+            ct.ThrowIfCancellationRequested();
+            if (session != _session || !session.IsSignedIn) throw BilibiliException.FromCode(-101);
+            EnsureIdentity(session, userId);
+        }
+
+        return RoomPresence.RunAsync(_transport, session, roomId, progress, CheckLogin, delay, ct);
+    }
+
     public async Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(keyword);

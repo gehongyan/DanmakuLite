@@ -27,6 +27,8 @@ internal sealed class AppSettings
     public bool ShowSuperChatLabel { get; set; } = true;
     public bool ShowSuperChatPrice { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
+    public bool MaintainPresence { get; set; }
+    public Dictionary<string, bool> EventVisibility { get; set; } = new();
     public SpeechLanguage SpeechLanguage { get; set; } = SpeechLanguage.LightweightChinese;
     public string? FfmpegPath { get; set; }
     public bool OnTop { get; set; } = true;
@@ -36,9 +38,21 @@ internal sealed class AppSettings
     public List<long> Recent { get; set; } = [];
     public Dictionary<long, int> Visits { get; set; } = new();
 
+    public bool IsEventVisible(LiveEventKind kind) =>
+        EventVisibility.TryGetValue(kind.ToString(), out var show) ? show : LiveEventOptions.DefaultVisible(kind);
+
+    public void SetEventVisible(LiveEventKind kind, bool visible)
+    {
+        if (visible == LiveEventOptions.DefaultVisible(kind)) EventVisibility.Remove(kind.ToString());
+        else EventVisibility[kind.ToString()] = visible;
+    }
+
+    public void ResetEventVisibility() => EventVisibility.Clear();
+
     public void SwitchAccount(long owner)
     {
         if (Owner == owner) return;
+        if (Owner != 0) MaintainPresence = false;
         Owner = owner;
         Stars.Clear();
         Recent.Clear();

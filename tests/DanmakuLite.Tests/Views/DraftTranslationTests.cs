@@ -77,7 +77,7 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         });
 
     [Fact]
-    public Task DisabledGuestOfflineAndEmptyDraftNeverCallTheTranslator() => host.RunAsync(() =>
+    public Task DisabledGuestAndEmptyDraftNeverCallTheTranslator() => host.RunAsync(() =>
     {
         var view = Create();
         int calls = 0;
@@ -92,8 +92,6 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         view.Status(true, false);
         Assert.Equal(Visibility.Collapsed, view.TranslateDraft.Visibility);
         Click(view.TranslateDraft);
-        view.Status(false, true);
-        Click(view.TranslateDraft);
         view.Status(true, true);
         view.BeginSend();
         view.Input.Text = "新的草稿";
@@ -105,6 +103,22 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         Assert.Equal(Visibility.Collapsed, view.TranslateDraft.Visibility);
         Click(view.TranslateDraft);
         Assert.Equal(0, calls);
+    });
+
+    [Fact]
+    public Task SignedInViewerCanTranslateAndSendBeforeTheStreamStarts() => host.RunAsync(() =>
+    {
+        var view = Create();
+        var sent = new List<string>();
+        view.SendRequested += _ => sent.Add(view.Draft);
+        view.ConfigureDraftTranslation((_, _) => Task.FromResult("Hello"), google: false);
+        view.Status(live: false, loggedIn: true);
+        view.Input.Text = "晚上好";
+        Click(view.TranslateDraft);
+        view.Status(live: false, loggedIn: true);
+        Click(view.AdoptTranslation);
+        Click(view.Send);
+        Assert.Equal(["Hello"], sent);
     });
 
     [Theory]

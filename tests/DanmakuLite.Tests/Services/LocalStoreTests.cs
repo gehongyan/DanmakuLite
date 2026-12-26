@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
 using DanmakuLite.Services;
 using DanmakuLite.Translation;
@@ -101,6 +102,58 @@ public sealed class LocalStoreTests : IDisposable
     {
         new LocalStore(_folder).SaveSettings(new AppSettings { Theme = (WindowTheme)value });
         Assert.Equal((WindowTheme)expected, new LocalStore(_folder).ReadSettings().Theme);
+    }
+
+    [Fact]
+    public void NewAndLegacySettingsUseConservativeEventAndPresenceDefaults()
+    {
+        var store = new LocalStore(_folder);
+        var fresh = store.ReadSettings();
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowNickname":false,"EventVisibility":null}""");
+        var legacy = store.ReadSettings();
+        Assert.False(legacy.ShowNickname);
+        foreach (var settings in new[] { fresh, legacy })
+        {
+            Assert.False(settings.MaintainPresence);
+            Assert.Empty(settings.EventVisibility);
+            Assert.True(settings.IsEventVisible(LiveEventKind.Chat));
+            Assert.True(settings.IsEventVisible(LiveEventKind.Follow));
+            Assert.True(settings.IsEventVisible(LiveEventKind.LiveStart));
+            Assert.False(settings.IsEventVisible(LiveEventKind.Enter));
+            Assert.False(settings.IsEventVisible(LiveEventKind.Like));
+            Assert.False(settings.IsEventVisible(LiveEventKind.Online));
+            Assert.False(settings.IsEventVisible(LiveEventKind.Rank));
+        }
+    }
+
+    [Fact]
+    public void OnlyEventOverridesPersistAndResetDoesNotChangeAccountPresence()
+    {
+        var store = new LocalStore(_folder);
+        var settings = new AppSettings { MaintainPresence = true };
+        settings.SetEventVisible(LiveEventKind.Chat, true);
+        settings.SetEventVisible(LiveEventKind.Follow, false);
+        settings.SetEventVisible(LiveEventKind.Enter, true);
+        settings.SetEventVisible(LiveEventKind.Online, true);
+        store.SaveSettings(settings);
+        var saved = new LocalStore(_folder).ReadSettings();
+        Assert.Equal(3, saved.EventVisibility.Count);
+        Assert.True(saved.MaintainPresence);
+        Assert.False(saved.IsEventVisible(LiveEventKind.Follow));
+        Assert.True(saved.IsEventVisible(LiveEventKind.Enter));
+        Assert.True(saved.IsEventVisible(LiveEventKind.Online));
+        Assert.False(saved.IsEventVisible(LiveEventKind.HighEnergy));
+        saved.SetEventVisible(LiveEventKind.Online, false);
+        Assert.DoesNotContain(nameof(LiveEventKind.Online), saved.EventVisibility.Keys);
+        saved.ResetEventVisibility();
+        store.SaveSettings(saved);
+
+        var reset = new LocalStore(_folder).ReadSettings();
+        Assert.Empty(reset.EventVisibility);
+        Assert.True(reset.MaintainPresence);
+        Assert.True(reset.IsEventVisible(LiveEventKind.Follow));
+        Assert.False(reset.IsEventVisible(LiveEventKind.Enter));
     }
 
     [Fact]

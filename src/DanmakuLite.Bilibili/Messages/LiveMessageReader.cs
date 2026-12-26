@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Events;
 using DanmakuLite.Bilibili.Messages.Gifts;
+using DanmakuLite.Bilibili.Messages.Interactions;
 using ProtoBuf;
 
 namespace DanmakuLite.Bilibili.Messages;
@@ -23,6 +25,17 @@ internal static class LiveMessageReader
         {
             case "DANMU_MSG":
                 if (Chat(packet, now) is { } chat) publish(chat);
+                break;
+            case "DANMU_MSG_MIRROR":
+                if (Chat(packet, now) is { } mirrored)
+                    publish(mirrored with { Event = LiveEventKind.Mirror });
+                break;
+            case "RECALL_DANMU_MSG":
+                // target_id 是用户标识，不能用来猜要删除的消息或清空用户历史。
+                var messageId = ChatId(Property(data, "msg_id"));
+                var target = Number(Property(data, "target_id"));
+                if (target > 0 || messageId != null || Number(Property(data, "recall_type")) > 0)
+                    publish(new(MessageKind.ChatRecall, "", "", now, messageId, UserId: target));
                 break;
             case "SEND_GIFT":
                 var blind = Property(data, "blind_gift");
@@ -79,7 +92,16 @@ internal static class LiveMessageReader
                         publish(new(MessageKind.SuperChatDelete, "", "", now, $"sc-{removed}"));
                 }
                 break;
-            // COMBO_SEND and SUPER_CHAT_MESSAGE_JPN repeat previously reported events.
+            case "INTERACT_WORD" or "INTERACT_WORD_V2" or "ENTRY_EFFECT" or "USER_TOAST_MSG" or
+                "USER_TOAST_MSG_V2" or "GUARD_BUY" or "LIKE_INFO_V3_CLICK" or "USER_VIRTUAL_MVP":
+                InteractionReader.Read(command, packet, now, publish);
+                break;
+            // COMBO_SEND 和 SUPER_CHAT_MESSAGE_JPN 已有对应的原始事件。
+            case "COMBO_SEND" or "SUPER_CHAT_MESSAGE_JPN":
+                break;
+            default:
+                RoomEventReader.Read(command, packet, now, publish);
+                break;
         }
         return command;
     }
@@ -110,13 +132,18 @@ internal static class LiveMessageReader
             !(body.StartsWith('[') && body.EndsWith(']')))
             body = $"[{body}]";
 
-        var key = Text(Property(packet, "msg_id")) ?? Text(Property(details, "id_str"));
-        var id = key is { Length: > 0 and <= 256 } && key != "0" ? $"chat-{key}" : null;
+        var id = ChatId(Property(packet, "msg_id")) ?? ChatId(Property(details, "id_str"));
         return new(MessageKind.Chat, Name(nickname), body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
         {
             Emoticons = ChatEmoticon.Read(body, emote, details),
             Medal = FanMedal.Read(At(info, 3), Property(details, "user"), uid)
         };
+    }
+
+    private static string? ChatId(JsonElement value)
+    {
+        var key = Text(value) ?? (Number(value) > 0 ? value.GetRawText() : null);
+        return key is { Length: > 0 and <= 256 } && key != "0" ? $"chat-{key}" : null;
     }
 
     private static LiveMessage? Gift(GiftItem item, string? nickname, long uid, DateTimeOffset now, FanMedal? medal,

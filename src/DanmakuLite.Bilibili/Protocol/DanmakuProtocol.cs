@@ -98,7 +98,7 @@ internal sealed class DanmakuProtocol
                     {
                         using var json = JsonDocument.Parse(payload);
                         var command = LiveMessageReader.Read(json.RootElement, now, Add);
-                        if (command == "PREPARING") StreamEnded = true;
+                        if (command is "PREPARING" or "CUT_OFF") StreamEnded = true;
                     }
                     catch (Exception error) when (error is JsonException or InvalidOperationException)
                     {

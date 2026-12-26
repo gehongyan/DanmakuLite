@@ -7,9 +7,33 @@ public sealed class ChatLine(TimelineEntry entry) : ObservableObject
     private string? _translation;
 
     public long Sequence => entry.Sequence;
+    public string? Id => entry.Message.Id;
     public MessageKind Kind => entry.Message.Kind;
-    public string Nickname => string.IsNullOrWhiteSpace(entry.Message.Nickname) ? "匿名用户" : entry.Message.Nickname;
+    public LiveEventKind? Event => entry.Message.Event;
+    public string Nickname => !string.IsNullOrWhiteSpace(entry.Message.Nickname) ? entry.Message.Nickname :
+        Kind == MessageKind.Interaction ? "" : "匿名用户";
+    public string EventLabel => Event switch
+    {
+        LiveEventKind.Guard => "大航海",
+        LiveEventKind.GuardRenew => "续费",
+        LiveEventKind.Enter => "进场",
+        LiveEventKind.EntryEffect => "欢迎",
+        LiveEventKind.Like => "点赞",
+        LiveEventKind.Follow => "关注",
+        LiveEventKind.Share => "分享",
+        LiveEventKind.LotteryStart or LiveEventKind.LotteryAward => "天选",
+        LiveEventKind.RedPacketStart or LiveEventKind.RedPacketAward => "红包",
+        LiveEventKind.Mirror => "跨房",
+        LiveEventKind.Mvp => "MVP",
+        LiveEventKind.Battle => "PK",
+        LiveEventKind.Warning or LiveEventKind.CutOff => "提醒",
+        LiveEventKind.AdminAdd or LiveEventKind.AdminList or LiveEventKind.AdminRemove => "房管",
+        LiveEventKind.Recall or LiveEventKind.SuperChatRecall => "撤回",
+        LiveEventKind.LiveStart or LiveEventKind.LiveEnd or LiveEventKind.RoomChange => "直播",
+        _ => "通知"
+    };
     public string Text => entry.Message.Text;
+    public string TextWithoutNames => entry.Message.TextWithoutNames ?? Text;
     public FanMedal? Medal => entry.Message.Medal;
     public IReadOnlyList<ChatEmoticon>? Emoticons => entry.Message.Emoticons;
     public string Time => entry.Message.SentAt.ToLocalTime().ToString("HH:mm ");

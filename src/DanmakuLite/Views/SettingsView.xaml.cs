@@ -31,6 +31,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        EventsPanel.Changed += () => Changed?.Invoke();
         VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
         RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
         IsVisibleChanged += (_, _) => { if (!IsVisible) CancelRecording(); };
@@ -43,6 +44,8 @@ public partial class SettingsView : UserControl
         Face.NameText = account?.Name ?? "我";
         Face.Url = account?.Avatar;
         AccountAction.Content = account == null ? "扫码登录" : "退出登录";
+        MaintainPresence.IsChecked = settings.MaintainPresence;
+        EventsPanel.Open(settings);
         DarkMode.IsChecked = settings.Theme == WindowTheme.Dark;
         LightMode.IsChecked = settings.Theme == WindowTheme.Light;
         SystemMode.IsChecked = settings.Theme == WindowTheme.FollowSystem;
@@ -169,6 +172,7 @@ public partial class SettingsView : UserControl
     private void Update()
     {
         if (_settings == null) return;
+        _settings.MaintainPresence = MaintainPresence.IsChecked == true;
         _settings.ShowTime = ShowTime.IsChecked == true;
         _settings.ShowNickname = ShowNickname.IsChecked == true;
         _settings.ShowMedals = ShowMedals.IsChecked == true;
@@ -193,6 +197,8 @@ public partial class SettingsView : UserControl
         _settings.FontSize = (int)FontSlider.Value;
         Changed?.Invoke();
     }
+
+    internal void ShowPresence(string text) => PresenceStatus.Text = text;
 
     private void AccountClick(object sender, RoutedEventArgs e) => AccountRequested?.Invoke();
     private void SpeechClick(object sender, RoutedEventArgs e) => SpeechRequested?.Invoke();

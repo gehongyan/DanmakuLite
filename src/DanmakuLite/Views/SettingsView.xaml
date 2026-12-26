@@ -2,6 +2,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:speech="clr-namespace:DanmakuLite.Speech;assembly=DanmakuLite.Speech"
+    xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:controls="clr-namespace:DanmakuLite.Controls">
     <UserControl.Resources>
         <Style TargetType="CheckBox">
@@ -65,18 +66,55 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="SettingsSection" TargetType="ToggleButton">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <DockPanel Background="Transparent">
+                            <TextBlock x:Name="Title" Text="{TemplateBinding Content}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
+                            <TextBlock x:Name="Chevron" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       Text="&#xE70D;" FontSize="12" Margin="9,0,1,0" VerticalAlignment="Center" Foreground="{DynamicResource Mint}"/>
+                            <TextBlock Text="{TemplateBinding Tag}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Muted}"/>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;"/>
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="18,9,18,9">
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,1,0,9" Margin="0,0,0,10">
-                <DockPanel>
-                    <controls:Avatar x:Name="Face" Width="35" Height="35" Margin="0,0,10,0"/>
-                    <Button x:Name="AccountAction" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="AccountClick"/>
-                    <StackPanel>
-                        <TextBlock x:Name="DisplayName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="哔哩哔哩" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
-                    </StackPanel>
-                </DockPanel>
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,1,0,7" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel>
+                        <controls:Avatar x:Name="Face" Width="35" Height="35" Margin="0,0,10,0"/>
+                        <Button x:Name="AccountAction" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="AccountClick"/>
+                        <StackPanel>
+                            <TextBlock x:Name="DisplayName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="哔哩哔哩" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <CheckBox x:Name="MaintainPresence" Content="以账号进入并保持在线" Margin="0,9,0,3" Click="CheckChanged">
+                        <CheckBox.ToolTip>
+                            <TextBlock TextWrapping="Wrap" MaxWidth="280"
+                                       Text="登录后用当前账号进房，可能触发进场提示。最小化或老板键隐藏后仍保持，切房、下播、退出登录或关闭开关时停止。"/>
+                        </CheckBox.ToolTip>
+                    </CheckBox>
+                    <TextBlock x:Name="PresenceStatus" Text="登录后进入直播间生效" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource Muted}" Margin="0,1,0,2"
+                               Visibility="{Binding IsChecked, ElementName=MaintainPresence, Converter={StaticResource Visibility}}"/>
+                </StackPanel>
             </Border>
             <DockPanel Margin="0,0,0,8">
                 <TextBlock Text="外观" VerticalAlignment="Center"/>
@@ -102,7 +140,7 @@
             </Grid>
             <Slider x:Name="ForegroundSlider" Minimum="5" Maximum="100" ValueChanged="SliderChanged"
                     AutomationProperties.Name="前景不透明度" ToolTip="调节弹幕、头像和图标的显示，不影响设置和扫码登录"/>
-            <Grid Height="36" Margin="0,0,0,2" ToolTip="增强文字和图标的对比度，深色模式加黑边，浅色模式加白边。关闭后恢复原透明度。">
+            <Grid Height="36" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
                 <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
                 <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="9,3">
                     <Border.Background>
@@ -127,28 +165,9 @@
                     <CheckBox x:Name="OnTop" AutomationProperties.Name="窗口置顶" HorizontalAlignment="Right" Click="CheckChanged"/>
                 </Grid>
             </Border>
-            <ToggleButton x:Name="MessageDisplayToggle" Height="36" Cursor="Hand" AutomationProperties.Name="消息显示">
-                <ToggleButton.Template>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <DockPanel Background="Transparent">
-                            <TextBlock x:Name="Title" Text="消息显示" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
-                            <TextBlock x:Name="Chevron" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                       Text="&#xE70D;" FontSize="12" Margin="9,0,1,0" VerticalAlignment="Center" Foreground="{DynamicResource Mint}"/>
-                            <TextBlock Text="时间戳、昵称、粉丝牌等" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontSize="12" Foreground="{DynamicResource Muted}"/>
-                        </DockPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;"/>
-                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Mint}"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Mint}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </ToggleButton.Template>
-            </ToggleButton>
+            <views:EventSettingsView x:Name="EventsPanel"/>
+            <ToggleButton x:Name="MessageDisplayToggle" Style="{StaticResource SettingsSection}" Content="消息显示"
+                          Tag="时间戳、昵称、粉丝牌等" AutomationProperties.Name="消息显示"/>
             <UniformGrid x:Name="MessageDisplayOptions" Columns="2" Margin="-12,0,-12,6" ButtonBase.Click="CheckChanged"
                          Visibility="{Binding IsChecked, ElementName=MessageDisplayToggle, Converter={StaticResource Visibility}}">
                 <UniformGrid.Resources>

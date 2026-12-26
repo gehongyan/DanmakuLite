@@ -5,5 +5,8 @@ public enum MessageKind
     Chat,
     Gift,
     SuperChat,
-    SuperChatDelete
+    SuperChatDelete,
+    Interaction,
+    Statistic,
+    ChatRecall
 }

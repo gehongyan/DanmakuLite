@@ -10,7 +10,7 @@
         <Style x:Key="Tab" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,15,0"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -51,6 +51,27 @@
                 <TextBlock Style="{StaticResource When}"/>
                 <controls:MessageText Style="{StaticResource Message}" Translation="{Binding Translation}"/>
             </DockPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="Interaction">
+            <DockPanel Margin="2,3">
+                <TextBlock Style="{StaticResource When}"/>
+                <Border x:Name="EventBox" Background="{DynamicResource AccentPanel}" CornerRadius="5"
+                        Padding="5,1" Margin="0,1,7,0" VerticalAlignment="Top">
+                    <TextBlock x:Name="EventName" Text="{Binding EventLabel}" Foreground="{DynamicResource Mint}"
+                               FontSize="11" FontWeight="SemiBold"/>
+                </Border>
+                <controls:MessageText Style="{StaticResource Message}"/>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Event}" Value="{x:Static msg:LiveEventKind.Guard}">
+                    <Setter TargetName="EventBox" Property="Background" Value="{DynamicResource GoldPanel}"/>
+                    <Setter TargetName="EventName" Property="Foreground" Value="{DynamicResource Gold}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Event}" Value="{x:Static msg:LiveEventKind.GuardRenew}">
+                    <Setter TargetName="EventBox" Property="Background" Value="{DynamicResource GoldPanel}"/>
+                    <Setter TargetName="EventName" Property="Foreground" Value="{DynamicResource Gold}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
         <Style x:Key="GiftAmount" TargetType="TextBlock">
             <Setter Property="Margin" Value="7,0,0,0"/>
@@ -131,16 +152,25 @@
                     <RadioButton Style="{StaticResource Tab}" Content="弹幕" Tag="Chat"/>
                     <RadioButton Style="{StaticResource Tab}" Content="礼物" Tag="Gift"/>
                     <RadioButton Style="{StaticResource Tab}" Content="SC" Tag="SuperChat"/>
+                    <RadioButton Style="{StaticResource Tab}" Content="互动" Tag="Interaction"/>
                 </StackPanel>
             </DockPanel>
         </Border>
-        <Border Grid.Row="1" x:Name="Alert" Visibility="Collapsed" Background="{DynamicResource GoldPanel}" Padding="10,1,6,1">
-            <DockPanel>
-                <Button x:Name="Retry" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="RetryClick" Content="重试"/>
-                <TextBlock x:Name="AlertText" Foreground="{DynamicResource Gold}" VerticalAlignment="Center" FontSize="12"
-                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-            </DockPanel>
-        </Border>
+        <StackPanel Grid.Row="1">
+            <Border x:Name="StatisticsBar" Visibility="Collapsed" Padding="12,4" Background="{DynamicResource AccentPanel}">
+                <ScrollViewer x:Name="StatisticsScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden"
+                              Focusable="False" PreviewMouseWheel="StatisticsWheel" ToolTip="{Binding Text, ElementName=StatisticsText}">
+                    <TextBlock x:Name="StatisticsText" Foreground="{DynamicResource Muted}" FontSize="12" AutomationProperties.Name="直播间统计"/>
+                </ScrollViewer>
+            </Border>
+            <Border x:Name="Alert" Visibility="Collapsed" Background="{DynamicResource GoldPanel}" Padding="10,1,6,1">
+                <DockPanel>
+                    <Button x:Name="Retry" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="RetryClick" Content="重试"/>
+                    <TextBlock x:Name="AlertText" Foreground="{DynamicResource Gold}" VerticalAlignment="Center" FontSize="12"
+                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
         <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
             <ListBox x:Name="Feed" FontSize="{Binding TextSize}" Margin="12,4,8,0"
                      PreviewMouseWheel="FeedWheel" ScrollViewer.ScrollChanged="FeedScrolled">
@@ -156,6 +186,9 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.SuperChat}">
                                             <Setter Property="ContentTemplate" Value="{StaticResource SuperChat}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.Interaction}">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource Interaction}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

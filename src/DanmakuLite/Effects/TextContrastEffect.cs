@@ -54,7 +54,7 @@ internal sealed class TextContrastEffect : ShaderEffect
 
     internal static void Apply(UIElement target, bool enabled, double opacity, bool light = false)
     {
-        // 高对比时在着色器内处理透明度，避免父级把刚增强的笔画再淡化一次。
+        // 高对比时着色器会在描边合成后统一应用前景不透明度，避免重复缩放。
         if (!enabled)
         {
             target.Effect = null;

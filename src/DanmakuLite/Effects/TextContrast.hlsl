@@ -23,7 +23,7 @@ float4 main(float2 uv : TEXCOORD) : COLOR
 
     // Strengthen the text in either palette while keeping tinted surfaces subtle.
     float ink = saturate((light(source) - 0.12) * 1.8);
-    float4 result = source * lerp(opacity, 0.82 + 0.18 * opacity, ink);
+    float4 result = source;
     result.rgb = lerp(result.rgb, result.aaa * (1.0 - lightTheme), 0.36 * ink);
 
     // Composite a one-pixel contrasting outline behind the anti-aliased foreground.
@@ -31,5 +31,6 @@ float4 main(float2 uv : TEXCOORD) : COLOR
     float edge = (1.0 - source.a) * outline * 0.90;
     result.a += edge;
     result.rgb += edge * lightTheme;
-    return result;
+    // Apply the slider once to the complete premultiplied foreground, including its outline.
+    return result * opacity;
 }

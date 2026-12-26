@@ -1,0 +1,36 @@
+<UserControl x:Class="DanmakuLite.Views.EventSettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    SizeChanged="LayoutChanged">
+    <StackPanel>
+        <ToggleButton x:Name="EventDisplayToggle" Style="{DynamicResource SettingsSection}" Content="直播事件"/>
+        <StackPanel x:Name="EventDisplayOptions" Margin="0,0,0,4"
+                    Visibility="{Binding IsChecked, ElementName=EventDisplayToggle, Converter={StaticResource Visibility}}">
+            <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" Margin="0,0,0,5">
+                <UniformGrid x:Name="EventGroups" Columns="4" TextElement.FontSize="12">
+                    <UniformGrid.Resources>
+                        <Style TargetType="RadioButton" BasedOn="{StaticResource SegmentChoice}"/>
+                    </UniformGrid.Resources>
+                </UniformGrid>
+            </Border>
+            <StackPanel x:Name="EventSections" Margin="-7,0" CheckBox.Click="OptionClick"/>
+            <DockPanel Margin="0,1,0,0">
+                <Button x:Name="ResetEvents" Style="{StaticResource Link}" DockPanel.Dock="Right" Click="ResetClick"
+                        Content="恢复推荐" ToolTip="恢复所有事件与统计的推荐显示，不改变账号在线设置"/>
+                <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Muted}"
+                           Text="所有事件与统计" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </StackPanel>
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1">
+            <StackPanel>
+                <ToggleButton x:Name="StatisticsToggle" Style="{DynamicResource SettingsSection}" Content="直播间统计"/>
+                <StackPanel x:Name="StatisticsOptions" Margin="0,0,0,5"
+                            Visibility="{Binding IsChecked, ElementName=StatisticsToggle, Converter={StaticResource Visibility}}">
+                    <TextBlock Text="收到数据后在弹幕窗顶部显示，与账号在线开关无关。" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource Muted}" Margin="0,0,0,5"/>
+                    <UniformGrid x:Name="StatisticsGrid" Columns="2" Margin="-7,0" CheckBox.Click="OptionClick"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

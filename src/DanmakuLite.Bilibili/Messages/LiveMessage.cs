@@ -12,6 +12,15 @@ public sealed record LiveMessage(
 {
     public IReadOnlyList<ChatEmoticon>? Emoticons { get; init; }
     public FanMedal? Medal { get; init; }
+    public LiveEventKind? Event { get; init; }
+    public string? TextWithoutNames { get; init; }
+    public LiveEventKind? Category => Event ?? Kind switch
+    {
+        MessageKind.Chat => LiveEventKind.Chat,
+        MessageKind.Gift => LiveEventKind.Gift,
+        MessageKind.SuperChat => LiveEventKind.SuperChat,
+        _ => null
+    };
     public string? BoxName { get; init; }
     public decimal? BoxUnitPrice { get; init; }
 }
