@@ -93,6 +93,7 @@ public sealed class MessageText : TextBlock
             var nickname = new Run(line.Nickname) { FontWeight = FontWeights.SemiBold };
             if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
             Inlines.Add(nickname);
+            if (line.IsEntranceDetail) return;
             if (line.Kind == MessageKind.Gift)
             {
                 var verb = new Run(" 送出 ");
@@ -100,6 +101,11 @@ public sealed class MessageText : TextBlock
                 Inlines.Add(verb);
             }
             else if (line.Kind is MessageKind.Chat or MessageKind.Interaction) Inlines.Add(new Run("  "));
+        }
+        if (line.IsEntranceDetail)
+        {
+            Inlines.Add(new Run("有观众进入了直播间"));
+            return;
         }
         if (line.Kind == MessageKind.SuperChat) return;
         if (line.Kind == MessageKind.Gift)

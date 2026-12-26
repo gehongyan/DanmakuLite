@@ -284,7 +284,9 @@ SOFTWARE.
 
 ### FFmpeg | LGPL / GPL 等 | 外部程序
 
-字幕解码调用用户安装的 ffmpeg.exe。浮幕不分发 FFmpeg。
+字幕解码调用独立的 ffmpeg.exe。浮幕安装包不含 FFmpeg。用户也可以确认后通过 WinGet、Chocolatey 或 Gyan 发布的 Windows Essentials 构建安装。
+https://www.gyan.dev/ffmpeg/builds/
+https://github.com/GyanD/codexffmpeg/releases/tag/9.1
 FFmpeg 通常按 LGPL-2.1-or-later 发布，启用 GPL 组件会影响许可。具体条款以本机版本的许可和编译选项为准，可运行 ffmpeg -L 查看。
 https://ffmpeg.org/legal.html
 

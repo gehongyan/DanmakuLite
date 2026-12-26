@@ -6,6 +6,7 @@ namespace DanmakuLite.Controls;
 public sealed class EmoticonImage : CdnThumbnail
 {
     private static readonly Typeface Font = new("Microsoft YaHei UI");
+    private double? _measuredAspect;
 
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(
         nameof(Label), typeof(string), typeof(EmoticonImage),
@@ -24,12 +25,21 @@ public sealed class EmoticonImage : CdnThumbnail
         set => SetValue(LabelProperty, value);
     }
 
+    private double? Aspect => FitImageWidth && ThumbnailSource is { Width: > 0, Height: > 0 } source
+        ? source.Width / source.Height : null;
+
+    private protected override void OnThumbnailReady()
+    {
+        if (_measuredAspect != Aspect) InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
+        // 虚拟列表在窗口缩放时会反复回收行。首次测量就用缓存比例，避免 Loaded
+        // 再把占位宽度改成图片宽度，触发下一轮换行、回收和加载。
         var height = Math.Min(36, availableSize.Height);
-        double width = 36;
-        if (FitImageWidth && Thumbnail?.ImageSource is { Width: > 0, Height: > 0 } source)
-            width = height * source.Width / source.Height;
+        _measuredAspect = Aspect;
+        double width = _measuredAspect is { } aspect ? height * aspect : 36;
         return new Size(Math.Min(width, availableSize.Width), height);
     }
 

@@ -163,6 +163,36 @@ public sealed class SettingsViewTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task FfmpegInstallLocksThePathAndProvidesACancelButtonWithoutStartingSpeech() => host.RunAsync(() =>
+    {
+        var view = new SettingsView();
+        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, _, _) => Task.CompletedTask);
+        int requests = 0;
+        view.FfmpegRequested += () => requests++;
+        view.Open(new AppSettings(), null, true);
+        view.ShowFfmpegProgress("正在下载并校验 FFmpeg…");
+        view.ShowSpeech(speech, true);
+        view.Measure(new Size(336, 864));
+        view.Arrange(new Rect(0, 0, 336, 864));
+        view.UpdateLayout();
+        Assert.Equal(0, requests);
+        Assert.False(view.SpeechAction.IsEnabled);
+        Assert.False(view.ChooseFfmpeg.IsEnabled);
+        Assert.False(view.AutoFfmpeg.IsEnabled);
+        Assert.Equal("取消", view.InstallFfmpeg.Content);
+        Assert.Equal(Visibility.Visible, view.InstallFfmpeg.Visibility);
+        Assert.True(view.InstallFfmpeg.ActualWidth > 20);
+        Click(view.InstallFfmpeg);
+        Assert.Equal(1, requests);
+        view.ShowFfmpegProgress(null);
+        view.ShowSpeech(speech, true);
+        Assert.True(view.AutoFfmpeg.IsEnabled);
+        Assert.True(view.ChooseFfmpeg.IsEnabled);
+        Assert.True(view.SpeechAction.IsEnabled);
+        Assert.False(speech.Listening);
+    });
+
+    [Fact]
     public Task SpeechRequiresAnExplicitStartInAnActiveRoom() => host.RunAsync(() =>
     {
         var view = new SettingsView();

@@ -5,11 +5,38 @@ namespace DanmakuLite.ViewModels;
 public sealed class ChatLine(TimelineEntry entry) : ObservableObject
 {
     private string? _translation;
+    private bool _isExpanded;
+    private IReadOnlyList<ChatLine>? _entrances;
 
     public long Sequence => entry.Sequence;
     public string? Id => entry.Message.Id;
     public MessageKind Kind => entry.Message.Kind;
     public LiveEventKind? Event => entry.Message.Event;
+    public long EntranceGroupId => entry.EntranceGroupId;
+    public bool IsEntranceGroup => entry.Entrances != null;
+    public bool IsEntranceDetail => !IsEntranceGroup && Event is LiveEventKind.Enter or LiveEventKind.EntryEffect;
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => SetProperty(ref _isExpanded, value);
+    }
+
+    // 收起时只读取摘要。展开后才为这组进场记录创建显示对象。
+    public IReadOnlyList<ChatLine> Entrances => _entrances ??=
+        entry.Entrances?.Select(message => new ChatLine(new TimelineEntry(0, message))).ToArray() ?? [];
+    public string EntranceNames
+    {
+        get
+        {
+            if (entry.Entrances is not { } items) return "";
+            var names = items.Select(m => m.Nickname).Where(n => !string.IsNullOrWhiteSpace(n)).Take(2).ToArray();
+            var preview = string.Join("、", names);
+            return names.Length > 0 && entry.Message.Count > names.Length ? preview + "等" : preview;
+        }
+    }
+    public string EntranceCount => $"{entry.Message.Count} 次";
+    public string EntranceLimit => entry.Entrances is { } items && items.Count < entry.Message.Count
+        ? $"仅保留最近 {items.Count} 条" : "";
     public string Nickname => !string.IsNullOrWhiteSpace(entry.Message.Nickname) ? entry.Message.Nickname :
         Kind == MessageKind.Interaction ? "" : "匿名用户";
     public string EventLabel => Event switch
@@ -36,7 +63,7 @@ public sealed class ChatLine(TimelineEntry entry) : ObservableObject
     public string TextWithoutNames => entry.Message.TextWithoutNames ?? Text;
     public FanMedal? Medal => entry.Message.Medal;
     public IReadOnlyList<ChatEmoticon>? Emoticons => entry.Message.Emoticons;
-    public string Time => entry.Message.SentAt.ToLocalTime().ToString("HH:mm ");
+    public string Time => entry.Message.SentAt.ToLocalTime().ToString(IsEntranceDetail ? "HH:mm:ss " : "HH:mm ");
     public string Price => $"¥ {entry.Message.Price:0.##}";
     public string? GiftPrice => entry.Message.Price > 0 ? $"¥ {entry.Message.Price:0.###}" : null;
     public string? BoxSource => entry.Message.BoxName is { Length: > 0 } box ? $"来自 {box}" : null;

@@ -11,21 +11,36 @@ public sealed class MessageTimeline
     private readonly string?[] _guardIcons = new string?[4];
     private readonly Dictionary<LiveEventKind, string> _statistics = [];
     private readonly Dictionary<LiveEventKind, LinkedListNode<TimelineEntry>> _batches = [];
+    private readonly EntranceTracker _entrances;
     private HashSet<LiveEventKind>? _visible;
     private long _statisticsRevision;
     private bool? _live;
     private readonly int _capacity;
     private long _sequence;
     private long _revision;
+    private long _nonEntranceRevision;
 
-    public MessageTimeline(int capacity = 500)
+    public MessageTimeline(int capacity = 500, TimeProvider? timeProvider = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         _capacity = capacity;
+        _entrances = new EntranceTracker(timeProvider ?? TimeProvider.System);
     }
 
     public long Revision => Interlocked.Read(ref _revision);
+    public long NonEntranceRevision => Interlocked.Read(ref _nonEntranceRevision);
     public long StatisticsRevision => Interlocked.Read(ref _statisticsRevision);
+
+    private void Changed(bool nonEntrance = true)
+    {
+        if (nonEntrance) Interlocked.Increment(ref _nonEntranceRevision);
+        Interlocked.Increment(ref _revision);
+    }
+
+    public LiveMessage? RecentEntrance(TimeSpan lifetime)
+    {
+        lock (_gate) return _entrances.Recent(lifetime);
+    }
 
     public void SetVisibleEvents(IEnumerable<LiveEventKind> events)
     {
@@ -34,7 +49,8 @@ public sealed class MessageTimeline
             _visible = events.ToHashSet();
             foreach (var kind in _batches.Keys)
                 if (!_visible.Contains(kind)) _batches.Remove(kind);
-            Interlocked.Increment(ref _revision);
+            _entrances.SetVisibleEvents(_visible);
+            Changed();
             Interlocked.Increment(ref _statisticsRevision);
         }
     }
@@ -57,6 +73,8 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
+            _entrances.Clear();
+            _batches.Clear();
             if (_statistics.Count == 0) return;
             _statistics.Clear();
             Interlocked.Increment(ref _statisticsRevision);
@@ -94,7 +112,7 @@ public sealed class MessageTimeline
                     // 暂停阅读的窗口可能仍在展示已经超出回看容量的消息。
                     if (!_recalled.Add(removed)) return;
                     if (node != null) _rows.Remove(node);
-                    Interlocked.Increment(ref _revision);
+                    Changed();
                     if (node == null) return;
                 }
                 else if (sc) return;
@@ -112,7 +130,7 @@ public sealed class MessageTimeline
                 var guard = _rows.FirstOrDefault(e => e.Message.Id == id && e.Message.Event == LiveEventKind.Guard);
                 if (guard == null) return;
                 _rows.Remove(guard);
-                Interlocked.Increment(ref _revision);
+                Changed();
                 upgraded = true;
             }
             // 关闭的互动不挤占弹幕历史。原有弹幕、礼物和 SC 可切换显示后回看。
@@ -129,32 +147,48 @@ public sealed class MessageTimeline
                 else if (_guardIcons[medal.GuardLevel] is { } remembered)
                     message = message with { Medal = medal with { GuardIcon = remembered } };
             }
-            if (message.Event is LiveEventKind.Enter or LiveEventKind.Like)
-                message = MergeActivity(message);
-            var added = _rows.AddLast(new TimelineEntry(++_sequence, message));
-            if (message.Event is LiveEventKind.Enter or LiveEventKind.Like) _batches[message.Event.Value] = added;
-            if (_rows.Count > _capacity) _rows.RemoveFirst();
-            Interlocked.Increment(ref _revision);
+            bool entrance = message.Event is LiveEventKind.Enter or LiveEventKind.EntryEffect;
+            if (entrance && !_entrances.Accept(message)) return;
+            bool batch = entrance || message.Event == LiveEventKind.Like;
+            var previous = batch ? TakeBatch(message) : null;
+            var summary = previous == null ? message : MergeActivity(previous.Message, message);
+            var sequence = ++_sequence;
+            var entry = entrance ? new TimelineEntry(sequence, summary, message, previous)
+                                 : new TimelineEntry(sequence, summary);
+            var added = _rows.AddLast(entry);
+            if (batch) _batches[message.Event!.Value] = added;
+            bool changedOthers = !entrance;
+            if (_rows.Count > _capacity)
+            {
+                changedOthers |= _rows.First!.Value.Entrances == null;
+                _rows.RemoveFirst();
+            }
+            Changed(changedOthers);
         }
     }
 
-    public TimelineEntry[] Read(MessageKind? kind = null)
+    public TimelineEntry[] Read(MessageKind? kind = null, bool includeEntrances = true)
     {
         lock (_gate)
-            return _rows.Where(e => (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)).ToArray();
+            return _rows.Where(e => (includeEntrances || e.Entrances == null)
+                && (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)).ToArray();
     }
 
-    private LiveMessage MergeActivity(LiveMessage message)
+    private TimelineEntry? TakeBatch(LiveMessage message)
     {
         // 窗口从第一条的时间起算。合并时也保留这个起点，持续点赞不会无限延长同一个窗口。
-        if (!_batches.TryGetValue(message.Event!.Value, out var node) || node.List == null) return message;
-        var previous = node.Value.Message;
-        if ((message.SentAt - previous.SentAt).TotalSeconds is < 0 or >= 10) return message;
+        if (!_batches.TryGetValue(message.Event!.Value, out var node) || node.List == null) return null;
+        if ((message.SentAt - node.Value.Message.SentAt).TotalSeconds is < 0 or >= 10) return null;
         _rows.Remove(node);
+        return node.Value;
+    }
+
+    private static LiveMessage MergeActivity(LiveMessage previous, LiveMessage message)
+    {
         int count = (int)Math.Min(int.MaxValue, (long)previous.Count + message.Count);
         return previous with
         {
-            Nickname = "", UserId = 0, Medal = null, Count = count,
+            Nickname = "", UserId = 0, Medal = null, Count = count, TextWithoutNames = null,
             Text = message.Event == LiveEventKind.Like ? $"收到 {count} 个赞" : $"{count} 次进场"
         };
     }

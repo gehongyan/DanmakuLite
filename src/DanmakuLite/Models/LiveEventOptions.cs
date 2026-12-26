@@ -43,7 +43,7 @@ internal static class LiveEventOptions
         LiveEventKind.GuardRenew => "大航海续费",
         LiveEventKind.Follow => "关注主播",
         LiveEventKind.Share => "分享直播间",
-        LiveEventKind.Enter => "普通进场（合并）",
+        LiveEventKind.Enter => "普通进场",
         LiveEventKind.EntryEffect => "特殊进场",
         LiveEventKind.Like => "点赞（合并）",
         LiveEventKind.Mvp => "虚拟 MVP",

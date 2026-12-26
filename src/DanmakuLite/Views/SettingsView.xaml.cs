@@ -14,6 +14,7 @@ public partial class SettingsView : UserControl
     private bool _keyReady;
     private bool _light;
     private int _ffmpegCheck;
+    private string? _ffmpegProgress;
     internal bool Recording { get; private set; }
     public event Action? Changed;
     public event Func<string, bool>? RegisterKey;
@@ -21,6 +22,7 @@ public partial class SettingsView : UserControl
     public event Action? ResetRequested;
     public event Action? ExitRequested;
     public event Action? SpeechRequested;
+    internal event Action? FfmpegRequested;
     internal event Action? UpdateRequested;
     internal event Action<string>? RepositoryRequested;
     internal event Action? LicensesRequested;
@@ -266,15 +268,34 @@ public partial class SettingsView : UserControl
         Changed?.Invoke();
     }
 
+    private void InstallFfmpegClick(object sender, RoutedEventArgs e) => FfmpegRequested?.Invoke();
+
+    internal void ShowFfmpegProgress(string? message)
+    {
+        _ffmpegProgress = message;
+        InstallFfmpeg.Content = message == null ? "安装" : "取消";
+        InstallFfmpeg.ToolTip = message == null ? "确认来源后安装 FFmpeg" : "取消本次安装";
+        CheckFfmpeg();
+    }
+
     private async void CheckFfmpeg()
     {
         var check = ++_ffmpegCheck;
+        if (_ffmpegProgress != null)
+        {
+            FfmpegStatus.Text = _ffmpegProgress;
+            InstallFfmpeg.Visibility = Visibility.Visible;
+            return;
+        }
         var preferred = _settings?.FfmpegPath;
+        InstallFfmpeg.Visibility = Visibility.Collapsed;
+        if (_settings == null) return;
         FfmpegStatus.Text = "正在检查安装位置…";
-        var path = await Task.Run(() => FfmpegLocator.Find(preferred));
+        var path = await Task.Run(() => FfmpegSetup.Find(preferred));
         if (check != _ffmpegCheck) return;
+        if (path == null && string.IsNullOrWhiteSpace(preferred)) InstallFfmpeg.Visibility = Visibility.Visible;
         FfmpegStatus.Text = path ?? (string.IsNullOrWhiteSpace(preferred)
-            ? "未找到，请安装 FFmpeg 或选择 ffmpeg.exe"
+            ? "未找到，可点「安装」或选择 ffmpeg.exe"
             : "指定文件不可用，请重新选择或自动检测");
     }
 
@@ -304,15 +325,16 @@ public partial class SettingsView : UserControl
     internal void ShowSpeech(SpeechController speech, bool live)
     {
         bool multi = _settings != null && _settings.SpeechLanguage != SpeechLanguage.LightweightChinese;
-        SpeechChoices.IsEnabled = !speech.Installing && !speech.Listening;
+        SpeechChoices.IsEnabled = !speech.Installing && !speech.Listening && _ffmpegProgress == null;
         ManualModel.IsEnabled = SpeechChoices.IsEnabled;
-        AutoFfmpeg.IsEnabled = ChooseFfmpeg.IsEnabled = !speech.Listening;
+        AutoFfmpeg.IsEnabled = ChooseFfmpeg.IsEnabled = !speech.Listening && _ffmpegProgress == null;
+        InstallFfmpeg.IsEnabled = !speech.Listening && !speech.Installing;
         SpeechChoices.Opacity = SpeechChoices.IsEnabled ? 1 : 0.6;
         SpeechProgress.Visibility = speech.Installing ? Visibility.Visible : Visibility.Collapsed;
         SpeechProgress.Value = speech.Percent;
         SpeechError.Text = speech.Error ?? speech.TranslationError;
         SpeechError.Visibility = string.IsNullOrEmpty(SpeechError.Text) ? Visibility.Collapsed : Visibility.Visible;
-        SpeechAction.IsEnabled = !speech.Installed || live || speech.Listening;
+        SpeechAction.IsEnabled = _ffmpegProgress == null && (!speech.Installed || live || speech.Listening);
         (SpeechAction.Content, SpeechStatus.Text) = speech switch
         {
             { Installing: true } => ("取消", $"正在下载安装 · {speech.Percent}%"),

@@ -35,7 +35,9 @@ public partial class EventSettingsView : UserControl
         return kind switch
         {
             LiveEventKind.Recall or LiveEventKind.SuperChatRecall => $"{recommendation}。关闭提示后仍会移除匹配的消息。",
-            LiveEventKind.Enter or LiveEventKind.Like => $"{recommendation}。短时间内的同类互动会合并为一条。",
+            LiveEventKind.Enter or LiveEventKind.EntryEffect =>
+                $"{recommendation}。「全部」在输入框上方短暂显示最新进场，「互动」中可展开查看名单。",
+            LiveEventKind.Like => $"{recommendation}。短时间内的点赞会合并为一条。",
             LiveEventKind.Online => $"{recommendation}。显示平台推送的在线榜人数，可能有上限。",
             LiveEventKind.Watched => $"{recommendation}。显示直播间累计看过人数。",
             LiveEventKind.HighEnergy => $"{recommendation}。显示高能用户人数。",

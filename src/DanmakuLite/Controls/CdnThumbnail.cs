@@ -9,7 +9,8 @@ namespace DanmakuLite.Controls;
 public abstract class CdnThumbnail : FrameworkElement
 {
     public static readonly DependencyProperty UrlProperty = DependencyProperty.Register(
-        nameof(Url), typeof(string), typeof(CdnThumbnail), new PropertyMetadata(null, OnSourceChanged));
+        nameof(Url), typeof(string), typeof(CdnThumbnail),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, OnSourceChanged));
 
     private const int MaxBytes = 2 * 1024 * 1024;
     private const int MaxEntries = 64;
@@ -34,6 +35,18 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private protected ImageBrush? Thumbnail { get; private set; }
     internal Uri? SourceUri => ParseUrl(Url, _upgradeHttp);
+
+    private protected ImageSource? ThumbnailSource
+    {
+        get
+        {
+            if (Thumbnail != null) return Thumbnail.ImageSource;
+            if (SourceUri is not { } uri) return null;
+            lock (Images) return Images.GetValueOrDefault((uri.AbsoluteUri, ThumbnailSize));
+        }
+    }
+
+    private protected virtual void OnThumbnailReady() { }
 
     private protected CdnThumbnail(Stretch stretch, bool upgradeHttp = false)
     {
@@ -83,7 +96,7 @@ public abstract class CdnThumbnail : FrameworkElement
             if (_request != request || bitmap == null) return;
             Thumbnail = new ImageBrush(bitmap) { Stretch = _stretch };
             Thumbnail.Freeze();
-            InvalidateMeasure();
+            OnThumbnailReady();
             InvalidateVisual();
         }
         finally
@@ -132,6 +145,25 @@ public abstract class CdnThumbnail : FrameworkElement
         }
     }
 
+    internal static void CacheImage(Uri uri, int size, BitmapSource image)
+    {
+        var key = (uri.AbsoluteUri, size);
+        lock (Images)
+        {
+            if (!Images.TryAdd(key, image)) return;
+            ImageKeys.Enqueue(key);
+            _cachedPixels += image.PixelWidth * image.PixelHeight;
+            // 大图和缩略图分别缓存，共用原有的项数和像素预算。
+            while (ImageKeys.Count > MaxEntries || _cachedPixels > MaxEntries * ThumbnailSize * ThumbnailSize)
+            {
+                var oldest = ImageKeys.Dequeue();
+                var removed = Images[oldest];
+                _cachedPixels -= removed.PixelWidth * removed.PixelHeight;
+                Images.Remove(oldest);
+            }
+        }
+    }
+
     private static async Task<BitmapSource?> DownloadAsync(Uri uri, int size, CancellationToken token)
     {
         var key = (uri.AbsoluteUri, size);
@@ -157,22 +189,7 @@ public abstract class CdnThumbnail : FrameworkElement
             using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             var image = await Task.Run(() => Decode(stream, size), ct).ConfigureAwait(false);
             if (image == null || ct.IsCancellationRequested) return null;
-            lock (Images)
-            {
-                if (Images.TryAdd(key, image))
-                {
-                    ImageKeys.Enqueue(key);
-                    _cachedPixels += image.PixelWidth * image.PixelHeight;
-                    // 大图和缩略图分别缓存，共用原有的项数和像素预算。
-                    while (ImageKeys.Count > MaxEntries || _cachedPixels > MaxEntries * ThumbnailSize * ThumbnailSize)
-                    {
-                        var oldest = ImageKeys.Dequeue();
-                        var removed = Images[oldest];
-                        _cachedPixels -= removed.PixelWidth * removed.PixelHeight;
-                        Images.Remove(oldest);
-                    }
-                }
-            }
+            CacheImage(uri, size, image);
             return image;
         }
         finally

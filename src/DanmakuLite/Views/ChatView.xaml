@@ -47,13 +47,13 @@
             <Setter Property="ShowGiftIcon" Value="{Binding DataContext.ShowGiftIcon, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
         </Style>
         <DataTemplate x:Key="Chat">
-            <DockPanel Margin="2,3">
+            <DockPanel Margin="2,3,5,3">
                 <TextBlock Style="{StaticResource When}"/>
                 <controls:MessageText Style="{StaticResource Message}" Translation="{Binding Translation}"/>
             </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="Interaction">
-            <DockPanel Margin="2,3">
+            <DockPanel Margin="2,3,5,3">
                 <TextBlock Style="{StaticResource When}"/>
                 <Border x:Name="EventBox" Background="{DynamicResource AccentPanel}" CornerRadius="5"
                         Padding="5,1" Margin="0,1,7,0" VerticalAlignment="Top">
@@ -73,6 +73,74 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        <DataTemplate x:Key="EntranceGroup">
+            <StackPanel Margin="0,2,3,2">
+                <ToggleButton x:Name="EntryToggle" IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                              Click="EntryToggleClick" Cursor="Hand" Focusable="False"
+                              Foreground="{DynamicResource Ink}" HorizontalContentAlignment="Stretch">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Surface" Background="Transparent" Padding="2,4,5,4" CornerRadius="6">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Input}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                    <DockPanel LastChildFill="True">
+                        <TextBlock Style="{StaticResource When}"/>
+                        <Border Background="{DynamicResource AccentPanel}" CornerRadius="5" Padding="5,1"
+                                VerticalAlignment="Center" Margin="0,0,7,0">
+                            <TextBlock Text="{Binding EventLabel}" Foreground="{DynamicResource Mint}"
+                                       FontSize="11" FontWeight="SemiBold"/>
+                        </Border>
+                        <Path x:Name="EntryChevron" DockPanel.Dock="Right" Stroke="{DynamicResource Muted}"
+                              StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              VerticalAlignment="Center" Margin="9,0,2,0" Data="M1 1 L5 5 L9 1"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding EntranceCount}" Margin="6,0,0,0"
+                                   Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="NameSummary" Text="{Binding EntranceNames}" TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </ToggleButton>
+                <Border x:Name="EntryList" Margin="8,1,2,4" Padding="9,1,2,1" Visibility="Collapsed"
+                        BorderBrush="{DynamicResource Mint}" BorderThickness="2,0,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="LimitHint" Text="{Binding EntranceLimit}" FontSize="11"
+                                   Foreground="{DynamicResource Muted}" Margin="0,2"/>
+                        <ItemsControl x:Name="EntryDetails">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,3">
+                                        <TextBlock Style="{StaticResource When}"/>
+                                        <controls:MessageText Style="{StaticResource Message}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="EntryList" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="EntryChevron" Property="Data" Value="M1 5 L5 1 L9 5"/>
+                    <Setter TargetName="EntryDetails" Property="ItemsSource" Value="{Binding Entrances}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EntranceLimit}" Value="">
+                    <Setter TargetName="LimitHint" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.ShowNickname, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False">
+                    <Setter TargetName="NameSummary" Property="Text" Value="观众进场"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EntranceNames}" Value="">
+                    <Setter TargetName="NameSummary" Property="Text" Value="观众进场"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
         <Style x:Key="GiftAmount" TargetType="TextBlock">
             <Setter Property="Margin" Value="7,0,0,0"/>
             <Setter Property="MaxWidth" Value="106"/>
@@ -87,7 +155,7 @@
             </Style.Triggers>
         </Style>
         <DataTemplate x:Key="Gift">
-            <Border Background="{DynamicResource AccentPanel}" CornerRadius="8" Margin="0,3" Padding="8,6">
+            <Border Background="{DynamicResource AccentPanel}" CornerRadius="8" Margin="0,3,3,3" Padding="8,6">
                 <StackPanel>
                     <DockPanel TextElement.Foreground="{DynamicResource Mint}">
                         <TextBlock Style="{StaticResource When}"/>
@@ -119,7 +187,7 @@
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="SuperChat">
-            <Border Background="{DynamicResource GoldPanel}" CornerRadius="9" BorderBrush="{DynamicResource GoldLine}" BorderThickness="1" Padding="10,7" Margin="0,3">
+            <Border Background="{DynamicResource GoldPanel}" CornerRadius="9" BorderBrush="{DynamicResource GoldLine}" BorderThickness="1" Padding="10,7" Margin="0,3,3,3">
                 <StackPanel>
                     <DockPanel TextElement.Foreground="{DynamicResource Gold}" TextElement.FontWeight="SemiBold">
                         <Border Background="{DynamicResource Gold}" CornerRadius="4" VerticalAlignment="Center" Padding="5,1" Margin="0,0,7,4"
@@ -141,6 +209,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Border x:Name="Tabs" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Padding="14,0,9,0" Height="35">
@@ -172,36 +241,23 @@
             </Border>
         </StackPanel>
         <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
-            <ListBox x:Name="Feed" FontSize="{Binding TextSize}" Margin="12,4,8,0"
-                     PreviewMouseWheel="FeedWheel" ScrollViewer.ScrollChanged="FeedScrolled">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <ContentControl Content="{Binding}" Margin="0,0,3,0" HorizontalContentAlignment="Stretch">
-                            <ContentControl.Style>
-                                <Style TargetType="ContentControl">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource Chat}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.Gift}">
-                                            <Setter Property="ContentTemplate" Value="{StaticResource Gift}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.SuperChat}">
-                                            <Setter Property="ContentTemplate" Value="{StaticResource SuperChat}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.Interaction}">
-                                            <Setter Property="ContentTemplate" Value="{StaticResource Interaction}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ContentControl.Style>
-                        </ContentControl>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <!-- 混排短弹幕和长 SC 时，小窗中预排屏外行可能反复重测。只复用视口内的行。 -->
+            <ListBox x:Name="Feed" FontSize="{Binding TextSize}" Margin="12,4,8,0" VirtualizingPanel.CacheLength="0"
+                     PreviewMouseWheel="FeedWheel" ScrollViewer.ScrollChanged="FeedScrolled"/>
             <TextBlock x:Name="EmptyHint" Text="等待新消息" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
             <Button x:Name="Jump" Visibility="Collapsed" Click="ResumeClick" VerticalAlignment="Bottom" Margin="0,0,0,6"
                 Background="{DynamicResource Panel}" Foreground="{DynamicResource Mint}" FontSize="12" Padding="12,2" HorizontalAlignment="Center"/>
         </Grid>
-        <Grid x:Name="Composer" Grid.Row="3" Margin="13,8,14,12" IsEnabled="False">
+        <DockPanel x:Name="EntryBar" Grid.Row="3" Margin="13,2,14,0" Visibility="Collapsed"
+                   TextElement.FontSize="{Binding TextSize}" HorizontalAlignment="Left" IsHitTestVisible="False">
+            <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
+                  Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
+            <TextBlock x:Name="EntryAction" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="5,0,0,0"
+                       Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
+            <TextBlock x:Name="EntryName" Foreground="{DynamicResource Mint}" FontWeight="SemiBold"
+                       VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <Grid x:Name="Composer" Grid.Row="4" Margin="13,8,14,12" IsEnabled="False">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Field}">
                 <DockPanel>
@@ -235,7 +291,7 @@
                 </Grid>
             </Button>
         </Grid>
-        <Grid Grid.Row="3" Margin="{Binding Margin, ElementName=Composer}">
+        <Grid Grid.Row="4" Margin="{Binding Margin, ElementName=Composer}">
             <Button x:Name="LoginPrompt" Click="LoginClick" Style="{StaticResource Link}"
                     HorizontalAlignment="Left" Height="32" Margin="3,0,0,0" Padding="4,0" FontSize="12"
                     ToolTip="使用哔哩哔哩客户端扫码登录" AutomationProperties.Name="扫码登录后发弹幕">

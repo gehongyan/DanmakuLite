@@ -246,6 +246,8 @@
                                 ToolTip="指定本机的 ffmpeg.exe" Click="ChooseFfmpegClick"/>
                         <Button DockPanel.Dock="Right" x:Name="AutoFfmpeg" Style="{StaticResource Link}" Content="自动检测"
                                 ToolTip="清除手动路径，重新检测已安装的 FFmpeg" Click="AutoFfmpegClick"/>
+                        <Button DockPanel.Dock="Right" x:Name="InstallFfmpeg" Style="{StaticResource Link}" Content="安装"
+                                Visibility="Collapsed" ToolTip="确认来源后安装 FFmpeg" Click="InstallFfmpegClick"/>
                         <TextBlock Text="FFmpeg" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock x:Name="FfmpegStatus" FontSize="11" Foreground="{DynamicResource Muted}"

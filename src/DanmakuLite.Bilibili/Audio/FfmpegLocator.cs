@@ -78,6 +78,8 @@ public static class FfmpegLocator
             var file = new FileInfo(path);
             for (int i = 0; i < 8; i++)
             {
+                // 映射的网络共享也有盘符，先跳过它，避免等待离线共享的响应。
+                if (OperatingSystem.IsWindows() && new DriveInfo(file.FullName).DriveType == DriveType.Network) return null;
                 if (!file.Name.Equals(Executable, StringComparison.OrdinalIgnoreCase) || !file.Exists) return null;
                 if ((file.Attributes & FileAttributes.ReparsePoint) == 0) return file.FullName;
                 if (file.ResolveLinkTarget(false) is not FileInfo target || !IsLocalPath(target.FullName)) return null;

@@ -2,20 +2,25 @@ using System.Globalization;
 
 namespace DanmakuLite.Views;
 
-internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Listening, bool StreamError)
+internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Listening, bool StreamError,
+    double ExtraRowsHeight = 0)
 {
-    internal const double ExpandedMinHeight = 308;
     public bool Visible => Listening || (!Strip && StreamError);
     public bool SingleLine => Strip || Compact;
     public double StripHeight => Listening ? 80 : 54;
+
+    // 普通小窗还要留出一行弹幕。收起时按紧凑标题、输入框和可能出现的翻译标记计算。
+    public double MinimumHeight(bool expanded) => expanded
+        ? 308 + ExtraRowsHeight
+        : Math.Max(160, 2 + 38 + 52 + 12 + 24 + (Visible ? 26 : 0) + ExtraRowsHeight);
 
     public double ListHeight(double windowHeight, bool badge, bool alert)
     {
         if (!Listening) return 0;
         if (Strip) return 144;
-        windowHeight = Math.Max(windowHeight, ExpandedMinHeight);
-        // 保留标题、字幕工具条、弹幕分类和输入行。缩小时先让出弹幕列表的空间。
-        double reserved = 2 + (Compact ? 38 : 55) + 26 + (Compact ? 52 : 35 + 56);
+        windowHeight = Math.Max(windowHeight, MinimumHeight(true));
+        // 除标题、字幕工具条、分类和输入行外，给弹幕本身保留至少一行。
+        double reserved = 2 + (Compact ? 38 : 55) + 26 + (Compact ? 52 : 35 + 56) + ExtraRowsHeight + 36;
         if (badge) reserved += 12;
         if (alert) reserved += 42;
         return Math.Clamp(windowHeight - reserved, 0, Math.Min(240, Math.Floor(windowHeight * .38)));

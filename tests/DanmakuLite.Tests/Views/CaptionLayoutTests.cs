@@ -27,9 +27,9 @@ public sealed class CaptionLayoutTests
 
     [Theory]
     [InlineData(160, true, false, false, 117)]
-    [InlineData(160, true, true, true, 117)]
-    [InlineData(260, false, true, false, 117)]
-    [InlineData(260, false, true, true, 80)]
+    [InlineData(160, true, true, true, 100)]
+    [InlineData(260, false, true, false, 86)]
+    [InlineData(260, false, true, true, 44)]
     [InlineData(448, false, false, false, 170)]
     [InlineData(900, false, false, false, 240)]
     public void ExpandedListLeavesRoomForTheComposerAndWindowControls(
@@ -37,6 +37,16 @@ public sealed class CaptionLayoutTests
     {
         var layout = new CaptionLayout(false, compact, true, false);
         Assert.Equal(expected, layout.ListHeight(height, badge, alert));
+    }
+
+    [Fact]
+    public void StatisticsAndEntranceRowsDoNotConsumeTheFeedOrComposer()
+    {
+        var layout = new CaptionLayout(false, false, true, false, 56);
+        Assert.Equal(364, layout.MinimumHeight(true));
+        Assert.Equal(210, layout.MinimumHeight(false));
+        Assert.Equal(86, layout.ListHeight(364, true, false));
+        Assert.Equal(160, (layout with { ExtraRowsHeight = 0 }).MinimumHeight(false));
     }
 
     [Fact]

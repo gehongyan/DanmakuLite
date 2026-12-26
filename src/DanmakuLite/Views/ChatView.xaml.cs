@@ -10,6 +10,7 @@ namespace DanmakuLite.Views;
 
 public partial class ChatView : UserControl
 {
+    private static readonly TimeSpan EntranceLifetime = TimeSpan.FromSeconds(5);
     private readonly ObservableCollection<ChatLine> _lines = [];
     // 同一条时间线记录在各标签间复用。弱键让被时间线淘汰的消息和译文一起释放。
     private readonly ConditionalWeakTable<TimelineEntry, ChatLine> _chatLines = new();
@@ -25,10 +26,12 @@ public partial class ChatView : UserControl
     private long _revision = -1;
     private long _last;
     private bool _paused;
+    private long? _readingEntranceGroup;
     private bool _compact;
     private bool _inputOnly;
     private bool _canSend;
     private bool _loggedIn;
+    private bool _live;
     private string? _pendingDraft;
     private Func<string, CancellationToken, Task<string>>? _translateDraft;
     private CancellationTokenSource? _draftRequest;
@@ -43,9 +46,15 @@ public partial class ChatView : UserControl
     public string Draft => Model.Draft;
     public bool Sending => Model.Sending;
 
+    // 按开启的选项预留，避免每条进场提示出现、消失都改变窗口尺寸。
+    internal double ExtraRowsHeight =>
+        (_visibleEvents.Any(LiveEventOptions.IsStatistic) ? 26 : 0) +
+        (_visibleEvents.Contains(LiveEventKind.Enter) || _visibleEvents.Contains(LiveEventKind.EntryEffect) ? 30 : 0);
+
     public ChatView()
     {
         InitializeComponent();
+        Feed.ItemTemplateSelector = new ChatTemplateSelector(Resources);
         Feed.ItemsSource = _lines;
         Feed.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
         _incoming.Failed += message => IncomingTranslationFailed?.Invoke(message);
@@ -109,6 +118,7 @@ public partial class ChatView : UserControl
             Model.ShowNickname = settings.ShowNickname;
             _statisticsRevision = -1;
             RefreshStatistics();
+            RefreshEntrance();
         }
         Model.ShowMedals = settings.ShowMedals;
         Model.ShowMedalLevel = settings.ShowMedalLevel;
@@ -147,20 +157,22 @@ public partial class ChatView : UserControl
         _inputOnly = inputOnly;
         _statisticsRevision = -1;
         RefreshStatistics();
+        RefreshEntrance();
         Tabs.Visibility = compact || inputOnly ? Visibility.Collapsed : Visibility.Visible;
         Messages.Visibility = EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
         Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8) :
             compact ? new Thickness(9, 4, 10, 8) : new Thickness(13, 8, 14, 12);
         Feed.Margin = compact ? new Thickness(8, 2, 5, 1) : new Thickness(12, 4, 8, 0);
+        EntryBar.Margin = compact ? new Thickness(9, 1, 10, 0) : new Thickness(13, 2, 14, 0);
         UpdateAlert();
         _clock.IsEnabled = IsVisible && !inputOnly;
         if (inputOnly) ClosePicker();
+        else if (compact && AllTab.IsChecked != true) AllTab.IsChecked = true;
         else if (returning)
         {
             _revision = -1;
             Refresh();
         }
-        else if (compact) AllTab.IsChecked = true;
     }
 
     internal void ShowSendConfirmation(bool show)
@@ -178,6 +190,7 @@ public partial class ChatView : UserControl
         if (room == 0) _drafts.Clear();
         while (_drafts.Count > 50) _drafts.Remove(_drafts.Keys.First());
         _room = room;
+        _live = false;
         EmojiPanel.ForgetSelection();
         _timeline = timeline;
         _timeline.SetVisibleEvents(_visibleEvents);
@@ -189,6 +202,7 @@ public partial class ChatView : UserControl
         Model.Draft = _drafts.GetValueOrDefault(room, "");
         Model.Sending = false;
         _paused = false;
+        _readingEntranceGroup = null;
         _last = 0;
         _revision = -1;
         _lines.Clear();
@@ -200,6 +214,8 @@ public partial class ChatView : UserControl
 
     public void Status(bool live, bool loggedIn, string? problem = null, bool retry = true)
     {
+        _live = live && string.IsNullOrEmpty(problem);
+        RefreshEntrance();
         if (!loggedIn) ClosePicker();
         if (!loggedIn) EmojiPanel.ForgetSelection();
         _loggedIn = loggedIn;
@@ -431,17 +447,46 @@ public partial class ChatView : UserControl
         else SetPaused();
     }
 
+    private void EntryToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton { DataContext: ChatLine line } button) return;
+        if (button.IsChecked != true)
+        {
+            if (_readingEntranceGroup == line.EntranceGroupId)
+            {
+                _readingEntranceGroup = null;
+                if (_paused) Resume();
+            }
+            return;
+        }
+        if (!_paused) _readingEntranceGroup = line.EntranceGroupId;
+        if (ItemsControl.ContainerFromElement(Feed, button) is not ListBoxItem row) return;
+        row.UpdateLayout();
+        if (!PauseForLongGroup(row)) row.BringIntoView();
+    }
+
+    private bool PauseForLongGroup(ListBoxItem row)
+    {
+        // 已展开的组也可能随着更多人进房而长到一屏以上。停在组首，避免名单跳到最后。
+        if (!Feed.IsVisible || row.ActualHeight <= Feed.ActualHeight) return false;
+        if (!_paused) SetPaused(readingGroup: true);
+        row.BringIntoView(new Rect(0, 0, row.ActualWidth, Feed.ActualHeight));
+        return true;
+    }
+
     private void ResumeClick(object sender, RoutedEventArgs e) => Resume();
 
     private void Resume()
     {
+        _readingEntranceGroup = null;
         _paused = false;
         _revision = -1;
         Refresh();
     }
 
-    private void SetPaused()
+    private void SetPaused(bool readingGroup = false)
     {
+        if (!readingGroup) _readingEntranceGroup = null;
         _incoming.Cancel();
         _paused = true;
         _revision = -1;
@@ -482,6 +527,9 @@ public partial class ChatView : UserControl
         {
             _scrollPending = false;
             if (_inputOnly || _paused || !IsVisible || _lines.Count == 0) return;
+            if (_readingEntranceGroup == _lines[^1].EntranceGroupId &&
+                Feed.ItemContainerGenerator.ContainerFromIndex(_lines.Count - 1) is ListBoxItem row &&
+                PauseForLongGroup(row)) return;
             if (_scroll is null) Feed.ScrollIntoView(_lines[^1]);
             else _scroll.ScrollToEnd();
         }, DispatcherPriority.Loaded);
@@ -512,14 +560,38 @@ public partial class ChatView : UserControl
         StatisticsBar.Visibility = StatisticsText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void Refresh(bool translateNew = false)
+    private void RefreshEntrance()
     {
+        var latest = _live && !_inputOnly && _filter == null &&
+            (_visibleEvents.Contains(LiveEventKind.Enter) || _visibleEvents.Contains(LiveEventKind.EntryEffect))
+            ? _timeline.RecentEntrance(EntranceLifetime) : null;
+        if (latest == null)
+        {
+            if (EntryBar.Visibility != Visibility.Collapsed)
+            {
+                EntryBar.Visibility = Visibility.Collapsed;
+                EntryName.Text = EntryAction.Text = "";
+            }
+            return;
+        }
+        var name = Model.ShowNickname && !string.IsNullOrWhiteSpace(latest.Nickname) ? latest.Nickname : "";
+        if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name) return;
+        EntryName.Text = name;
+        EntryAction.Text = name.Length == 0 ? "有观众进入了直播间" : "进入了直播间";
+        EntryBar.Visibility = Visibility.Visible;
+    }
+
+    internal void Refresh(bool translateNew = false)
+    {
+        // 单行提示按收到时间过期，即使消息列表没有更新也要检查。
+        RefreshEntrance();
         if (_inputOnly) return;
         RefreshStatistics();
-        var revision = _timeline.Revision;
+        bool includeEntrances = _filter == MessageKind.Interaction;
+        var revision = includeEntrances ? _timeline.Revision : _timeline.NonEntranceRevision;
         if (revision == _revision) return;
         _revision = revision;
-        var snapshot = _timeline.Read(_filter);
+        var snapshot = _timeline.Read(_filter, includeEntrances);
         if (_paused)
         {
             var recalled = _timeline.ReadRecalledIds();
@@ -528,25 +600,34 @@ public partial class ChatView : UserControl
         }
         else
         {
+            // 同一组追加进场时会更新消息序号，按组首的稳定编号保留展开状态。
+            var expanded = includeEntrances
+                ? _lines.Where(line => line.IsExpanded).Select(line => line.EntranceGroupId).ToHashSet() : null;
             if (_lines.Count > 0 && (snapshot.Length == 0 || _lines[^1].Sequence < snapshot[0].Sequence))
                 _lines.Clear();
-            var known = snapshot.Select(x => x.Sequence).ToHashSet();
+            // 两边都按递增序号排列。一次倒序合并即可剔除撤回、合并和过期的消息。
+            int index = snapshot.Length - 1;
             for (var i = _lines.Count - 1; i >= 0; i--)
-                if (!known.Contains(_lines[i].Sequence)) _lines.RemoveAt(i);
-            long tail = _lines.LastOrDefault()?.Sequence ?? 0;
+            {
+                long sequence = _lines[i].Sequence;
+                while (index >= 0 && snapshot[index].Sequence > sequence) index--;
+                if (index < 0 || snapshot[index].Sequence != sequence) _lines.RemoveAt(i);
+            }
+            long tail = _lines.Count == 0 ? 0 : _lines[^1].Sequence;
             foreach (var entry in snapshot)
             {
                 if (entry.Sequence <= tail) continue;
                 var line = entry.Message.Kind == MessageKind.Chat
                     ? _chatLines.GetValue(entry, static item => new ChatLine(item))
                     : new ChatLine(entry);
+                if (line.IsEntranceGroup && expanded?.Contains(line.EntranceGroupId) == true) line.IsExpanded = true;
                 _lines.Add(line);
                 if (translateNew && _room > 0 && IsVisible) _incoming.Enqueue(line);
             }
             _last = snapshot.LastOrDefault()?.Sequence ?? 0;
             QueueScroll();
         }
-        int unread = snapshot.Count(m => m.Sequence > _last);
+        int unread = _paused ? snapshot.Count(m => m.Sequence > _last) : 0;
         Jump.Content = unread > 0 ? $"↓  {unread} 条新消息" : "↓  回到最新";
         Jump.Visibility = _paused ? Visibility.Visible : Visibility.Collapsed;
         Pause.Content = _paused ? "\uE768" : "\uE769";
