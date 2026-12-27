@@ -6,5 +6,7 @@ internal sealed class ScreenDc : SafeHandleZeroOrMinusOneIsInvalid
 {
     public ScreenDc() : base(true) { }
 
-    protected override bool ReleaseHandle() => NativeMethods.ReleaseDC(0, handle) != 0;
+    internal uint GetPixel(int x, int y) => NativeMethods.GetPixel(this, x, y);
+
+    protected override bool ReleaseHandle() => NativeMethods.ReleaseDc(0, handle) != 0;
 }

@@ -3,9 +3,14 @@ using SherpaOnnx;
 
 namespace DanmakuLite.Speech.Recognition;
 
-internal static class ZipformerRecognizer
+internal sealed class ZipformerRecognizer(
+    OnlineRecognizer recognizer,
+    OnlineStream stream,
+    Action<string, bool> report,
+    CancellationToken cancellationToken)
 {
     private const int SampleRate = PcmFrameReader.SampleRate;
+    private string _previous = "";
 
     private static OnlineRecognizerConfig CreateConfig(string folder)
     {
@@ -36,32 +41,35 @@ internal static class ZipformerRecognizer
         using var stream = recognizer.CreateStream();
         if (stream.Handle == 0)
             throw new InvalidOperationException("本地语音模型加载失败，请检查模型目录及运行库。");
-        string previous = "";
-
-        void Decode(bool final)
-        {
-            while (recognizer.IsReady(stream))
-            {
-                ct.ThrowIfCancellationRequested();
-                recognizer.Decode(stream);
-            }
-            ct.ThrowIfCancellationRequested();
-            var text = recognizer.GetResult(stream).Text.Trim();
-            var endpoint = final || recognizer.IsEndpoint(stream);
-            if (text.Length != 0 && (endpoint || text != previous)) report(text, endpoint);
-            if (endpoint && !final) recognizer.Reset(stream);
-            previous = endpoint ? "" : text;
-        }
-
-        await PcmFrameReader.ReadAsync(pcm, samples =>
-        {
-            stream.AcceptWaveform(SampleRate, samples);
-            Decode(false);
-        }, ct).ConfigureAwait(false);
+        ZipformerRecognizer decoder = new(recognizer, stream, report, ct);
+        await PcmFrameReader.ReadAsync(pcm, decoder.Append, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
+
         // 追加半秒静音，刷新最后一句尚未到达端点的文字。
         stream.AcceptWaveform(SampleRate, new float[SampleRate / 2]);
         stream.InputFinished();
-        Decode(true);
+        decoder.Decode(final: true);
+    }
+
+    private void Append(float[] samples)
+    {
+        stream.AcceptWaveform(SampleRate, samples);
+        Decode(final: false);
+    }
+
+    private void Decode(bool final)
+    {
+        while (recognizer.IsReady(stream))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            recognizer.Decode(stream);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        string text = recognizer.GetResult(stream).Text.Trim();
+        bool endpoint = final || recognizer.IsEndpoint(stream);
+        if (text.Length != 0 && (endpoint || text != _previous)) report(text, endpoint);
+        if (endpoint && !final) recognizer.Reset(stream);
+        _previous = endpoint ? "" : text;
     }
 }

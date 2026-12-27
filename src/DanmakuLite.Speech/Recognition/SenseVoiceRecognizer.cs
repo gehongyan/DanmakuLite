@@ -3,7 +3,7 @@ using SherpaOnnx;
 
 namespace DanmakuLite.Speech.Recognition;
 
-internal static class SenseVoiceRecognizer
+internal sealed class SenseVoiceRecognizer(OfflineRecognizer recognizer, CancellationToken cancellationToken)
 {
     private static OfflineRecognizerConfig CreateConfig(string folder, SpeechLanguage language)
     {
@@ -35,23 +35,23 @@ internal static class SenseVoiceRecognizer
         Action<string, bool> report,
         CancellationToken ct)
     {
-        using OfflineRecognizer recognizer = new(CreateConfig(folder, language));
-
-        string Decode(float[] samples)
-        {
-            ct.ThrowIfCancellationRequested();
-            using var stream = recognizer.CreateStream();
-            if (stream.Handle == 0)
-                throw new InvalidOperationException("本地多语种模型加载失败，请检查模型目录及运行库。");
-            stream.AcceptWaveform(PcmFrameReader.SampleRate, samples);
-            recognizer.Decode(stream);
-            ct.ThrowIfCancellationRequested();
-            return stream.Result.Text.Trim();
-        }
-
-        SpeechSegment segment = new(Decode, report);
+        using OfflineRecognizer model = new(CreateConfig(folder, language));
+        SenseVoiceRecognizer decoder = new(model, ct);
+        SpeechSegment segment = new(decoder.Decode, report);
         await PcmFrameReader.ReadAsync(pcm, segment.Append, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         segment.Finish();
+    }
+
+    private string Decode(float[] samples)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using OfflineStream stream = recognizer.CreateStream();
+        if (stream.Handle == 0)
+            throw new InvalidOperationException("本地多语种模型加载失败，请检查模型目录及运行库。");
+        stream.AcceptWaveform(PcmFrameReader.SampleRate, samples);
+        recognizer.Decode(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        return stream.Result.Text.Trim();
     }
 }

@@ -30,7 +30,7 @@ public sealed class EmoticonImage : CdnThumbnail
 
     private protected override void OnThumbnailReady()
     {
-        if (_measuredAspect != Aspect) InvalidateMeasure();
+        if (!Nullable.Equals(_measuredAspect, Aspect)) InvalidateMeasure();
     }
 
     protected override Size MeasureOverride(Size availableSize)

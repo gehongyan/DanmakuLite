@@ -48,11 +48,11 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int SetWindowLongW(nint window, int index, int value);
 
-    [LibraryImport("user32.dll")]
-    internal static partial ScreenDc GetDC(nint window);
+    [LibraryImport("user32.dll", EntryPoint = "GetDC")]
+    internal static partial ScreenDc GetDc(nint window);
 
-    [LibraryImport("user32.dll")]
-    internal static partial int ReleaseDC(nint window, nint context);
+    [LibraryImport("user32.dll", EntryPoint = "ReleaseDC")]
+    internal static partial int ReleaseDc(nint window, nint context);
 
     [LibraryImport("gdi32.dll")]
     internal static partial uint GetPixel(ScreenDc context, int x, int y);

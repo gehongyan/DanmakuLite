@@ -42,10 +42,11 @@ internal sealed class FfmpegDecoder
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var process = new Process { StartInfo = CreateStartInfo() };
+        using Process process = new();
+        process.StartInfo = CreateStartInfo();
         try
         {
-            process.Start();
+            if (!process.Start()) throw new BilibiliException(-1, "无法启动 FFmpeg。");
         }
         catch (Win32Exception)
         {
@@ -53,11 +54,18 @@ internal sealed class FfmpegDecoder
         }
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        using var registration = stop.Token.Register(() =>
+        using CancellationTokenRegistration registration = stop.Token.Register(static state =>
         {
-            try { if (!process.HasExited) process.Kill(); }
-            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
-        });
+            if (state is not Process running) return;
+            try
+            {
+                if (!running.HasExited) running.Kill();
+            }
+            catch (Exception error) when (error is InvalidOperationException or Win32Exception)
+            {
+                // 取消与进程自行退出可能同时发生。
+            }
+        }, process);
         var drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null, stop.Token);
         var feed = FeedAsync(input, process.StandardInput.BaseStream, stop);
         try
@@ -81,8 +89,10 @@ internal sealed class FfmpegDecoder
         finally
         {
             await stop.CancelAsync().ConfigureAwait(false);
-            await Task.WhenAll(feed, drain, process.WaitForExitAsync())
-                .WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            // 业务令牌此时通常已取消，仍给管道和子进程最多五秒时间收尾。
+            await Task.WhenAll(feed, drain, process.WaitForExitAsync(CancellationToken.None))
+                .WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 

@@ -8,9 +8,9 @@ internal static class BackdropSampler
     internal static byte[] Sample(WindowRect bounds, Color fill, Point[] points)
     {
         // 在同一线程获取和释放桌面 DC，只保留亮度，不保存画面。
-        using var dc = NativeMethods.GetDC(0);
+        using var dc = NativeMethods.GetDc(0);
         if (dc.IsInvalid) return [];
-        return Sample(bounds, fill, points, (x, y) => NativeMethods.GetPixel(dc, x, y));
+        return Sample(bounds, fill, points, dc.GetPixel);
     }
 
     internal static byte[] Sample(WindowRect bounds, Color fill, ReadOnlySpan<Point> points, Func<int, int, uint> readPixel)

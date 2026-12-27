@@ -23,11 +23,9 @@ public partial class ColorField
     private void ChooseClick(object sender, RoutedEventArgs e)
     {
         var current = Value ?? Colors.White;
-        using var dialog = new System.Windows.Forms.ColorDialog
-        {
-            FullOpen = true,
-            Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B)
-        };
+        using System.Windows.Forms.ColorDialog dialog = new();
+        dialog.FullOpen = true;
+        dialog.Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B);
         if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             LoadCode(ThemeColors.Hex(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)));
     }

@@ -82,15 +82,16 @@ internal sealed class SpeechController
         StreamError = false;
         Percent = 0;
         Changed?.Invoke();
+        CancellationToken token = download.Token;
         var progress = new Progress<int>(value =>
         {
-            if (_download != download || download.IsCancellationRequested) return;
+            if (_download?.Token != token || token.IsCancellationRequested) return;
             Percent = Math.Clamp(value, 0, 100);
             Changed?.Invoke();
         });
         try
         {
-            await _install(progress, download.Token);
+            await _install(progress, token);
             Installed = true;
             Percent = 100;
         }
@@ -116,9 +117,10 @@ internal sealed class SpeechController
         StreamError = false;
         _history.Clear();
         Changed?.Invoke();
+        CancellationToken token = stream.Token;
         IProgress<(string Text, bool Final)> progress = new Progress<(string Text, bool Final)>(line =>
         {
-            if (_stream != stream || string.IsNullOrWhiteSpace(line.Text)) return;
+            if (_stream?.Token != token || string.IsNullOrWhiteSpace(line.Text)) return;
             var id = _history.Report(line.Text, line.Final);
             if (id.HasValue)
                 _ = _translations.EnqueueAsync(id.Value, line.Text);
@@ -126,7 +128,7 @@ internal sealed class SpeechController
         });
         try
         {
-            await _listen(roomId, (text, final) => progress.Report((text, final)), stream.Token);
+            await _listen(roomId, (text, final) => progress.Report((text, final)), token);
             if (_stream == stream) Error = "直播间音频已结束";
         }
         catch (Exception ex)

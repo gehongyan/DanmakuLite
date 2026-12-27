@@ -109,10 +109,8 @@ internal sealed class CaptionTranslator(HttpClient http)
         timeout.CancelAfter(TimeSpan.FromHours(1));
         var token = timeout.Token;
         var endpoint = new Uri(ChatTranslator.OllamaRoot + "pull");
-        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
-        {
-            Content = JsonContent.Create(new { model = ChatTranslator.DefaultOllamaModel, stream = true })
-        };
+        using HttpRequestMessage request = new(HttpMethod.Post, endpoint);
+        request.Content = JsonContent.Create(new { model = ChatTranslator.DefaultOllamaModel, stream = true });
         try
         {
             progress.Report(0);

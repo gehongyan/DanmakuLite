@@ -459,16 +459,17 @@ public partial class TranslationWindow
         DownloadStatus.Text = "正在连接本机 Ollama…";
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.IsIndeterminate = true;
+        CancellationToken token = request.Token;
         var progress = new Progress<int>(percent =>
         {
-            if (_download != request || request.IsCancellationRequested) return;
+            if (_download?.Token != token || token.IsCancellationRequested) return;
             ProgressBar.IsIndeterminate = false;
             ProgressBar.Value = Math.Clamp(percent, 0, 100);
             DownloadStatus.Text = $"正在下载 · {ProgressBar.Value}%";
         });
         try
         {
-            await _translator(_original with { Mode = TranslationMode.Ollama }).PullAsync(progress, request.Token);
+            await _translator(_original with { Mode = TranslationMode.Ollama }).PullAsync(progress, token);
             request.Token.ThrowIfCancellationRequested();
             SetModels(LocalModel, null);
             LocalModel.Text = ChatTranslator.DefaultOllamaModel;

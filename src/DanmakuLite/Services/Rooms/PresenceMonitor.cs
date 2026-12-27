@@ -24,12 +24,13 @@ internal sealed class PresenceMonitor(
         Stop();
         _target = (connectedRoomId, userId);
         var active = _active = new CancellationTokenSource();
+        CancellationToken token = active.Token;
         if (session != null && session.Room.RoomId == connectedRoomId && showEntrance != null)
         {
             // 在初始化账号前订阅。只将本人进场的类型和本机接收时间送到窗口线程。
             IProgress<string> result = new Progress<string>(text =>
             {
-                if (_active == active) showEntrance(text);
+                if (_active?.Token == token) showEntrance(text);
             });
             void Observe(LiveMessage message)
             {
@@ -58,11 +59,12 @@ internal sealed class PresenceMonitor(
         try
         {
             show($"正在以当前账号进入 {roomId}…");
+            CancellationToken token = active.Token;
             var progress = new Progress<string>(message =>
             {
-                if (_active == active) show(message);
+                if (_active?.Token == token) show(message);
             });
-            await maintain(roomId, userId, progress, active.Token);
+            await maintain(roomId, userId, progress, token);
         }
         catch (OperationCanceledException) when (active.IsCancellationRequested) { }
         catch (Exception ex)

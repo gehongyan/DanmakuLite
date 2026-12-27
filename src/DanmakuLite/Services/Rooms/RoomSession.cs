@@ -131,42 +131,25 @@ internal sealed class RoomSession
     {
         using CancellationTokenSource scope = CancellationTokenSource.CreateLinkedTokenSource(token);
         CancellationToken connection = scope.Token;
-        Task? listening = null;
-        bool Active() => !connection.IsCancellationRequested && listening?.IsCompleted == false;
-
-        // 只有连接状态和房间资料切回窗口线程，普通消息仍直接写入时间线。
-        IProgress<LiveMessage> metadata = new Progress<LiveMessage>(message =>
+        void UpdateMetadata(LiveMessage message)
         {
-            if (!Active()) return;
             Room previous = Room;
             Receive(message);
             if (!ReferenceEquals(previous, Room)) roomChanged?.Invoke(Room);
-        });
-        IProgress<bool> joined = new Progress<bool>(_ =>
+        }
+
+        void Connected()
         {
-            if (!Active() || _joined == connection) return;
+            if (_joined == connection) return;
             _joined = connection;
             notify(new(RoomConnectionState.Connected));
             SeedMissingStatistics();
-        });
-
-        void OnConnected()
-        {
-            resetRetry();
-            joined.Report(true);
         }
 
-        void OnMessage(LiveMessage message)
-        {
-            if (connection.IsCancellationRequested) return;
-            if (message.Event == LiveEventKind.RoomChange) metadata.Report(message);
-            else Receive(message);
-        }
-
+        RoomStreamDispatch dispatch = new(resetRetry, Connected, Receive, UpdateMetadata, connection);
         try
         {
-            listening = _stream.ListenAsync(Room.RoomId, OnConnected, OnMessage, connection);
-            await listening;
+            await dispatch.ListenAsync(_stream, Room.RoomId);
         }
         finally
         {

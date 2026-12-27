@@ -6,7 +6,7 @@ using System.Windows;
 namespace DanmakuLite.Interop;
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct WindowRect
+internal record struct WindowRect
 {
     internal const double ResizeEdge = 5;
 

@@ -192,7 +192,11 @@ public abstract class CdnThumbnail : FrameworkElement
 
             await response.Content.LoadIntoBufferAsync(MaxBytes, ct).ConfigureAwait(false);
             using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            var image = await Task.Run(() => Decode(stream, size), ct).ConfigureAwait(false);
+            // 网络读取同步完成时也不在 UI 线程解码，且整个解码过程都在流的有效期内。
+            if (!Thread.CurrentThread.IsThreadPoolThread)
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            ct.ThrowIfCancellationRequested();
+            BitmapSource? image = Decode(stream, size);
             if (image == null || ct.IsCancellationRequested) return null;
             CacheImage(uri, size, image);
             return image;

@@ -43,10 +43,9 @@ internal sealed class BilibiliTransport : IDisposable
     internal async Task<JsonElement> RequestAsync(LoginSession session, string url, CancellationToken ct,
         string referer = LiveHome, HttpContent? content = null, bool allowGuest = false)
     {
-        using var request = new HttpRequestMessage(content is null ? HttpMethod.Get : HttpMethod.Post, url)
-            { Content = content };
-        var uri = request.RequestUri!;
-        if (uri.Scheme != "https" || !uri.IsDefaultPort ||
+        using HttpRequestMessage request = new(content is null ? HttpMethod.Get : HttpMethod.Post, url);
+        request.Content = content;
+        if (request.RequestUri is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "" } uri ||
             uri.Host is not ("passport.bilibili.com" or "api.bilibili.com" or "api.live.bilibili.com") &&
             !(uri.Host == "live-trace.bilibili.com" && uri.AbsolutePath == RoomPresence.HeartbeatPath && content == null))
             throw new InvalidOperationException("不支持的哔哩哔哩接口地址。");

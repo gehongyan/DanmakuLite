@@ -52,7 +52,8 @@ internal static class FfmpegInstaller
         if (info == null || !File.Exists(info.FileName))
             throw new InvalidOperationException($"未找到 {name}，请手动安装 FFmpeg。");
 
-        using var process = new Process { StartInfo = info };
+        using Process process = new();
+        process.StartInfo = info;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(10));
         try
@@ -60,7 +61,10 @@ internal static class FfmpegInstaller
             if (!process.Start()) throw new InvalidOperationException();
             var exit = process.WaitForExitAsync(timeout.Token);
             // 应用退出时同步请求结束本次安装，不依赖 UI 线程继续调度。
-            using var stop = timeout.Token.Register(() => Stop(process));
+            using CancellationTokenRegistration stop = timeout.Token.Register(static state =>
+            {
+                if (state is Process running) Stop(running);
+            }, process);
             await exit.ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
             return process.ExitCode;
