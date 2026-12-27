@@ -4,8 +4,10 @@ using System.Windows.Media.Imaging;
 
 namespace DanmakuLite.Controls;
 
+/// <summary>显示圆形头像。图片不可用时使用名称的首个文本元素。</summary>
 public sealed class Avatar : CdnThumbnail
 {
+    /// <summary>标识 <see cref="NameText"/> 依赖属性。</summary>
     public static readonly DependencyProperty NameTextProperty = DependencyProperty.Register(
         nameof(NameText), typeof(string), typeof(Avatar),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -15,8 +17,10 @@ public sealed class Avatar : CdnThumbnail
 
     private static readonly Dictionary<string, TaskCompletionSource<BitmapSource?>> Fetching = [];
 
+    /// <summary>创建按比例填充圆形区域的头像。</summary>
     public Avatar() : base(Stretch.UniformToFill) { }
 
+    /// <summary>头像的备用显示名称。</summary>
     public string? NameText
     {
         get => (string?)GetValue(NameTextProperty);
@@ -84,6 +88,7 @@ public sealed class Avatar : CdnThumbnail
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnRender(DrawingContext context)
     {
         double radius = Math.Min(ActualWidth, ActualHeight) / 2;

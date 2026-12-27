@@ -5,6 +5,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
+/// <summary>按表情包分组显示可用的直播表情。</summary>
 public partial class EmoticonPicker
 {
     private CancellationTokenSource? _loading;
@@ -19,6 +20,7 @@ public partial class EmoticonPicker
     internal event Action<LiveEmoticon>? Selected;
     internal event Action? SessionExpired;
 
+    /// <summary>创建直播间表情选择器。</summary>
     public EmoticonPicker() => InitializeComponent();
 
     internal const double MinimumForeground = 0.95;

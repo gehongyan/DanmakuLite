@@ -3,71 +3,89 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
 
+/// <summary>按消息类型与显示选项组合行内文本、徽章和图片。</summary>
 public sealed class MessageText : TextBlock
 {
     private static DependencyProperty DisplayOption(string name, bool enabled = true) => DependencyProperty.Register(
         name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) => ((MessageText)sender).Rebuild()));
 
+    /// <summary>标识 <see cref="ShowWealthLevel"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowWealthLevelProperty = DisplayOption(nameof(ShowWealthLevel), false);
+    /// <summary>标识 <see cref="ShowMedals"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowMedalsProperty = DisplayOption(nameof(ShowMedals));
+    /// <summary>标识 <see cref="ShowNickname"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowNicknameProperty = DisplayOption(nameof(ShowNickname));
+    /// <summary>标识 <see cref="ShowMedalLevel"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowMedalLevelProperty = DisplayOption(nameof(ShowMedalLevel));
+    /// <summary>标识 <see cref="ShowGuardIcon"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowGuardIconProperty = DisplayOption(nameof(ShowGuardIcon));
+    /// <summary>标识 <see cref="ShowEmoticons"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowEmoticonsProperty = DisplayOption(nameof(ShowEmoticons));
+    /// <summary>标识 <see cref="ShowGiftIcon"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowGiftIconProperty = DisplayOption(nameof(ShowGiftIcon));
 
+    /// <summary>是否显示用户消费等级。</summary>
     public bool ShowWealthLevel
     {
         get => (bool)GetValue(ShowWealthLevelProperty);
         set => SetValue(ShowWealthLevelProperty, value);
     }
 
+    /// <summary>是否显示粉丝团灯牌。</summary>
     public bool ShowMedals
     {
         get => (bool)GetValue(ShowMedalsProperty);
         set => SetValue(ShowMedalsProperty, value);
     }
 
+    /// <summary>是否显示发言人昵称。</summary>
     public bool ShowNickname
     {
         get => (bool)GetValue(ShowNicknameProperty);
         set => SetValue(ShowNicknameProperty, value);
     }
 
+    /// <summary>显示灯牌时是否附带等级。</summary>
     public bool ShowMedalLevel
     {
         get => (bool)GetValue(ShowMedalLevelProperty);
         set => SetValue(ShowMedalLevelProperty, value);
     }
 
+    /// <summary>是否显示大航海图标。</summary>
     public bool ShowGuardIcon
     {
         get => (bool)GetValue(ShowGuardIconProperty);
         set => SetValue(ShowGuardIconProperty, value);
     }
 
+    /// <summary>是否渲染弹幕中的表情图片。</summary>
     public bool ShowEmoticons
     {
         get => (bool)GetValue(ShowEmoticonsProperty);
         set => SetValue(ShowEmoticonsProperty, value);
     }
 
+    /// <summary>是否显示礼物图片。</summary>
     public bool ShowGiftIcon
     {
         get => (bool)GetValue(ShowGiftIconProperty);
         set => SetValue(ShowGiftIconProperty, value);
     }
 
+    /// <summary>标识 <see cref="Translation"/> 依赖属性。</summary>
     public static readonly DependencyProperty TranslationProperty = DependencyProperty.Register(
         nameof(Translation), typeof(string), typeof(MessageText),
         new PropertyMetadata(null, (sender, _) => ((MessageText)sender).Rebuild()));
 
+    /// <summary>当前消息的译文，未翻译时为空。</summary>
     public string? Translation
     {
         get => (string?)GetValue(TranslationProperty);
         set => SetValue(TranslationProperty, value);
     }
 
+    /// <summary>创建可随数据上下文变化重建内容的消息行。</summary>
     public MessageText()
     {
         TextWrapping = TextWrapping.Wrap;

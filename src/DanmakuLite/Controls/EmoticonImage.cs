@@ -3,15 +3,18 @@ using System.Windows.Documents;
 
 namespace DanmakuLite.Controls;
 
+/// <summary>按原图比例显示表情或礼物图标。</summary>
 public sealed class EmoticonImage : CdnThumbnail
 {
     private static readonly Typeface Font = new("Microsoft YaHei UI");
     private double? _measuredAspect;
 
+    /// <summary>标识 <see cref="Label"/> 依赖属性。</summary>
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(
         nameof(Label), typeof(string), typeof(EmoticonImage),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>创建等比缩放的行内图片控件。</summary>
     public EmoticonImage() : base(Stretch.Uniform, upgradeHttp: true) { }
 
     internal void EnablePreview() => ToolTip = new EmoticonPreview();
@@ -19,6 +22,7 @@ public sealed class EmoticonImage : CdnThumbnail
     internal bool FitImageWidth { get; init; }
     internal double FallbackFontSize { get; init; } = 11;
 
+    /// <summary>图片不可用时显示的替代文字。</summary>
     public string? Label
     {
         get => (string?)GetValue(LabelProperty);
@@ -33,6 +37,7 @@ public sealed class EmoticonImage : CdnThumbnail
         if (!Nullable.Equals(_measuredAspect, Aspect)) InvalidateMeasure();
     }
 
+    /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
         // 虚拟列表在窗口缩放时会反复回收行。首次测量就用缓存比例，避免 Loaded
@@ -43,6 +48,7 @@ public sealed class EmoticonImage : CdnThumbnail
         return new Size(Math.Min(width, availableSize.Width), height);
     }
 
+    /// <inheritdoc/>
     protected override void OnRender(DrawingContext context)
     {
         if (ActualWidth < 1 || ActualHeight < 1) return;

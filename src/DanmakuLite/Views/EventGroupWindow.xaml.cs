@@ -7,6 +7,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
+/// <summary>编辑自定义事件分组的名称与事件范围。</summary>
 public partial class EventGroupWindow
 {
     private readonly HashSet<string> _reserved;
@@ -60,6 +61,7 @@ public partial class EventGroupWindow
         Filter();
     }
 
+    /// <inheritdoc/>
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -71,6 +73,7 @@ public partial class EventGroupWindow
         Height = Math.Min(Height, area.Height / dpi.DpiScaleY);
     }
 
+    /// <inheritdoc/>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);

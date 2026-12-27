@@ -3,6 +3,7 @@ using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
+/// <summary>按类别组织直播事件的开关和阅读策略。</summary>
 public partial class EventSettingsView
 {
     private readonly Dictionary<LiveEventKind, CheckBox> _options = [];
@@ -17,6 +18,7 @@ public partial class EventSettingsView
 
     internal event Action? Changed;
 
+    /// <summary>创建当前模式的直播事件设置列表。</summary>
     public EventSettingsView()
     {
         InitializeComponent();

@@ -7,6 +7,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
+/// <summary>展示语音模型的下载大小、安装位置和手动安装步骤。</summary>
 public partial class ModelHelpWindow
 {
     private readonly SpeechModelInstallInfo _info;
@@ -23,6 +24,7 @@ public partial class ModelHelpWindow
         Instructions.Text = _info.ManualInstructions;
     }
 
+    /// <inheritdoc/>
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

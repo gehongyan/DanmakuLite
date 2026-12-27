@@ -16,7 +16,7 @@ internal partial class ColorPresetButton
         Highlight.Background = Swatch(colors.Highlight, defaults.Highlight);
     }
 
-    private static Brush Swatch(string? code, string? fallback)
+    private static SolidColorBrush Swatch(string? code, string? fallback)
     {
         Color? parsed = ThemeColors.Parse(code) ?? ThemeColors.Parse(fallback);
         return parsed is { } color ? new SolidColorBrush(color) : Brushes.Transparent;

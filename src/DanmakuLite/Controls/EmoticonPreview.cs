@@ -5,11 +5,13 @@ using DanmakuLite.Views;
 
 namespace DanmakuLite.Controls;
 
+/// <summary>悬停时加载表情预览，关闭时取消未完成的请求。</summary>
 public sealed class EmoticonPreview : ToolTip
 {
     private CancellationTokenSource? _loading;
     private FrameworkElement? _owner;
 
+    /// <summary>创建延迟加载的表情预览浮层。</summary>
     public EmoticonPreview()
     {
         Placement = PlacementMode.Top;
@@ -19,6 +21,7 @@ public sealed class EmoticonPreview : ToolTip
         FontSize = 12;
     }
 
+    /// <inheritdoc/>
     protected override async void OnOpened(RoutedEventArgs e)
     {
         base.OnOpened(e);
@@ -51,6 +54,7 @@ public sealed class EmoticonPreview : ToolTip
         content.Children.Insert(0, image);
     }
 
+    /// <inheritdoc/>
     protected override void OnClosed(RoutedEventArgs e)
     {
         _loading?.Cancel();

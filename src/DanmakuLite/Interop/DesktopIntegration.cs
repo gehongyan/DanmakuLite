@@ -8,6 +8,7 @@ using static DanmakuLite.Interop.NativeMethods;
 
 namespace DanmakuLite.Interop;
 
+/// <summary>管理窗口消息钩子、系统托盘与全局热键。</summary>
 public sealed class DesktopIntegration : IDisposable
 {
     private readonly Window _window;
@@ -22,6 +23,14 @@ public sealed class DesktopIntegration : IDisposable
     private bool _clampPending;
     private bool _disposed;
 
+    /// <summary>为主窗口注册桌面交互。</summary>
+    /// <param name="window">接收系统消息的主窗口。</param>
+    /// <param name="toggle">切换窗口可见性的操作。</param>
+    /// <param name="show">显示窗口的操作。</param>
+    /// <param name="rooms">前往选房页的操作。</param>
+    /// <param name="settings">打开设置的操作。</param>
+    /// <param name="exit">退出应用的操作。</param>
+    /// <exception cref="InvalidOperationException">无法取得窗口句柄。</exception>
     public DesktopIntegration(Window window, Action toggle, Action show, Action rooms, Action settings, Action exit)
     {
         _window = window;
@@ -51,6 +60,7 @@ public sealed class DesktopIntegration : IDisposable
         _tray.Visible = true;
     }
 
+    /// <summary>是否允许通过窗口边缘调整尺寸。</summary>
     public bool ResizeEnabled { get; set; } = true;
     internal bool IsSizing { get; private set; }
     internal bool HorizontalResizeOnly { get; set; }
@@ -63,6 +73,9 @@ public sealed class DesktopIntegration : IDisposable
         return Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom).Contains(Forms.Cursor.Position);
     }
 
+    /// <summary>注册新的老板键，注册失败时保留已有组合。</summary>
+    /// <param name="gesture">热键组合，空字符串表示注销。</param>
+    /// <returns>新设置生效时返回 <see langword="true"/>。</returns>
     public bool TrySetHotKey(string gesture)
     {
         if (_disposed) return false;
@@ -92,6 +105,7 @@ public sealed class DesktopIntegration : IDisposable
         return true;
     }
 
+    /// <summary>在窗口正常显示且未被拖动时，将窗口位置限制在可用工作区。</summary>
     public void KeepOnScreen()
     {
         if (_disposed || _moving || _window.WindowState != WindowState.Normal) return;
@@ -213,6 +227,7 @@ public sealed class DesktopIntegration : IDisposable
 
     private void OnWindowClosed(object? sender, EventArgs e) => Dispose();
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (_disposed) return;

@@ -6,8 +6,10 @@ using System.Windows.Media.Imaging;
 
 namespace DanmakuLite.Controls;
 
+/// <summary>为可复用的图片控件按需加载并缓存缩略图。</summary>
 public abstract class CdnThumbnail : FrameworkElement
 {
+    /// <summary>标识 <see cref="Url"/> 依赖属性。</summary>
     public static readonly DependencyProperty UrlProperty = DependencyProperty.Register(
         nameof(Url), typeof(string), typeof(CdnThumbnail),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, OnSourceChanged));
@@ -57,6 +59,7 @@ public abstract class CdnThumbnail : FrameworkElement
         IsVisibleChanged += (_, e) => OnSourceChanged(this, e);
     }
 
+    /// <summary>待加载的图片地址，清空后释放当前图片引用。</summary>
     public string? Url
     {
         get => (string?)GetValue(UrlProperty);

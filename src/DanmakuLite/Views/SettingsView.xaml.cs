@@ -11,6 +11,7 @@ using DanmakuLite.Updates;
 
 namespace DanmakuLite.Views;
 
+/// <summary>管理全局设置与当前模式的布局、事件和快捷操作。</summary>
 public partial class SettingsView
 {
     private AppSettings? _settings;
@@ -19,12 +20,18 @@ public partial class SettingsView
     private int _ffmpegCheck;
     private string? _ffmpegProgress;
     internal bool Recording { get; private set; }
+    /// <summary>用户修改设置时通知主窗口应用并保存。</summary>
     public event Action? Changed;
     internal event Action? WorkspaceRequested;
+    /// <summary>请求注册老板键，由宿主返回注册结果。</summary>
     public event Func<string, bool>? RegisterKey;
+    /// <summary>用户请求登录或退出当前账号时触发。</summary>
     public event Action? AccountRequested;
+    /// <summary>用户请求恢复默认窗口尺寸与位置时触发。</summary>
     public event Action? ResetRequested;
+    /// <summary>用户选择退出应用时触发。</summary>
     public event Action? ExitRequested;
+    /// <summary>用户请求切换实时字幕时触发。</summary>
     public event Action? SpeechRequested;
     internal event Action? FfmpegRequested;
     internal event Action? UpdateRequested;
@@ -32,8 +39,10 @@ public partial class SettingsView
     internal event Action? LicensesRequested;
     internal event Action<TranslationArea>? TranslationRequested;
     internal event Action? ManualModelRequested;
+    /// <summary>用户选择新的语音识别语言时触发。</summary>
     public event Action<SpeechLanguage>? LanguageChanged;
 
+    /// <summary>创建设置页并连接各分区的编辑控件。</summary>
     public SettingsView()
     {
         InitializeComponent();

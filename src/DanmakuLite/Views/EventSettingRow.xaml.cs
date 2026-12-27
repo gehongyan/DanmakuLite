@@ -3,6 +3,7 @@ using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
+/// <summary>配置单个直播事件的订阅与已读方式。</summary>
 public partial class EventSettingRow
 {
     internal LiveEventKind Kind { get; }

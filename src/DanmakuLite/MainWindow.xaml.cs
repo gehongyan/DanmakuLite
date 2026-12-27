@@ -21,6 +21,7 @@ using DanmakuLite.Views;
 
 namespace DanmakuLite;
 
+/// <summary>协调房间会话、页面导航与桌面窗口的生命周期。</summary>
 public partial class MainWindow
 {
     private readonly LocalStore _store;
@@ -56,6 +57,7 @@ public partial class MainWindow
     private bool _arranging;
     private bool _exiting;
 
+    /// <summary>从本地存储加载设置并创建主窗口。</summary>
     public MainWindow() : this(new LocalStore())
     {
     }
@@ -650,6 +652,7 @@ public partial class MainWindow
         ScheduleSave();
     }
 
+    /// <inheritdoc/>
     protected override void OnStateChanged(EventArgs e)
     {
         if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;

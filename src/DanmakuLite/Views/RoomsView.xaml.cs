@@ -5,6 +5,7 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 
+/// <summary>展示关注列表并按房间号或关键词选择直播间。</summary>
 public partial class RoomsView
 {
     private RoomListing _following = new();
@@ -23,12 +24,17 @@ public partial class RoomsView
     internal TimeSpan SearchDelay { get; init; } = TimeSpan.FromMilliseconds(350);
     internal TimeSpan FollowingDelay { get; init; } = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>用户选择房间时传递待解析的房间号。</summary>
     public event Action<long>? Selected;
+    /// <summary>用户请求扫码登录时触发。</summary>
     public event Action? RequestLogin;
+    /// <summary>读取关注列表时发现登录已失效。</summary>
     public event Action? SessionExpired;
+    /// <summary>房间的组内置顶状态发生变化。</summary>
     public event Action? FavoritesChanged;
     internal event Action? UpdateRequested;
 
+    /// <summary>创建选房页和搜索控件。</summary>
     public RoomsView() => InitializeComponent();
 
     internal void ShowUpdate(Version? version, bool busy = false)
@@ -70,12 +76,14 @@ public partial class RoomsView
         Query.Focus();
     }
 
+    /// <summary>取消未完成的关注列表查询，保留已加载结果。</summary>
     public void StopLoading()
     {
         _loading?.Cancel();
         _loading = null;
     }
 
+    /// <summary>停止查询并清空当前账号的选择、列表和搜索条件。</summary>
     public void Reset()
     {
         StopLoading();
@@ -88,6 +96,8 @@ public partial class RoomsView
         _lastRefresh = default;
     }
 
+    /// <summary>在确认直播间期间暂停选房操作。</summary>
+    /// <param name="busy">是否正在确认房间。</param>
     public void SetBusy(bool busy)
     {
         _busy = busy;
@@ -101,6 +111,9 @@ public partial class RoomsView
         Error(busy ? "正在确认直播间…" : null);
     }
 
+    /// <summary>更新选房页的状态提示。</summary>
+    /// <param name="text">提示内容，空值表示隐藏。</param>
+    /// <param name="relogin">是否同时提供扫码登录入口。</param>
     public void Error(string? text, bool relogin = false)
     {
         ErrorText.Text = text;

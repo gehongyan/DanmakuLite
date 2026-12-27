@@ -2,6 +2,7 @@ using System.Globalization;
 
 namespace DanmakuLite.Views;
 
+/// <summary>提供打开或复制当前直播间链接等操作。</summary>
 public partial class RoomMenu
 {
     private readonly Func<long?> _currentRoom;

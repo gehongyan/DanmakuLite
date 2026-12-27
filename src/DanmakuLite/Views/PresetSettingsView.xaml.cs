@@ -3,12 +3,14 @@ using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
+/// <summary>编辑观众模式和主播模式各自的工作台选项。</summary>
 public partial class PresetSettingsView
 {
     private AppSettings? _settings;
 
     internal event Action? Changed;
 
+    /// <summary>创建模式选择及重置控件。</summary>
     public PresetSettingsView() => InitializeComponent();
 
     internal void Open(AppSettings settings)

@@ -5,6 +5,7 @@ using DanmakuLite.Translation;
 
 namespace DanmakuLite.Views;
 
+/// <summary>显示当前字幕和可滚动的识别历史。</summary>
 public partial class CaptionList
 {
     private ScrollViewer? _scroll;
@@ -13,6 +14,7 @@ public partial class CaptionList
     internal bool Reviewing { get; private set; }
     internal event Action? ReviewChanged;
 
+    /// <summary>创建支持字幕修订与译文更新的列表。</summary>
     public CaptionList()
     {
         InitializeComponent();

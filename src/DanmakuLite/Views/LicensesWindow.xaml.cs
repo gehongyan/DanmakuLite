@@ -3,8 +3,10 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
+/// <summary>展示应用依赖和开源许可。</summary>
 public partial class LicensesWindow
 {
+    /// <summary>加载随应用分发的许可清单。</summary>
     public LicensesWindow()
     {
         InitializeComponent();
@@ -14,6 +16,7 @@ public partial class LicensesWindow
         Components.SelectedIndex = 0;
     }
 
+    /// <inheritdoc/>
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);

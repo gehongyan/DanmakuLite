@@ -10,6 +10,7 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 
+/// <summary>管理当前房间的消息面板、阅读状态与发送区。</summary>
 public partial class ChatView
 {
     internal MessageWorkspace Workspace { get; }
@@ -48,11 +49,15 @@ public partial class ChatView
     private bool _showComposer = true;
     private bool _live;
 
+    /// <summary>请求发送指定表情，参数为空时发送当前草稿。</summary>
     public event Action<LiveEmoticon?>? SendRequested;
+    /// <summary>用户选择重试房间连接时触发。</summary>
     public event Action? RetryRequested;
     internal event Action<string>? IncomingTranslationFailed;
     internal event Action? LoginRequested;
+    /// <summary>当前直播间的输入草稿。</summary>
     public string Draft => Model.Draft;
+    /// <summary>是否有尚未完成的发送请求。</summary>
     public bool Sending => Model.Sending;
 
     // 按开启的选项预留，避免每条进场提示出现、消失都改变窗口尺寸。
@@ -61,6 +66,7 @@ public partial class ChatView
         (Subscriptions.UsesPreview(LiveEventKind.Enter) || Subscriptions.UsesPreview(LiveEventKind.EntryEffect) ||
          Subscriptions.UsesPreview(LiveEventKind.GuardEntry) ? 30 : 0);
 
+    /// <summary>创建可在单栏、分栏和迷你模式间切换的聊天视图。</summary>
     public ChatView()
     {
         InitializeComponent();
@@ -204,6 +210,10 @@ public partial class ChatView
         }
     }
 
+    /// <summary>切换房间并绑定对应的消息时间线。</summary>
+    /// <param name="room">平台返回的正式房间号。</param>
+    /// <param name="timeline">当前会话持有的消息时间线。</param>
+    /// <param name="anchorId">主播标识，未知时传零。</param>
     public void Attach(long room, MessageTimeline timeline, long anchorId = 0)
     {
         Workspace.Actions.Dismiss();
@@ -222,6 +232,11 @@ public partial class ChatView
         Refresh();
     }
 
+    /// <summary>更新开播、登录和连接状态提示。</summary>
+    /// <param name="live">房间是否正在直播。</param>
+    /// <param name="loggedIn">是否已登录可发送弹幕的账号。</param>
+    /// <param name="problem">连接异常提示，空值表示无异常。</param>
+    /// <param name="retry">发生异常时是否提供重试入口。</param>
     public void Status(bool live, bool loggedIn, string? problem = null, bool retry = true)
     {
         _live = live && string.IsNullOrEmpty(problem);
@@ -237,6 +252,8 @@ public partial class ChatView
     private void UpdateAlert() =>
         Alert.Visibility = _inputOnly || string.IsNullOrEmpty(AlertText.Text) ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>锁定发送操作，保留文本编辑和输入法焦点。</summary>
+    /// <param name="emoticon">此次是否发送独立表情。</param>
     public void BeginSend(bool emoticon = false)
     {
         // 在按钮禁用前归还焦点。切换只读会结束输入法组合，只锁发送操作。
@@ -244,8 +261,11 @@ public partial class ChatView
         Composer.BeginSend(emoticon);
     }
 
+    /// <summary>结束发送并按请求结果处理对应的草稿。</summary>
+    /// <param name="success">平台是否接受了此次发送。</param>
     public void EndSend(bool success) => Composer.EndSend(success);
 
+    /// <summary>在允许发送时显示并聚焦输入框。</summary>
     public void Compose()
     {
         if (!Composer.CanCompose) return;
@@ -253,6 +273,8 @@ public partial class ChatView
         Composer.Compose();
     }
 
+    /// <summary>关闭表情面板和发送前的译文预览。</summary>
+    /// <returns>关闭了任一面板时返回 <see langword="true"/>。</returns>
     public bool CloseComposer() => Composer.CloseComposer();
 
     private void RetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();

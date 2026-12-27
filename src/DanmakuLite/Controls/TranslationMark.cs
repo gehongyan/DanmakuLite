@@ -2,8 +2,10 @@ using System.Windows.Automation;
 
 namespace DanmakuLite.Controls;
 
+/// <summary>用于区分原文与译文的行内标记。</summary>
 public sealed class TranslationMark : Grid
 {
+    /// <summary>创建使用当前主题强调色的译文标记。</summary>
     public TranslationMark()
     {
         Width = 18;
