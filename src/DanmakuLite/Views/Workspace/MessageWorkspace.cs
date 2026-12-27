@@ -31,7 +31,8 @@ internal sealed class MessageWorkspace
 
     private WorkspaceViewport Viewport => new(_host.ActualWidth, _host.ActualHeight, _available);
     private bool IsFallback => _settings.Workspace != null && _mode != WorkspaceMode.Saved;
-    private WorkspaceLayout Displayed => _mode == WorkspaceMode.Saved ? _projected! : _layout;
+    private WorkspaceLayout Displayed =>
+        _mode == WorkspaceMode.Saved && _projected is { } projected ? projected : _layout;
     private Action<FloatingFeedWindow>? _appearance;
     internal IReadOnlyList<MessagePane> Panes => _panes;
     internal PaneFeed[] Feeds { get; private set; } = [];
@@ -215,7 +216,7 @@ internal sealed class MessageWorkspace
         _mode = mode;
         _layout = mode switch
         {
-            WorkspaceMode.Saved => _settings.Workspace!,
+            WorkspaceMode.Saved => _settings.Workspace ?? throw new InvalidOperationException("未载入已保存的布局。"),
             WorkspaceMode.ThreeColumns => WorkspaceLayout.Create(_settings, 3),
             WorkspaceMode.TwoColumns => WorkspaceLayout.Create(_settings, 2),
             _ => WorkspaceLayout.Create(_settings, 1)
@@ -237,8 +238,13 @@ internal sealed class MessageWorkspace
         else
         {
             _host.Children.Add(Build(() => Displayed.Root));
-            foreach (var pane in Displayed.Floating)
-                if ((pane.Groups & _available) != 0) OpenWindow(owner!, pane);
+            if (owner != null)
+            {
+                foreach (FloatingPane pane in Displayed.Floating)
+                {
+                    if ((pane.Groups & _available) != 0) OpenWindow(owner, pane);
+                }
+            }
             // 只打开工具面板时，消息时间线仍需保留一个空的接收端。
             if (_panes.Count == 0) NewPane(FeedGroup.None);
         }
@@ -268,10 +274,11 @@ internal sealed class MessageWorkspace
     {
         var node = current();
         if (node.Groups != FeedGroup.None) return Surface(node.Groups & _available, false);
-        PaneNode First() => current().First!;
-        PaneNode Second() => current().Second!;
-        if (!node.First!.HasAny(_available)) return Build(Second);
-        if (!node.Second!.HasAny(_available)) return Build(First);
+        PaneNode First() => current().Branches().First;
+        PaneNode Second() => current().Branches().Second;
+        var (first, second) = node.Branches();
+        if (!first.HasAny(_available)) return Build(Second);
+        if (!second.HasAny(_available)) return Build(First);
 
         // 路径随分隔条的比例更新。保留现有列表、滚动位置及隐藏分类在树中的位置。
         return new PaneSplit(node, _available, Build(First), Build(Second), ratio =>

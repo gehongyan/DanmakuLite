@@ -419,14 +419,13 @@ public sealed class MessageTimeline
 
     private bool AppendRecent(TimelineEntry entry)
     {
-        if (_rows.Count < _capacity)
+        if (_rows.Count < _capacity || _rows.First is not { } oldest)
         {
             _rows.AddLast(entry);
             return false;
         }
 
         // 只复用内部链表节点。已交给界面、未读保留区或置顶区的旧记录仍是独立对象。
-        LinkedListNode<TimelineEntry> oldest = _rows.First!;
         bool removedNonEntrance = !oldest.Value.IsEntrance;
         _rows.RemoveFirst();
         oldest.Value = entry;

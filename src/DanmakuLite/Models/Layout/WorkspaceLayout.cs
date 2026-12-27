@@ -75,8 +75,11 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         if ((id & FeedGroup.Custom) == 0 || Contains(id)) return this;
         var leaf = Root;
         while (leaf.First != null)
-            leaf = leaf.Second!.HasAny(FeedGroup.All) ? leaf.Second : leaf.First;
-        return this with { Root = Root.Replace(leaf, new PaneNode(leaf.Groups | id))! };
+        {
+            var (first, second) = leaf.Branches();
+            leaf = second.HasAny(FeedGroup.All) ? second : first;
+        }
+        return this with { Root = Root.Replace(leaf, new PaneNode(leaf.Groups | id)) };
     }
 
     internal WorkspaceLayout WithoutGroup(FeedGroup id) =>
@@ -140,7 +143,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
             DockPosition.Bottom => new PaneNode(FeedGroup.None, other, moved, Vertical: true),
             _ => new PaneNode(other.Groups | source)
         };
-        return layout with { Root = layout.Root.Replace(leaf, destination)! };
+        return layout with { Root = layout.Root.Replace(leaf, destination) };
     }
 
     public WorkspaceLayout Float(FeedGroup source, double left, double top)
@@ -162,7 +165,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         ratio = Math.Clamp(ratio, 0.1, 0.9);
         if (branch.Ratio.Equals(ratio)) return this;
         var root = Root.Replace(branch, branch with { Ratio = ratio });
-        return ReferenceEquals(root, Root) ? this : this with { Root = root! };
+        return ReferenceEquals(root, Root) ? this : this with { Root = root };
     }
 
     private WorkspaceLayout? DetachForFloating(FeedGroup source)
@@ -177,7 +180,9 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         if (Root.Find(source) is { } leaf)
         {
             var rest = leaf.Groups & ~source;
-            var root = Root.Replace(leaf, rest == FeedGroup.None ? null : new PaneNode(rest));
+            PaneNode? root = rest == FeedGroup.None
+                ? Root.Remove(leaf)
+                : Root.Replace(leaf, new PaneNode(rest));
             return root == null ? null : this with { Root = root };
         }
         var pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(source));

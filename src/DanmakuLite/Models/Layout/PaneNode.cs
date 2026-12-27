@@ -4,6 +4,11 @@ namespace DanmakuLite.Models.Layout;
 internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNode? Second = null,
     bool Vertical = false, double Ratio = 0.5)
 {
+    internal (PaneNode First, PaneNode Second) Branches() =>
+        (First, Second) is ({ } first, { } second)
+            ? (first, second)
+            : throw new InvalidOperationException("分栏节点需要两个子面板。");
+
     internal bool HasAny(FeedGroup groups) =>
         (Groups & groups) != 0 || First?.HasAny(groups) == true || Second?.HasAny(groups) == true;
 
@@ -14,12 +19,17 @@ internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNo
     }
 
     // 只重建被修改的路径。移走最后一个分类时，另一侧自动填满原分支。
-    internal PaneNode? Replace(PaneNode target, PaneNode? replacement)
+    internal PaneNode Replace(PaneNode target, PaneNode replacement) =>
+        Change(target, replacement) ?? throw new InvalidOperationException("替换面板时不能移除整棵布局树。");
+
+    internal PaneNode? Remove(PaneNode target) => Change(target, null);
+
+    private PaneNode? Change(PaneNode target, PaneNode? replacement)
     {
         if (ReferenceEquals(this, target)) return replacement;
         if (First == null || Second == null) return this;
-        var first = First.Replace(target, replacement);
-        var second = Second.Replace(target, replacement);
+        var first = First.Change(target, replacement);
+        var second = Second.Change(target, replacement);
         if (first == null) return second;
         if (second == null) return first;
         return ReferenceEquals(First, first) && ReferenceEquals(Second, second)

@@ -92,7 +92,8 @@ internal sealed class CaptionTranslator(HttpClient http)
 
     private async Task<byte[]> ReadReplyAsync(HttpRequestMessage request, bool local, int maxBytes, CancellationToken ct)
     {
-        var endpoint = request.RequestUri!;
+        if (request.RequestUri is not { IsAbsoluteUri: true } endpoint)
+            throw new InvalidOperationException("翻译接口地址无效，请检查设置。");
         try
         {
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);

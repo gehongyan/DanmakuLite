@@ -92,8 +92,10 @@ internal static class MachineTranslator
         foreach (var row in result.EnumerateArray())
         {
             if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("dst", out var dst) ||
-                dst.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(dst.GetString())) return null;
-            lines.Add(dst.GetString()!);
+                dst.ValueKind != JsonValueKind.String) return null;
+            string? translation = dst.GetString();
+            if (string.IsNullOrWhiteSpace(translation)) return null;
+            lines.Add(translation);
         }
         return string.Join(" ", lines);
     }

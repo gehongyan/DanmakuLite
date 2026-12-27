@@ -136,8 +136,9 @@ internal sealed class CaptionSetup
         if (_decoderPath == null || !Current() || pending.IsCancellationRequested) return;
         if (installing) _window.Dismiss();
         if (!startCaptions) { _window.Toast("FFmpeg 已就绪"); return; }
+        if (session == null) return;
         if (page == Screen.Settings) _window.Navigate(Screen.Chat, _window.SettingsFromStrip);
-        await Speech.ListenAsync(session!.Room.RoomId);
+        await Speech.ListenAsync(session.Room.RoomId);
     }
 
     private void ShowModelHelp()

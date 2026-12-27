@@ -62,7 +62,7 @@ internal sealed class EntranceTracker(TimeProvider clock)
     {
         replaced = 0;
         var message = entry.Message;
-        var kind = message.Event!.Value;
+        if (message.Event is not { } kind) return false;
         long received = clock.GetTimestamp();
         long uid = message.UserId;
         if (_pair && uid > 0 && !message.IsAnonymous)
