@@ -21,7 +21,10 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
     internal static FanMedal? Read(JsonElement badge, JsonElement user, long senderId)
     {
         if (Field(user, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True ||
-            Field(Field(user, "base"), "is_mystery").ValueKind == JsonValueKind.True) return null;
+            Field(Field(user, "base"), "is_mystery").ValueKind == JsonValueKind.True)
+        {
+            return null;
+        }
 
         // 只读取佩戴牌子的舰队信息。当前直播间的身份可能属于另一位主播。
         long? uid = Number(user, "uid");
@@ -32,24 +35,48 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
             if (Field(medal, "guard_level").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null) ||
                 badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() <= 10 ||
                 badge[1].ValueKind != JsonValueKind.String || badge[1].GetString()?.Trim() != worn.Name ||
-                At(0) != worn.Level) return worn;
+                At(0) != worn.Level)
+            {
+                return worn;
+            }
+
             long? ruid = Number(medal, "ruid");
             long legacyUid = At(12);
-            if (ruid > 0 && legacyUid > 0 && ruid != legacyUid) return worn;
+            if (ruid > 0 && legacyUid > 0 && ruid != legacyUid)
+            {
+                return worn;
+            }
+
             long rank = At(10);
             return rank is >= 1 and <= 3
                 ? worn with { GuardLevel = (int)rank, GuardIcon = ImageUrl(Text(medal, "guard_icon")) }
                 : worn;
         }
 
-        if (badge.ValueKind == JsonValueKind.Object) return ReadObject(badge, "medal_");
+        if (badge.ValueKind == JsonValueKind.Object)
+        {
+            return ReadObject(badge, "medal_");
+        }
+
         if (badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() < 2 ||
-            badge[1].ValueKind != JsonValueKind.String) return null;
+            badge[1].ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
         long At(int index)
         {
-            if (index >= badge.GetArrayLength()) return 0;
+            if (index >= badge.GetArrayLength())
+            {
+                return 0;
+            }
+
             JsonElement field = badge[index];
-            if (field.ValueKind == JsonValueKind.Number && field.TryGetInt64(out long number)) return number;
+            if (field.ValueKind == JsonValueKind.Number && field.TryGetInt64(out long number))
+            {
+                return number;
+            }
+
             return field.ValueKind == JsonValueKind.String && long.TryParse(field.GetString(), out number) ? number : 0;
         }
         long start = At(8);
@@ -59,7 +86,11 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
 
     private static FanMedal? ReadObject(JsonElement medal, string prefix)
     {
-        if (medal.ValueKind != JsonValueKind.Object) return null;
+        if (medal.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
         return Create(Text(medal, prefix + "name"), Number(medal, prefix + "level") ?? 0,
             Number(medal, "guard_level") ?? 0, Text(medal, "guard_icon"),
             Number(medal, prefix + "color_start") ?? Number(medal, prefix + "color") ?? 0,
@@ -74,7 +105,11 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
         string? colorBorder = null, string? colorText = null, string? colorLevel = null)
     {
         if (level is <= 0 or > int.MaxValue || name?.Trim() is not { Length: > 0 and <= 24 } label ||
-            label.Any(char.IsControl)) return null;
+            label.Any(char.IsControl))
+        {
+            return null;
+        }
+
         int rank = guard is >= 1 and <= 3 ? (int)guard : 0;
         return new FanMedal(label, (int)level, rank, rank > 0 && icon != null ? ImageUrl(icon) : null,
             Color(colorStart, start), Color(colorEnd, end), Color(colorBorder, border),
@@ -84,7 +119,10 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
     private static string? Color(string? value, long fallback = 0)
     {
         if (value is { Length: 7 or 9 } && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit))
+        {
             return value;
+        }
+
         return fallback is > 0 and <= 0xffffff ? $"#{fallback:X6}" : null;
     }
 }

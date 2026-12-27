@@ -18,14 +18,22 @@ internal partial class CaptionPane
 
     internal void Display(SpeechController speech, string actionLabel, TranslationMode mode)
     {
-        if (_speech != speech) CaptionRows.Reset();
+        if (_speech != speech)
+        {
+            CaptionRows.Reset();
+        }
+
         _speech = speech;
         _mode = mode;
         ToggleAction.IsEnabled = true;
         ToggleAction.Content = speech.Installing ? "字幕设置" : actionLabel;
         if (!speech.Listening)
         {
-            if (CaptionRows.Visibility == Visibility.Visible) CaptionRows.Reset();
+            if (CaptionRows.Visibility == Visibility.Visible)
+            {
+                CaptionRows.Reset();
+            }
+
             CaptionRows.Visibility = Resume.Visibility = GoogleBadge.Visibility = Visibility.Collapsed;
             Status.Visibility = IdleHint.Visibility = Visibility.Visible;
             Status.Text = speech.Installing ? $"正在安装 · {speech.Percent}%" : speech.Error != null ? "字幕已停止" : "字幕未开启";
@@ -55,7 +63,10 @@ internal partial class CaptionPane
     private void ReviewChanged()
     {
         UpdateReview();
-        if (!CaptionRows.Reviewing) _speech?.ResumeCaptions();
+        if (!CaptionRows.Reviewing)
+        {
+            _speech?.ResumeCaptions();
+        }
     }
 
     private void ToggleClick(object sender, RoutedEventArgs e) => ToggleRequested?.Invoke();

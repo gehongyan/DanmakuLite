@@ -10,7 +10,12 @@ public sealed class WorkspaceLayoutTests
     private const FeedGroup Activity = FeedGroup.Entrance | FeedGroup.Interaction | FeedGroup.Activity | FeedGroup.Room;
     private static readonly ChatLayout Settings = new()
     {
-        Chat = 1, Gift = 2, SuperChat = 2, Guard = 2, Entrance = 3, Interaction = 3
+        Chat = 1,
+        Gift = 2,
+        SuperChat = 2,
+        Guard = 2,
+        Entrance = 3,
+        Interaction = 3
     };
 
     [Fact]

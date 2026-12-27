@@ -16,23 +16,47 @@ internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Lis
 
     public double ListHeight(double windowHeight, bool badge, bool alert)
     {
-        if (!Listening) return 0;
-        if (Strip) return 144;
+        if (!Listening)
+        {
+            return 0;
+        }
+
+        if (Strip)
+        {
+            return 144;
+        }
+
         windowHeight = Math.Max(windowHeight, MinimumHeight(true));
         // 除标题、字幕工具条、分类和输入行外，给弹幕本身保留至少一行。
         double reserved = 2 + (Compact ? 38 : 55) + 26 + (Compact ? 52 : 35 + 56) + ExtraRowsHeight + 36;
-        if (badge) reserved += 12;
-        if (alert) reserved += 42;
+        if (badge)
+        {
+            reserved += 12;
+        }
+
+        if (alert)
+        {
+            reserved += 42;
+        }
+
         return Math.Clamp(windowHeight - reserved, 0, Math.Min(240, Math.Floor(windowHeight * .38)));
     }
 
     public string Fit(string text, double windowWidth)
     {
         // 留出关闭按钮和内边距，最小模式省去「字幕」标签。保留新词，避免截断组合字符。
-        if (SingleLine) text = text.ReplaceLineEndings(" ");
+        if (SingleLine)
+        {
+            text = text.ReplaceLineEndings(" ");
+        }
+
         int columns = Math.Max(8, (int)((windowWidth - (Strip ? 44 : 86)) / 14));
         int limit = SingleLine ? columns : columns * 2;
-        if (text.Length <= limit) return text;
+        if (text.Length <= limit)
+        {
+            return text;
+        }
+
         int[] starts = StringInfo.ParseCombiningCharacters(text);
         return starts.Length <= limit ? text : "…" + text[starts[^(limit - 1)]..];
     }

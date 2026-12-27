@@ -97,14 +97,21 @@ public sealed class FloatingFeedWindowTests(WpfTestHost host)
                 owner = CreateOwner();
                 window = new FloatingFeedWindow(owner, new FloatingPane(FeedGroup.Gift, 20, 40), new Grid(), "礼物");
                 new WindowInteropHelper(window).EnsureHandle();
-                window.DockRequested += () => { requests++; window.Dismiss(); };
+                window.DockRequested += () =>
+{
+    requests++;
+    window.Dismiss();
+};
                 window.Closed += (_, _) => closed++;
                 window.BoundsChanged += _ => moved++;
                 window.Left += 5;
                 window.Close();
                 Assert.Equal(0, requests);
                 Assert.Equal(0, closed);
-                if (dismissFirst) window.Dismiss();
+                if (dismissFirst)
+                {
+                    window.Dismiss();
+                }
             });
             await host.RunAsync(() =>
             {

@@ -35,10 +35,15 @@ public sealed class DanmakuSocket
         ArgumentNullException.ThrowIfNull(receive);
         cancellationToken.ThrowIfCancellationRequested();
         if (connection.RoomId <= 0 || connection.UserId < 0 || string.IsNullOrWhiteSpace(connection.Token))
+        {
             throw new InvalidDataException("直播间连接信息不完整。");
+        }
 
         Uri[] servers = connection.Servers.Where(DanmakuConnection.IsChatServer).Distinct().Take(3).ToArray();
-        if (servers.Length == 0) throw new InvalidDataException("暂未取得可用的直播弹幕服务。");
+        if (servers.Length == 0)
+        {
+            throw new InvalidDataException("暂未取得可用的直播弹幕服务。");
+        }
 
         using HttpMessageInvoker transport = new(new SocketsHttpHandler
         {
@@ -59,8 +64,16 @@ public sealed class DanmakuSocket
                 catch (Exception error) when (error is WebSocketException or HttpRequestException or OperationCanceledException)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (i + 1 < servers.Length) continue;
-                    if (error is OperationCanceledException) throw new TimeoutException("连接弹幕服务超时。");
+                    if (i + 1 < servers.Length)
+                    {
+                        continue;
+                    }
+
+                    if (error is OperationCanceledException)
+                    {
+                        throw new TimeoutException("连接弹幕服务超时。");
+                    }
+
                     throw;
                 }
             }
@@ -111,7 +124,10 @@ public sealed class DanmakuSocket
                 }
 
                 // 下播后长连接可能仍然有效。先交付同一批次的全部事件，再把重连交给房间会话。
-                if (protocol.StreamEnded) return;
+                if (protocol.StreamEnded)
+                {
+                    return;
+                }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -141,18 +157,27 @@ public sealed class DanmakuSocket
         while (true)
         {
             if (length == DanmakuProtocol.MaxFrameSize)
+            {
                 throw new InvalidDataException("弹幕数据帧过大。");
+            }
 
             Memory<byte> destination = buffer.Writable(length, DanmakuProtocol.MaxFrameSize);
             ValueWebSocketReceiveResult frame = await socket.ReceiveAsync(destination, ct).ConfigureAwait(false);
             if (frame.MessageType == WebSocketMessageType.Close)
+            {
                 throw new WebSocketException("弹幕服务已关闭连接。");
+            }
+
             if (frame.MessageType != WebSocketMessageType.Binary)
+            {
                 throw new InvalidDataException("弹幕数据帧格式异常。");
+            }
 
             length += frame.Count;
             if (frame.EndOfMessage)
+            {
                 return buffer.Written(length);
+            }
         }
     }
 

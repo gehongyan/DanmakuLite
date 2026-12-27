@@ -8,7 +8,10 @@ internal static class ProtobufPayload
 
     internal static T? Decode<T>(string? encoded) where T : class
     {
-        if (encoded is not { Length: > 0 and <= MaxEncodedLength }) return null;
+        if (encoded is not { Length: > 0 and <= MaxEncodedLength })
+        {
+            return null;
+        }
 
         try
         {

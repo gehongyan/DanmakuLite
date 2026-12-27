@@ -25,7 +25,11 @@ public partial class LicensesWindow
 
     private void ComponentChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (Components.SelectedItem is not LicenseNotice notice) return;
+        if (Components.SelectedItem is not LicenseNotice notice)
+        {
+            return;
+        }
+
         NoticeText.Text = notice.Text;
         NoticeText.ScrollToHome();
     }

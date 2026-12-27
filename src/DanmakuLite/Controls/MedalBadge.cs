@@ -26,17 +26,29 @@ internal sealed class MedalBadge : Grid
         if (guard.Length > 0)
         {
             if (medal.GuardIcon != null)
+            {
                 row.Children.Add(new EmoticonImage
                 {
-                    Width = 21, Height = 21, Margin = new Thickness(-11, -2, 2, -1),
-                    Url = medal.GuardIcon, Label = guard, FallbackFontSize = 10
+                    Width = 21,
+                    Height = 21,
+                    Margin = new Thickness(-11, -2, 2, -1),
+                    Url = medal.GuardIcon,
+                    Label = guard,
+                    FallbackFontSize = 10
                 });
-            else row.Children.Add(new TextBlock { Text = guard, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
+            }
+            else
+            {
+                row.Children.Add(new TextBlock { Text = guard, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
+            }
         }
         row.Children.Add(new TextBlock
         {
-            Text = medal.Name, VerticalAlignment = VerticalAlignment.Center,
-            MaxWidth = 66, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis
+            Text = medal.Name,
+            VerticalAlignment = VerticalAlignment.Center,
+            MaxWidth = 66,
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis
         });
         Color levelColor;
         // 与 gujiujiu.fans 一样，半透明渐变叠在固定深色底上，外层仍跟随窗口前景透明度。
@@ -56,16 +68,26 @@ internal sealed class MedalBadge : Grid
             row.SetResourceReference(TextElement.ForegroundProperty, "MedalInk");
             levelColor = Color.FromRgb(65, 104, 153);
         }
-        if (!showLevel) return;
+        if (!showLevel)
+        {
+            return;
+        }
+
         row.Children.Add(new Border
         {
             Background = new SolidColorBrush(levelColor),
-            Height = 14, MinWidth = 16, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(7),
+            Height = 14,
+            MinWidth = 16,
+            Padding = new Thickness(4, 0, 4, 0),
+            Margin = new Thickness(4, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(7),
             Child = new TextBlock
             {
-                Text = medal.Level.ToString(CultureInfo.InvariantCulture), Foreground = Brushes.White,
-                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
+                Text = medal.Level.ToString(CultureInfo.InvariantCulture),
+                Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Center
             }
         });
     }
@@ -74,8 +96,15 @@ internal sealed class MedalBadge : Grid
     {
         if (value is not { Length: 7 or 9 } || value[0] != '#' ||
             !uint.TryParse(value.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgba))
+        {
             return null;
-        if (value.Length == 7) rgba = (rgba << 8) | 255;
+        }
+
+        if (value.Length == 7)
+        {
+            rgba = (rgba << 8) | 255;
+        }
+
         return Color.FromArgb((byte)rgba, (byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8));
     }
 }

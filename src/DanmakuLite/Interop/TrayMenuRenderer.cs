@@ -18,7 +18,11 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
     {
         Drawing.Color Read(string key, Drawing.Color fallback)
         {
-            if (owner.TryFindResource(key) is not SolidColorBrush brush) return fallback;
+            if (owner.TryFindResource(key) is not SolidColorBrush brush)
+            {
+                return fallback;
+            }
+
             System.Windows.Media.Color color = brush.Color;
             return Drawing.Color.FromArgb(color.A, color.R, color.G, color.B);
         }
@@ -29,11 +33,17 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
         _line = Read("Line", Drawing.SystemColors.ControlDark);
         _accent = Read("Mint", menu.ForeColor);
         _hover = Read("AccentPanel", Drawing.Color.FromArgb(32, _accent));
-        if (_dpi == menu.DeviceDpi) return;
+        if (_dpi == menu.DeviceDpi)
+        {
+            return;
+        }
+
         _dpi = menu.DeviceDpi;
         menu.Padding = new Forms.Padding(menu.Padding.Left, Pixels(5), menu.Padding.Right, Pixels(5));
         foreach (ToolStripMenuItem item in menu.Items.OfType<Forms.ToolStripMenuItem>())
+        {
             item.Padding = new Forms.Padding(0, Pixels(6), 0, Pixels(6));
+        }
     }
 
     protected override void OnRenderToolStripBackground(Forms.ToolStripRenderEventArgs e) =>
@@ -47,7 +57,11 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
 
     protected override void OnRenderMenuItemBackground(Forms.ToolStripItemRenderEventArgs e)
     {
-        if (!e.Item.Selected) return;
+        if (!e.Item.Selected)
+        {
+            return;
+        }
+
         Rectangle bounds = new(Pixels(4), 0, e.Item.Width - Pixels(8), e.Item.Height);
         using GraphicsPath path = new();
         path.AddRoundedRectangle(bounds, new Drawing.Size(Pixels(6), Pixels(6)));
@@ -62,7 +76,11 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
     {
         e.TextColor = e.Item.ForeColor;
         base.OnRenderItemText(e);
-        if (e.Item.Tag is not string glyph) return;
+        if (e.Item.Tag is not string glyph)
+        {
+            return;
+        }
+
         using Font font = new("Segoe MDL2 Assets", Pixels(14), Drawing.GraphicsUnit.Pixel);
         Rectangle bounds = new(0, 0, e.TextRectangle.Left, e.Item.Height);
         Forms.TextRenderer.DrawText(e.Graphics, glyph, font, bounds, _accent,

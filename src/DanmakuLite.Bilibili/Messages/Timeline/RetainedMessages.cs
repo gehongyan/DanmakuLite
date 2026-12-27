@@ -12,10 +12,20 @@ internal sealed class RetainedMessages
     {
         HashSet<LiveEventKind> enabled = events.Where(kind => kind is LiveEventKind.Gift or LiveEventKind.SuperChat
             or LiveEventKind.Guard or LiveEventKind.GuardRenew).ToHashSet();
-        if (_events.SetEquals(enabled)) return false;
+        if (_events.SetEquals(enabled))
+        {
+            return false;
+        }
+
         _events = enabled;
         foreach (TimelineEntry entry in recent)
-            if (Enabled(entry.Message)) Add(entry);
+        {
+            if (Enabled(entry.Message))
+            {
+                Add(entry);
+            }
+        }
+
         return true;
     }
 
@@ -35,8 +45,15 @@ internal sealed class RetainedMessages
         // 最近窗口中的记录保留原有位置，只在前面补已经离开窗口的未读项。
         foreach ((long sequence, TimelineEntry? entry) in _pending)
         {
-            if (sequence >= firstRecent) yield break;
-            if (Enabled(entry.Message)) yield return entry;
+            if (sequence >= firstRecent)
+            {
+                yield break;
+            }
+
+            if (Enabled(entry.Message))
+            {
+                yield return entry;
+            }
         }
     }
 
@@ -45,11 +62,30 @@ internal sealed class RetainedMessages
         entry.WasRetained = true;
         // 购买通知可能在切换预设后才被订正为续费。保留曾经对该订单生效的续费保护。
         if (entry.Message.Event == LiveEventKind.Guard && _events.Contains(LiveEventKind.GuardRenew))
+        {
             entry.RetainIfRenewed = true;
-        if (entry.IsMarkedRead) return;
-        if (entry.Message.Id is { Length: > 0 } key && _byId.ContainsKey(key)) return;
-        if (!_pending.TryAdd(entry.Sequence, entry)) return;
-        if (entry.Message.Id is { Length: > 0 } id) _byId.Add(id, entry);
+        }
+
+        if (entry.IsMarkedRead)
+        {
+            return;
+        }
+
+        if (entry.Message.Id is { Length: > 0 } key && _byId.ContainsKey(key))
+        {
+            return;
+        }
+
+        if (!_pending.TryAdd(entry.Sequence, entry))
+        {
+            return;
+        }
+
+        if (entry.Message.Id is { Length: > 0 } id)
+        {
+            _byId.Add(id, entry);
+        }
+
         if (_pending.Count > Capacity)
         {
             TimelineEntry oldest = _pending.First().Value;
@@ -61,9 +97,17 @@ internal sealed class RetainedMessages
 
     internal bool Remove(TimelineEntry entry)
     {
-        if (!_pending.TryGetValue(entry.Sequence, out TimelineEntry? found) || !ReferenceEquals(entry, found)) return false;
+        if (!_pending.TryGetValue(entry.Sequence, out TimelineEntry? found) || !ReferenceEquals(entry, found))
+        {
+            return false;
+        }
+
         _pending.Remove(entry.Sequence);
-        if (entry.Message.Id is { Length: > 0 } id) _byId.Remove(id);
+        if (entry.Message.Id is { Length: > 0 } id)
+        {
+            _byId.Remove(id);
+        }
+
         return true;
     }
 }

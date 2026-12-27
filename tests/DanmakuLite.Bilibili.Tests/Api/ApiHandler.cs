@@ -51,7 +51,10 @@ internal sealed class ApiHandler : HttpMessageHandler
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
         foreach (string cookie in cookies)
+        {
             response.Headers.TryAddWithoutValidation("Set-Cookie", cookie + "; Domain=.bilibili.com; Path=/; Secure; HttpOnly");
+        }
+
         return response;
     }
 

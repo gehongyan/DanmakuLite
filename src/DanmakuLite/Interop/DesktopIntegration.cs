@@ -69,7 +69,11 @@ public sealed class DesktopIntegration : IDisposable
 
     internal bool IsPointerInside()
     {
-        if (_disposed || GetWindowRect(_source.Handle, out WindowRect bounds) == 0) return false;
+        if (_disposed || GetWindowRect(_source.Handle, out WindowRect bounds) == 0)
+        {
+            return false;
+        }
+
         return Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom).Contains(Forms.Cursor.Position);
     }
 
@@ -78,22 +82,40 @@ public sealed class DesktopIntegration : IDisposable
     /// <returns>新设置生效时返回 <see langword="true"/>。</returns>
     public bool TrySetHotKey(string gesture)
     {
-        if (_disposed) return false;
+        if (_disposed)
+        {
+            return false;
+        }
+
         if (gesture == string.Empty)
         {
-            if (_hotKeyId != 0 && UnregisterHotKey(_source.Handle, _hotKeyId) == 0) return false;
+            if (_hotKeyId != 0 && UnregisterHotKey(_source.Handle, _hotKeyId) == 0)
+            {
+                return false;
+            }
+
             _hotKeyId = 0;
             _gesture = null;
             return true;
         }
 
-        if (!HotKeyGesture.TryParse(gesture, out HotKeyGesture next)) return false;
-        if (_gesture == next) return true;
+        if (!HotKeyGesture.TryParse(gesture, out HotKeyGesture next))
+        {
+            return false;
+        }
+
+        if (_gesture == next)
+        {
+            return true;
+        }
 
         // 两个 ID 轮换，确保新组合已注册成功后才释放旧组合。
         int nextId = _hotKeyId == 1 ? 2 : 1;
         if (RegisterHotKey(_source.Handle, nextId, next.NativeModifiers | ModNoRepeat, next.VirtualKey) == 0)
+        {
             return false;
+        }
+
         if (_hotKeyId != 0 && UnregisterHotKey(_source.Handle, _hotKeyId) == 0)
         {
             UnregisterHotKey(_source.Handle, nextId);
@@ -108,16 +130,30 @@ public sealed class DesktopIntegration : IDisposable
     /// <summary>在窗口正常显示且未被拖动时，将窗口位置限制在可用工作区。</summary>
     public void KeepOnScreen()
     {
-        if (_disposed || _moving || _window.WindowState != WindowState.Normal) return;
+        if (_disposed || _moving || _window.WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
         nint handle = _source.Handle;
-        if (GetWindowRect(handle, out WindowRect current) == 0) return;
+        if (GetWindowRect(handle, out WindowRect current) == 0)
+        {
+            return;
+        }
 
         // 在物理像素坐标中计算工作区边界，避免跨屏时混用不同显示器的 DIP。
         Rectangle area = Forms.Screen.FromHandle(handle).WorkingArea;
-        if (area.Width <= 0 || area.Height <= 0) return;
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
         Rectangle target = current.ConstrainTo(area);
         if (target.Left == current.Left && target.Top == current.Top &&
-            target.Right == current.Right && target.Bottom == current.Bottom) return;
+            target.Right == current.Right && target.Bottom == current.Bottom)
+        {
+            return;
+        }
 
         SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height,
             SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
@@ -127,8 +163,16 @@ public sealed class DesktopIntegration : IDisposable
     {
         // 保留 WS_THICKFRAME，继续让系统处理边缘和四角的拖动缩放。
         int style = GetWindowLongW(hwnd, GwlStyle);
-        if ((style & WsMaximizeBox) == 0) return;
-        if (SetWindowLongW(hwnd, GwlStyle, style & ~WsMaximizeBox) == 0) return;
+        if ((style & WsMaximizeBox) == 0)
+        {
+            return;
+        }
+
+        if (SetWindowLongW(hwnd, GwlStyle, style & ~WsMaximizeBox) == 0)
+        {
+            return;
+        }
+
         SetWindowPos(hwnd, 0, 0, 0, 0, 0,
             SwpFrameChanged | SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
     }
@@ -142,20 +186,30 @@ public sealed class DesktopIntegration : IDisposable
         {
             case WmHotKey when _hotKeyId != 0 && wParam == _hotKeyId:
                 handled = true;
-                if (_menu.Visible) _menu.Close();
+                if (_menu.Visible)
+                {
+                    _menu.Close();
+                }
+
                 Dispatch(_toggle);
                 break;
             case WmNcHitTest:
                 handled = true;
                 if (ResizeEnabled && _window.WindowState == WindowState.Normal &&
                     GetWindowRect(hwnd, out WindowRect bounds) != 0)
+                {
                     return (int)bounds.HitTest(lParam, VisualTreeHelper.GetDpi(_window), HorizontalResizeOnly);
+                }
+
                 return (int)WindowHit.Client;
             case WmStyleChanging when (int)wParam == GwlStyle && lParam != 0:
                 // WPF 可能重新写入样式。STYLESTRUCT 的第二个 DWORD 是即将应用的 styleNew。
                 int next = Marshal.ReadInt32(lParam, sizeof(int));
                 if ((next & WsMaximizeBox) != 0)
+                {
                     Marshal.WriteInt32(lParam, sizeof(int), next & ~WsMaximizeBox);
+                }
+
                 break;
             case WmSysCommand when BlockSystemCommand(wParam, ResizeEnabled):
                 handled = true;
@@ -175,7 +229,11 @@ public sealed class DesktopIntegration : IDisposable
                 QueueClamp();
                 break;
             case WmSettingChange:
-                if (SystemSettingsChanged is { } changed) Dispatch(changed);
+                if (SystemSettingsChanged is { } changed)
+                {
+                    Dispatch(changed);
+                }
+
                 QueueClamp();
                 break;
             case WmDisplayChange:
@@ -189,7 +247,11 @@ public sealed class DesktopIntegration : IDisposable
     private void QueueClamp()
     {
         // 先让 WPF 应用新 DPI 和系统建议的位置，拖动途中不强行拉回原屏。
-        if (_moving || _clampPending || _disposed) return;
+        if (_moving || _clampPending || _disposed)
+        {
+            return;
+        }
+
         _clampPending = true;
         _window.Dispatcher.InvokeAsync(() =>
         {
@@ -200,14 +262,20 @@ public sealed class DesktopIntegration : IDisposable
 
     private void OnTrayClick(object? sender, Forms.MouseEventArgs e)
     {
-        if (e.Button == Forms.MouseButtons.Left) Dispatch(_toggle);
+        if (e.Button == Forms.MouseButtons.Left)
+        {
+            Dispatch(_toggle);
+        }
     }
 
     private void Dispatch(Action action)
     {
         _window.Dispatcher.InvokeAsync(() =>
         {
-            if (!_disposed) action();
+            if (!_disposed)
+            {
+                action();
+            }
         }, DispatcherPriority.Send);
     }
 
@@ -216,7 +284,9 @@ public sealed class DesktopIntegration : IDisposable
         try
         {
             if (Environment.ProcessPath is { } path && Icon.ExtractAssociatedIcon(path) is { } icon)
+            {
                 return icon;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
         {
@@ -230,12 +300,20 @@ public sealed class DesktopIntegration : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         _window.Closed -= OnWindowClosed;
         if (!_source.IsDisposed)
         {
-            if (_hotKeyId != 0) UnregisterHotKey(_source.Handle, _hotKeyId);
+            if (_hotKeyId != 0)
+            {
+                UnregisterHotKey(_source.Handle, _hotKeyId);
+            }
+
             _source.RemoveHook(WindowProc);
         }
         _tray.MouseClick -= OnTrayClick;

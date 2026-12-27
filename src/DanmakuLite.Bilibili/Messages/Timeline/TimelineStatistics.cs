@@ -23,17 +23,25 @@ internal sealed class TimelineStatistics
 
     internal void Seed(IReadOnlyDictionary<LiveEventKind, string> values)
     {
-        if (_visible == null) return;
+        if (_visible == null)
+        {
+            return;
+        }
 
         // 请求期间可能收到了实时推送，或用户关闭了对应的统计项。
         bool changed = false;
         foreach ((LiveEventKind kind, string value) in values)
         {
             if (_visible.Contains(kind) && MessageTimeline.IsStatistic(kind) && !string.IsNullOrWhiteSpace(value))
+            {
                 changed |= _values.TryAdd(kind, value);
+            }
         }
 
-        if (changed) Interlocked.Increment(ref _revision);
+        if (changed)
+        {
+            Interlocked.Increment(ref _revision);
+        }
     }
 
     internal Dictionary<LiveEventKind, string> Read() =>
@@ -44,7 +52,10 @@ internal sealed class TimelineStatistics
 
     internal void Clear()
     {
-        if (_values.Count == 0) return;
+        if (_values.Count == 0)
+        {
+            return;
+        }
 
         _values.Clear();
         _ranking = ReadOnlyCollection<RankEntry>.Empty;
@@ -53,16 +64,30 @@ internal sealed class TimelineStatistics
 
     internal void Accept(LiveMessage message)
     {
-        if (message.Event is not { } stat) return;
+        if (message.Event is not { } stat)
+        {
+            return;
+        }
+
         bool changed = _values.GetValueOrDefault(stat) != message.Text;
         if (stat == LiveEventKind.Rank)
         {
             // 榜首不变时，其他名次仍可能变化。以只读快照交给界面，避免持锁绘制。
-            if (UpdateRanking(message.Ranking)) changed = true;
+            if (UpdateRanking(message.Ranking))
+            {
+                changed = true;
+            }
         }
-        if (!changed) return;
+        if (!changed)
+        {
+            return;
+        }
+
         _values[stat] = message.Text;
-        if (_visible?.Contains(stat) != false) Interlocked.Increment(ref _revision);
+        if (_visible?.Contains(stat) != false)
+        {
+            Interlocked.Increment(ref _revision);
+        }
     }
 
     private bool UpdateRanking(IReadOnlyList<RankEntry>? current)
@@ -72,12 +97,23 @@ internal sealed class TimelineStatistics
         int index = 0;
         if (_ranking.Count == count)
         {
-            while (index < count && _ranking[index] == current[index]) index++;
-            if (index == count) return false;
+            while (index < count && _ranking[index] == current[index])
+            {
+                index++;
+            }
+
+            if (index == count)
+            {
+                return false;
+            }
         }
 
         RankEntry[] snapshot = new RankEntry[count];
-        for (int position = 0; position < count; position++) snapshot[position] = current[position];
+        for (int position = 0; position < count; position++)
+        {
+            snapshot[position] = current[position];
+        }
+
         _ranking = Array.AsReadOnly(snapshot);
         return true;
     }

@@ -32,16 +32,31 @@ internal partial class PaneSurface
         AutomationProperties.SetName(MarkPaneRead, $"{Title}面板一键已读");
         Body.Children.Add(content);
         MarkPaneRead.Visibility = Visibility.Collapsed;
-        if (!System.Numerics.BitOperations.IsPow2((uint)Groups)) AddHandle(Groups, "⠿", "整栏");
-        foreach ((FeedGroup group, string? label) in labels) AddHandle(group, label, label);
+        if (!System.Numerics.BitOperations.IsPow2((uint)Groups))
+        {
+            AddHandle(Groups, "⠿", "整栏");
+        }
+
+        foreach ((FeedGroup group, string? label) in labels)
+        {
+            AddHandle(group, label, label);
+        }
     }
 
     internal void UpdateUnread(bool manual)
     {
-        if (_pane == null) return;
+        if (_pane == null)
+        {
+            return;
+        }
+
         int count = _pane.UnreadCount;
         MarkPaneRead.Visibility = manual || count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_unread == count) return;
+        if (_unread == count)
+        {
+            return;
+        }
+
         _unread = count;
         MarkPaneRead.IsEnabled = count > 0;
         PendingBadge.Visibility = Pending.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -53,7 +68,8 @@ internal partial class PaneSurface
     {
         Thumb handle = new()
         {
-            DataContext = label, Focusable = false,
+            DataContext = label,
+            Focusable = false,
             ToolTip = (group & FeedGroup.Tools) != 0 ? $"拖动{name}到边缘拆分，窗外浮动 · 点击管理面板" :
                 $"拖动{name}到中央合并，边缘拆分，窗外浮动" + (label == "⠿" ? "" : " · 点击管理订阅")
         };
@@ -67,40 +83,77 @@ internal partial class PaneSurface
         handle.DragDelta += (_, _) => Drag?.Invoke(group, false);
         handle.DragCompleted += (_, e) =>
         {
-            if (e.Canceled) CancelDrag?.Invoke();
+            if (e.Canceled)
+            {
+                CancelDrag?.Invoke();
+            }
             else if (Math.Abs(e.HorizontalChange) + Math.Abs(e.VerticalChange) < 5)
             {
                 CancelDrag?.Invoke();
-                if (handle.ContextMenu is not { } menu || !handle.IsVisible) return;
+                if (handle.ContextMenu is not { } menu || !handle.IsVisible)
+                {
+                    return;
+                }
+
                 MenuRequested?.Invoke(group, menu);
                 menu.PlacementTarget = handle;
                 menu.Placement = PlacementMode.Bottom;
                 menu.IsOpen = true;
             }
-            else Drag?.Invoke(group, true);
+            else
+            {
+                Drag?.Invoke(group, true);
+            }
         };
         handle.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape) handle.CancelDrag();
+            if (e.Key == Key.Escape)
+            {
+                handle.CancelDrag();
+            }
         };
         Handles.Children.Insert(Handles.Children.Count - 1, handle);
     }
 
     internal DockPosition Position(Point point)
     {
-        if (Floating) return DockPosition.Center;
+        if (Floating)
+        {
+            return DockPosition.Center;
+        }
+
         double x = point.X / ActualWidth, y = point.Y / ActualHeight;
-        if (x < .23) return DockPosition.Left;
-        if (x > .77) return DockPosition.Right;
-        if (y < .25) return DockPosition.Top;
-        if (y > .75) return DockPosition.Bottom;
+        if (x < .23)
+        {
+            return DockPosition.Left;
+        }
+
+        if (x > .77)
+        {
+            return DockPosition.Right;
+        }
+
+        if (y < .25)
+        {
+            return DockPosition.Top;
+        }
+
+        if (y > .75)
+        {
+            return DockPosition.Bottom;
+        }
+
         return DockPosition.Center;
     }
 
     internal void Preview(DockPosition? position, string? label)
     {
         DropHint.Visibility = label == null ? Visibility.Collapsed : Visibility.Visible;
-        if (label == null) return;
+        if (label == null)
+        {
+            return;
+        }
+
         Hint.Text = label;
         double w = ActualWidth / 2;
         double h = ActualHeight / 2;

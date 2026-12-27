@@ -14,7 +14,11 @@ internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNo
 
     internal PaneNode? Find(FeedGroup groups)
     {
-        if (Groups != FeedGroup.None) return Groups.HasFlag(groups) ? this : null;
+        if (Groups != FeedGroup.None)
+        {
+            return Groups.HasFlag(groups) ? this : null;
+        }
+
         return First?.Find(groups) ?? Second?.Find(groups);
     }
 
@@ -26,12 +30,28 @@ internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNo
 
     private PaneNode? Change(PaneNode target, PaneNode? replacement)
     {
-        if (ReferenceEquals(this, target)) return replacement;
-        if (First == null || Second == null) return this;
+        if (ReferenceEquals(this, target))
+        {
+            return replacement;
+        }
+
+        if (First == null || Second == null)
+        {
+            return this;
+        }
+
         PaneNode? first = First.Change(target, replacement);
         PaneNode? second = Second.Change(target, replacement);
-        if (first == null) return second;
-        if (second == null) return first;
+        if (first == null)
+        {
+            return second;
+        }
+
+        if (second == null)
+        {
+            return first;
+        }
+
         return ReferenceEquals(First, first) && ReferenceEquals(Second, second)
             ? this : this with { First = first, Second = second };
     }

@@ -19,14 +19,21 @@ public partial class PaletteWindow
         InitializeComponent();
         DarkColors = settings.DarkColors;
         LightColors = settings.LightColors;
-        foreach (ColorField field in ColorFields.Children) field.Edited += ReadFields;
+        foreach (ColorField field in ColorFields.Children)
+        {
+            field.Edited += ReadFields;
+        }
+
         LoadMode(light);
     }
 
     private void ModeClick(object sender, RoutedEventArgs e)
     {
         bool light = ReferenceEquals(sender, Light);
-        if (_light != light) LoadMode(light);
+        if (_light != light)
+        {
+            LoadMode(light);
+        }
     }
 
     private void LoadMode(bool light)
@@ -62,7 +69,11 @@ public partial class PaletteWindow
 
     private void ReadFields()
     {
-        if (_loading) return;
+        if (_loading)
+        {
+            return;
+        }
+
         if (!TryRead(WindowColor, out Color background) ||
             !TryRead(TextColor, out Color foreground) ||
             !TryRead(SecondaryColor, out Color secondary) ||
@@ -79,8 +90,15 @@ public partial class PaletteWindow
             Override(secondary, _defaults.Secondary),
             Override(accent, _defaults.Accent),
             Override(highlight, _defaults.Highlight));
-        if (_light) LightColors = colors;
-        else DarkColors = colors;
+        if (_light)
+        {
+            LightColors = colors;
+        }
+        else
+        {
+            DarkColors = colors;
+        }
+
         ShowPreview(colors, background);
     }
 
@@ -119,9 +137,17 @@ public partial class PaletteWindow
         double surface = ThemePalette.Luminance(background) + 0.05;
         foreach (ColorField field in ColorFields.Children)
         {
-            if (ReferenceEquals(field, WindowColor) || field.Value is not { } color) continue;
+            if (ReferenceEquals(field, WindowColor) || field.Value is not { } color)
+            {
+                continue;
+            }
+
             double text = ThemePalette.Luminance(color) + 0.05;
-            if (Math.Max(text, surface) / Math.Min(text, surface) >= 3) continue;
+            if (Math.Max(text, surface) / Math.Min(text, surface) >= 3)
+            {
+                continue;
+            }
+
             Hint.Text = $"「{field.Tag}」与背景较接近，文字可能看不清。";
             return;
         }

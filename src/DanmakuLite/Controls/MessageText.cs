@@ -96,32 +96,62 @@ public sealed class MessageText : TextBlock
     {
         Inlines.Clear();
         ToolTip = null;
-        if (DataContext is not ChatLine line) return;
+        if (DataContext is not ChatLine line)
+        {
+            return;
+        }
+
         FanMedal? medal = ShowMedals ? line.Medal : null;
         bool anchor = line.IsAnchor;
         bool wealth = ShowWealthLevel && line.WealthLevel > 0;
         // SC 正文由模板单独显示，隐藏空的标题文字以免留下空行。
         Visibility = line.Kind == MessageKind.SuperChat && !ShowNickname && medal == null && !anchor && !wealth
             ? Visibility.Collapsed : Visibility.Visible;
-        if (Visibility == Visibility.Collapsed) return;
-        if (anchor) AddBadge(MessageBadge.Anchor());
+        if (Visibility == Visibility.Collapsed)
+        {
+            return;
+        }
+
+        if (anchor)
+        {
+            AddBadge(MessageBadge.Anchor());
+        }
+
         if (line.Kind == MessageKind.Interaction)
+        {
             AddBadge(MessageBadge.Event(line.EventLabel, line.Event));
-        if (wealth) AddBadge(MessageBadge.Wealth(line.WealthLevel));
-        if (medal != null) AddBadge(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
+        }
+
+        if (wealth)
+        {
+            AddBadge(MessageBadge.Wealth(line.WealthLevel));
+        }
+
+        if (medal != null)
+        {
+            AddBadge(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
+        }
+
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
         {
             if (line.GiftIconUrl is { } url)
             {
                 EmoticonImage icon = new()
                 {
-                    Url = url, Label = "🎁", Width = 20, Height = 20,
-                    Margin = new Thickness(0, 0, 4, 0), FallbackFontSize = 14
+                    Url = url,
+                    Label = "🎁",
+                    Width = 20,
+                    Height = 20,
+                    Margin = new Thickness(0, 0, 4, 0),
+                    FallbackFontSize = 14
                 };
                 System.Windows.Automation.AutomationProperties.SetName(icon, line.Text);
                 AddBadge(icon);
             }
-            else Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
+            else
+            {
+                Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
+            }
         }
         if (line.Event == LiveEventKind.Mirror)
         {
@@ -132,7 +162,11 @@ public sealed class MessageText : TextBlock
         if (ShowNickname && line.Nickname.Length != 0)
         {
             Run nickname = new(line.Nickname) { FontWeight = FontWeights.SemiBold };
-            if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
+            if (line.Kind == MessageKind.Chat)
+            {
+                nickname.SetResourceReference(ForegroundProperty, "Muted");
+            }
+
             Inlines.Add(nickname);
             if (line.Kind == MessageKind.Gift)
             {
@@ -140,14 +174,21 @@ public sealed class MessageText : TextBlock
                 verb.SetResourceReference(ForegroundProperty, "Ink");
                 Inlines.Add(verb);
             }
-            else if (line.Kind is MessageKind.Chat or MessageKind.Interaction) Inlines.Add(new Run("  "));
+            else if (line.Kind is MessageKind.Chat or MessageKind.Interaction)
+            {
+                Inlines.Add(new Run("  "));
+            }
         }
         if (line.IsEntrance && (!ShowNickname || line.Nickname.Length == 0))
         {
             Inlines.Add(new Run(anchor ? "进入了直播间" : "有观众进入了直播间"));
             return;
         }
-        if (line.Kind == MessageKind.SuperChat) return;
+        if (line.Kind == MessageKind.SuperChat)
+        {
+            return;
+        }
+
         if (line.Kind == MessageKind.Gift)
         {
             Inlines.Add(new Run(line.Text) { FontWeight = FontWeights.SemiBold });
@@ -156,12 +197,28 @@ public sealed class MessageText : TextBlock
         if (line.Translation == null || line.ShowOriginal)
         {
             if (!ShowEmoticons || line.Emoticons is not { Count: > 0 } emotes)
+            {
                 Inlines.Add(new Run(ShowNickname ? line.Text : line.TextWithoutNames));
-            else AddEmoticons(line.Text, emotes);
+            }
+            else
+            {
+                AddEmoticons(line.Text, emotes);
+            }
         }
-        if (line.Translation == null) return;
-        if (line.ShowOriginal) Inlines.Add(new LineBreak());
-        else ToolTip = line.Text;
+        if (line.Translation == null)
+        {
+            return;
+        }
+
+        if (line.ShowOriginal)
+        {
+            Inlines.Add(new LineBreak());
+        }
+        else
+        {
+            ToolTip = line.Text;
+        }
+
         TranslationMark mark = new()
         { Margin = new Thickness(0, 0, 4, 0) };
         Inlines.Add(new InlineUIContainer(mark) { BaselineAlignment = BaselineAlignment.Center });
@@ -181,19 +238,38 @@ public sealed class MessageText : TextBlock
             ChatEmoticon? match = null;
             foreach (ChatEmoticon emote in emotes)
             {
-                if (emote.Label.Length == 0) continue;
+                if (emote.Label.Length == 0)
+                {
+                    continue;
+                }
+
                 int index = text.IndexOf(emote.Label, offset, StringComparison.Ordinal);
-                if (index < 0 || index >= next) continue;
+                if (index < 0 || index >= next)
+                {
+                    continue;
+                }
+
                 next = index;
                 match = emote;
             }
-            if (match == null) break;
-            if (next > offset) Inlines.Add(new Run(text[offset..next]));
+            if (match == null)
+            {
+                break;
+            }
+
+            if (next > offset)
+            {
+                Inlines.Add(new Run(text[offset..next]));
+            }
+
             bool single = text == match.Label;
             EmoticonImage image = new()
             {
-                Label = match.Label, Url = match.Url, FitImageWidth = true,
-                MaxWidth = single ? 88 : 62, Height = single ? 32 : 22,
+                Label = match.Label,
+                Url = match.Url,
+                FitImageWidth = true,
+                MaxWidth = single ? 88 : 62,
+                Height = single ? 32 : 22,
                 Margin = new Thickness(1, 0, 1, 0)
             };
             image.EnablePreview();
@@ -201,6 +277,9 @@ public sealed class MessageText : TextBlock
             Inlines.Add(new InlineUIContainer(image) { BaselineAlignment = BaselineAlignment.Center });
             offset = next + match.Label.Length;
         }
-        if (offset < text.Length) Inlines.Add(new Run(text[offset..]));
+        if (offset < text.Length)
+        {
+            Inlines.Add(new Run(text[offset..]));
+        }
     }
 }

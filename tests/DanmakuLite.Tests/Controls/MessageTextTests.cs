@@ -22,7 +22,7 @@ public sealed class MessageTextTests(WpfTestHost host)
     public Task HostAndWealthPrecedeTheMedalAndAreIndependentOfNameVisibility() => host.RunAsync(() =>
     {
         LiveMessage message = new(MessageKind.Chat, "小夏", "大家晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
-            { Medal = new FanMedal("晚间", 12), WealthLevel = 36 };
+        { Medal = new FanMedal("晚间", 12), WealthLevel = 36 };
         MessageText block = new()
         { DataContext = new ChatLine(new TimelineEntry(1, message), 18) };
         IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
@@ -45,7 +45,7 @@ public sealed class MessageTextTests(WpfTestHost host)
     public Task ActivityStartsWithHostAndRecycledScHeaderOnlyKeepsVisibleBadges() => host.RunAsync(() =>
     {
         LiveMessage message = new(MessageKind.Interaction, "小夏", "发放了红包", DateTimeOffset.UnixEpoch, UserId: 18)
-            { Event = LiveEventKind.RedPacketStart, WealthLevel = 25 };
+        { Event = LiveEventKind.RedPacketStart, WealthLevel = 25 };
         MessageText block = new()
         { ShowWealthLevel = true, ShowNickname = false };
         void Show(LiveMessage item) => block.DataContext = new ChatLine(new TimelineEntry(1, item), 18);
@@ -174,7 +174,10 @@ public sealed class MessageTextTests(WpfTestHost host)
         block.Translation = line.Translation;
         Assert.IsType<TranslationMark>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
         Assert.Equal(bilingual, block.Inlines.OfType<LineBreak>().Any());
-        if (bilingual) Assert.Equal(["hello[花]", "你好"], Runs(block));
+        if (bilingual)
+        {
+            Assert.Equal(["hello[花]", "你好"], Runs(block));
+        }
         else
         {
             Assert.Equal(["你好"], Runs(block));
@@ -278,9 +281,19 @@ public sealed class MessageTextTests(WpfTestHost host)
         chat.UpdateLayout();
         static MessageText? FindText(DependencyObject element)
         {
-            if (element is MessageText text) return text;
+            if (element is MessageText text)
+            {
+                return text;
+            }
+
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-                if (FindText(VisualTreeHelper.GetChild(element, i)) is { } found) return found;
+            {
+                if (FindText(VisualTreeHelper.GetChild(element, i)) is { } found)
+                {
+                    return found;
+                }
+            }
+
             return null;
         }
         MessageText block = Assert.IsType<MessageText>(FindText(chat.Feed));

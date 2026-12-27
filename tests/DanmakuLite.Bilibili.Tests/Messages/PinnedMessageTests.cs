@@ -9,7 +9,10 @@ public sealed class PinnedMessageTests
 
     private static void Chats(MessageTimeline timeline, int count)
     {
-        for (int i = 0; i < count; i++) timeline.Accept(Message(MessageKind.Chat, $"chat-{i}"));
+        for (int i = 0; i < count; i++)
+        {
+            timeline.Accept(Message(MessageKind.Chat, $"chat-{i}"));
+        }
     }
 
     [Fact]
@@ -52,7 +55,11 @@ public sealed class PinnedMessageTests
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         Chats(timeline, 50);
         TimelineEntry[] rows = timeline.Read();
-        foreach (TimelineEntry row in rows[..50]) Assert.True(timeline.SetPinned(row, true));
+        foreach (TimelineEntry row in rows[..50])
+        {
+            Assert.True(timeline.SetPinned(row, true));
+        }
+
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
         long revision = timeline.Revision;
         Assert.True(timeline.SetPinned(rows[1], true));
@@ -78,8 +85,16 @@ public sealed class PinnedMessageTests
         timeline.Accept(Message(MessageKind.Gift, "old"));
         timeline.Accept(Message(MessageKind.Gift, "retained"));
         TimelineEntry[] first = timeline.Read();
-        foreach (TimelineEntry row in first) Assert.True(timeline.SetPinned(row, true));
-        for (int i = 0; i < 999; i++) timeline.Accept(Message(MessageKind.Gift, $"gift-{i}"));
+        foreach (TimelineEntry row in first)
+        {
+            Assert.True(timeline.SetPinned(row, true));
+        }
+
+        for (int i = 0; i < 999; i++)
+        {
+            timeline.Accept(Message(MessageKind.Gift, $"gift-{i}"));
+        }
+
         Chats(timeline, 500);
         TimelineEntry[] regular = timeline.Read();
         Assert.Equal(1500, regular.Length);
@@ -184,7 +199,11 @@ public sealed class PinnedMessageTests
     public void GuardRenewalInheritsTheOldPinOrderAndReadStateEvenWhenHidden(bool read, bool protect)
     {
         MessageTimeline timeline = new(1);
-        if (protect) timeline.SetRetainedEvents([LiveEventKind.Guard, LiveEventKind.GuardRenew]);
+        if (protect)
+        {
+            timeline.SetRetainedEvents([LiveEventKind.Guard, LiveEventKind.GuardRenew]);
+        }
+
         timeline.Accept(Message(MessageKind.Interaction, "order", LiveEventKind.Guard));
         TimelineEntry purchase = Assert.Single(timeline.Read());
         timeline.SetRead(purchase, read);
@@ -201,7 +220,11 @@ public sealed class PinnedMessageTests
         Assert.Equal(0, purchase.PinOrder);
         Assert.False(timeline.SetPinned(purchase, true));
         Assert.Same(chat, Assert.Single(timeline.ReadPinned()));
-        if (!protect) Assert.Same(chat, Assert.Single(timeline.Read()));
+        if (!protect)
+        {
+            Assert.Same(chat, Assert.Single(timeline.Read()));
+        }
+
         timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.GuardRenew]);
         TimelineEntry[] pins = timeline.ReadPinned();
         Assert.Equal(2, pins.Length);

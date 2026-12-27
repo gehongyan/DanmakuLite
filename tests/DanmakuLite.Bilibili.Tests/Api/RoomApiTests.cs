@@ -155,7 +155,11 @@ public sealed class RoomApiTests
             """);
         using BilibiliClient client = handler.SignedIn();
         List<Room> rooms = [];
-        await foreach (IReadOnlyList<Room> page in client.GetFollowingsAsync(default)) rooms.AddRange(page);
+        await foreach (IReadOnlyList<Room> page in client.GetFollowingsAsync(default))
+        {
+            rooms.AddRange(page);
+        }
+
         Assert.Contains("page=2&", handler.Requests[1].Uri.Query);
         Assert.Equal([new Room(99, 8, "星海", "", false, null), new Room(101, 9, "兔子", "", true, null)], rooms);
     }

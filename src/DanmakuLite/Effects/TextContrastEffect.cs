@@ -64,7 +64,10 @@ internal sealed class TextContrastEffect : ShaderEffect
         }
         target.Opacity = 1;
         if (target.Effect is not TextContrastEffect effect)
+        {
             target.Effect = effect = new TextContrastEffect();
+        }
+
         effect.ForegroundOpacity = opacity;
         effect.LightTheme = light ? 1 : 0;
     }

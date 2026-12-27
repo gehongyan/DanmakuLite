@@ -32,7 +32,10 @@ internal sealed class QrLoginFlow(
             token.ThrowIfCancellationRequested();
             QrState state = await poll(qr.Key, token);
             token.ThrowIfCancellationRequested();
-            if (state == previous || state == QrState.Waiting) continue;
+            if (state == previous || state == QrState.Waiting)
+            {
+                continue;
+            }
 
             previous = state;
             update(state);

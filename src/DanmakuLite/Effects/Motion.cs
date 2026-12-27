@@ -37,12 +37,19 @@ internal static class Motion
     private static void OnRevealChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
         if (target is not FrameworkElement element)
+        {
             return;
+        }
 
         if (args.OldValue is not RevealKind.None)
+        {
             element.IsVisibleChanged -= OnVisibilityChanged;
+        }
+
         if (args.NewValue is not RevealKind.None)
+        {
             element.IsVisibleChanged += OnVisibilityChanged;
+        }
     }
 
     private static void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
@@ -56,7 +63,10 @@ internal static class Motion
             if (element.RenderTransform is not ScaleTransform { IsFrozen: false } scale)
             {
                 if (!play)
+                {
                     return;
+                }
+
                 element.RenderTransform = scale = new ScaleTransform();
             }
 

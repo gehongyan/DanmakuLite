@@ -226,10 +226,10 @@ public sealed class PinnedStripTests(WpfTestHost host)
     public Task PreviewAndTooltipRespectNameGiftAndSuperChatSwitches() => host.RunAsync(() =>
     {
         ChatLine gift = Line(3, new LiveMessage(MessageKind.Gift, "甲", "星星", DateTimeOffset.UnixEpoch, Count: 4, Price: 12)
-            { BoxName = "盲盒", BoxUnitPrice = 3 });
+        { BoxName = "盲盒", BoxUnitPrice = 3 });
         ChatLine sc = Line(2, new LiveMessage(MessageKind.SuperChat, "乙", "加油", DateTimeOffset.UnixEpoch, Price: 30));
         ChatLine welcome = Line(1, new LiveMessage(MessageKind.Interaction, "丙", "欢迎丙", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.EntryEffect });
+        { Event = LiveEventKind.EntryEffect });
         ChatViewModel model = new();
         PinnedStrip strip = new();
         strip.Update([gift, sc, welcome], model);

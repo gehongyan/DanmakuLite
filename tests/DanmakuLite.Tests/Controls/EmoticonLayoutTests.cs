@@ -32,7 +32,10 @@ public sealed class EmoticonLayoutTests(WpfTestHost host)
         // 虚拟列表会先测量再触发 Loaded。只复现单个表情的生命周期，避免旧实现卡死整个测试进程。
         EmoticonImage image = new()
         {
-            Url = Cache(width, height), FitImageWidth = true, MaxWidth = 62, Height = 22,
+            Url = Cache(width, height),
+            FitImageWidth = true,
+            MaxWidth = 62,
+            Height = 22,
             HorizontalAlignment = HorizontalAlignment.Left
         };
         Size available = new(100, 40);

@@ -16,7 +16,11 @@ public sealed class MessageTab : RadioButton
         get => (int)GetValue(UnreadProperty);
         internal set
         {
-            if (Unread == value) return;
+            if (Unread == value)
+            {
+                return;
+            }
+
             SetValue(UnreadProperty, value);
             AutomationProperties.SetItemStatus(this, value > 0 ? $"{value} 条未读" : "");
         }

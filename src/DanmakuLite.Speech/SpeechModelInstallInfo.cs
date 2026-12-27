@@ -40,12 +40,18 @@ public sealed class SpeechModelInstallInfo
             text.AppendLine("2. 取出两个 DLL")
                 .AppendLine("打开压缩包中的 runtimes/win-x64/native/，将下列两个文件直接复制到上方安装目录。无需复制整个文件夹。")
                 .AppendLine();
-            foreach (SpeechFile file in SpeechFiles.Libraries) AppendFile(file);
+            foreach (SpeechFile file in SpeechFiles.Libraries)
+            {
+                AppendFile(file);
+            }
 
             text.AppendLine("3. 下载模型和词表")
                 .AppendLine("从 Hugging Face 逐个下载以下文件，与两个 DLL 放在同一层。请使用本模型对应的 tokens.txt，不要混用其他模型的词表。")
                 .AppendLine();
-            foreach (SpeechFile file in _files.Models) AppendFile(file, _files.ModelBase);
+            foreach (SpeechFile file in _files.Models)
+            {
+                AppendFile(file, _files.ModelBase);
+            }
 
             text.AppendLine("4. 校验并重新检测")
                 .AppendLine($"安装目录中应有上述 {_files.Installed.Length} 个文件。可在 PowerShell 中用以下命令核对 SHA-256。")
@@ -57,7 +63,11 @@ public sealed class SpeechModelInstallInfo
             void AppendFile(SpeechFile file, string? source = null)
             {
                 text.AppendLine(file.Name);
-                if (source != null) text.AppendLine(source + file.Name);
+                if (source != null)
+                {
+                    text.AppendLine(source + file.Name);
+                }
+
                 text.AppendLine($"{file.Size:N0} 字节 · SHA-256").AppendLine(file.Sha256).AppendLine();
             }
         }

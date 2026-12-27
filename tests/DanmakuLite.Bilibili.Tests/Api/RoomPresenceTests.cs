@@ -214,7 +214,11 @@ public sealed class RoomPresenceTests
         ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue(UserInfo);
-        if (afterEntry) handler.Queue(EntryAccepted);
+        if (afterEntry)
+        {
+            handler.Queue(EntryAccepted);
+        }
+
         handler.Queue($$"""{"code":{{code}},"message":"discard-me"}""");
         using BilibiliClient client = handler.SignedIn();
         BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
@@ -232,8 +236,16 @@ public sealed class RoomPresenceTests
     {
         ApiHandler handler = new();
         handler.Queue(Navigation);
-        if (rejectedRequest > 2) handler.Queue(UserInfo);
-        if (rejectedRequest > 3) handler.Queue(EntryAccepted);
+        if (rejectedRequest > 2)
+        {
+            handler.Queue(UserInfo);
+        }
+
+        if (rejectedRequest > 3)
+        {
+            handler.Queue(EntryAccepted);
+        }
+
         handler.Queue("""{"code":0,"data":{"v_voucher":"discard-me"}}""");
         using BilibiliClient client = handler.SignedIn();
         BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
@@ -338,7 +350,11 @@ public sealed class RoomPresenceTests
             Assert.Equal(stop.Token, ct);
             Assert.Equal(entryRequestCount + index, handler.RequestCount);
             Assert.Equal(TimeSpan.FromSeconds(seconds[index++]), duration);
-            if (index < seconds.Length) return Task.CompletedTask;
+            if (index < seconds.Length)
+            {
+                return Task.CompletedTask;
+            }
+
             stop.Cancel();
             return Task.FromCanceled(ct);
         }

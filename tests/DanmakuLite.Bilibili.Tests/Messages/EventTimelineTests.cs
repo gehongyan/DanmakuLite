@@ -12,12 +12,14 @@ public sealed class EventTimelineTests
 
     private static object Chat(string id, string text, string cmd = "DANMU_MSG") => new
     {
-        cmd, msg_id = id, info = new object[] { Array.Empty<int>(), text, new object[] { 7, "甲" } }
+        cmd,
+        msg_id = id,
+        info = new object[] { Array.Empty<int>(), text, new object[] { 7, "甲" } }
     };
 
     private static LiveMessage Activity(LiveEventKind kind, int milliseconds, string? id = null) =>
         new(MessageKind.Interaction, "乙", "互动", Now.AddMilliseconds(milliseconds), id, UserId: 8)
-            { Event = kind, Medal = new FanMedal("星", 1) };
+        { Event = kind, Medal = new FanMedal("星", 1) };
 
     [Theory]
     [InlineData(LiveEventKind.Enter)]
@@ -65,7 +67,11 @@ public sealed class EventTimelineTests
         timeline.Accept(Activity(LiveEventKind.Enter, 0));
         timeline.SetVisibleEvents([]);
         Assert.Empty(timeline.Read());
-        for (int i = 1; i < 8; i++) timeline.Accept(Activity(LiveEventKind.Enter, i));
+        for (int i = 1; i < 8; i++)
+        {
+            timeline.Accept(Activity(LiveEventKind.Enter, i));
+        }
+
         timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.Enter]);
         timeline.Accept(Activity(LiveEventKind.Enter, 1_000));
         Assert.Equal("保留", Assert.Single(timeline.Read(MessageKind.Chat)).Message.Text);
@@ -116,7 +122,8 @@ public sealed class EventTimelineTests
         long stats = timeline.StatisticsRevision;
         timeline.SeedStatistics(new Dictionary<LiveEventKind, string>
         {
-            [LiveEventKind.Watched] = "12", [LiveEventKind.LikeCount] = "42",
+            [LiveEventKind.Watched] = "12",
+            [LiveEventKind.LikeCount] = "42",
         });
         Assert.Equal(stats, timeline.StatisticsRevision);
         Assert.Empty(timeline.MissingStatistics());
@@ -289,7 +296,13 @@ public sealed class EventTimelineTests
         timeline.Accept(renewalFirst ? renewal : purchase);
         timeline.Accept(renewalFirst ? purchase : renewal);
         timeline.Accept(purchase);
-        if (showRenewals) Assert.Equal(renewal, Assert.Single(timeline.Read()).Message);
-        else Assert.Empty(timeline.Read());
+        if (showRenewals)
+        {
+            Assert.Equal(renewal, Assert.Single(timeline.Read()).Message);
+        }
+        else
+        {
+            Assert.Empty(timeline.Read());
+        }
     }
 }

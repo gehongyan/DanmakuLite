@@ -16,10 +16,18 @@ internal sealed class PresenceMonitor(
         if (!enabled || userId <= 0 || connectedRoomId <= 0)
         {
             Stop();
-            if (enabled) show(userId <= 0 ? "登录后可用" : "等待连接正在直播的房间");
+            if (enabled)
+            {
+                show(userId <= 0 ? "登录后可用" : "等待连接正在直播的房间");
+            }
+
             return;
         }
-        if (_target == (connectedRoomId, userId)) return;
+        if (_target == (connectedRoomId, userId))
+        {
+            return;
+        }
+
         Stop();
         _target = (connectedRoomId, userId);
         CancellationTokenSource active = _active = new CancellationTokenSource();
@@ -29,11 +37,18 @@ internal sealed class PresenceMonitor(
             // 在初始化账号前订阅。只将本人进场的类型和本机接收时间送到窗口线程。
             IProgress<string> result = new Progress<string>(text =>
             {
-                if (_active?.Token == token) showEntrance(text);
+                if (_active?.Token == token)
+                {
+                    showEntrance(text);
+                }
             });
             void Observe(LiveMessage message)
             {
-                if (message.UserId != userId || message.IsAnonymous || message.Event is not { } kind) return;
+                if (message.UserId != userId || message.IsAnonymous || message.Event is not { } kind)
+                {
+                    return;
+                }
+
                 result.Report($"{DateTime.Now:HH:mm:ss} 本机收到本人的{LiveEventOptions.Label(kind)}推送");
             }
             session.EntranceReceived += Observe;
@@ -61,7 +76,10 @@ internal sealed class PresenceMonitor(
             CancellationToken token = active.Token;
             Progress<string> progress = new(message =>
             {
-                if (_active?.Token == token) show(message);
+                if (_active?.Token == token)
+                {
+                    show(message);
+                }
             });
             await maintain(roomId, userId, progress, token);
         }
@@ -69,7 +87,10 @@ internal sealed class PresenceMonitor(
         catch (Exception ex)
         {
             // 上报失败不能打断正常收发。保留目标，避免拖动设置滑块触发重复进房。
-            if (_active == active) show($"在线上报已停止 · {Feedback.Describe(ex)}");
+            if (_active == active)
+            {
+                show($"在线上报已停止 · {Feedback.Describe(ex)}");
+            }
         }
         finally
         {

@@ -9,7 +9,8 @@ public sealed class EntranceTimelineTests
 
     private static LiveMessage Arrival(long uid, int ms = 0, LiveEventKind kind = LiveEventKind.Enter) =>
         new(MessageKind.Interaction, $"用户{uid}", "进入了直播间", Start.AddMilliseconds(ms),
-            $"{kind}-{uid}-{ms}", UserId: uid) { Event = kind, Medal = new FanMedal("星", 3) };
+            $"{kind}-{uid}-{ms}", UserId: uid)
+        { Event = kind, Medal = new FanMedal("星", 3) };
 
     [Theory]
     [InlineData(LiveEventKind.Enter)]
@@ -159,9 +160,17 @@ public sealed class EntranceTimelineTests
     public void HighTrafficKeepsOneRowPerEntranceUpToTheReplayCapacity()
     {
         MessageTimeline history = new(100);
-        for (int i = 1; i <= 100; i++) history.Accept(Arrival(i, i));
+        for (int i = 1; i <= 100; i++)
+        {
+            history.Accept(Arrival(i, i));
+        }
+
         TimelineEntry[] original = history.Read();
-        for (int i = 101; i <= 2_000; i++) history.Accept(Arrival(i, i));
+        for (int i = 101; i <= 2_000; i++)
+        {
+            history.Accept(Arrival(i, i));
+        }
+
         Assert.Equal(Enumerable.Range(1, 100).Select(i => (long)i), original.Select(row => row.Message.UserId));
         Assert.Equal(Enumerable.Range(1_901, 100).Select(i => (long)i), history.Read().Select(row => row.Message.UserId));
         Assert.Equal(0, history.NonEntranceRevision);

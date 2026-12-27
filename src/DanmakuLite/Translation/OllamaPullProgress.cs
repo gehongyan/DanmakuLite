@@ -17,7 +17,9 @@ internal sealed class OllamaPullProgress(IProgress<int> progress)
         while (true)
         {
             if (used == buffer.Length)
+            {
                 throw InvalidReply();
+            }
 
             int read = await input.ReadAsync(buffer.AsMemory(used), ct).ConfigureAwait(false);
             used += read;
@@ -26,20 +28,32 @@ internal sealed class OllamaPullProgress(IProgress<int> progress)
             {
                 int end = Array.IndexOf(buffer, (byte)'\n', offset, used - offset);
                 if (end < 0 && read > 0)
+                {
                     break;
+                }
+
                 if (end < 0)
+                {
                     end = used;
+                }
 
                 ReadOnlyMemory<byte> line = buffer.AsMemory(offset, end - offset);
                 offset = Math.Min(used, end + 1);
                 if (line.IsEmpty || line.Length == 1 && line.Span[0] == '\r')
+                {
                     continue;
+                }
+
                 if (ReportLine(line, ct))
+                {
                     return;
+                }
             }
 
             if (read == 0)
+            {
                 throw new InvalidOperationException("模型下载中断，请重新下载。");
+            }
 
             buffer.AsSpan(offset, used - offset).CopyTo(buffer);
             used -= offset;
@@ -51,11 +65,16 @@ internal sealed class OllamaPullProgress(IProgress<int> progress)
         using JsonDocument json = Parse(line);
         JsonElement row = json.RootElement;
         if (Field(row, "error").ValueKind != JsonValueKind.Undefined)
+        {
             throw new InvalidOperationException("Ollama 下载模型失败，请检查网络和磁盘空间。");
+        }
 
         JsonElement status = Field(row, "status");
         if (status.ValueKind != JsonValueKind.String)
+        {
             throw InvalidReply();
+        }
+
         if (status.ValueEquals("success"))
         {
             ct.ThrowIfCancellationRequested();

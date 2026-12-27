@@ -25,10 +25,34 @@ internal sealed class MessageMenu : ContextMenu
         Items.Add(_copyName);
         Items.Add(_copyLink);
         Items.Add(_openProfile);
-        _copyText.Click += (_, _) => { if (_text != null) CopyRequested?.Invoke(_text, "已复制文本"); };
-        _copyName.Click += (_, _) => { if (_name != null) CopyRequested?.Invoke(_name, "已复制用户昵称"); };
-        _copyLink.Click += (_, _) => { if (_profile != null) CopyRequested?.Invoke(_profile, "已复制主页链接"); };
-        _openProfile.Click += (_, _) => { if (_profile != null) OpenRequested?.Invoke(_profile); };
+        _copyText.Click += (_, _) =>
+{
+    if (_text != null)
+    {
+        CopyRequested?.Invoke(_text, "已复制文本");
+    }
+};
+        _copyName.Click += (_, _) =>
+{
+    if (_name != null)
+    {
+        CopyRequested?.Invoke(_name, "已复制用户昵称");
+    }
+};
+        _copyLink.Click += (_, _) =>
+{
+    if (_profile != null)
+    {
+        CopyRequested?.Invoke(_profile, "已复制主页链接");
+    }
+};
+        _openProfile.Click += (_, _) =>
+{
+    if (_profile != null)
+    {
+        OpenRequested?.Invoke(_profile);
+    }
+};
     }
 
     internal void Attach(FrameworkElement host, ChatViewModel model)
@@ -37,7 +61,10 @@ internal sealed class MessageMenu : ContextMenu
         host.ContextMenuOpening += (_, e) =>
         {
             LiveMessage? message = host.Tag as LiveMessage ?? FindLine(e.OriginalSource as DependencyObject)?.Entry.Message;
-            if (!Prepare(message, model.ShowNickname)) e.Handled = true;
+            if (!Prepare(message, model.ShowNickname))
+            {
+                e.Handled = true;
+            }
         };
     }
 
@@ -45,8 +72,16 @@ internal sealed class MessageMenu : ContextMenu
     {
         while (source != null)
         {
-            if (source is FrameworkElement { DataContext: ChatLine line }) return line;
-            if (source is FrameworkContentElement { DataContext: ChatLine inline }) return inline;
+            if (source is FrameworkElement { DataContext: ChatLine line })
+            {
+                return line;
+            }
+
+            if (source is FrameworkContentElement { DataContext: ChatLine inline })
+            {
+                return inline;
+            }
+
             source = source switch
             {
                 Visual visual => VisualTreeHelper.GetParent(visual),
@@ -61,7 +96,11 @@ internal sealed class MessageMenu : ContextMenu
     {
         _text = message?.Kind is MessageKind.Chat or MessageKind.SuperChat
             ? showNickname ? message.Text : message.TextWithoutNames ?? message.Text : null;
-        if (string.IsNullOrWhiteSpace(_text)) _text = null;
+        if (string.IsNullOrWhiteSpace(_text))
+        {
+            _text = null;
+        }
+
         bool identify = showNickname && message is { IsAnonymous: false };
         _name = identify && !string.IsNullOrWhiteSpace(message?.Nickname) ? message.Nickname : null;
         _profile = identify && message is { UserId: > 0 }

@@ -80,7 +80,10 @@ internal sealed class ShortcutCoordinator
 
     internal void Execute(ToolbarAction action)
     {
-        if (_window.ClosingDown) return;
+        if (_window.ClosingDown)
+        {
+            return;
+        }
 
         switch (action)
         {
@@ -115,8 +118,15 @@ internal sealed class ShortcutCoordinator
                 SwitchPreset();
                 break;
             case ToolbarAction.Settings:
-                if (_window.Page == Screen.Settings) _window.Settings.ScrollToTop();
-                else _window.Navigate(Screen.Settings);
+                if (_window.Page == Screen.Settings)
+                {
+                    _window.Settings.ScrollToTop();
+                }
+                else
+                {
+                    _window.Navigate(Screen.Settings);
+                }
+
                 break;
             case ToolbarAction.Hide:
                 _window.ToggleWindow();
@@ -130,14 +140,22 @@ internal sealed class ShortcutCoordinator
     private void ToggleOnTop()
     {
         _settings.OnTop = !_settings.OnTop;
-        if (_window.Page == Screen.Settings) _window.Settings.OnTop.IsChecked = _settings.OnTop;
+        if (_window.Page == Screen.Settings)
+        {
+            _window.Settings.OnTop.IsChecked = _settings.OnTop;
+        }
+
         _window.ApplySettings();
     }
 
     private void SwitchPreset()
     {
         _settings.SwitchPreset(_settings.AlternatePreset);
-        if (_window.Page == Screen.Settings) _window.Settings.LoadPreset(_settings);
+        if (_window.Page == Screen.Settings)
+        {
+            _window.Settings.LoadPreset(_settings);
+        }
+
         _window.ApplySettings();
         Chat.Tabs.SelectAll();
         _window.Toast($"已切换到{_settings.CurrentPreset}模式");
@@ -145,14 +163,29 @@ internal sealed class ShortcutCoordinator
 
     private void OpenPanelMenu()
     {
-        if (_window.Session is not { } session) return;
-        if (_window.Page != Screen.Chat || _window.InputOnly) _window.Navigate(Screen.Chat);
+        if (_window.Session is not { } session)
+        {
+            return;
+        }
+
+        if (_window.Page != Screen.Chat || _window.InputOnly)
+        {
+            _window.Navigate(Screen.Chat);
+        }
 
         // 恢复窗口并完成布局后再计算分栏选项，切房或进入迷你模式时丢弃旧请求。
         _window.Dispatcher.InvokeAsync(() =>
         {
-            if (_window.ClosingDown || !_window.IsVisible || _window.Page != Screen.Chat) return;
-            if (_window.Session != session || _window.InputOnly) return;
+            if (_window.ClosingDown || !_window.IsVisible || _window.Page != Screen.Chat)
+            {
+                return;
+            }
+
+            if (_window.Session != session || _window.InputOnly)
+            {
+                return;
+            }
+
             Bar.OpenPanelMenu(Chat.Workspace);
         }, DispatcherPriority.Loaded);
     }

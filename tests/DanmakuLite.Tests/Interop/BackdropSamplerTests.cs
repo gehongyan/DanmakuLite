@@ -73,7 +73,11 @@ public sealed class BackdropSamplerTests
         int reads = 0;
         byte[] samples = BackdropSampler.Sample(bounds, Color.FromArgb((byte)alpha, 20, 30, 40), points, (x, y) =>
         {
-            if (x < 0 || x >= 240 || y < 0 || y >= 54) return 0xffffffu;
+            if (x < 0 || x >= 240 || y < 0 || y >= 54)
+            {
+                return 0xffffffu;
+            }
+
             return ++reads <= 2 ? 0u : uint.MaxValue;
         });
         Assert.Equal(alpha == 0 ? 4 : 0, reads);

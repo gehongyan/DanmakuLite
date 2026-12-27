@@ -22,11 +22,17 @@ internal sealed class RoomStreamDispatch
         _receive = receive;
         _metadata = new Progress<LiveMessage>(message =>
         {
-            if (Active) metadata(message);
+            if (Active)
+            {
+                metadata(message);
+            }
         });
         _joined = new Progress<bool>(_ =>
         {
-            if (Active) connected();
+            if (Active)
+            {
+                connected();
+            }
         });
     }
 
@@ -41,15 +47,29 @@ internal sealed class RoomStreamDispatch
 
     private void Connected()
     {
-        if (_connection.IsCancellationRequested) return;
+        if (_connection.IsCancellationRequested)
+        {
+            return;
+        }
+
         _resetRetry();
         _joined.Report(true);
     }
 
     private void Receive(LiveMessage message)
     {
-        if (_connection.IsCancellationRequested) return;
-        if (message.Event == LiveEventKind.RoomChange) _metadata.Report(message);
-        else _receive(message);
+        if (_connection.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (message.Event == LiveEventKind.RoomChange)
+        {
+            _metadata.Report(message);
+        }
+        else
+        {
+            _receive(message);
+        }
     }
 }

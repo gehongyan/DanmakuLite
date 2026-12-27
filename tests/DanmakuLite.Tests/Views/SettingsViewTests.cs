@@ -335,7 +335,11 @@ public sealed class SettingsViewTests(WpfTestHost host)
         AppSettings settings = new();
         SettingsView view = new();
         List<string> requests = [];
-        view.RegisterKey += value => { requests.Add(value); return true; };
+        view.RegisterKey += value =>
+{
+    requests.Add(value);
+    return true;
+};
         view.Open(settings, null, true);
         Assert.Equal(Visibility.Collapsed, view.ClearKey.Visibility);
         Click(view.KeyChoice);
@@ -359,7 +363,11 @@ public sealed class SettingsViewTests(WpfTestHost host)
         { HotKey = "Ctrl+F9" };
         SettingsView view = new();
         int attempts = 0;
-        view.RegisterKey += _ => { attempts++; return false; };
+        view.RegisterKey += _ =>
+{
+    attempts++;
+    return false;
+};
         view.Open(settings, null, true);
         Click(view.KeyChoice);
         view.RecordKey(Key.X, ModifierKeys.None);

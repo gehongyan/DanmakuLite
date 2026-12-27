@@ -16,9 +16,17 @@ public partial class ColorField
 
     private void CodeChanged(object sender, TextChangedEventArgs e)
     {
-        if (sender is not TextBox input) return;
+        if (sender is not TextBox input)
+        {
+            return;
+        }
+
         Value = ThemeColors.Parse(input.Text);
-        if (Swatch == null) return;
+        if (Swatch == null)
+        {
+            return;
+        }
+
         Swatch.Background = Value is { } color ? new SolidColorBrush(color) : Brushes.Transparent;
         Edited?.Invoke();
     }
@@ -30,6 +38,8 @@ public partial class ColorField
         dialog.FullOpen = true;
         dialog.Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B);
         if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+        {
             LoadCode(ThemeColors.Hex(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)));
+        }
     }
 }

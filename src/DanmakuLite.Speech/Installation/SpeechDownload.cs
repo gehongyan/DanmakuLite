@@ -20,7 +20,9 @@ internal sealed class SpeechDownload(string staging, long total, IProgress<int> 
         // 只有安装器将通过校验的文件放到目标位置后才报告 100%。
         int percent = (int)(_received * 99 / total);
         if (_reported == percent)
+        {
             return;
+        }
 
         _reported = percent;
         progress.Report(percent);
@@ -37,7 +39,9 @@ internal sealed class SpeechDownload(string staging, long total, IProgress<int> 
 
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is { } size && size != file.Size)
+        {
             throw SpeechFile.CorruptFile();
+        }
 
         await using Stream input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
         await SaveAsync(input, file, timeout.Token).ConfigureAwait(false);
@@ -52,7 +56,9 @@ internal sealed class SpeechDownload(string staging, long total, IProgress<int> 
         while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
         {
             if (output.Position + read > file.Size)
+            {
                 throw SpeechFile.CorruptFile();
+            }
 
             await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
             Advance(read);

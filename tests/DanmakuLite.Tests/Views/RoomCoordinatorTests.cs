@@ -198,7 +198,11 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
             await EnterAndSignInAsync(window);
             window.Chat.Composer.Input.Text = "当前草稿";
             Task send = window.RoomConnection.SendAsync(null);
-            if (signedInAgain) SignIn(window, "test-b");
+            if (signedInAgain)
+            {
+                SignIn(window, "test-b");
+            }
+
             response.SetException(new BilibiliException(-101, "登录已失效"));
             await send;
 

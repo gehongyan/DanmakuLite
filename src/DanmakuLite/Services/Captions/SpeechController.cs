@@ -49,24 +49,38 @@ internal sealed class SpeechController
 
     public void ScrollCaptions(int steps)
     {
-        if (!Listening || steps == 0) return;
+        if (!Listening || steps == 0)
+        {
+            return;
+        }
+
         bool moved = false;
         while (steps != 0 && (steps > 0 ? _history.Previous() : _history.Next()))
         {
             steps -= Math.Sign(steps);
             moved = true;
         }
-        if (moved) Changed?.Invoke();
+        if (moved)
+        {
+            Changed?.Invoke();
+        }
     }
 
     public void ResumeCaptions()
     {
-        if (_history.Resume()) Changed?.Invoke();
+        if (_history.Resume())
+        {
+            Changed?.Invoke();
+        }
     }
 
     public void RefreshModel()
     {
-        if (Installing || Listening) return;
+        if (Installing || Listening)
+        {
+            return;
+        }
+
         Installed = _installed();
         StreamError = false;
         Error = null;
@@ -76,7 +90,11 @@ internal sealed class SpeechController
 
     public async Task InstallAsync()
     {
-        if (Installing || Installed) return;
+        if (Installing || Installed)
+        {
+            return;
+        }
+
         using CancellationTokenSource download = _download = new CancellationTokenSource();
         Error = null;
         StreamError = false;
@@ -85,7 +103,11 @@ internal sealed class SpeechController
         CancellationToken token = download.Token;
         Progress<int> progress = new(value =>
         {
-            if (_download?.Token != token || token.IsCancellationRequested) return;
+            if (_download?.Token != token || token.IsCancellationRequested)
+            {
+                return;
+            }
+
             Percent = Math.Clamp(value, 0, 100);
             Changed?.Invoke();
         });
@@ -111,7 +133,11 @@ internal sealed class SpeechController
 
     public async Task ListenAsync(long roomId)
     {
-        if (!Installed || Listening) return;
+        if (!Installed || Listening)
+        {
+            return;
+        }
+
         using CancellationTokenSource stream = _stream = new CancellationTokenSource();
         Error = null;
         StreamError = false;
@@ -120,21 +146,33 @@ internal sealed class SpeechController
         CancellationToken token = stream.Token;
         IProgress<(string Text, bool Final)> progress = new Progress<(string Text, bool Final)>(line =>
         {
-            if (_stream?.Token != token || string.IsNullOrWhiteSpace(line.Text)) return;
+            if (_stream?.Token != token || string.IsNullOrWhiteSpace(line.Text))
+            {
+                return;
+            }
+
             long? id = _history.Report(line.Text, line.Final);
             if (id.HasValue)
+            {
                 _ = _translations.EnqueueAsync(id.Value, line.Text);
+            }
+
             Changed?.Invoke();
         });
         try
         {
             await _listen(roomId, (text, final) => progress.Report((text, final)), token);
-            if (_stream == stream) Error = "直播间音频已结束";
+            if (_stream == stream)
+            {
+                Error = "直播间音频已结束";
+            }
         }
         catch (Exception ex)
         {
             if (_stream == stream)
+            {
                 Error = ex is BilibiliException or InvalidOperationException ? ex.Message : "音频连接或识别中断，请重新开启字幕";
+            }
         }
         finally
         {
@@ -155,7 +193,11 @@ internal sealed class SpeechController
         CancellationTokenSource? stream = _stream;
         _stream = null;
         _translations.Cancel();
-        if (StreamError) Error = null;
+        if (StreamError)
+        {
+            Error = null;
+        }
+
         StreamError = false;
         _history.Clear();
         stream?.Cancel();

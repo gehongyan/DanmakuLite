@@ -73,7 +73,11 @@ internal sealed class FeedSubscriptions
             _routes[kind] = route;
             Panels |= route;
             _showInteractions |= visible && LiveEventOptions.Feed(kind) == FeedGroup.Interaction;
-            if (mode == ReadMode.Manual) Manual |= route;
+            if (mode == ReadMode.Manual)
+            {
+                Manual |= route;
+            }
+
             CanFilterUnread |= visible && mode != ReadMode.Silent;
         }
 
@@ -90,7 +94,10 @@ internal sealed class FeedSubscriptions
             timeline.SetRetainedEvents(_retained);
             messagesChanged = true;
         }
-        if (visibilityChanged) timeline.SetVisibleEvents(_visible, _captainOnly);
+        if (visibilityChanged)
+        {
+            timeline.SetVisibleEvents(_visible, _captainOnly);
+        }
 
         return (messagesChanged, visibilityChanged);
     }

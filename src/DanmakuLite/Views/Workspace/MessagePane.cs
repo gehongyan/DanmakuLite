@@ -57,12 +57,22 @@ internal sealed class MessagePane
         if (_showPins != _model.ShowMessagePins)
         {
             _showPins = _model.ShowMessagePins;
-            if (_showPins) Feed.ItemContainerStyle = _pinnableRow;
-            else Feed.ClearValue(ItemsControl.ItemContainerStyleProperty);
+            if (_showPins)
+            {
+                Feed.ItemContainerStyle = _pinnableRow;
+            }
+            else
+            {
+                Feed.ClearValue(ItemsControl.ItemContainerStyleProperty);
+            }
         }
         if (_strip == null)
         {
-            if (Pinned.Count == 0) return;
+            if (Pinned.Count == 0)
+            {
+                return;
+            }
+
             _strip = new PinnedStrip();
             _strip.UnpinRequested += line => UnpinRequested?.Invoke(line);
             _strip.ReadRequested += line => ReadRequested?.Invoke(line);
@@ -78,7 +88,11 @@ internal sealed class MessagePane
     public bool IsReading(ChatLine line)
     {
         if (Paused || !Feed.IsVisible || Feed.ActualHeight <= 0 ||
-            Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row) return false;
+            Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row)
+        {
+            return false;
+        }
+
         double top = row.TranslatePoint(default, Feed).Y;
         return top < Feed.ActualHeight && top + row.ActualHeight > 0;
     }
@@ -86,54 +100,102 @@ internal sealed class MessagePane
     public void Update(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread)
     {
         UpdatePins();
-        if (!Messages.Synchronize(recalled, translate, onlyUnread)) return;
+        if (!Messages.Synchronize(recalled, translate, onlyUnread))
+        {
+            return;
+        }
 
-        if (!ReferenceEquals(Feed.ItemsSource, Messages.Items)) Feed.ItemsSource = Messages.Items;
+        if (!ReferenceEquals(Feed.ItemsSource, Messages.Items))
+        {
+            Feed.ItemsSource = Messages.Items;
+        }
+
         QueueScroll();
     }
 
     private void Pause(bool paused)
     {
-        if (Paused == paused || !Feed.IsVisible) return;
+        if (Paused == paused || !Feed.IsVisible)
+        {
+            return;
+        }
+
         Paused = paused;
         _pauseChanged();
     }
 
     private void FeedWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_scroll is not { } scroll) return;
-        if (e.Delta > 0 && scroll.ScrollableHeight > 0) Pause(true);
-        else if (e.Delta < 0 && scroll.ScrollableHeight - scroll.VerticalOffset < 1) Pause(false);
+        if (_scroll is not { } scroll)
+        {
+            return;
+        }
+
+        if (e.Delta > 0 && scroll.ScrollableHeight > 0)
+        {
+            Pause(true);
+        }
+        else if (e.Delta < 0 && scroll.ScrollableHeight - scroll.VerticalOffset < 1)
+        {
+            Pause(false);
+        }
     }
 
     private void FeedScrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (e.OriginalSource is not ScrollViewer scroller) return;
+        if (e.OriginalSource is not ScrollViewer scroller)
+        {
+            return;
+        }
+
         _scroll = scroller;
         if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
         {
-            if (!Paused) QueueScroll();
+            if (!Paused)
+            {
+                QueueScroll();
+            }
+
             return;
         }
-        if (e.VerticalChange > 0 && scroller.ScrollableHeight - scroller.VerticalOffset < 1) Pause(false);
+        if (e.VerticalChange > 0 && scroller.ScrollableHeight - scroller.VerticalOffset < 1)
+        {
+            Pause(false);
+        }
     }
 
     private void ScrollBarMoved(object sender, ScrollEventArgs e)
     {
         if (e.OriginalSource is ScrollBar { Orientation: Orientation.Vertical } bar)
+        {
             Pause(e.NewValue < bar.Maximum - 1);
+        }
     }
 
     private void QueueScroll()
     {
-        if (_scrollPending || !Feed.IsVisible || Messages.Items.Count == 0) return;
+        if (_scrollPending || !Feed.IsVisible || Messages.Items.Count == 0)
+        {
+            return;
+        }
+
         _scrollPending = true;
         Feed.Dispatcher.InvokeAsync(() =>
         {
             _scrollPending = false;
-            if (Paused || !Feed.IsVisible || Messages.Items.Count == 0) return;
-            if (_scroll is null) Feed.ScrollIntoView(Messages.Items[^1]);
-            else _scroll.ScrollToEnd();
+            if (Paused || !Feed.IsVisible || Messages.Items.Count == 0)
+            {
+                return;
+            }
+
+            if (_scroll is null)
+            {
+                Feed.ScrollIntoView(Messages.Items[^1]);
+            }
+            else
+            {
+                _scroll.ScrollToEnd();
+            }
         }, DispatcherPriority.Loaded);
     }
 }

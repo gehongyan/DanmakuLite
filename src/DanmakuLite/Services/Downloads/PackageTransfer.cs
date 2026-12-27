@@ -29,11 +29,19 @@ internal static class PackageTransfer
                 int read = await input.ReadAsync(buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
-                    if (remaining != 0) throw corruptPackage();
+                    if (remaining != 0)
+                    {
+                        throw corruptPackage();
+                    }
+
                     return;
                 }
 
-                if (read > remaining) throw corruptPackage();
+                if (read > remaining)
+                {
+                    throw corruptPackage();
+                }
+
                 hash?.AppendData(buffer, 0, read);
                 await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 remaining -= read;

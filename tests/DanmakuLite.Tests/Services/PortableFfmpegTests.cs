@@ -80,7 +80,7 @@ public sealed class PortableFfmpegTests : IDisposable
         {
             requests.Add(request.RequestUri?.AbsoluteUri);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found)
-                { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } });
+            { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } });
         }));
         await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(client, Package(Binary)));
         Assert.Equal(Source, Assert.Single(requests));
@@ -96,7 +96,11 @@ public sealed class PortableFfmpegTests : IDisposable
         byte[] expected = Package(Binary, "readme.txt");
         byte[] actual = new byte[expected.Length + difference];
         Array.Copy(expected, actual, Math.Min(expected.Length, actual.Length));
-        if (difference == 0) actual[0] ^= 1;
+        if (difference == 0)
+        {
+            actual[0] ^= 1;
+        }
+
         ByteArrayContent content = new(actual);
         content.Headers.ContentLength = null;
         using HttpClient client = new(new UpdateHandler(content));
@@ -123,7 +127,11 @@ public sealed class PortableFfmpegTests : IDisposable
     {
         byte[] package = Package(Binary);
         Directory.CreateDirectory(DirectoryPath);
-        if (!during) File.WriteAllText(Target, "保留");
+        if (!during)
+        {
+            File.WriteAllText(Target, "保留");
+        }
+
         using HttpClient client = new(new TranslationRequestHandler((_, _) =>
         {
             Assert.True(during);
@@ -154,7 +162,11 @@ public sealed class PortableFfmpegTests : IDisposable
         byte[] package = Package(Binary);
         UpdateHandler handler = new(new StreamContent(new InterruptedDownload(package, stop)));
         using HttpClient client = new(handler);
-        if (beforeStart) stop.Cancel();
+        if (beforeStart)
+        {
+            stop.Cancel();
+        }
+
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InstallAsync(client, package, stop.Token));
         Assert.Equal(beforeStart ? 0 : 1, handler.Requests.Count);
         AssertNoFiles();

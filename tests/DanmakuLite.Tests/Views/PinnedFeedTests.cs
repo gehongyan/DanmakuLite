@@ -37,9 +37,18 @@ public sealed class PinnedFeedTests(WpfTestHost host)
 
     private static IEnumerable<Button> Buttons(DependencyObject root)
     {
-        if (root is Button button) yield return button;
+        if (root is Button button)
+        {
+            yield return button;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (Button child in Buttons(VisualTreeHelper.GetChild(root, i))) yield return child;
+        {
+            foreach (Button child in Buttons(VisualTreeHelper.GetChild(root, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static Button Find(DependencyObject root, string name, ChatLine line) =>
@@ -131,7 +140,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
     {
         MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Chat, "夏", "你好", DateTimeOffset.UnixEpoch, "guard")
-            { Event = LiveEventKind.GuardChat });
+        { Event = LiveEventKind.GuardChat });
         ChatView view = Open(timeline, 760);
         Window owner = new()
         { Content = view, ShowActivated = false, ShowInTaskbar = false };

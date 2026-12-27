@@ -43,7 +43,10 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     {
         Prepare(menu);
         foreach ((FeedGroup id, string? name) in EventGroup.BuiltIn.Where(item => (item.Group & FeedGroup.All) != 0))
+        {
             AddGroup(menu, id, name);
+        }
+
         menu.Items.Add(new Separator());
         foreach ((FeedGroup id, string? name) in EventGroup.BuiltIn.Where(item => (item.Group & FeedGroup.Tools) != 0))
         {
@@ -57,7 +60,11 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
-        foreach (EventGroup group in Settings.ChatLayout.Groups) AddGroup(menu, group.Id, group.Name);
+        foreach (EventGroup group in Settings.ChatLayout.Groups)
+        {
+            AddGroup(menu, group.Id, group.Name);
+        }
+
         bool canCreate = EventGroup.NextId(Settings.ChatLayout.Groups) != FeedGroup.None;
         menu.Items.Add(Command(canCreate ? "新建分组…" : "分组数量已达上限", () => EditGroup(null), canCreate, "\uE710"));
     }
@@ -69,7 +76,11 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
         bool enabled = existing || workspace.CanAddPanel(id);
         string label = existing ? "切换到独立标签" : workspace.IsSplit ? "移入独立面板" : "移入独立标签";
         MenuItem item = Command(label, () => AddTool(id), enabled, workspace.IsSplit ? "\uE8A9" : "\uE8A7");
-        if (!enabled) item.InputGestureText = "空间不足";
+        if (!enabled)
+        {
+            item.InputGestureText = "空间不足";
+        }
+
         menu.Items.Add(item);
         AddFloatCommand(menu.Items, id);
     }
@@ -77,7 +88,9 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     private void AddFloatCommand(ItemCollection items, FeedGroup id)
     {
         if (workspace.CanFloatPanel(id))
+        {
             items.Add(Command("拆为独立窗口", () => workspace.FloatPanel(id), icon: "\uE8A7"));
+        }
     }
 
     private void AddGroup(ContextMenu menu, FeedGroup id, string name)
@@ -105,16 +118,26 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
         };
         item.InputGestureText = events.Length == 0 ? "已移入分组" : count == 0 ? "未订阅" :
             tab && direct ? "切换标签" : separate ? "已独立" : direct && !item.IsEnabled ? "空间不足" : $"{count}/{events.Length} 项";
-        if (!direct) PopulateGroup(item.Items, id, events, false);
+        if (!direct)
+        {
+            PopulateGroup(item.Items, id, events, false);
+        }
+
         menu.Items.Add(item);
     }
 
     internal void PopulateCategory(FeedGroup id, ContextMenu menu)
     {
         Prepare(menu);
-        if ((id & FeedGroup.Tools) != 0) AddFloatCommand(menu.Items, id);
+        if ((id & FeedGroup.Tools) != 0)
+        {
+            AddFloatCommand(menu.Items, id);
+        }
+
         if (id == FeedGroup.Captions)
+        {
             menu.Items.Add(Command(workspace.IsSplit ? "收起字幕面板" : "关闭字幕标签", () => workspace.RemoveTool(id), icon: "\uE711"));
+        }
         else if (id == FeedGroup.Rank)
         {
             menu.Items.Add(Command("仅在统计栏显示榜首", () => workspace.RemoveTool(id), icon: "\uE9D2"));
@@ -124,7 +147,10 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
                 SetEvents([LiveEventKind.Rank], false);
             }, icon: "\uE711"));
         }
-        else PopulateGroup(menu.Items, id, Members(id), true);
+        else
+        {
+            PopulateGroup(menu.Items, id, Members(id), true);
+        }
     }
 
     private void PopulateGroup(ItemCollection items, FeedGroup id, LiveEventKind[] events, bool fromHandle)
@@ -132,9 +158,15 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
         EventGroup? custom = Settings.ChatLayout.Groups.FirstOrDefault(item => item.Id == id);
         int count = events.Count(Settings.IsEventVisible);
         if (!workspace.IsSplit && !fromHandle && count > 0)
+        {
             items.Add(Command("切换到此标签", () => TabRequested?.Invoke(id), icon: "\uE8A7"));
+        }
+
         if (workspace.CanAddPanel(id))
+        {
             items.Add(Command(count < events.Length ? "按当前订阅拆出面板" : "拆为独立面板", () => workspace.AddPanel(id), icon: "\uE8A9"));
+        }
+
         AddFloatCommand(items, id);
         if (count < events.Length)
         {
@@ -143,7 +175,10 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             items.Add(Command(label, () =>
             {
                 SetEvents(events, true);
-                if (add) Separate(id);
+                if (add)
+                {
+                    Separate(id);
+                }
             }, icon: "\uE73A"));
         }
         if (custom != null)
@@ -164,7 +199,10 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             {
                 bool enable = !Settings.IsEventVisible(kind);
                 SetEvents([kind], enable);
-                if (enable && count == 0 && !fromHandle) Separate(id);
+                if (enable && count == 0 && !fromHandle)
+                {
+                    Separate(id);
+                }
             });
             item.IsChecked = Settings.IsEventVisible(kind);
             item.Tag = kind;
@@ -175,7 +213,10 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     private void AddTool(FeedGroup id)
     {
         if (id == FeedGroup.Rank && !Settings.IsEventVisible(LiveEventKind.Rank))
+        {
             SetEvents([LiveEventKind.Rank], true);
+        }
+
         Separate(id);
     }
 
@@ -183,18 +224,36 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     {
         if (!workspace.CanManagePanels)
         {
-            if ((id & FeedGroup.Tools) != 0 && (workspace.AvailablePanels & id) == 0) workspace.AddPanel(id);
+            if ((id & FeedGroup.Tools) != 0 && (workspace.AvailablePanels & id) == 0)
+            {
+                workspace.AddPanel(id);
+            }
+
             TabRequested?.Invoke(id);
             return;
         }
-        if (workspace.IsSeparatePanel(id) || workspace.AddPanel(id)) return;
-        if (!workspace.IsSplit) TabRequested?.Invoke(id);
-        else Notice?.Invoke("空间不足，已保留当前布局，拉大窗口后可拆出面板");
+        if (workspace.IsSeparatePanel(id) || workspace.AddPanel(id))
+        {
+            return;
+        }
+
+        if (!workspace.IsSplit)
+        {
+            TabRequested?.Invoke(id);
+        }
+        else
+        {
+            Notice?.Invoke("空间不足，已保留当前布局，拉大窗口后可拆出面板");
+        }
     }
 
     private void SetEvents(LiveEventKind[] kinds, bool enabled)
     {
-        foreach (LiveEventKind kind in kinds) Settings.SetEventVisible(kind, enabled);
+        foreach (LiveEventKind kind in kinds)
+        {
+            Settings.SetEventVisible(kind, enabled);
+        }
+
         Changed?.Invoke(Settings);
     }
 
@@ -202,14 +261,23 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     {
         ImmutableArray<EventGroup> groups = Settings.ChatLayout.Groups;
         FeedGroup id = existing?.Id ?? EventGroup.NextId(groups);
-        if (id == FeedGroup.None || Window.GetWindow(owner) is not { } window) return;
+        if (id == FeedGroup.None || Window.GetWindow(owner) is not { } window)
+        {
+            return;
+        }
+
         string[] reserved = EventGroup.BuiltIn.Select(item => item.Name).Concat(groups.Select(g => g.Name)).ToArray();
         EventGroupWindow editor = new(existing?.Name ?? "", existing?.Events ?? [], reserved,
             kind => Settings.IsEventVisible(kind) ? null : "已关闭")
         {
-            Owner = window, KeepOriginal = existing?.KeepOriginal ?? true
+            Owner = window,
+            KeepOriginal = existing?.KeepOriginal ?? true
         };
-        if (editor.ShowDialog() != true) return;
+        if (editor.ShowDialog() != true)
+        {
+            return;
+        }
+
         SaveGroup(new EventGroup(id, editor.GroupName, editor.Selection, editor.KeepOriginal), editor.EnableSelected);
     }
 
@@ -217,10 +285,23 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     {
         bool create = Settings.ChatLayout.Groups.All(item => item.Id != group.Id);
         Settings.ChatLayout = Settings.ChatLayout.SaveGroup(group);
-        if (enable) SetEvents(group.Events, true);
-        else Changed?.Invoke(Settings);
-        if (!group.Events.Any(Settings.IsEventVisible)) Notice?.Invoke("分组已保存，可从加号菜单开启事件");
-        else if (create) Separate(group.Id);
+        if (enable)
+        {
+            SetEvents(group.Events, true);
+        }
+        else
+        {
+            Changed?.Invoke(Settings);
+        }
+
+        if (!group.Events.Any(Settings.IsEventVisible))
+        {
+            Notice?.Invoke("分组已保存，可从加号菜单开启事件");
+        }
+        else if (create)
+        {
+            Separate(group.Id);
+        }
     }
 
     internal void DeleteGroup(FeedGroup id)

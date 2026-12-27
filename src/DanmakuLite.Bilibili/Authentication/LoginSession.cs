@@ -23,7 +23,11 @@ internal sealed class LoginSession
 
     internal string Export()
     {
-        if (!IsSignedIn) return string.Empty;
+        if (!IsSignedIn)
+        {
+            return string.Empty;
+        }
+
         CookieCollection cookies = Cookies.GetCookies(LiveEndpoint);
         IEnumerable<SessionCookie> values = CookieNames.Select(name => cookies[name]).OfType<Cookie>()
             .Select(c => new SessionCookie(c.Name, c.Value,
@@ -34,24 +38,45 @@ internal sealed class LoginSession
     internal static LoginSession Import(string data)
     {
         LoginSession session = new();
-        if (string.IsNullOrEmpty(data)) return session;
+        if (string.IsNullOrEmpty(data))
+        {
+            return session;
+        }
 
         const string error = "保存的登录信息无效，请重新扫码。";
-        if (data.Length > 65536) throw new InvalidDataException(error);
+        if (data.Length > 65536)
+        {
+            throw new InvalidDataException(error);
+        }
+
         try
         {
             SessionCookie?[]? cookies = JsonSerializer.Deserialize<SessionCookie?[]>(data);
-            if (cookies is null || cookies.Length > CookieNames.Length) throw new InvalidDataException(error);
+            if (cookies is null || cookies.Length > CookieNames.Length)
+            {
+                throw new InvalidDataException(error);
+            }
+
             HashSet<string> seen = new(StringComparer.Ordinal);
             foreach (SessionCookie? item in cookies)
             {
                 if (item is null || !CookieNames.Contains(item.Name) || !seen.Add(item.Name) ||
                     string.IsNullOrWhiteSpace(item.Value) || item.Value.Any(char.IsControl))
+                {
                     throw new InvalidDataException(error);
+                }
 
-                if (item.ExpiresUtc <= DateTime.UtcNow) continue;
+                if (item.ExpiresUtc <= DateTime.UtcNow)
+                {
+                    continue;
+                }
+
                 Cookie cookie = new(item.Name, item.Value, "/", ".bilibili.com") { Secure = true };
-                if (item.ExpiresUtc is { } expires) cookie.Expires = expires;
+                if (item.ExpiresUtc is { } expires)
+                {
+                    cookie.Expires = expires;
+                }
+
                 session.Cookies.Add(cookie);
             }
 

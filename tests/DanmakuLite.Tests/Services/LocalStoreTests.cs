@@ -366,9 +366,17 @@ public sealed class LocalStoreTests : IDisposable
         LocalStore store = new(_folder);
         AppSettings settings = new()
         {
-            HotKey = "Ctrl+Alt+H", Owner = 42, Stars = [123], MaintainPresence = false,
-            Left = 91, Top = 35, ShowTime = true, ShowWealthLevel = false, OnlyUnread = true,
-            ShowComposer = false, ShowMessagePins = true
+            HotKey = "Ctrl+Alt+H",
+            Owner = 42,
+            Stars = [123],
+            MaintainPresence = false,
+            Left = 91,
+            Top = 35,
+            ShowTime = true,
+            ShowWealthLevel = false,
+            OnlyUnread = true,
+            ShowComposer = false,
+            ShowMessagePins = true
         };
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.Manual);
         settings.SetEventVisible(LiveEventKind.Online, true);
@@ -634,7 +642,11 @@ public sealed class LocalStoreTests : IDisposable
 
     public void Dispose()
     {
-        if (!Directory.Exists(_folder)) return;
+        if (!Directory.Exists(_folder))
+        {
+            return;
+        }
+
         File.Delete(Path.Combine(_folder, "session.dat"));
         File.Delete(Path.Combine(_folder, "translation.dat"));
         File.Delete(Path.Combine(_folder, "settings.json"));

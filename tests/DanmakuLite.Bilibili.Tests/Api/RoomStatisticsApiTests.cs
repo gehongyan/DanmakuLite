@@ -87,7 +87,7 @@ public sealed class RoomStatisticsApiTests
         handler.Queue((_, _) =>
         {
             timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "3", DateTimeOffset.Now)
-                { Event = LiveEventKind.LikeCount });
+            { Event = LiveEventKind.LikeCount });
             return Task.FromResult(ApiHandler.Reply(PublicPage));
         });
         using BilibiliClient client = new(handler);

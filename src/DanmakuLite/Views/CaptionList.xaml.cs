@@ -32,7 +32,13 @@ public partial class CaptionList
     internal static bool HasTranslations(SpeechController speech)
     {
         for (int index = speech.CaptionLines.Count - 1; index >= 0; index--)
-            if (speech.CaptionLines[index].Translation != null) return true;
+        {
+            if (speech.CaptionLines[index].Translation != null)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -43,11 +49,21 @@ public partial class CaptionList
         Rows.DataContext = speech.LiveOnlyTranslation is { } translation && lines.Count != 0
             ? lines[^1] with { Translation = translation } : null;
         Empty.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (!opening) return;
+        if (!opening)
+        {
+            return;
+        }
+
         Rows.ItemsSource = lines;
         Reviewing = speech.CaptionsBehind > 0;
-        if (Reviewing) Rows.ScrollIntoView(lines[^(speech.CaptionsBehind + 1)]);
-        else FollowLatest();
+        if (Reviewing)
+        {
+            Rows.ScrollIntoView(lines[^(speech.CaptionsBehind + 1)]);
+        }
+        else
+        {
+            FollowLatest();
+        }
     }
 
     internal void Reset()
@@ -65,46 +81,85 @@ public partial class CaptionList
 
     private void Review(bool reviewing)
     {
-        if (reviewing == Reviewing || Rows.ItemsSource == null) return;
+        if (reviewing == Reviewing || Rows.ItemsSource == null)
+        {
+            return;
+        }
+
         Reviewing = reviewing;
         ReviewChanged?.Invoke();
     }
 
     private void Wheel(object sender, MouseWheelEventArgs e)
     {
-        if (e.Delta > 0 && _scroll is { ScrollableHeight: > 0 }) Review(true);
+        if (e.Delta > 0 && _scroll is { ScrollableHeight: > 0 })
+        {
+            Review(true);
+        }
     }
 
     private void ScrollBarMoved(object sender, ScrollEventArgs e)
     {
         if (e.OriginalSource is ScrollBar { Orientation: Orientation.Vertical } bar)
+        {
             Review(e.NewValue < bar.Maximum - 1);
+        }
     }
 
     private void Scrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (e.OriginalSource is not ScrollViewer scroll) return;
+        if (e.OriginalSource is not ScrollViewer scroll)
+        {
+            return;
+        }
+
         _scroll = scroll;
-        if (Rows.ItemsSource == null) return;
+        if (Rows.ItemsSource == null)
+        {
+            return;
+        }
+
         if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
         {
-            if (!Reviewing) FollowLatest();
-            else if (scroll.ScrollableHeight <= 0) Review(false);
+            if (!Reviewing)
+            {
+                FollowLatest();
+            }
+            else if (scroll.ScrollableHeight <= 0)
+            {
+                Review(false);
+            }
         }
         else if (e.VerticalChange != 0)
+        {
             Review(scroll.ScrollableHeight - scroll.VerticalOffset > 1);
+        }
     }
 
     private void FollowLatest()
     {
-        if (_scrollPending || Rows.Items.Count == 0) return;
+        if (_scrollPending || Rows.Items.Count == 0)
+        {
+            return;
+        }
+
         _scrollPending = true;
         Dispatcher.InvokeAsync(() =>
         {
             _scrollPending = false;
-            if (Reviewing || Rows.Items.Count == 0) return;
-            if (_scroll == null) Rows.ScrollIntoView(Rows.Items[^1]);
-            else _scroll.ScrollToEnd();
+            if (Reviewing || Rows.Items.Count == 0)
+            {
+                return;
+            }
+
+            if (_scroll == null)
+            {
+                Rows.ScrollIntoView(Rows.Items[^1]);
+            }
+            else
+            {
+                _scroll.ScrollToEnd();
+            }
         }, DispatcherPriority.Loaded);
     }
 }

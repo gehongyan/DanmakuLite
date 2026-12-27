@@ -33,8 +33,16 @@ internal static class FfmpegInstaller
     private static ProcessStartInfo? CreateStartInfo(string root, string relativePath, params string[] arguments)
     {
         // 特殊目录可能为空或被重定向到网络位置。绝不回退到当前目录或 PATH。
-        if (!Path.IsPathFullyQualified(root) || !char.IsAsciiLetter(root[0]) || root[1] != ':') return null;
-        if (new DriveInfo(root).DriveType == DriveType.Network) return null;
+        if (!Path.IsPathFullyQualified(root) || !char.IsAsciiLetter(root[0]) || root[1] != ':')
+        {
+            return null;
+        }
+
+        if (new DriveInfo(root).DriveType == DriveType.Network)
+        {
+            return null;
+        }
+
         string executable = Path.Combine(root, relativePath);
         ProcessStartInfo info = new(executable)
         {
@@ -42,7 +50,11 @@ internal static class FfmpegInstaller
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (string argument in arguments) info.ArgumentList.Add(argument);
+        foreach (string argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
         return info;
     }
 
@@ -50,7 +62,9 @@ internal static class FfmpegInstaller
     {
         ct.ThrowIfCancellationRequested();
         if (info == null || !File.Exists(info.FileName))
+        {
             throw new InvalidOperationException($"未找到 {name}，请手动安装 FFmpeg。");
+        }
 
         using Process process = new();
         process.StartInfo = info;
@@ -58,12 +72,19 @@ internal static class FfmpegInstaller
         timeout.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
-            if (!process.Start()) throw new InvalidOperationException();
+            if (!process.Start())
+            {
+                throw new InvalidOperationException();
+            }
+
             Task exit = process.WaitForExitAsync(timeout.Token);
             // 应用退出时同步请求结束本次安装，不依赖 UI 线程继续调度。
             using CancellationTokenRegistration stop = timeout.Token.Register(static state =>
             {
-                if (state is Process running) Stop(running);
+                if (state is Process running)
+                {
+                    Stop(running);
+                }
             }, process);
             await exit.ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
@@ -85,8 +106,15 @@ internal static class FfmpegInstaller
 
     private static void Stop(Process process)
     {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
         catch (Exception error) when (error is InvalidOperationException or Win32Exception or NotSupportedException
-            or UnauthorizedAccessException or SecurityException or AggregateException) { }
+            or UnauthorizedAccessException or SecurityException or AggregateException)
+        { }
     }
 }

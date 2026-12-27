@@ -30,7 +30,9 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
             RequireLogin(ct);
             (long UserId, Wbi Signer) refreshed = await account.RefreshSignerAsync(_session, ct).ConfigureAwait(false);
             if (refreshed.UserId != userId)
+            {
                 throw BilibiliException.FromCode(-101);
+            }
 
             signer = refreshed.Signer;
         }
@@ -45,7 +47,9 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
         ct.ThrowIfCancellationRequested();
         string? csrf = _session.Get("bili_jct");
         if (_session != account.Current || !_session.IsSignedIn || string.IsNullOrWhiteSpace(csrf))
+        {
             throw BilibiliException.FromCode(-101);
+        }
 
         AccountApi.EnsureIdentity(_session, userId);
         return csrf;
@@ -61,8 +65,15 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
             .ConfigureAwait(false);
         string csrf = RequireLogin(ct);
         JsonElement info = Field(AcceptedData(user), "info");
-        if (Number(info, "uid") is not { } current) throw BilibiliException.InvalidResponse();
-        if (current != userId) throw BilibiliException.FromCode(-101);
+        if (Number(info, "uid") is not { } current)
+        {
+            throw BilibiliException.InvalidResponse();
+        }
+
+        if (current != userId)
+        {
+            throw BilibiliException.FromCode(-101);
+        }
 
         // 初始化可能更新 Cookie。使用最新的令牌，房号按网页请求的数字类型发送。
         string entryQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("csrf", csrf));
@@ -106,7 +117,11 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
     private static JsonElement AcceptedData(JsonElement reply)
     {
         JsonElement data = Field(reply, "data");
-        if (Text(data, "v_voucher").Length > 0) throw BilibiliException.FromCode(-352);
+        if (Text(data, "v_voucher").Length > 0)
+        {
+            throw BilibiliException.FromCode(-352);
+        }
+
         return data;
     }
 }

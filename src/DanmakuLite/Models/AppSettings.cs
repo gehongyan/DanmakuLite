@@ -38,8 +38,14 @@ internal sealed class AppSettings
         get => CurrentPreset == Streamer ? StreamerMaintainPresence : ViewerMaintainPresence;
         set
         {
-            if (CurrentPreset == Streamer) StreamerMaintainPresence = value;
-            else ViewerMaintainPresence = value;
+            if (CurrentPreset == Streamer)
+            {
+                StreamerMaintainPresence = value;
+            }
+            else
+            {
+                ViewerMaintainPresence = value;
+            }
         }
     }
 
@@ -84,7 +90,13 @@ internal sealed class AppSettings
         get
         {
             foreach (LiveEventKind kind in EventKinds)
-                if (GetReadMode(kind) != ReadMode.Silent && IsEventVisible(kind)) return true;
+            {
+                if (GetReadMode(kind) != ReadMode.Silent && IsEventVisible(kind))
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
     }
@@ -95,8 +107,16 @@ internal sealed class AppSettings
 
     public void SwitchPreset(string name)
     {
-        if (name == CurrentPreset) return;
-        if (name is not (Viewer or Streamer)) throw new ArgumentException("模式不存在。", nameof(name));
+        if (name == CurrentPreset)
+        {
+            return;
+        }
+
+        if (name is not (Viewer or Streamer))
+        {
+            throw new ArgumentException("模式不存在。", nameof(name));
+        }
+
         (_active, AlternateLayout) = (AlternateLayout ?? Create(name), _active);
         CurrentPreset = name;
     }
@@ -113,9 +133,19 @@ internal sealed class AppSettings
 
     public void SetEventVisible(LiveEventKind kind, bool visible)
     {
-        if (!LiveEventOptions.IsConfigurable(kind)) return;
-        if (visible == LiveEventOptions.DefaultVisible(kind, CurrentPreset)) EventVisibility.Remove(kind.ToString());
-        else EventVisibility[kind.ToString()] = visible;
+        if (!LiveEventOptions.IsConfigurable(kind))
+        {
+            return;
+        }
+
+        if (visible == LiveEventOptions.DefaultVisible(kind, CurrentPreset))
+        {
+            EventVisibility.Remove(kind.ToString());
+        }
+        else
+        {
+            EventVisibility[kind.ToString()] = visible;
+        }
     }
 
     public void ResetEventVisibility()
@@ -133,13 +163,22 @@ internal sealed class AppSettings
     public void SetReadMode(LiveEventKind kind, ReadMode? mode)
     {
         if (mode is { } selected && Enum.IsDefined(selected) && LiveEventOptions.HasReadMode(kind))
+        {
             EventReadModes[kind] = selected;
-        else EventReadModes.Remove(kind);
+        }
+        else
+        {
+            EventReadModes.Remove(kind);
+        }
     }
 
     public void SwitchAccount(long owner)
     {
-        if (Owner == owner) return;
+        if (Owner == owner)
+        {
+            return;
+        }
+
         if (Owner != 0)
         {
             ViewerMaintainPresence = true;

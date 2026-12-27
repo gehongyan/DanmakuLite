@@ -65,7 +65,10 @@ public partial class RoomsView
         _current = current;
         long owner = account?.UserId ?? 0;
         if (_owner != owner || DateTime.UtcNow - _lastRefresh > TimeSpan.FromMinutes(1))
+        {
             _following = new();
+        }
+
         _owner = owner;
         Query.Text = query;
         Query.CaretIndex = query.Length;
@@ -121,7 +124,10 @@ public partial class RoomsView
         ErrorText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         ReLogin.Content = _owner == 0 ? "扫码登录" : "重新扫码登录";
         ReLogin.Visibility = relogin ? Visibility.Visible : Visibility.Collapsed;
-        if (relogin) LoadMore.Visibility = Visibility.Collapsed;
+        if (relogin)
+        {
+            LoadMore.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void ShowQuery(bool refresh = false)
@@ -137,27 +143,47 @@ public partial class RoomsView
         {
             if (term.Length == 0)
             {
-                if (refresh) _following = new();
+                if (refresh)
+                {
+                    _following = new();
+                }
+
                 _listing = _following;
                 _listing.Update(_settings, _current);
             }
             else if (RoomSearch.TryParseRoom(term, out long roomId))
+            {
                 ShowHint($"按 Enter 进入房间 {roomId}");
+            }
             else if (term.Contains("://") || term.StartsWith("live.bilibili.com/", StringComparison.OrdinalIgnoreCase))
+            {
                 ShowHint("请输入有效的直播间链接");
+            }
             else
+            {
                 _listing = new RoomListing(term);
+            }
         }
         Matches.ItemsSource = _listing?.Items;
         Matches.Visibility = Summary.Visibility = _listing == null ? Visibility.Collapsed : Visibility.Visible;
         _scroll?.ScrollToTop();
-        if (_listing is { NextPage: 1 } or { NeedsMoreLive: true }) LoadPage(delay: _listing.IsSearch && !refresh);
-        else UpdateSummary();
+        if (_listing is { NextPage: 1 } or { NeedsMoreLive: true })
+        {
+            LoadPage(delay: _listing.IsSearch && !refresh);
+        }
+        else
+        {
+            UpdateSummary();
+        }
     }
 
     private async void LoadPage(bool delay = false)
     {
-        if (_busy || _loading != null || _client is not { } client || _listing is not { HasMore: true } listing) return;
+        if (_busy || _loading != null || _client is not { } client || _listing is not { HasMore: true } listing)
+        {
+            return;
+        }
+
         Error(null);
         if (listing.RevealOffline(_settings, _current))
         {
@@ -169,27 +195,55 @@ public partial class RoomsView
         UpdateSummary();
         try
         {
-            if (delay) await Task.Delay(SearchDelay, ct);
+            if (delay)
+            {
+                await Task.Delay(SearchDelay, ct);
+            }
+
             while (true)
             {
                 RoomPage page = listing.IsSearch
                     ? await client.SearchRoomsAsync(listing.Keyword, listing.NextPage, ct)
                     : await client.GetFollowingPageAsync(listing.NextPage, ct);
-                if (ct.IsCancellationRequested) return;
-                if (!listing.IsSearch && listing.NextPage == 1) _lastRefresh = DateTime.UtcNow;
+                if (ct.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (!listing.IsSearch && listing.NextPage == 1)
+                {
+                    _lastRefresh = DateTime.UtcNow;
+                }
+
                 listing.Append(page, _settings, _current);
-                if (!listing.NeedsMoreLive) break;
+                if (!listing.NeedsMoreLive)
+                {
+                    break;
+                }
+
                 UpdateSummary();
                 await Task.Delay(FollowingDelay, ct);
             }
         }
         catch (Exception e)
         {
-            if (ct.IsCancellationRequested) return;
-            if (_owner != 0 && Feedback.NeedsLogin(e)) SessionExpired?.Invoke();
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (_owner != 0 && Feedback.NeedsLogin(e))
+            {
+                SessionExpired?.Invoke();
+            }
             else if (_owner == 0 && e is BilibiliException { Code: -352 })
+            {
                 Error("B 站限制了本次游客搜索，登录后可重试，也可以直接输入房间号。", true);
-            else Error(Feedback.Describe(e), Feedback.NeedsLogin(e));
+            }
+            else
+            {
+                Error(Feedback.Describe(e), Feedback.NeedsLogin(e));
+            }
         }
         finally
         {
@@ -215,37 +269,63 @@ public partial class RoomsView
         LoadMore.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
         LoadMore.IsEnabled = !loading && !_busy;
         Refresh.IsEnabled = (!loading || background) && !_busy;
-        if (_listing == null) return;
+        if (_listing == null)
+        {
+            return;
+        }
+
         ObservableCollection<RoomItem> items = _listing.Items;
         CountLabel.Text = _listing.IsSearch ? $"全站搜索  ·  {items.Count} 个结果" :
             $"关注已加载 {items.Count}  ·  直播中 {_listing.LiveCount}";
-        if (loading && !background) CountLabel.Text += "  ·  加载中…";
+        if (loading && !background)
+        {
+            CountLabel.Text += "  ·  加载中…";
+        }
+
         if (!loading && items.Count == 0 && ErrorText.Visibility != Visibility.Visible)
+        {
             ShowHint(_listing.IsSearch ? "未找到匹配的主播或直播间" : "暂无关注的直播间");
-        else NoResults.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            NoResults.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void MatchesScrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (e.OriginalSource is not ScrollViewer scroll) return;
+        if (e.OriginalSource is not ScrollViewer scroll)
+        {
+            return;
+        }
+
         _scroll = scroll;
         // 只响应向下滚动。追加列表或改变窗口高度时，不能自动把后续页全部拉完。
         if (LoadMore.Visibility == Visibility.Visible && e.VerticalChange > 0 &&
             e.ExtentHeightChange == 0 && e.ViewportHeightChange == 0 &&
-            scroll.ScrollableHeight - e.VerticalOffset <= 80) LoadPage();
+            scroll.ScrollableHeight - e.VerticalOffset <= 80)
+        {
+            LoadPage();
+        }
     }
 
     private void MatchesMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (LoadMore.Visibility == Visibility.Visible && e.Delta < 0 && _scroll != null &&
-            _scroll.VerticalOffset >= _scroll.ScrollableHeight) LoadPage();
+            _scroll.VerticalOffset >= _scroll.ScrollableHeight)
+        {
+            LoadPage();
+        }
     }
 
     private void QueryChanged(object sender, TextChangedEventArgs e)
     {
         Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearQuery.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (_client != null) ShowQuery();
+        if (_client != null)
+        {
+            ShowQuery();
+        }
     }
 
     private void ClearClick(object sender, RoutedEventArgs e)
@@ -256,29 +336,59 @@ public partial class RoomsView
 
     private void QueryKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter) return;
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
         e.Handled = true;
-        if (!e.IsRepeat) GoClick(sender, e);
+        if (!e.IsRepeat)
+        {
+            GoClick(sender, e);
+        }
     }
 
     private void GoClick(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
-        if (RoomSearch.TryParseRoom(Query.Text, out long id)) Selected?.Invoke(id);
+        if (_busy)
+        {
+            return;
+        }
+
+        if (RoomSearch.TryParseRoom(Query.Text, out long id))
+        {
+            Selected?.Invoke(id);
+        }
         else if (_listing is { IsSearch: true, Items.Count: > 0 })
+        {
             Selected?.Invoke(_listing.Items[0].Room.RoomId);
-        else if (_listing is not { IsSearch: true }) Error("请输入有效的房间号、直播间链接或关键词");
+        }
+        else if (_listing is not { IsSearch: true })
+        {
+            Error("请输入有效的房间号、直播间链接或关键词");
+        }
     }
 
     private void ChooseRoom(object sender, RoutedEventArgs e)
     {
-        if (!_busy && sender is Button { DataContext: RoomItem item }) Selected?.Invoke(item.Room.RoomId);
+        if (!_busy && sender is Button { DataContext: RoomItem item })
+        {
+            Selected?.Invoke(item.Room.RoomId);
+        }
     }
 
     private void StarClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: RoomItem item }) return;
-        if (!_settings.Stars.Add(item.Room.RoomId)) _settings.Stars.Remove(item.Room.RoomId);
+        if (sender is not Button { DataContext: RoomItem item })
+        {
+            return;
+        }
+
+        if (!_settings.Stars.Add(item.Room.RoomId))
+        {
+            _settings.Stars.Remove(item.Room.RoomId);
+        }
+
         _listing?.Update(_settings, _current);
         FavoritesChanged?.Invoke();
     }

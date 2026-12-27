@@ -46,12 +46,19 @@ internal sealed class RoomSession
             // 只更新推送中实际提供的字段。标题和分区属于房间本身，不占用消息和未读名额。
             string title = string.IsNullOrWhiteSpace(message.RoomTitle) ? Room.Title : message.RoomTitle.Trim();
             string area = string.IsNullOrWhiteSpace(message.RoomArea) ? Room.Area : message.RoomArea.Trim();
-            if (Room.Title != title || Room.Area != area) Room = Room with { Title = title, Area = area };
+            if (Room.Title != title || Room.Area != area)
+            {
+                Room = Room with { Title = title, Area = area };
+            }
+
             return;
         }
         // 先核对真实推送，避免把界面关闭了进场显示误判成平台没有推送。
         if (message.Event is LiveEventKind.Enter or LiveEventKind.EntryEffect or LiveEventKind.GuardEntry)
+        {
             EntranceReceived?.Invoke(message);
+        }
+
         Timeline.Accept(message);
     }
 
@@ -67,7 +74,11 @@ internal sealed class RoomSession
             bool ended = false;
             try
             {
-                if (refresh) await RefreshRoomAsync(token);
+                if (refresh)
+                {
+                    await RefreshRoomAsync(token);
+                }
+
                 refresh = true;
                 if (!Room.IsLive)
                 {
@@ -91,7 +102,10 @@ internal sealed class RoomSession
             finally
             {
                 // 重新登录或手动重连会复用时间线。旧连接的结束回调不能清空新连接的状态。
-                if (!token.IsCancellationRequested) Timeline.ClearStatistics();
+                if (!token.IsCancellationRequested)
+                {
+                    Timeline.ClearStatistics();
+                }
             }
 
             token.ThrowIfCancellationRequested();
@@ -140,12 +154,19 @@ internal sealed class RoomSession
         {
             Room previous = Room;
             Receive(message);
-            if (!ReferenceEquals(previous, Room)) roomChanged?.Invoke(Room);
+            if (!ReferenceEquals(previous, Room))
+            {
+                roomChanged?.Invoke(Room);
+            }
         }
 
         void Connected()
         {
-            if (_joined == connection) return;
+            if (_joined == connection)
+            {
+                return;
+            }
+
             _joined = connection;
             notify(new(RoomConnectionState.Connected));
             SeedMissingStatistics();
@@ -158,7 +179,11 @@ internal sealed class RoomSession
         }
         finally
         {
-            if (_joined == connection) _joined = null;
+            if (_joined == connection)
+            {
+                _joined = null;
+            }
+
             scope.Cancel();
         }
     }
@@ -166,6 +191,8 @@ internal sealed class RoomSession
     internal void SeedMissingStatistics()
     {
         if (_joined is { IsCancellationRequested: false } connection)
+        {
             _ = _statistics.SeedAsync(Room, _stream.GetStatisticsAsync, connection);
+        }
     }
 }

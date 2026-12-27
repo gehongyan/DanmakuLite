@@ -26,7 +26,7 @@ public sealed class InteractionReaderTests
         LiveMessage first = Assert.Single(Read("INTERACT_WORD", data));
         Assert.NotNull(first.Id);
         Assert.Equal(new LiveMessage(MessageKind.Interaction, "甲", text, Now.AddSeconds(-1), first.Id, UserId: 7)
-            { Event = kind }, first);
+        { Event = kind }, first);
         // 固定线上的字段号。第 5 项是动作，第 7 项是 Unix 秒。
         byte[] bytes = Convert.FromHexString($"08071203E794B228{type:X2}38FFA3A7DA06");
         var v2 = new { pb = Convert.ToBase64String(bytes) };
@@ -58,12 +58,27 @@ public sealed class InteractionReaderTests
         Assert.NotNull(current.Id);
         Assert.DoesNotContain("secret", current.Id);
         Assert.Equal(new LiveMessage(MessageKind.Interaction, "甲", "续费了舰长 · 3 个月", Now.AddSeconds(-1),
-            current.Id, 3, UserId: 7) { Event = LiveEventKind.GuardRenew }, current);
-        var legacy = new { uid = 7, username = "甲", role_name = "舰长", start_time = 1799999999, num = "3",
-            unit = "月", v2.toast_msg };
+            current.Id, 3, UserId: 7)
+        { Event = LiveEventKind.GuardRenew }, current);
+        var legacy = new
+        {
+            uid = 7,
+            username = "甲",
+            role_name = "舰长",
+            start_time = 1799999999,
+            num = "3",
+            unit = "月",
+            v2.toast_msg
+        };
         Assert.Equal(current, Assert.Single(Read("USER_TOAST_MSG", legacy)));
-        LiveMessage gift = Assert.Single(Read("GUARD_BUY", new { uid = 7, username = "甲", guard_level = 3,
-            start_time = 1799999999, num = 3 }));
+        LiveMessage gift = Assert.Single(Read("GUARD_BUY", new
+        {
+            uid = 7,
+            username = "甲",
+            guard_level = 3,
+            start_time = 1799999999,
+            num = 3
+        }));
         Assert.Equal(current.Id, gift.Id);
         Assert.Equal(LiveEventKind.Guard, gift.Event);
         MessageTimeline timeline = new();
@@ -76,8 +91,14 @@ public sealed class InteractionReaderTests
     [Fact]
     public void GuardRenewalIsNotInferredFromTheNameOrUndocumentedOpType()
     {
-        LiveMessage item = Assert.Single(Read("USER_TOAST_MSG_V2", new { uid = 7, username = "我续费了", op_type = 2,
-            guard_level = 1, toast_msg = "<%我续费了%> 开通了总督" }));
+        LiveMessage item = Assert.Single(Read("USER_TOAST_MSG_V2", new
+        {
+            uid = 7,
+            username = "我续费了",
+            op_type = 2,
+            guard_level = 1,
+            toast_msg = "<%我续费了%> 开通了总督"
+        }));
         Assert.Equal(LiveEventKind.Guard, item.Event);
         Assert.Equal("开通了总督", item.Text);
     }
@@ -101,7 +122,7 @@ public sealed class InteractionReaderTests
     {
         LiveMessage click = Assert.Single(Read("LIKE_INFO_V3_CLICK", new { uid = "7", uname = "甲" }));
         Assert.Equal(new LiveMessage(MessageKind.Interaction, "甲", "为主播点赞", Now, UserId: 7)
-            { Event = LiveEventKind.Like }, click);
+        { Event = LiveEventKind.Like }, click);
         LiveMessage reward = Assert.Single(Read("USER_VIRTUAL_MVP",
             new { uid = 7, uname = "甲", action = "解锁", goods_name = "守护圣法师", goods_num = 2, order_id = 123456789 }));
         Assert.Equal(LiveEventKind.Mvp, reward.Event);
@@ -116,7 +137,10 @@ public sealed class InteractionReaderTests
     {
         var data = new
         {
-            uid = 7, uname = "甲***", msg_type = 2, trigger_time = "1799999999500000000",
+            uid = 7,
+            uname = "甲***",
+            msg_type = 2,
+            trigger_time = "1799999999500000000",
             uinfo = new { uid = 7, @base = new { name = "真实姓名" } }
         };
         LiveMessage message = Assert.Single(Read("INTERACT_WORD_V2", data));

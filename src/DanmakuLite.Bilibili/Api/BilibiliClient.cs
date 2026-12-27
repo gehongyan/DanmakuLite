@@ -99,11 +99,19 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
         LoginSession session = _account.Current;
         Wbi signer = await _account.GetSignerAsync(session, ct).ConfigureAwait(false);
 
-        if (session != _account.Current) throw new BilibiliException(-101, "账号已切换，请重新搜索。");
+        if (session != _account.Current)
+        {
+            throw new BilibiliException(-101, "账号已切换，请重新搜索。");
+        }
+
         RoomPage result = await RoomSearchApi.FetchAsync(_transport, session, signer, keyword.Trim(), page, ct)
             .ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        if (session != _account.Current) throw new BilibiliException(-101, "账号已切换，请重新搜索。");
+        if (session != _account.Current)
+        {
+            throw new BilibiliException(-101, "账号已切换，请重新搜索。");
+        }
+
         return result;
     }
 
@@ -158,7 +166,11 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
             ct.ThrowIfCancellationRequested();
             throw new BilibiliException(-1, "未能获取直播间语音信息，请检查网络。");
         }
-        if (session != _account.Current) throw new BilibiliException(-101, "账号已切换，请重新开启语音转文字。");
+        if (session != _account.Current)
+        {
+            throw new BilibiliException(-101, "账号已切换，请重新开启语音转文字。");
+        }
+
         await _voice.StreamAsync(roomId, Field(reply, "data"), consumePcm, ffmpegPath, ct).ConfigureAwait(false);
     }
 

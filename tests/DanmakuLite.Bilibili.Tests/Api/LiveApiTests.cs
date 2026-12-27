@@ -82,7 +82,10 @@ public sealed partial class LiveApiTests
         await Assert.ThrowsAsync<BilibiliException>(() => client.GetLiveFollowingsAsync(default));
         await Assert.ThrowsAsync<BilibiliException>(async () =>
         {
-            await foreach (IReadOnlyList<Room> _ in client.GetFollowingsAsync(default)) Assert.Fail("访客不能查看关注列表");
+            await foreach (IReadOnlyList<Room> _ in client.GetFollowingsAsync(default))
+            {
+                Assert.Fail("访客不能查看关注列表");
+            }
         });
         Assert.Equal(0, handler.RequestCount);
     }

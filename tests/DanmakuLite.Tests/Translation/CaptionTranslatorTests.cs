@@ -99,8 +99,11 @@ public sealed class CaptionTranslatorTests
             Cloud with { Target = "自动检测" }, Cloud with { Model = "" },
             Cloud with { Mode = TranslationMode.Ollama, OllamaModel = " " }
         })
+        {
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 new CaptionTranslator(http).TranslateAsync(options, "test-key", "hello", default));
+        }
+
         Assert.Null(handler.Endpoint);
     }
 
@@ -151,7 +154,10 @@ public sealed class CaptionTranslatorTests
         InlineProgress progress = new(value =>
         {
             Assert.NotEqual(100, value);
-            if (value == 50) cancel();
+            if (value == 50)
+            {
+                cancel();
+            }
         });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new CaptionTranslator(http).PullAsync(progress, stop.Token));
     }

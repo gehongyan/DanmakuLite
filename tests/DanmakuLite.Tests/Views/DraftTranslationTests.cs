@@ -141,27 +141,53 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         {
             view = Create();
             CancellationToken token = CancellationToken.None;
-            view.Composer.ConfigureDraftTranslation((_, ct) => { token = ct; return answer.Task; }, google: true);
+            view.Composer.ConfigureDraftTranslation((_, ct) =>
+{
+    token = ct;
+    return answer.Task;
+}, google: true);
             view.Composer.Input.Text = "第一条";
             pending = view.Composer.PreviewDraftAsync();
             Assert.False(view.Composer.AdoptTranslation.IsEnabled);
             switch (action)
             {
-                case "edit": view.Composer.Input.Text = "修改"; break;
-                case "room": view.Attach(102, new MessageTimeline()); break;
-                case "config": view.Composer.ConfigureDraftTranslation(null, false); break;
-                case "logout": view.Status(true, false); break;
-                case "sending": view.BeginSend(); break;
-                case "cancel": Click(view.Composer.CancelTranslation); break;
-                case "escape": Assert.True(view.CloseComposer()); break;
-                case "exit": view.Composer.ClosePicker(); break;
-                case "unload": view.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent)); break;
+                case "edit":
+                    view.Composer.Input.Text = "修改";
+                    break;
+                case "room":
+                    view.Attach(102, new MessageTimeline());
+                    break;
+                case "config":
+                    view.Composer.ConfigureDraftTranslation(null, false);
+                    break;
+                case "logout":
+                    view.Status(true, false);
+                    break;
+                case "sending":
+                    view.BeginSend();
+                    break;
+                case "cancel":
+                    Click(view.Composer.CancelTranslation);
+                    break;
+                case "escape":
+                    Assert.True(view.CloseComposer());
+                    break;
+                case "exit":
+                    view.Composer.ClosePicker();
+                    break;
+                case "unload":
+                    view.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                    break;
             }
             Assert.True(token.IsCancellationRequested);
             Assert.Equal(Visibility.Collapsed, view.Composer.DraftPreview.Visibility);
             Assert.Empty(view.Composer.DraftOriginal.Text);
             view.Status(true, true);
-            if (view.Sending) view.EndSend(success: false);
+            if (view.Sending)
+            {
+                view.EndSend(success: false);
+            }
+
             view.Composer.ConfigureDraftTranslation((_, _) => Task.FromResult("新的译文"), google: false);
             view.Composer.Input.Text = "第二条";
             Click(view.Composer.TranslateDraft);

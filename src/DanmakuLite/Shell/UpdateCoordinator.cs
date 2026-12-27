@@ -36,7 +36,11 @@ internal sealed class UpdateCoordinator : IDisposable
 
     private void OpenAvailableUpdate()
     {
-        if (_workflow.Busy || Version == null) return;
+        if (_workflow.Busy || Version == null)
+        {
+            return;
+        }
+
         _window.Navigate(Screen.Settings);
         RequestUpdate();
     }
@@ -45,19 +49,34 @@ internal sealed class UpdateCoordinator : IDisposable
 
     private async void Run(bool manual)
     {
-        if (_window.ClosingDown) return;
+        if (_window.ClosingDown)
+        {
+            return;
+        }
+
         await _workflow.RunAsync(manual, _settings.CheckForUpdates, _window.Lifetime);
     }
 
     private string? ConfirmInstall(string path, UpdateRelease update)
     {
-        if (_window.ClosingDown || !_window.IsVisible || _window.Page != Screen.Settings) return null;
-        if (_window.BusyForUpdate) return "请等待发送或安装完成后再更新";
+        if (_window.ClosingDown || !_window.IsVisible || _window.Page != Screen.Settings)
+        {
+            return null;
+        }
+
+        if (_window.BusyForUpdate)
+        {
+            return "请等待发送或安装完成后再更新";
+        }
 
         string prompt = $"安装浮幕 v{update.Version}？\n\n浮幕将退出，当前字幕和未发送的草稿会清空。登录、设置和模型会保留。";
         MessageBoxResult answer = MessageBox.Show(
             _window, prompt, "更新浮幕", MessageBoxButton.OKCancel, MessageBoxImage.Information, MessageBoxResult.Cancel);
-        if (answer != MessageBoxResult.OK || _window.ClosingDown) return null;
+        if (answer != MessageBoxResult.OK || _window.ClosingDown)
+        {
+            return null;
+        }
+
         UpdateClient.Launch(path, update);
         _window.Exit();
         return null;
@@ -65,7 +84,11 @@ internal sealed class UpdateCoordinator : IDisposable
 
     private void Render()
     {
-        if (_window.ClosingDown) return;
+        if (_window.ClosingDown)
+        {
+            return;
+        }
+
         _window.Rooms.ShowUpdate(Version, _workflow.Busy);
         if (_workflow.Busy)
         {

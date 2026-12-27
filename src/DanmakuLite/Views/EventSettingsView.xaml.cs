@@ -10,8 +10,11 @@ public partial class EventSettingsView
     private readonly Dictionary<LiveEventKind, EventSettingRow> _rows = [];
     internal CheckBox CaptainOnly { get; } = new()
     {
-        Content = "仅舰长（不含提督和总督）", FontSize = 12,
-        Margin = new Thickness(16, 0, 0, 3), Height = 29, Visibility = Visibility.Collapsed,
+        Content = "仅舰长（不含提督和总督）",
+        FontSize = 12,
+        Margin = new Thickness(16, 0, 0, 3),
+        Height = 29,
+        Visibility = Visibility.Collapsed,
         ToolTip = "只筛选大航海进场。要仅看舰长进场，请同时关闭普通进场和特殊进场。"
     };
     private AppSettings? _settings;
@@ -45,8 +48,12 @@ public partial class EventSettingsView
                 }
                 CheckBox box = new()
                 {
-                    Content = LiveEventOptions.Label(kind), Tag = kind, ToolTip = OptionHint(kind),
-                    Margin = new Thickness(7, 0, 7, 0), Height = 32, FontSize = 12
+                    Content = LiveEventOptions.Label(kind),
+                    Tag = kind,
+                    ToolTip = OptionHint(kind),
+                    Margin = new Thickness(7, 0, 7, 0),
+                    Height = 32,
+                    FontSize = 12
                 };
                 StatisticsGrid.Children.Add(box);
                 _options.Add(kind, box);
@@ -60,8 +67,11 @@ public partial class EventSettingsView
         bool recommended = LiveEventOptions.DefaultVisible(kind, mode);
         string recommendation = recommended ? "推荐开启" : "推荐关闭";
         if (LiveEventOptions.DependsOnMode(kind))
+        {
             recommendation = _settings?.EventVisibility.ContainsKey(kind.ToString()) == true
                 ? "已手动设置" : $"{mode}模式{recommendation}";
+        }
+
         return kind switch
         {
             LiveEventKind.Recall => $"{recommendation}。关闭提示后仍会移除匹配的弹幕。",
@@ -99,11 +109,18 @@ public partial class EventSettingsView
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!e.WidthChanged) return;
+        if (!e.WidthChanged)
+        {
+            return;
+        }
+
         bool narrow = e.NewSize.Width < 280;
         EventGroups.Columns = narrow ? 2 : 4;
         StatisticsGrid.Columns = narrow ? 1 : 2;
-        foreach (EventSettingRow row in _rows.Values) row.SetNarrow(narrow);
+        foreach (EventSettingRow row in _rows.Values)
+        {
+            row.SetNarrow(narrow);
+        }
     }
 
     internal void Open(AppSettings settings)
@@ -117,13 +134,21 @@ public partial class EventSettingsView
         }
         ResetEvents.Content = "恢复推荐";
         ResetEvents.ToolTip = "恢复事件与统计显示，保留已读方式。";
-        foreach (EventSettingRow row in _rows.Values) row.ShowReadMode(settings);
+        foreach (EventSettingRow row in _rows.Values)
+        {
+            row.ShowReadMode(settings);
+        }
+
         UpdateSummary();
     }
 
     private void SelectReadMode(LiveEventKind kind, ReadMode? mode)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         _settings.SetReadMode(kind, mode);
         _rows[kind].ShowReadMode(_settings);
         Changed?.Invoke();
@@ -131,21 +156,36 @@ public partial class EventSettingsView
 
     private void OptionClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null || e.OriginalSource is not CheckBox box) return;
-        if (box == CaptainOnly) _settings.CaptainEntriesOnly = box.IsChecked == true;
+        if (_settings == null || e.OriginalSource is not CheckBox box)
+        {
+            return;
+        }
+
+        if (box == CaptainOnly)
+        {
+            _settings.CaptainEntriesOnly = box.IsChecked == true;
+        }
         else if (box.Tag is LiveEventKind kind)
         {
             _settings.SetEventVisible(kind, box.IsChecked == true);
             box.ToolTip = OptionHint(kind);
         }
-        else return;
+        else
+        {
+            return;
+        }
+
         UpdateSummary();
         Changed?.Invoke();
     }
 
     private void ResetClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         _settings.ResetEventVisibility();
         Open(_settings);
         Changed?.Invoke();

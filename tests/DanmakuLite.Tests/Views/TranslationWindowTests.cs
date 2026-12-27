@@ -39,7 +39,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
                 view.Google.IsChecked = true;
                 Assert.Equal(Visibility.Collapsed, view.BaiduSettings.Visibility);
             }
-            finally { view.Close(); }
+            finally
+            {
+                view.Close();
+            }
         }
     });
 
@@ -64,7 +67,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Equal("sample-for-new-host", view.NewApiKey);
             Assert.Equal(view.Endpoint.Text, view.Result.Endpoint);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -84,7 +90,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Equal("", view.NewApiKey);
             Assert.Equal("http://localhost:1234/v1", view.Result.Endpoint);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -109,7 +118,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.True(view.TrySave());
             Assert.Equal(TranslationMode.Off, view.Result.Mode);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -148,7 +160,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Null(view.NewApiKey);
             Assert.Null(view.NewGoogleKey);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Theory]
@@ -172,7 +187,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Null(baidu ? view.NewGoogleKey : view.NewBaiduSecret);
             Assert.Null(view.NewApiKey);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Theory]
@@ -195,7 +213,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Equal(source, view.Result.Source);
             Assert.Equal(target, view.Result.Target);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -211,7 +232,11 @@ public sealed class TranslationWindowTests(WpfTestHost host)
         try
         {
             string prompt = "";
-            Assert.True(view.RequestDownloadAsync(text => { prompt = text; return false; }).IsCompletedSuccessfully);
+            Assert.True(view.RequestDownloadAsync(text =>
+{
+    prompt = text;
+    return false;
+}).IsCompletedSuccessfully);
             Assert.Equal(0, calls);
             Assert.Contains("qwen3:1.7b", prompt);
             Assert.Contains("1.4 GB", prompt);
@@ -224,7 +249,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Contains(@"%USERPROFILE%\.ollama\models", view.DownloadHelp.Text);
             Assert.True(view.Download.IsEnabled);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Theory]
@@ -254,7 +282,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
                     Assert.True(token.IsCancellationRequested);
                 }
             }
-            finally { view.Close(); }
+            finally
+            {
+                view.Close();
+            }
         });
         Assert.True(token.IsCancellationRequested);
         await pull.WaitAsync(TimeSpan.FromSeconds(5));

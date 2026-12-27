@@ -24,14 +24,19 @@ internal static class PresetReader
         // 根据实际属性类型过滤，新增开关时无需再维护一份字段名列表。
         foreach (PropertyInfo property in target.GetProperties())
         {
-            if (!json.TryGetPropertyValue(property.Name, out JsonNode? node)) continue;
+            if (!json.TryGetPropertyValue(property.Name, out JsonNode? node))
+            {
+                continue;
+            }
 
             Type type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             if (type == typeof(bool) && node.Scalar<bool>() == null ||
                 type == typeof(string) && node.Text() == null ||
                 (type == typeof(int) || type.IsEnum) && node.Scalar<int>() == null ||
                 type == typeof(double) && (node.Scalar<double>() is not { } size || !double.IsFinite(size)))
+            {
                 json.Remove(property.Name);
+            }
         }
     }
 
@@ -47,7 +52,10 @@ internal static class PresetReader
                     data[nameof(ToolbarItem.Action)].Scalar<int>() is not { } action ||
                     data[nameof(ToolbarItem.Visibility)].Scalar<int>() is not { } visibility ||
                     !Enum.IsDefined((ToolbarAction)action) || !Enum.IsDefined((ToolbarVisibility)visibility) ||
-                    !seen.Add((ToolbarAction)action)) continue;
+                    !seen.Add((ToolbarAction)action))
+                {
+                    continue;
+                }
 
                 items.Add(new ToolbarItem((ToolbarAction)action, (ToolbarVisibility)visibility));
             }
@@ -82,7 +90,9 @@ internal static class PresetReader
         foreach ((string name, JsonNode? value) in entries.ToArray())
         {
             if (!Enum.TryParse(name, out LiveEventKind kind) || kind.ToString() != name || !validate(kind, value))
+            {
                 entries.Remove(name);
+            }
         }
     }
 

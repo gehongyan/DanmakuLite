@@ -10,7 +10,9 @@ public sealed class IncomingChatTranslationTests
         IReadOnlyList<ChatEmoticon>? emotes = null, LiveEventKind? category = null) =>
         new(new TimelineEntry(sequence, new LiveMessage(kind, "只在本地显示的昵称", text, DateTimeOffset.UnixEpoch)
         {
-            Medal = new FanMedal("灯牌", 12), Emoticons = emotes, Event = category
+            Medal = new FanMedal("灯牌", 12),
+            Emoticons = emotes,
+            Event = category
         }));
 
     [Fact]
@@ -52,7 +54,11 @@ public sealed class IncomingChatTranslationTests
             sent.Add(text);
             return Task.FromResult("译文");
         }, false);
-        for (int i = 1; i <= 20; i++) queue.Enqueue(Line(i, $"消息{i}"));
+        for (int i = 1; i <= 20; i++)
+        {
+            queue.Enqueue(Line(i, $"消息{i}"));
+        }
+
         await queue.TickAsync(_ => true);
         clock.Advance(999);
         await queue.TickAsync(_ => true);
@@ -73,7 +79,11 @@ public sealed class IncomingChatTranslationTests
         IncomingChatTranslation queue = new(clock.Read);
         TaskCompletionSource<string> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken cancelled = default;
-        queue.Configure((_, token) => { cancelled = token; return response.Task; }, false);
+        queue.Configure((_, token) =>
+{
+    cancelled = token;
+    return response.Task;
+}, false);
         ChatLine oldRoom = Line(1, "old");
         queue.Enqueue(oldRoom);
         queue.Enqueue(Line(2, "waiting"));
@@ -100,7 +110,11 @@ public sealed class IncomingChatTranslationTests
         IncomingChatTranslation queue = new(clock.Read);
         TaskCompletionSource<string> reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         List<string> sent = new();
-        queue.Configure((text, _) => { sent.Add(text); return reply.Task; }, true);
+        queue.Configure((text, _) =>
+{
+    sent.Add(text);
+    return reply.Task;
+}, true);
         ChatLine line = Line(1, "hello");
         queue.Enqueue(line);
         HashSet<ChatLine> visible = [line];
@@ -147,7 +161,11 @@ public sealed class IncomingChatTranslationTests
         queue.Configure((text, _) =>
         {
             sent.Add(text);
-            if (sent.Count == 1) throw new InvalidOperationException("private");
+            if (sent.Count == 1)
+            {
+                throw new InvalidOperationException("private");
+            }
+
             return Task.FromResult("收到");
         }, false);
         queue.Enqueue(Line(1, "first"));

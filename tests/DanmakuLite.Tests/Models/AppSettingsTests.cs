@@ -18,7 +18,9 @@ public class AppSettingsTests
             bool inFeed = LiveEventOptions.Feed(kind) != FeedGroup.None;
             Assert.Equal(LiveEventOptions.HasReadMode(kind), inFeed);
             if (!inFeed)
+            {
                 Assert.Equal(ReadMode.Silent, LiveEventOptions.DefaultReadMode(kind, DisplayPreset.Streamer));
+            }
         }
     }
 
@@ -82,7 +84,10 @@ public class AppSettingsTests
         Assert.False(settings.OnlyUnread);
         Assert.True(settings.CanFilterUnread);
         foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
+        {
             settings.SetEventVisible(kind, LiveEventOptions.IsStatistic(kind));
+        }
+
         Assert.False(settings.CanFilterUnread);
         settings.SwitchPreset("观众");
         Assert.True(settings.CanFilterUnread);
@@ -341,8 +346,13 @@ public class AppSettingsTests
     {
         AppSettings settings = new()
         {
-            ShowComposer = false, HotKey = "Ctrl+Alt+H", MaintainPresence = true, CheckForUpdates = false,
-            Owner = 42, Stars = [123], FfmpegPath = "ffmpeg.exe"
+            ShowComposer = false,
+            HotKey = "Ctrl+Alt+H",
+            MaintainPresence = true,
+            CheckForUpdates = false,
+            Owner = 42,
+            Stars = [123],
+            FfmpegPath = "ffmpeg.exe"
         };
         settings.Visit(123);
         ChatLayout columns = new()
@@ -426,8 +436,13 @@ public class AppSettingsTests
     {
         AppSettings settings = new()
         {
-            Owner = 42, Stars = [201, 202], Recent = [202, 301],
-            Opacity = 65, FontSize = 17, HotKey = "Alt+Shift+M", MaintainPresence = false
+            Owner = 42,
+            Stars = [201, 202],
+            Recent = [202, 301],
+            Opacity = 65,
+            FontSize = 17,
+            HotKey = "Alt+Shift+M",
+            MaintainPresence = false
         };
         settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SwitchPreset("主播");
@@ -466,7 +481,10 @@ public class AppSettingsTests
     {
         AppSettings settings = new()
         { Stars = [2] };
-        for (int room = 1; room <= 50; room++) settings.Visit(room);
+        for (int room = 1; room <= 50; room++)
+        {
+            settings.Visit(room);
+        }
 
         settings.Visit(1);
         settings.Visit(51);

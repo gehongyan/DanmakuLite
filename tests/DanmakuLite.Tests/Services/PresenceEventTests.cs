@@ -38,7 +38,7 @@ public sealed class PresenceEventTests(WpfTestHost host)
         session.Receive(Entrance(7, kind) with { IsAnonymous = true });
         session.Receive(Entrance(7, LiveEventKind.Share));
         session.Receive(new LiveMessage(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.Now, UserId: 7)
-            { Event = LiveEventKind.GuardChat });
+        { Event = LiveEventKind.GuardChat });
         await host.RunAsync(() =>
         {
             Assert.Equal("心跳成功", request);
@@ -62,7 +62,11 @@ public sealed class PresenceEventTests(WpfTestHost host)
         int attempts = 0;
         PresenceMonitor monitor = new((_, _, _, ct) =>
         {
-            if (++attempts == 1) session.Receive(Entrance(7, LiveEventKind.EntryEffect));
+            if (++attempts == 1)
+            {
+                session.Receive(Entrance(7, LiveEventKind.EntryEffect));
+            }
+
             return Task.Delay(Timeout.Infinite, ct);
         }, _ => { }, text => status = text);
         await host.RunAsync(() => monitor.Update(true, 7, 101, session));

@@ -9,7 +9,11 @@ internal sealed class CaptionTranslationConverter : IMultiValueConverter
 {
     public object? Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        if (values[0] is not CaptionLine line) return null;
+        if (values[0] is not CaptionLine line)
+        {
+            return null;
+        }
+
         return values[1] is CaptionLine live && live.Id != null && live.Id == line.Id
             ? live.Translation : line.Translation;
     }

@@ -61,7 +61,11 @@ internal sealed class LocalStore
 
     public void SaveSettings(AppSettings settings)
     {
-        if (SettingsUnavailable) throw new IOException("尚未读取原设置，已停止写入。");
+        if (SettingsUnavailable)
+        {
+            throw new IOException("尚未读取原设置，已停止写入。");
+        }
+
         settings.Version = Math.Max(1, settings.Version);
         Write(SettingsPath, JsonSerializer.SerializeToUtf8Bytes(settings));
     }
@@ -76,7 +80,10 @@ internal sealed class LocalStore
 
     public TranslationProfile ReadTranslation()
     {
-        if (!File.Exists(TranslationPath)) return new();
+        if (!File.Exists(TranslationPath))
+        {
+            return new();
+        }
 
         try
         {
@@ -85,7 +92,9 @@ internal sealed class LocalStore
             if (profile != null &&
                 Enum.IsDefined(profile.Captions.Mode) && Enum.IsDefined(profile.Incoming.Mode) &&
                 Enum.IsDefined(profile.Draft.Mode))
+            {
                 return profile;
+            }
         }
         catch (Exception error) when (error is IOException or CryptographicException
             or UnauthorizedAccessException or JsonException)
@@ -137,7 +146,10 @@ internal sealed class LocalStore
 
     private static void CheckSize(long size)
     {
-        if (size > MaxFileBytes) throw new IOException("本地配置文件过大。");
+        if (size > MaxFileBytes)
+        {
+            throw new IOException("本地配置文件过大。");
+        }
     }
 
     private void Write(string path, byte[] bytes)

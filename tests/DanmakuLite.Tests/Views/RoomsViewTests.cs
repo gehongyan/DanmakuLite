@@ -36,9 +36,18 @@ public sealed class RoomsViewTests(WpfTestHost host)
 
     private static IEnumerable<T> Elements<T>(DependencyObject root) where T : FrameworkElement
     {
-        if (root is T element) yield return element;
+        if (root is T element)
+        {
+            yield return element;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(root, i))) yield return child;
+        {
+            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(root, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     [Fact]

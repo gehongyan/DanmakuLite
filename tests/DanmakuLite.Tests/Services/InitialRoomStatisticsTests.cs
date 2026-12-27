@@ -31,7 +31,7 @@ public sealed class InitialRoomStatisticsTests
         await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Equal(LiveEventKind.LikeCount, Assert.Single(Assert.Single(requests)));
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "31", DateTimeOffset.Now)
-            { Event = LiveEventKind.Watched });
+        { Event = LiveEventKind.Watched });
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Watched, LiveEventKind.Followers]);
         await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Equal(LiveEventKind.Followers, Assert.Single(requests[1]));
@@ -70,9 +70,9 @@ public sealed class InitialRoomStatisticsTests
         await Seed().WaitAsync(TimeSpan.FromSeconds(2));
         timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "12", DateTimeOffset.Now)
-            { Event = LiveEventKind.LikeCount });
+        { Event = LiveEventKind.LikeCount });
         pending.SetResult(new Dictionary<LiveEventKind, string>
-            { [LiveEventKind.LikeCount] = "5", [LiveEventKind.FanClub] = "0" });
+        { [LiveEventKind.LikeCount] = "5", [LiveEventKind.FanClub] = "0" });
         await loading;
         Assert.Equal("12", Assert.Single(timeline.ReadStatistics()).Value);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.FanClub]);

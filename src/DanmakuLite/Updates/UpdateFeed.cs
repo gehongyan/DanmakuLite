@@ -24,14 +24,23 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
             using HttpResponseMessage response = await client.GetAsync(new Uri(_root, "latest.json"),
                 HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
+            {
                 throw new InvalidOperationException("暂时无法获取更新清单，请稍后再试。");
+            }
+
             if (response.Content.Headers.ContentLength > MaxManifestBytes)
+            {
                 throw new InvalidOperationException("更新清单过大。");
+            }
 
             await using Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             byte[] buffer = new byte[MaxManifestBytes + 1];
             int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, token).ConfigureAwait(false);
-            if (length > MaxManifestBytes) throw new InvalidOperationException("更新清单过大。");
+            if (length > MaxManifestBytes)
+            {
+                throw new InvalidOperationException("更新清单过大。");
+            }
+
             UpdateRelease release = UpdateRelease.Verify(buffer.AsMemory(0, length), publicKey);
             return release.Version > current ? release : null;
         }
@@ -54,9 +63,14 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
             using HttpResponseMessage response = await client.GetAsync(new Uri(_root, release.FileName),
                 HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
+            {
                 throw new InvalidOperationException("暂时无法下载安装包，请稍后再试。");
+            }
+
             if (response.Content.Headers.ContentLength is { } size && size != release.Size)
+            {
                 throw CorruptPackage();
+            }
 
             await using Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             string target = Path.Combine(Directory.CreateDirectory(directory).FullName, release.FileName);
@@ -68,7 +82,10 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
                 File.Move(staging, target, true);
                 return target;
             }
-            finally { File.Delete(staging); }
+            finally
+            {
+                File.Delete(staging);
+            }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested &&
             ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
@@ -85,7 +102,9 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
         await PackageTransfer.CopyExactlyAsync(input, output, release.Size, CorruptPackage, ct, hash)
             .ConfigureAwait(false);
         if (Convert.ToHexStringLower(hash.GetHashAndReset()) != release.Sha256)
+        {
             throw CorruptPackage();
+        }
     }
 
     private static InvalidOperationException CorruptPackage() => new("安装包校验失败，请重新下载。");

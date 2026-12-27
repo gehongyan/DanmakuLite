@@ -42,8 +42,16 @@ public abstract class CdnThumbnail : FrameworkElement
     {
         get
         {
-            if (Thumbnail != null) return Thumbnail.ImageSource;
-            if (SourceUri is not { } uri) return null;
+            if (Thumbnail != null)
+            {
+                return Thumbnail.ImageSource;
+            }
+
+            if (SourceUri is not { } uri)
+            {
+                return null;
+            }
+
             return CachedThumbnail(uri);
         }
     }
@@ -73,7 +81,11 @@ public abstract class CdnThumbnail : FrameworkElement
     private static async void OnSourceChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
         CdnThumbnail control = (CdnThumbnail)sender;
-        if (e.Property == UrlProperty || !control.IsVisible) control.Reset();
+        if (e.Property == UrlProperty || !control.IsVisible)
+        {
+            control.Reset();
+        }
+
         await control.RefreshAsync();
     }
 
@@ -88,7 +100,9 @@ public abstract class CdnThumbnail : FrameworkElement
     private async Task RefreshAsync()
     {
         if (!IsLoaded || !IsVisible || Thumbnail != null || _request != null || SourceUri is not { } uri)
+        {
             return;
+        }
 
         using CancellationTokenSource request = new();
         _request = request;
@@ -96,7 +110,11 @@ public abstract class CdnThumbnail : FrameworkElement
         {
             BitmapSource? bitmap = await GetImageAsync(uri, request.Token);
             // 列表项可以复用，迟到的响应不能覆盖新图片。
-            if (_request != request || bitmap == null) return;
+            if (_request != request || bitmap == null)
+            {
+                return;
+            }
+
             Thumbnail = new ImageBrush(bitmap) { Stretch = _stretch };
             Thumbnail.Freeze();
             OnThumbnailReady();
@@ -104,30 +122,56 @@ public abstract class CdnThumbnail : FrameworkElement
         }
         finally
         {
-            if (_request == request) _request = null;
+            if (_request == request)
+            {
+                _request = null;
+            }
         }
     }
 
     internal static Uri? ParseUrl(string? value, bool upgradeHttp = false)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Length > 2048) return null;
-        if (value.StartsWith("//", StringComparison.Ordinal)) value = "https:" + value;
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 2048)
+        {
+            return null;
+        }
+
+        if (value.StartsWith("//", StringComparison.Ordinal))
+        {
+            value = "https:" + value;
+        }
+
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.HostNameType != UriHostNameType.Dns)
+        {
             return null;
+        }
 
         if (!uri.IdnHost.EndsWith(".hdslb.com", StringComparison.OrdinalIgnoreCase) &&
-            !uri.IdnHost.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase)) return null;
-        if (uri.Scheme == Uri.UriSchemeHttps) return uri;
+            !uri.IdnHost.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (uri.Scheme == Uri.UriSchemeHttps)
+        {
+            return uri;
+        }
         // 部分表情仍返回 HTTP 地址，只在通过 CDN 校验后升级，绝不发送明文请求。
         if (upgradeHttp && uri.Scheme == Uri.UriSchemeHttp)
+        {
             return new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
+        }
+
         return null;
     }
 
     private protected static BitmapSource? CachedThumbnail(Uri uri)
     {
-        lock (Images) return Images.GetValueOrDefault((uri.AbsoluteUri, ThumbnailSize));
+        lock (Images)
+        {
+            return Images.GetValueOrDefault((uri.AbsoluteUri, ThumbnailSize));
+        }
     }
 
     private protected virtual Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
@@ -158,7 +202,11 @@ public abstract class CdnThumbnail : FrameworkElement
         (string AbsoluteUri, int size) key = (uri.AbsoluteUri, size);
         lock (Images)
         {
-            if (!Images.TryAdd(key, image)) return;
+            if (!Images.TryAdd(key, image))
+            {
+                return;
+            }
+
             ImageKeys.Enqueue(key);
             _cachedPixels += image.PixelWidth * image.PixelHeight;
             // 大图和缩略图分别缓存，共用原有的项数和像素预算。
@@ -176,13 +224,24 @@ public abstract class CdnThumbnail : FrameworkElement
     {
         (string AbsoluteUri, int size) key = (uri.AbsoluteUri, size);
         lock (Images)
-            if (Images.TryGetValue(key, out BitmapSource? cached)) return cached;
+        {
+            if (Images.TryGetValue(key, out BitmapSource? cached))
+            {
+                return cached;
+            }
+        }
 
         await Slots.WaitAsync(token).ConfigureAwait(false);
         try
         {
             lock (Images)
-                if (Images.TryGetValue(key, out BitmapSource? cached)) return cached;
+            {
+                if (Images.TryGetValue(key, out BitmapSource? cached))
+                {
+                    return cached;
+                }
+            }
+
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             CancellationToken ct = timeout.Token;
@@ -191,16 +250,25 @@ public abstract class CdnThumbnail : FrameworkElement
             if (response.StatusCode != HttpStatusCode.OK ||
                 response.Content.Headers.ContentLength is <= 0 or > MaxBytes ||
                 response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
+            {
                 return null;
+            }
 
             await response.Content.LoadIntoBufferAsync(MaxBytes, ct).ConfigureAwait(false);
             using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             // 网络读取同步完成时也不在 UI 线程解码，且整个解码过程都在流的有效期内。
             if (!Thread.CurrentThread.IsThreadPoolThread)
+            {
                 await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            }
+
             ct.ThrowIfCancellationRequested();
             BitmapSource? image = Decode(stream, size);
-            if (image == null || ct.IsCancellationRequested) return null;
+            if (image == null || ct.IsCancellationRequested)
+            {
+                return null;
+            }
+
             CacheImage(uri, size, image);
             return image;
         }
@@ -217,15 +285,24 @@ public abstract class CdnThumbnail : FrameworkElement
         int width = frame.PixelWidth;
         int height = frame.PixelHeight;
         if (width is <= 0 or > 4096 || height is <= 0 or > 4096 || width * height > 4_194_304)
+        {
             return null;
+        }
 
         stream.Position = 0;
         BitmapImage bitmap = new();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-        if (width >= height) bitmap.DecodePixelWidth = Math.Min(size, width);
-        else bitmap.DecodePixelHeight = Math.Min(size, height);
+        if (width >= height)
+        {
+            bitmap.DecodePixelWidth = Math.Min(size, width);
+        }
+        else
+        {
+            bitmap.DecodePixelHeight = Math.Min(size, height);
+        }
+
         bitmap.StreamSource = stream;
         bitmap.EndInit();
 

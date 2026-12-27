@@ -9,7 +9,11 @@ internal static class BackdropSampler
     {
         // 在同一线程获取和释放桌面 DC，只保留亮度，不保存画面。
         using ScreenDc dc = NativeMethods.GetDc(0);
-        if (dc.IsInvalid) return [];
+        if (dc.IsInvalid)
+        {
+            return [];
+        }
+
         return Sample(bounds, fill, points, dc.GetPixel);
     }
 
@@ -22,11 +26,21 @@ internal static class BackdropSampler
             foreach (Point point in points)
             {
                 int x = (int)Math.Round(point.X), y = (int)Math.Round(point.Y);
-                if (x < bounds.Left || x >= bounds.Right || y < bounds.Top || y >= bounds.Bottom) continue;
+                if (x < bounds.Left || x >= bounds.Right || y < bounds.Top || y >= bounds.Bottom)
+                {
+                    continue;
+                }
+
                 Read(x, y, fill);
-                if (count == samples.Length) break;
+                if (count == samples.Length)
+                {
+                    break;
+                }
             }
-            if (count >= 3) return samples[..count];
+            if (count >= 3)
+            {
+                return samples[..count];
+            }
         }
 
         // 内部点不足时单独取外沿，避免把两组不同位置的亮度混在一起。
@@ -45,7 +59,11 @@ internal static class BackdropSampler
         void Read(int x, int y, Color overlay = default)
         {
             uint color = readPixel(x, y);
-            if (color == uint.MaxValue) return; // CLR_INVALID，例如屏幕外的坐标。
+            if (color == uint.MaxValue)
+            {
+                return; // CLR_INVALID，例如屏幕外的坐标。
+            }
+
             uint red = color & 255, green = color >> 8 & 255, blue = color >> 16 & 255;
             double measured = (red * 299 + green * 587 + blue * 114) / 1000d;
             if (overlay.A != 0)

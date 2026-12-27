@@ -128,7 +128,11 @@ public class ChatViewTests(WpfTestHost host)
         LiveEmoticon item = new("房间专属", "比心", "room_101_1", null, category: EmoticonCategory.Room);
         view.Composer.EmojiPanel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([item]);
         List<LiveEmoticon?> sent = new();
-        view.SendRequested += selected => { sent.Add(selected); view.BeginSend(selected != null); };
+        view.SendRequested += selected =>
+{
+    sent.Add(selected);
+    view.BeginSend(selected != null);
+};
         Click(view.Composer.EmojiButton);
         EmoticonPicker panel = view.Composer.EmojiPanel;
         panel.Measure(new Size(268, 400));
@@ -197,9 +201,15 @@ public class ChatViewTests(WpfTestHost host)
         queue.Enqueue(root);
         while (queue.TryDequeue(out DependencyObject? element))
         {
-            if (element is Button button) return button;
+            if (element is Button button)
+            {
+                return button;
+            }
+
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            {
                 queue.Enqueue(VisualTreeHelper.GetChild(element, i));
+            }
         }
         throw new InvalidOperationException("找不到表情按钮。");
     }
@@ -325,9 +335,18 @@ public class ChatViewTests(WpfTestHost host)
 
     private static IEnumerable<TextBlock> Texts(DependencyObject element)
     {
-        if (element is TextBlock text) yield return text;
+        if (element is TextBlock text)
+        {
+            yield return text;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-            foreach (TextBlock child in Texts(VisualTreeHelper.GetChild(element, i))) yield return child;
+        {
+            foreach (TextBlock child in Texts(VisualTreeHelper.GetChild(element, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     [Fact]
@@ -335,9 +354,9 @@ public class ChatViewTests(WpfTestHost host)
     {
         MessageTimeline timeline = MixedFeed();
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "春", "关注了主播", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Follow });
+        { Event = LiveEventKind.Follow });
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "开播了", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.LiveStart });
+        { Event = LiveEventKind.LiveStart });
         ChatView view = CreateView(timeline);
         AppSettings settings = new();
         settings.SetEventVisible(LiveEventKind.Follow, true);
@@ -423,7 +442,7 @@ public class ChatViewTests(WpfTestHost host)
     {
         MessageTimeline timeline = new();
         LiveMessage message = new(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
-            { WealthLevel = 32, Medal = new FanMedal("晚间", 6) };
+        { WealthLevel = 32, Medal = new FanMedal("晚间", 6) };
         timeline.Accept(message);
         timeline.Accept(message with { UserId = 101 });
         ChatView view = CreateView();
@@ -449,9 +468,9 @@ public class ChatViewTests(WpfTestHost host)
     {
         MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Follow });
+        { Event = LiveEventKind.Follow });
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "小秋", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Rank });
+        { Event = LiveEventKind.Rank });
         ChatView view = CreateView(timeline);
         AppSettings settings = new();
         settings.SetEventVisible(LiveEventKind.Rank, true);
@@ -485,7 +504,8 @@ public class ChatViewTests(WpfTestHost host)
         MessageTimeline timeline = MixedFeed();
         timeline.Accept(new LiveMessage(MessageKind.Gift, "小夏", "花束", DateTimeOffset.UnixEpoch, Count: 2, Price: 19.8m)
         {
-            BoxName = "惊喜盲盒", BoxUnitPrice = 5m
+            BoxName = "惊喜盲盒",
+            BoxUnitPrice = 5m
         });
         ChatView view = CreateView(timeline);
         TextBlock[] texts = Texts(view.Feed).ToArray();
@@ -537,8 +557,14 @@ public class ChatViewTests(WpfTestHost host)
 
         AppSettings settings = new()
         {
-            ShowNickname = false, ShowMedals = false, ShowMedalLevel = false, ShowGuardIcon = false,
-            ShowEmoticons = false, ShowGiftIcon = false, ShowGiftCount = false, ShowSuperChatLabel = false,
+            ShowNickname = false,
+            ShowMedals = false,
+            ShowMedalLevel = false,
+            ShowGuardIcon = false,
+            ShowEmoticons = false,
+            ShowGiftIcon = false,
+            ShowGiftCount = false,
+            ShowSuperChatLabel = false,
             ShowSuperChatPrice = false
         };
         view.Configure(settings, false);
@@ -798,7 +824,7 @@ public class ChatViewTests(WpfTestHost host)
     {
         MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "天选开奖 · 小夏中奖", DateTimeOffset.Now)
-            { Event = LiveEventKind.LotteryAward, TextWithoutNames = "天选开奖 · 1 人中奖" });
+        { Event = LiveEventKind.LotteryAward, TextWithoutNames = "天选开奖 · 1 人中奖" });
         ChatView view = CreateView(timeline);
         view.Configure(new AppSettings { ShowNickname = false }, compact: false);
         view.UpdateLayout();
@@ -944,7 +970,7 @@ public class ChatViewTests(WpfTestHost host)
         view.Configure(new AppSettings(), compact, inputOnly);
         using HwndSource source = new(new HwndSourceParameters("Composer") { WindowStyle = 0 });
         void PressEnter() => view.Composer.Input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
-            { RoutedEvent = Keyboard.KeyDownEvent });
+        { RoutedEvent = Keyboard.KeyDownEvent });
         List<string> drafts = new();
         view.SendRequested += _ =>
         {
@@ -994,7 +1020,7 @@ public class ChatViewTests(WpfTestHost host)
         view.BeginSend();
         TextComposition composing = new(InputManager.Current, view.Composer.Input, "", TextCompositionAutoComplete.Off);
         view.Composer.Input.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, composing)
-            { RoutedEvent = TextCompositionManager.PreviewTextInputStartEvent });
+        { RoutedEvent = TextCompositionManager.PreviewTextInputStartEvent });
         view.EndSend(success: false);
         Assert.Empty(view.Composer.Input.Text);
     });

@@ -75,7 +75,8 @@ public class HotKeyGestureTests(WpfTestHost host)
         bool Reserve(int f) => RegisterHotKey(probe.Handle, f, mods, (uint)(0x70 + f - 1)) != 0;
         try
         {
-            static void NoOp() { }
+            static void NoOp()
+            { }
             using DesktopIntegration desktop = new(window, NoOp, NoOp, NoOp, NoOp, NoOp);
             Assert.True(desktop.TrySetHotKey(""));
             // 仅使用第二个测试窗口成功申请的组合，避免占用用户已有快捷键。
@@ -97,7 +98,11 @@ public class HotKeyGestureTests(WpfTestHost host)
         }
         finally
         {
-            foreach (int id in Enumerable.Range(13, 12)) UnregisterHotKey(probe.Handle, id);
+            foreach (int id in Enumerable.Range(13, 12))
+            {
+                UnregisterHotKey(probe.Handle, id);
+            }
+
             window.Close();
         }
     });

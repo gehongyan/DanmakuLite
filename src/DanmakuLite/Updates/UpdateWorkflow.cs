@@ -20,7 +20,10 @@ internal sealed class UpdateWorkflow(
 
     internal async Task RunAsync(bool manual, bool automaticEnabled, CancellationToken token)
     {
-        if (Busy || token.IsCancellationRequested || !manual && !automaticEnabled) return;
+        if (Busy || token.IsCancellationRequested || !manual && !automaticEnabled)
+        {
+            return;
+        }
 
         Busy = true;
         UpdateRelease? requested = manual ? _available : null;
@@ -41,11 +44,18 @@ internal sealed class UpdateWorkflow(
             token.ThrowIfCancellationRequested();
             if (next == null)
             {
-                if (manual) Status = "当前已是最新版本";
+                if (manual)
+                {
+                    Status = "当前已是最新版本";
+                }
+
                 return;
             }
 
-            if (_available == null || next.Version > _available.Version) _available = next;
+            if (_available == null || next.Version > _available.Version)
+            {
+                _available = next;
+            }
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
@@ -64,7 +74,10 @@ internal sealed class UpdateWorkflow(
         {
             Busy = false;
             Downloading = false;
-            if (!token.IsCancellationRequested) Changed?.Invoke();
+            if (!token.IsCancellationRequested)
+            {
+                Changed?.Invoke();
+            }
         }
     }
 }

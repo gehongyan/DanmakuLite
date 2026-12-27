@@ -17,7 +17,11 @@ internal sealed class SpeechSegment(Func<float[], string> decode, Action<string,
     internal void Append(float[] frame)
     {
         float energy = 0;
-        foreach (float sample in frame) energy += sample * sample;
+        foreach (float sample in frame)
+        {
+            energy += sample * sample;
+        }
+
         if (energy < QuietRms * QuietRms * frame.Length)
         {
             if (_active == 0)
@@ -37,14 +41,24 @@ internal sealed class SpeechSegment(Func<float[], string> decode, Action<string,
 
         frame.CopyTo(_samples, _count * FrameSize);
         _count++;
-        if (_count == MaxFrames || _quiet == SilenceFrames) Finish();
-        else if (_count % PartialFrames == 0 && _quiet == 0 && _active >= 2) Recognize(false);
+        if (_count == MaxFrames || _quiet == SilenceFrames)
+        {
+            Finish();
+        }
+        else if (_count % PartialFrames == 0 && _quiet == 0 && _active >= 2)
+        {
+            Recognize(false);
+        }
     }
 
     internal void Finish()
     {
         // 忽略孤立的冲击声，并限制每次推理用到的尾部静音长度。
-        if (_active >= 2) Recognize(true);
+        if (_active >= 2)
+        {
+            Recognize(true);
+        }
+
         _count = _active = _quiet = 0;
         _previous = "";
     }
@@ -53,8 +67,16 @@ internal sealed class SpeechSegment(Func<float[], string> decode, Action<string,
     {
         int frames = _count - Math.Max(0, _quiet - 2);
         string text = decode(_samples[..(frames * FrameSize)]);
-        if (text.Length == 0 && final) text = _previous;
-        if (text.Length == 0 || !final && text == _previous) return;
+        if (text.Length == 0 && final)
+        {
+            text = _previous;
+        }
+
+        if (text.Length == 0 || !final && text == _previous)
+        {
+            return;
+        }
+
         _previous = text;
         report(text, final);
     }

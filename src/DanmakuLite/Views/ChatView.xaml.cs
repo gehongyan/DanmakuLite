@@ -90,7 +90,9 @@ public partial class ChatView
         StatisticsText.ContextMenuOpening += (_, e) =>
         {
             if (e.OriginalSource is TextBlock cell && cell.ContextMenu == StatisticsText.RankMenu)
+            {
                 Workspace.Commands.PopulateTool(FeedGroup.Rank, StatisticsText.RankMenu);
+            }
         };
         Workspace.Commands.Changed += settings =>
         {
@@ -112,7 +114,11 @@ public partial class ChatView
     private void OnTick(object? sender, EventArgs e)
     {
         // 等上一轮追加的弹幕完成布局和滚动，再判断该行是否仍然可见。
-        if (_incoming.Enabled) _ = _incoming.TickAsync(IsReading);
+        if (_incoming.Enabled)
+        {
+            _ = _incoming.TickAsync(IsReading);
+        }
+
         Refresh(translateNew: true);
     }
 
@@ -147,7 +153,10 @@ public partial class ChatView
     {
         (bool messagesChanged, bool statsChanged) = Subscriptions.Apply(settings, Timeline);
         bool senderChanged = Model.ShowNickname != settings.ShowNickname || Model.ShowWealthLevel != settings.ShowWealthLevel;
-        if (Model.ShowNickname != settings.ShowNickname) Workspace.Actions.Dismiss();
+        if (Model.ShowNickname != settings.ShowNickname)
+        {
+            Workspace.Actions.Dismiss();
+        }
 
         Model.ApplyDisplay(settings, compact);
         _showComposer = settings.ShowComposer;
@@ -167,7 +176,11 @@ public partial class ChatView
             _statisticsRevision = -1;
             RefreshEntrance();
         }
-        if (statsChanged || senderChanged || messagesChanged) RefreshStatistics();
+        if (statsChanged || senderChanged || messagesChanged)
+        {
+            RefreshStatistics();
+        }
+
         if (messagesChanged)
         {
             _incoming.Cancel();
@@ -180,7 +193,11 @@ public partial class ChatView
 
     private void SetDisplayMode(bool compact, bool inputOnly)
     {
-        if (_compact == compact && _inputOnly == inputOnly) return;
+        if (_compact == compact && _inputOnly == inputOnly)
+        {
+            return;
+        }
+
         bool returning = _inputOnly && !inputOnly;
         if (inputOnly)
         {
@@ -201,8 +218,15 @@ public partial class ChatView
         UpdateAlert();
         _clock.IsEnabled = IsVisible && !inputOnly;
         Workspace.SetVisible(_clock.IsEnabled);
-        if (inputOnly) return;
-        if (compact && Tabs.All.IsChecked != true) Tabs.SelectAll();
+        if (inputOnly)
+        {
+            return;
+        }
+
+        if (compact && Tabs.All.IsChecked != true)
+        {
+            Tabs.SelectAll();
+        }
         else if (returning)
         {
             _feed.Invalidate();
@@ -257,7 +281,11 @@ public partial class ChatView
     public void BeginSend(bool emoticon = false)
     {
         // 在按钮禁用前归还焦点。切换只读会结束输入法组合，只锁发送操作。
-        if (IsVisible) Compose();
+        if (IsVisible)
+        {
+            Compose();
+        }
+
         Composer.BeginSend(emoticon);
     }
 
@@ -268,8 +296,16 @@ public partial class ChatView
     /// <summary>在允许发送时显示并聚焦输入框。</summary>
     public void Compose()
     {
-        if (!Composer.CanCompose) return;
-        if (!_inputOnly && !_showComposer) SetComposer(true);
+        if (!Composer.CanCompose)
+        {
+            return;
+        }
+
+        if (!_inputOnly && !_showComposer)
+        {
+            SetComposer(true);
+        }
+
         Composer.Compose();
     }
 
@@ -303,7 +339,11 @@ public partial class ChatView
     private void UpdateComposerVisibility(bool inputOnly)
     {
         bool visible = inputOnly || _showComposer;
-        if (!visible) Composer.ClosePicker();
+        if (!visible)
+        {
+            Composer.ClosePicker();
+        }
+
         Composer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         ExpandComposer.Visibility = !visible ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -320,14 +360,21 @@ public partial class ChatView
     internal void ToggleComposer()
     {
         SetComposer(!_showComposer);
-        if (_showComposer) Compose();
+        if (_showComposer)
+        {
+            Compose();
+        }
     }
 
     private void UnreadFilterClick(object sender, RoutedEventArgs e) => ToggleUnreadFilter();
 
     internal void ToggleUnreadFilter()
     {
-        if (!CanFilterUnread) return;
+        if (!CanFilterUnread)
+        {
+            return;
+        }
+
         Subscriptions.OnlyUnread = !OnlyUnread;
         OnlyUnreadChanged?.Invoke(OnlyUnread);
         UpdateCompactFilter(_compact, _inputOnly);
@@ -339,16 +386,29 @@ public partial class ChatView
 
     private void PinMessageClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ChatLine line }) SetPin(line, !line.IsPinned);
+        if (sender is Button { DataContext: ChatLine line })
+        {
+            SetPin(line, !line.IsPinned);
+        }
     }
 
     private void SetPin(ChatLine line, bool pin)
     {
-        if (!Model.ShowMessagePins) return;
-        if (Timeline.SetPinned(line.Entry, pin)) line.NotifyPinChanged();
+        if (!Model.ShowMessagePins)
+        {
+            return;
+        }
+
+        if (Timeline.SetPinned(line.Entry, pin))
+        {
+            line.NotifyPinChanged();
+        }
         else if (pin)
+        {
             PinFailed?.Invoke(line.Entry.IsInvalidated ? "这条消息已失效" :
                 $"最多可置顶 {MessageTimeline.PinLimit} 条，请先取消一些置顶");
+        }
+
         RefreshPanes();
     }
 
@@ -364,17 +424,27 @@ public partial class ChatView
 
     private void ClearPanes()
     {
-        foreach (MessagePane pane in Workspace.Panes) pane.Clear();
+        foreach (MessagePane pane in Workspace.Panes)
+        {
+            pane.Clear();
+        }
     }
 
     private void MarkReadClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ChatLine line }) ToggleRead(line);
+        if (sender is Button { DataContext: ChatLine line })
+        {
+            ToggleRead(line);
+        }
     }
 
     private void ToggleRead(ChatLine line)
     {
-        if (!line.CanMarkRead) return;
+        if (!line.CanMarkRead)
+        {
+            return;
+        }
+
         line.Seen = !line.IsMarkedRead;
         Timeline.SetRead(line.Entry, !line.IsMarkedRead);
         line.NotifyReadChanged();
@@ -384,7 +454,11 @@ public partial class ChatView
     internal void TogglePause()
     {
         bool pause = !Workspace.Panes.Any(pane => pane.Paused);
-        foreach (MessagePane pane in Workspace.Panes) pane.Paused = pause;
+        foreach (MessagePane pane in Workspace.Panes)
+        {
+            pane.Paused = pause;
+        }
+
         RefreshPanes();
     }
 
@@ -392,7 +466,11 @@ public partial class ChatView
 
     private void Resume()
     {
-        foreach (MessagePane pane in Workspace.Panes) pane.Paused = false;
+        foreach (MessagePane pane in Workspace.Panes)
+        {
+            pane.Paused = false;
+        }
+
         RefreshPanes();
     }
 
@@ -405,14 +483,22 @@ public partial class ChatView
             UpdateTabVisibility();
             SplitChanged?.Invoke();
         }
-        if (Workspace.Panes.Any(pane => pane.Paused)) _incoming.Cancel();
+        if (Workspace.Panes.Any(pane => pane.Paused))
+        {
+            _incoming.Cancel();
+        }
+
         _feed.Invalidate();
         Refresh();
     }
 
     private void StatisticsWheel(object sender, MouseWheelEventArgs e)
     {
-        if (StatisticsScroll.ScrollableHeight <= 0) return;
+        if (StatisticsScroll.ScrollableHeight <= 0)
+        {
+            return;
+        }
+
         StatisticsScroll.ScrollToVerticalOffset(StatisticsScroll.VerticalOffset - Math.Sign(e.Delta) * StatisticsPanel.RowHeight);
         e.Handled = true;
     }
@@ -425,7 +511,11 @@ public partial class ChatView
             return;
         }
         long revision = Timeline.StatisticsRevision;
-        if (_statisticsRevision == revision) return;
+        if (_statisticsRevision == revision)
+        {
+            return;
+        }
+
         _statisticsRevision = revision;
         Dictionary<LiveEventKind, string> stats = Timeline.ReadStatistics();
         Workspace.Ranking?.Display(Timeline.ReadRanking(), stats.ContainsKey(LiveEventKind.Rank), Model.ShowNickname);
@@ -446,9 +536,15 @@ public partial class ChatView
             bool effect = Subscriptions.UsesPreview(LiveEventKind.EntryEffect);
             bool guard = Subscriptions.UsesPreview(LiveEventKind.GuardEntry);
             if (enter || effect || guard)
+            {
                 latest = Timeline.RecentEntrance(EntranceLifetime, enter, effect, guard);
+            }
         }
-        if (!ReferenceEquals(EntryBar.Tag, latest)) EntryBar.Tag = latest;
+        if (!ReferenceEquals(EntryBar.Tag, latest))
+        {
+            EntryBar.Tag = latest;
+        }
+
         if (latest == null)
         {
             if (EntryBar.Visibility != Visibility.Collapsed)
@@ -474,10 +570,21 @@ public partial class ChatView
         {
             _entryBadges = (anchor, wealth);
             EntryBadges.Children.Clear();
-            if (anchor) EntryBadges.Children.Add(MessageBadge.Anchor());
-            if (wealth > 0) EntryBadges.Children.Add(MessageBadge.Wealth(wealth));
+            if (anchor)
+            {
+                EntryBadges.Children.Add(MessageBadge.Anchor());
+            }
+
+            if (wealth > 0)
+            {
+                EntryBadges.Children.Add(MessageBadge.Wealth(wealth));
+            }
         }
-        else if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name && EntryAction.Text == action) return latest;
+        else if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name && EntryAction.Text == action)
+        {
+            return latest;
+        }
+
         EntryName.Text = name;
         EntryAction.Text = action;
         EntryBar.Visibility = Visibility.Visible;
@@ -488,10 +595,16 @@ public partial class ChatView
     {
         // 单行提示按收到时间过期，即使消息列表没有更新也要检查。
         LiveMessage? preview = RefreshEntrance();
-        if (_inputOnly) return;
+        if (_inputOnly)
+        {
+            return;
+        }
 
         RefreshStatistics();
-        if (!_feed.Refresh(Workspace.Feeds, Workspace.IsSplit, preview, !IsLoaded || IsVisible)) return;
+        if (!_feed.Refresh(Workspace.Feeds, Workspace.IsSplit, preview, !IsLoaded || IsVisible))
+        {
+            return;
+        }
 
         UpdateUnreadCounts();
         UpdatePanes(translateNew);
@@ -531,7 +644,11 @@ public partial class ChatView
             translate = shared ? EnqueueOnce : _incoming.Enqueue;
         }
 
-        foreach (MessagePane pane in panes) pane.Update(recalled, translate, OnlyUnread);
+        foreach (MessagePane pane in panes)
+        {
+            pane.Update(recalled, translate, OnlyUnread);
+        }
+
         _queuedTranslations.Clear();
 
         Jump.Content = _feed.Waiting > 0 ? $"↓  {_feed.Waiting} 条新消息" : "↓  回到最新";
@@ -543,6 +660,9 @@ public partial class ChatView
 
     private void EnqueueOnce(ChatLine line)
     {
-        if (_queuedTranslations.Add(line)) _incoming.Enqueue(line);
+        if (_queuedTranslations.Add(line))
+        {
+            _incoming.Enqueue(line);
+        }
     }
 }

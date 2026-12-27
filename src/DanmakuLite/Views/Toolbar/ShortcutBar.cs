@@ -15,9 +15,14 @@ internal sealed class ShortcutBar : StackPanel
     private readonly Button _more = Icon("\uE712");
     private readonly Ellipse _dot = new()
     {
-        Width = 9, Height = 9, StrokeThickness = 1.5, Margin = new Thickness(0, 0, 1, 0),
-        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-        IsHitTestVisible = false, Visibility = Visibility.Collapsed
+        Width = 9,
+        Height = 9,
+        StrokeThickness = 1.5,
+        Margin = new Thickness(0, 0, 1, 0),
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Top,
+        IsHitTestVisible = false,
+        Visibility = Visibility.Collapsed
     };
     private ToolbarItem[]? _order;
     internal ContextMenu Menu { get; } = new();
@@ -41,7 +46,9 @@ internal sealed class ShortcutBar : StackPanel
                 { Width = 23, Height = 23 };
                 grid.Children.Add(new TextBlock
                 {
-                    Text = glyph, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                    Text = glyph,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
                 });
                 grid.Children.Add(_dot);
                 button.Content = grid;
@@ -115,15 +122,30 @@ internal sealed class ShortcutBar : StackPanel
     {
         Button button = _buttons[action];
         MenuItem command = _commands[action];
-        if (button.IsEnabled == enabled && Equals(button.ToolTip, label) && command.IsChecked == active) return false;
+        if (button.IsEnabled == enabled && Equals(button.ToolTip, label) && command.IsChecked == active)
+        {
+            return false;
+        }
+
         button.IsEnabled = command.IsEnabled = enabled;
         button.ToolTip = command.Header = label;
         command.IsChecked = active;
         AutomationProperties.SetName(button, label);
         button.SetResourceReference(Control.ForegroundProperty, active ? "Mint" : "Muted");
-        if (active) button.SetResourceReference(Control.BackgroundProperty, "AccentPanel");
-        else button.ClearValue(Control.BackgroundProperty);
-        if (action == ToolbarAction.Pause) command.Icon = button.Content = active ? "\uE768" : Glyph(action);
+        if (active)
+        {
+            button.SetResourceReference(Control.BackgroundProperty, "AccentPanel");
+        }
+        else
+        {
+            button.ClearValue(Control.BackgroundProperty);
+        }
+
+        if (action == ToolbarAction.Pause)
+        {
+            command.Icon = button.Content = active ? "\uE768" : Glyph(action);
+        }
+
         return true;
     }
 
@@ -153,7 +175,11 @@ internal sealed class ShortcutBar : StackPanel
             (screen is Screen.Chat or Screen.Rooms || item.Action is ToolbarAction.Hide or ToolbarAction.Exit) &&
             (item.Visibility == ToolbarVisibility.Visible || item.Visibility == ToolbarVisibility.OnHover && hover);
         bool overflow = order.Count(Show) > slots;
-        if (overflow) slots--;
+        if (overflow)
+        {
+            slots--;
+        }
+
         foreach (ToolbarItem item in order)
         {
             Button button = _buttons[item.Action];

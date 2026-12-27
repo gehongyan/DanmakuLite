@@ -13,8 +13,14 @@ internal sealed class BackdropThemeSelector
         int light = 0, dark = 0;
         foreach (byte value in brightness)
         {
-            if (value >= 148) light++;
-            else if (value <= 108) dark++;
+            if (value >= 148)
+            {
+                light++;
+            }
+            else if (value <= 108)
+            {
+                dark++;
+            }
         }
 
         // 中间灰度不投票，至少三分之二的采样点一致才采用本次判断。

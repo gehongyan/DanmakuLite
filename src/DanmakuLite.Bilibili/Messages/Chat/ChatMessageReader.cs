@@ -10,7 +10,11 @@ internal static class ChatMessageReader
     internal static LiveMessage? Read(JsonElement packet, DateTimeOffset now, bool mirrored)
     {
         JsonElement info = Field(packet, "info");
-        if (Text(At(info, 1)) is not { Length: > 0 and <= 512 } body) return null;
+        if (Text(At(info, 1)) is not { Length: > 0 and <= 512 } body)
+        {
+            return null;
+        }
+
         JsonElement metadata = At(info, 0);
         JsonElement sender = At(info, 2);
         long uid = Number(At(sender, 0));
@@ -27,13 +31,17 @@ internal static class ChatMessageReader
             if (!identity.IsAnonymous && Number(Field(user, "uid")) == uid &&
                 Field(user, "anon").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined &&
                 Field(profile, "is_mystery").ValueKind == JsonValueKind.False)
+            {
                 nickname = Text(Field(profile, "name"));
+            }
         }
 
         JsonElement emote = At(metadata, 13);
         bool standalone = Text(Field(emote, "emoticon_unique")) is { Length: > 0 };
         if (standalone && !(body.StartsWith('[') && body.EndsWith(']')))
+        {
             body = $"[{body}]";
+        }
 
         string? id = ChatId(Field(packet, "msg_id")) ?? ChatId(Field(details, "id_str"));
         int guardLevel = identity.ReadGuardLevel(user, uid, Number(At(info, 7)));
@@ -62,7 +70,9 @@ internal static class ChatMessageReader
         string? messageId = ChatId(Field(data, "msg_id"));
         long target = Number(Field(data, "target_id"));
         if (target <= 0 && messageId == null && Number(Field(data, "recall_type")) <= 0)
+        {
             return null;
+        }
 
         return new(MessageKind.ChatRecall, "", "", now, messageId, UserId: target);
     }

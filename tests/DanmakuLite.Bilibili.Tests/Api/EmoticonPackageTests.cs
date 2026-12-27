@@ -55,10 +55,15 @@ public sealed class EmoticonPackageTests
         ApiHandler handler = new();
         var packages = Enumerable.Range(11, 2).Select(id => new
         {
-            pkg_id = id, pkg_type = 5, pkg_name = "装扮表情", pkg_perm = 1,
+            pkg_id = id,
+            pkg_type = 5,
+            pkg_name = "装扮表情",
+            pkg_perm = 1,
             emoticons = Enumerable.Range(0, id == 11 ? 1025 : 1).Select(index => new
             {
-                perm = 1, emoji = $"表情{index}", emoticon_unique = $"upower_{id}_{index}"
+                perm = 1,
+                emoji = $"表情{index}",
+                emoticon_unique = $"upower_{id}_{index}"
             })
         });
         handler.Queue(JsonSerializer.Serialize(new { code = 0, data = new { data = packages } }));

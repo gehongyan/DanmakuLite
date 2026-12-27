@@ -22,7 +22,11 @@ internal sealed class PaneFeed(FeedGroup groups)
         get => _paused;
         set
         {
-            if (_paused && !value) _jumpToEnd = true;
+            if (_paused && !value)
+            {
+                _jumpToEnd = true;
+            }
+
             _paused = value;
         }
     }
@@ -54,7 +58,11 @@ internal sealed class PaneFeed(FeedGroup groups)
             return false;
         }
 
-        if (!_jumpToEnd && MatchesSnapshot()) return false;
+        if (!_jumpToEnd && MatchesSnapshot())
+        {
+            return false;
+        }
+
         _jumpToEnd = false;
 
         bool disjoint = Items.Count == 0 || Snapshot.Count == 0 || Items[^1].Sequence < Snapshot[0].Sequence;
@@ -63,13 +71,27 @@ internal sealed class PaneFeed(FeedGroup groups)
             // 切换标签或重排时直接绑定整份历史，避免逐条通知 WPF 创建和更新集合视图。
             Items = new ObservableCollection<ChatLine>(Snapshot);
             if (translate != null)
+            {
                 foreach (ChatLine line in Snapshot)
-                    if (line.Sequence > _last) translate(line);
+                {
+                    if (line.Sequence > _last)
+                    {
+                        translate(line);
+                    }
+                }
+            }
         }
         else
         {
-            if (disjoint && Items.Count != 0) Items.Clear();
-            else RemoveExpired(recalled, matchSnapshot: true);
+            if (disjoint && Items.Count != 0)
+            {
+                Items.Clear();
+            }
+            else
+            {
+                RemoveExpired(recalled, matchSnapshot: true);
+            }
+
             InsertMissing(translate);
         }
 
@@ -79,11 +101,19 @@ internal sealed class PaneFeed(FeedGroup groups)
 
     private bool MatchesSnapshot()
     {
-        if (Items.Count != Snapshot.Count) return false;
+        if (Items.Count != Snapshot.Count)
+        {
+            return false;
+        }
 
         // 本批新增和删除数相同、末行未变时，中间的未读项仍然可能不同。
         for (int i = Items.Count - 1; i >= 0; i--)
-            if (!ReferenceEquals(Items[i], Snapshot[i])) return false;
+        {
+            if (!ReferenceEquals(Items[i], Snapshot[i]))
+            {
+                return false;
+            }
+        }
 
         return true;
     }
@@ -97,8 +127,15 @@ internal sealed class PaneFeed(FeedGroup groups)
             ChatLine line = Items[i];
             if (matchSnapshot)
             {
-                while (index >= 0 && Snapshot[index].Sequence > line.Sequence) index--;
-                if (index >= 0 && ReferenceEquals(Snapshot[index], line)) continue;
+                while (index >= 0 && Snapshot[index].Sequence > line.Sequence)
+                {
+                    index--;
+                }
+
+                if (index >= 0 && ReferenceEquals(Snapshot[index], line))
+                {
+                    continue;
+                }
             }
             else if (!line.Entry.IsInvalidated && (line.Id == null || recalled?.Contains(line.Id) != true))
             {
@@ -115,10 +152,16 @@ internal sealed class PaneFeed(FeedGroup groups)
         for (int i = 0; i < Snapshot.Count; i++)
         {
             ChatLine line = Snapshot[i];
-            if (i < Items.Count && ReferenceEquals(Items[i], line)) continue;
+            if (i < Items.Count && ReferenceEquals(Items[i], line))
+            {
+                continue;
+            }
 
             Items.Insert(i, line);
-            if (line.Sequence > _last) translate?.Invoke(line);
+            if (line.Sequence > _last)
+            {
+                translate?.Invoke(line);
+            }
         }
     }
 }

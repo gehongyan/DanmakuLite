@@ -62,15 +62,26 @@ internal sealed class CaptionSetup
             _window.Settings.SpeechAction.Focus();
             return;
         }
-        if (Speech.Listening) { Speech.Stop(); return; }
-        if (!_window.Session.Room.IsLive) { _window.Toast("开播后可开启字幕"); return; }
+        if (Speech.Listening)
+        {
+            Speech.Stop();
+            return;
+        }
+        if (!_window.Session.Room.IsLive)
+        {
+            _window.Toast("开播后可开启字幕");
+            return;
+        }
         await PrepareFfmpegAsync(startCaptions: true);
     }
 
     private bool ConfirmFfmpeg(FfmpegSource source, string? failure)
     {
         if (source == FfmpegSource.Portable && PortableFfmpeg.InstallDirectory == null)
+        {
             throw new InvalidOperationException("没有可用的本机安装目录，请手动选择 ffmpeg.exe。");
+        }
+
         string description = source switch
         {
             FfmpegSource.WinGet => "使用 WinGet 从 winget 源为当前用户安装 Gyan.FFmpeg.Essentials？\n\n由 WinGet 管理安装目录和命令链接，不升级已有版本。",
@@ -88,7 +99,11 @@ internal sealed class CaptionSetup
             _pending.Cancel();
             return;
         }
-        if (Speech.Listening || Speech.Installing || _window.ClosingDown) return;
+        if (Speech.Listening || Speech.Installing || _window.ClosingDown)
+        {
+            return;
+        }
+
         RoomSession? session = _window.Session;
         Screen page = _window.Page;
         SpeechModel model = _model;
@@ -106,19 +121,29 @@ internal sealed class CaptionSetup
             string status = source == FfmpegSource.Portable ? "正在下载并校验 FFmpeg…" : $"正在通过 {source} 安装 FFmpeg…";
             _window.Settings.ShowFfmpegProgress(status);
             PreparationChanged?.Invoke();
-            if (page == Screen.Chat) _window.Toast(status + " 再点字幕可取消");
+            if (page == Screen.Chat)
+            {
+                _window.Toast(status + " 再点字幕可取消");
+            }
         }
         try
         {
             _decoderPath = await new FfmpegSetup().EnsureAsync(preferred,
                 (source, error) => Current() && ConfirmFfmpeg(source, error) && Current(), Started, pending.Token);
         }
-        catch (OperationCanceledException) when (pending.IsCancellationRequested) { return; }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested)
+        {
+            return;
+        }
         catch (InvalidOperationException error)
         {
             if (Current())
             {
-                if (_window.Page != Screen.Settings) _window.Navigate(Screen.Settings);
+                if (_window.Page != Screen.Settings)
+                {
+                    _window.Navigate(Screen.Settings);
+                }
+
                 _window.Settings.ChooseFfmpeg.BringIntoView();
                 _window.Toast(error.Message);
             }
@@ -131,30 +156,72 @@ internal sealed class CaptionSetup
             {
                 _window.Settings.ShowFfmpegProgress(null);
                 PreparationChanged?.Invoke();
-                if (pending.IsCancellationRequested) _window.Toast("已取消安装 FFmpeg");
+                if (pending.IsCancellationRequested)
+                {
+                    _window.Toast("已取消安装 FFmpeg");
+                }
             }
         }
-        if (_decoderPath == null || !Current() || pending.IsCancellationRequested) return;
-        if (installing) _window.Dismiss();
-        if (!startCaptions) { _window.Toast("FFmpeg 已就绪"); return; }
-        if (session == null) return;
-        if (page == Screen.Settings) _window.Navigate(Screen.Chat, _window.SettingsFromStrip);
+        if (_decoderPath == null || !Current() || pending.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (installing)
+        {
+            _window.Dismiss();
+        }
+
+        if (!startCaptions)
+        {
+            _window.Toast("FFmpeg 已就绪");
+            return;
+        }
+        if (session == null)
+        {
+            return;
+        }
+
+        if (page == Screen.Settings)
+        {
+            _window.Navigate(Screen.Chat, _window.SettingsFromStrip);
+        }
+
         await Speech.ListenAsync(session.Room.RoomId);
     }
 
     private void ShowModelHelp()
     {
-        if (Speech.Listening || Speech.Installing) return;
+        if (Speech.Listening || Speech.Installing)
+        {
+            return;
+        }
+
         ModelHelpWindow dialog = new(_model) { Owner = _window };
-        if (Speech.Error is { } failure && !Speech.StreamError) dialog.Hint.Text = failure + " 可按上方步骤手动安装。";
+        if (Speech.Error is { } failure && !Speech.StreamError)
+        {
+            dialog.Hint.Text = failure + " 可按上方步骤手动安装。";
+        }
+
         dialog.ShowDialog();
-        if (!_window.ClosingDown) Speech.RefreshModel();
+        if (!_window.ClosingDown)
+        {
+            Speech.RefreshModel();
+        }
     }
 
     private async void SpeechRequested()
     {
-        if (_pending != null) return;
-        if (Speech.Installing) { Speech.CancelDownload(); return; }
+        if (_pending != null)
+        {
+            return;
+        }
+
+        if (Speech.Installing)
+        {
+            Speech.CancelDownload();
+            return;
+        }
         if (!Speech.Installed)
         {
             await InstallModelAsync();
@@ -163,10 +230,17 @@ internal sealed class CaptionSetup
         if (Speech.Listening)
         {
             Speech.Stop();
-            if (_window.SettingsFromStrip) _window.Navigate(Screen.Chat, inputOnly: true);
+            if (_window.SettingsFromStrip)
+            {
+                _window.Navigate(Screen.Chat, inputOnly: true);
+            }
+
             return;
         }
-        if (_window.Session?.Room.IsLive == true) await PrepareFfmpegAsync(startCaptions: true);
+        if (_window.Session?.Room.IsLive == true)
+        {
+            await PrepareFfmpegAsync(startCaptions: true);
+        }
     }
 
     private async Task InstallModelAsync()
@@ -175,11 +249,23 @@ internal sealed class CaptionSetup
         if (MessageBox.Show(_window,
             $"下载并安装「{_model.DisplayName}」？\n\n含本机识别组件，首次下载{info.DownloadSize}，安装后{info.InstalledSize}。\n已有的完整文件将复用。\n\n安装目录\n{info.Folder}",
             "下载语音模型", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
-            != MessageBoxResult.OK || _window.ClosingDown) return;
+            != MessageBoxResult.OK || _window.ClosingDown)
+        {
+            return;
+        }
+
         await Speech.InstallAsync();
-        if (!_window.ClosingDown && Speech.Installed) _window.Toast("语音模型已就绪");
+        if (!_window.ClosingDown && Speech.Installed)
+        {
+            _window.Toast("语音模型已就绪");
+        }
         else if (!_window.ClosingDown && Speech.Error != null && _window.IsVisible && _window.Page == Screen.Settings)
+        {
             ShowModelHelp();
-        else if (!_window.ClosingDown && Speech.Error != null) _window.Toast("语音模型下载失败，可在设置中查看手动安装步骤");
+        }
+        else if (!_window.ClosingDown && Speech.Error != null)
+        {
+            _window.Toast("语音模型下载失败，可在设置中查看手动安装步骤");
+        }
     }
 }

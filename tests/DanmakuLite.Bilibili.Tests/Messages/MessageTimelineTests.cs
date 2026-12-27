@@ -43,7 +43,7 @@ public class MessageTimelineTests
         {
             MessageTimeline history = new();
             LiveMessage first = new(MessageKind.Interaction, "小夏", "互动", DateTimeOffset.UnixEpoch, UserId: 21)
-                { Event = kind, WealthLevel = 28 };
+            { Event = kind, WealthLevel = 28 };
             LiveMessage second = first with { UserId = 22, Nickname = "小秋", WealthLevel = 11 };
             history.Accept(first);
             history.Accept(second);

@@ -42,7 +42,11 @@ public partial class TranslationWindow
         BaiduHistory.Visibility = area == TranslationArea.Captions ? Visibility.Visible : Visibility.Collapsed;
         BaiduHistory.Text = BaiduCaptionNotice;
         ShowOriginal.IsChecked = options.ShowOriginal;
-        if (area == TranslationArea.Draft) ShowOriginal.Visibility = Visibility.Collapsed;
+        if (area == TranslationArea.Draft)
+        {
+            ShowOriginal.Visibility = Visibility.Collapsed;
+        }
+
         if (area == TranslationArea.Captions)
         {
             ShowOriginal.Content = "收起字幕列表时同时显示原文和译文";
@@ -86,12 +90,18 @@ public partial class TranslationWindow
 
     private void AddLanguages(Panel panel, string[] choices, string selected)
     {
-        if (!choices.Contains(selected)) selected = choices[0];
+        if (!choices.Contains(selected))
+        {
+            selected = choices[0];
+        }
+
         foreach (string choice in choices)
         {
             RadioButton button = new()
             {
-                Content = choice, IsChecked = choice == selected, FontSize = 12,
+                Content = choice,
+                IsChecked = choice == selected,
+                FontSize = 12,
                 Style = this.RequireResource<Style>("SegmentChoice")
             };
             panel.Children.Add(button);
@@ -166,8 +176,15 @@ public partial class TranslationWindow
 
     private void KeyChanged(object sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(sender, ApiKey)) InvalidateModels();
-        else ResetTest();
+        if (ReferenceEquals(sender, ApiKey))
+        {
+            InvalidateModels();
+        }
+        else
+        {
+            ResetTest();
+        }
+
         UpdateKeyHint();
     }
 
@@ -191,7 +208,11 @@ public partial class TranslationWindow
         void Update(PasswordBox field, TextBlock hint, string text)
         {
             using SecureString secret = field.SecurePassword;
-            if (secret.Length > 0) _cleared.Remove(field);
+            if (secret.Length > 0)
+            {
+                _cleared.Remove(field);
+            }
+
             hint.Visibility = secret.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             hint.Text = !_cleared.Contains(field) ? text :
                 field == ApiKey ? "保存后清除密钥" : "保存后清除该服务的密钥并关闭翻译";
@@ -200,7 +221,10 @@ public partial class TranslationWindow
 
     private void SaveClick(object sender, RoutedEventArgs e)
     {
-        if (TrySave()) DialogResult = true;
+        if (TrySave())
+        {
+            DialogResult = true;
+        }
     }
 
     private TranslationMode Mode => Baidu.IsChecked == true ? TranslationMode.Baidu :
@@ -210,7 +234,11 @@ public partial class TranslationWindow
 
     internal bool TrySave()
     {
-        if (_download != null || !TryRead(out TranslationOptions? next, out string? key)) return false;
+        if (_download != null || !TryRead(out TranslationOptions? next, out string? key))
+        {
+            return false;
+        }
+
         Result = next;
         NewApiKey = Mode == TranslationMode.OpenAi ? key : null;
         NewBaiduSecret = Mode == TranslationMode.Baidu ? key : null;
@@ -247,12 +275,18 @@ public partial class TranslationWindow
         if (field != null && _cleared.Contains(field))
         {
             key = "";
-            if (field != ApiKey) next = _original with { Mode = TranslationMode.Off };
+            if (field != ApiKey)
+            {
+                next = _original with { Mode = TranslationMode.Off };
+            }
         }
         else if (field?.Password is { Length: > 0 } entered)
         {
             key = entered.Trim();
-            if (key.Length == 0) return Fail("请检查密钥格式。");
+            if (key.Length == 0)
+            {
+                return Fail("请检查密钥格式。");
+            }
         }
 
         string? error = TranslationValidation.CheckEdit(_profile, next, key, modelsOnly);
@@ -299,7 +333,10 @@ public partial class TranslationWindow
 
     private async void ModelsOpened(object sender, EventArgs e)
     {
-        if (ActivePicker.Items.Count == 0) await LoadModelsAsync();
+        if (ActivePicker.Items.Count == 0)
+        {
+            await LoadModelsAsync();
+        }
     }
 
     private async void RefreshModelsClick(object sender, RoutedEventArgs e)
@@ -309,7 +346,11 @@ public partial class TranslationWindow
 
     internal async Task LoadModelsAsync()
     {
-        if (_listing != null || _download != null || Mode is not (TranslationMode.OpenAi or TranslationMode.Ollama)) return;
+        if (_listing != null || _download != null || Mode is not (TranslationMode.OpenAi or TranslationMode.Ollama))
+        {
+            return;
+        }
+
         ResetTest();
         ComboBox picker = ActivePicker;
         if (!TryRead(out TranslationOptions? options, out string? key, modelsOnly: true))
@@ -323,7 +364,11 @@ public partial class TranslationWindow
         try
         {
             IReadOnlyList<string> names = await _translator(options).ListModelsAsync(options, key ?? _profile.KeyFor(options.Mode), request.Token);
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested)
+            {
+                return;
+            }
+
             SetModels(picker, names);
             UpdateModelHint();
             if (names.Count == 0)
@@ -337,7 +382,11 @@ public partial class TranslationWindow
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (InvalidOperationException error)
         {
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested)
+            {
+                return;
+            }
+
             picker.IsDropDownOpen = false;
             ModelHint.Text = error.Message + " 可手动输入模型名称。";
         }
@@ -368,7 +417,11 @@ public partial class TranslationWindow
     {
         bool cancel = _testing != null;
         ResetTest();
-        if (cancel || _download != null || Mode == TranslationMode.Off || !TryRead(out TranslationOptions? options, out string? key)) return;
+        if (cancel || _download != null || Mode == TranslationMode.Off || !TryRead(out TranslationOptions? options, out string? key))
+        {
+            return;
+        }
+
         if (options.Mode == TranslationMode.Off)
         {
             Fail("已选择清除密钥，请重新输入密钥后测试。");
@@ -397,15 +450,27 @@ public partial class TranslationWindow
         try
         {
             string translated = await _translator(options).TranslateAsync(options, key ?? _profile.KeyFor(options.Mode), sample, request.Token);
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested)
+            {
+                return;
+            }
+
             TestResult.Text = translated;
-            if (options.Mode == TranslationMode.Google) GoogleCredit.Visibility = Visibility.Visible;
+            if (options.Mode == TranslationMode.Google)
+            {
+                GoogleCredit.Visibility = Visibility.Visible;
+            }
+
             TestPreview.BringIntoView();
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (InvalidOperationException error)
         {
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested)
+            {
+                return;
+            }
+
             TestPreview.Visibility = Visibility.Collapsed;
             Fail(error.Message);
         }
@@ -433,7 +498,11 @@ public partial class TranslationWindow
         }
         const string location = @"默认保存到 %USERPROFILE%\.ollama\models，可由 Ollama 服务的 OLLAMA_MODELS 设置覆盖。";
         if (Ollama.IsChecked != true || !confirm("将通过本机 Ollama 下载字幕翻译模型 qwen3:1.7b，约 1.4 GB。\n\n" +
-            location + "\n\n确认开始下载吗？")) return;
+            location + "\n\n确认开始下载吗？"))
+        {
+            return;
+        }
+
         using CancellationTokenSource request = _download = new CancellationTokenSource();
         CancelListing();
         ResetTest();
@@ -447,7 +516,11 @@ public partial class TranslationWindow
         CancellationToken token = request.Token;
         Progress<int> progress = new(percent =>
         {
-            if (_download?.Token != token || token.IsCancellationRequested) return;
+            if (_download?.Token != token || token.IsCancellationRequested)
+            {
+                return;
+            }
+
             ProgressBar.IsIndeterminate = false;
             ProgressBar.Value = Math.Clamp(percent, 0, 100);
             DownloadStatus.Text = $"正在下载 · {ProgressBar.Value}%";
@@ -461,7 +534,10 @@ public partial class TranslationWindow
             UpdateModelHint();
             DownloadStatus.Text = "模型已就绪";
         }
-        catch (Exception) when (request.IsCancellationRequested) { DownloadStatus.Text = "已取消下载"; }
+        catch (Exception) when (request.IsCancellationRequested)
+        {
+            DownloadStatus.Text = "已取消下载";
+        }
         catch (Exception)
         {
             DownloadStatus.Text = "下载失败，可重试";

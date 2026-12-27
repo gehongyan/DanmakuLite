@@ -13,34 +13,54 @@ internal static class LiveMessageReader
     internal static string? Read(JsonElement packet, DateTimeOffset now, Action<LiveMessage> publish)
     {
         if (Field(packet, "cmd").ValueKind != JsonValueKind.String)
+        {
             packet = Field(packet, "msg");
+        }
 
         string? command = Text(Field(packet, "cmd"));
-        if (command == null) return null;
+        if (command == null)
+        {
+            return null;
+        }
 
         int suffix = command.IndexOf(':');
-        if (suffix >= 0) command = command[..suffix];
+        if (suffix >= 0)
+        {
+            command = command[..suffix];
+        }
 
         switch (command)
         {
             case "DANMU_MSG" or "DANMU_MSG_MIRROR":
                 if (ChatMessageReader.Read(packet, now, command == "DANMU_MSG_MIRROR") is { } chat)
+                {
                     publish(chat);
+                }
+
                 break;
             case "RECALL_DANMU_MSG":
                 if (ChatMessageReader.ReadRecall(Field(packet, "data"), now) is { } recall)
+                {
                     publish(recall);
+                }
+
                 break;
             case "SEND_GIFT":
                 if (GiftReader.Read(Field(packet, "data"), now) is { } gift)
+                {
                     publish(gift);
+                }
+
                 break;
             case "SEND_GIFT_V2":
                 GiftReader.ReadBatch(Field(packet, "data"), now, publish);
                 break;
             case "SUPER_CHAT_MESSAGE":
                 if (SuperChatReader.Read(Field(packet, "data"), now) is { } superChat)
+                {
                     publish(superChat);
+                }
+
                 break;
             case "SUPER_CHAT_MESSAGE_DELETE":
                 SuperChatReader.ReadDeletions(Field(packet, "data"), now, publish);

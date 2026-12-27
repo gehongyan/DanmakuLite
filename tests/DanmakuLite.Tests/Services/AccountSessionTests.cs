@@ -38,8 +38,14 @@ public sealed class AccountSessionTests : IDisposable
         Assert.Null(accounts.SignIn(viewer, Replacement));
         Assert.True(active.IsCancellationRequested);
         Assert.False(accounts.Restoring);
-        if (failed) response.SetException(new HttpRequestException("private"));
-        else response.SetResult(new Account(71, "原观众", null));
+        if (failed)
+        {
+            response.SetException(new HttpRequestException("private"));
+        }
+        else
+        {
+            response.SetResult(new Account(71, "原观众", null));
+        }
 
         Assert.Null(await old);
         Assert.Same(viewer, accounts.Current);

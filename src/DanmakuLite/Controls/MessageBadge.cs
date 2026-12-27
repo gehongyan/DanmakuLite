@@ -8,8 +8,11 @@ internal sealed class MessageBadge : Border
     {
         TextBlock label = new()
         {
-            Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center
+            Text = text,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center
         };
         label.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         SetResourceReference(BackgroundProperty, background);

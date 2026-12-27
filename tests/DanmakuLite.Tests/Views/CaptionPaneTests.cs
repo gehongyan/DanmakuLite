@@ -45,7 +45,11 @@ public sealed class CaptionPaneTests(WpfTestHost host)
         TranslationMode mode = google ? TranslationMode.Google : TranslationMode.Baidu;
         SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, emit, ct) =>
         {
-            for (int i = 1; i <= 100; i++) emit($"原文 {i}", true);
+            for (int i = 1; i <= 100; i++)
+            {
+                emit($"原文 {i}", true);
+            }
+
             return Task.Delay(Timeout.Infinite, ct);
         });
         speech.ConfigureTranslation((_, _) => Task.FromResult("译文"), keepHistory: google);
@@ -69,7 +73,7 @@ public sealed class CaptionPaneTests(WpfTestHost host)
                 Assert.Equal(Visibility.Visible, pane.CaptionRows.Visibility);
                 Assert.Equal("关闭字幕", pane.ToggleAction.Content);
                 rows.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120)
-                    { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+                { RoutedEvent = Mouse.PreviewMouseWheelEvent });
                 pane.Display(speech, "关闭字幕", mode);
                 Layout(pane);
                 Assert.True(pane.CaptionRows.Reviewing);

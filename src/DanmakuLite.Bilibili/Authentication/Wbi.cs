@@ -20,7 +20,11 @@ internal sealed class Wbi
         JsonElement images = Field(profile, "wbi_img");
         string names = ImageKey("img_url") + ImageKey("sub_url");
         StringBuilder key = new(Order.Length);
-        foreach (byte i in Order) key.Append(names[i]);
+        foreach (byte i in Order)
+        {
+            key.Append(names[i]);
+        }
+
         _key = key.ToString();
         _fetchedAt = fetchedAt;
 
@@ -28,7 +32,10 @@ internal sealed class Wbi
         {
             if (Uri.TryCreate(Text(images, field), UriKind.Absolute, out Uri? uri) &&
                 Path.GetFileNameWithoutExtension(uri.AbsolutePath) is { Length: 32 } value)
+            {
                 return value;
+            }
+
             throw new BilibiliException(-1, "未取得 B 站签名参数，请稍后再试。");
         }
     }
@@ -45,7 +52,11 @@ internal sealed class Wbi
         };
         foreach ((string? name, string? value) in parameters)
         {
-            if (name is "wts" or "w_rid") continue;
+            if (name is "wts" or "w_rid")
+            {
+                continue;
+            }
+
             sorted.Add(name, value);
         }
 

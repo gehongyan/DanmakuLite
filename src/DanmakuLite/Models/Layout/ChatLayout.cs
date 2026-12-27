@@ -39,7 +39,11 @@ internal sealed record ChatLayout
         hash.Add(Entrance);
         hash.Add(Interaction);
         hash.Add(Workspace);
-        foreach (EventGroup group in Groups.AsSpan()) hash.Add(group);
+        foreach (EventGroup group in Groups.AsSpan())
+        {
+            hash.Add(group);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -49,9 +53,16 @@ internal sealed record ChatLayout
         FeedGroup groups = original;
         foreach (EventGroup item in Groups)
         {
-            if (!item.Events.Contains(kind)) continue;
+            if (!item.Events.Contains(kind))
+            {
+                continue;
+            }
+
             groups |= item.Id;
-            if (!item.KeepOriginal) groups &= ~original;
+            if (!item.KeepOriginal)
+            {
+                groups &= ~original;
+            }
         }
         return groups;
     }
@@ -60,7 +71,10 @@ internal sealed record ChatLayout
     {
         for (int index = 0; index < Groups.Length; index++)
         {
-            if (Groups[index].Id == group.Id) return this with { Groups = Groups.SetItem(index, group) };
+            if (Groups[index].Id == group.Id)
+            {
+                return this with { Groups = Groups.SetItem(index, group) };
+            }
         }
         return this with { Groups = Groups.Add(group), Workspace = Workspace?.WithGroup(group.Id) };
     }

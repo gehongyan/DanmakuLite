@@ -42,6 +42,9 @@ public sealed class LicensesWindowTests(WpfTestHost host)
                 Assert.Equal(item.Text, window.NoticeText.Text.ReplaceLineEndings("\n"));
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 }

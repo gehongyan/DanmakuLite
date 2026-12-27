@@ -23,7 +23,9 @@ internal sealed class TranslationModelCatalog(Uri endpoint, bool local)
         JsonElement root = page.RootElement;
         CollectModels(root, ct);
         if (local || Field(root, "has_more").ValueKind != JsonValueKind.True)
+        {
             return null;
+        }
 
         // 只接受游标，下一页仍使用用户指定的主机和路径。
         JsonElement last = Field(root, "last_id");
@@ -39,18 +41,37 @@ internal sealed class TranslationModelCatalog(Uri endpoint, bool local)
 
     private void CollectModels(JsonElement root, CancellationToken ct)
     {
-        if (Field(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)) throw InvalidReply();
+        if (Field(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
+        {
+            throw InvalidReply();
+        }
+
         JsonElement rows = root.ValueKind == JsonValueKind.Array ? root : Field(root, local ? "models" : "data");
-        if (rows.ValueKind != JsonValueKind.Array) throw InvalidReply();
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            throw InvalidReply();
+        }
+
         foreach (JsonElement row in rows.EnumerateArray())
         {
             ct.ThrowIfCancellationRequested();
             JsonElement name = row.ValueKind == JsonValueKind.String ? row : Field(row, local ? "name" : "id");
-            if (local && name.ValueKind != JsonValueKind.String) name = Field(row, "model");
+            if (local && name.ValueKind != JsonValueKind.String)
+            {
+                name = Field(row, "model");
+            }
+
             if (name.ValueKind != JsonValueKind.String || name.GetString()?.Trim() is not { Length: > 0 and <= 256 } id ||
-                id.Any(char.IsControl)) continue;
+                id.Any(char.IsControl))
+            {
+                continue;
+            }
+
             _names.Add(id);
-            if (_names.Count > MaxModelCount) throw InvalidReply();
+            if (_names.Count > MaxModelCount)
+            {
+                throw InvalidReply();
+            }
         }
     }
 }

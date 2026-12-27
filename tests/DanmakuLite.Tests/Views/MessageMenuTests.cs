@@ -27,7 +27,10 @@ public sealed class MessageMenuTests(WpfTestHost host)
         {
             MenuItem item = Assert.Single(menu.Items.OfType<MenuItem>(), option => Equals(option.Header, label));
             Assert.Equal(visible.Contains(label) ? Visibility.Visible : Visibility.Collapsed, item.Visibility);
-            if (visible.Contains(label)) Assert.True(item.IsEnabled);
+            if (visible.Contains(label))
+            {
+                Assert.True(item.IsEnabled);
+            }
             // 主动触发隐藏项，验证失效的命令也不会泄露上一条消息的内容或身份。
             item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         }
@@ -124,7 +127,7 @@ public sealed class MessageMenuTests(WpfTestHost host)
         List<string> opened = [];
         MessageMenu menu = Observe(copied, opened);
         LiveMessage notice = new(MessageKind.Interaction, "", "直播已结束", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.LiveEnd };
+        { Event = LiveEventKind.LiveEnd };
         foreach (LiveMessage? next in new[] { null, notice })
         {
             Assert.True(menu.Prepare(Message(MessageKind.Chat), true));

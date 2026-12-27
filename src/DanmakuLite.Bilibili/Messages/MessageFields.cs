@@ -11,8 +11,16 @@ internal static class MessageFields
 
     internal static DateTimeOffset SentAt(long stamp, DateTimeOffset now)
     {
-        if (stamp <= 0) return now;
-        if (stamp < 10_000_000_000) stamp *= 1000;
+        if (stamp <= 0)
+        {
+            return now;
+        }
+
+        if (stamp < 10_000_000_000)
+        {
+            stamp *= 1000;
+        }
+
         return stamp >= now.ToUnixTimeMilliseconds() ? now : DateTimeOffset.FromUnixTimeMilliseconds(stamp);
     }
 

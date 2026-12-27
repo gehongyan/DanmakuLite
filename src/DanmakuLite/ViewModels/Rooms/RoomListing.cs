@@ -26,10 +26,17 @@ internal sealed class RoomListing(string keyword = "")
             if (!_rooms.TryAdd(room.RoomId, room))
             {
                 // 翻页时主播可能刚开播。允许未开播升级为直播，重复的直播只计一次。
-                if (IsSearch || !room.IsLive || _rooms[room.RoomId].IsLive) continue;
+                if (IsSearch || !room.IsLive || _rooms[room.RoomId].IsLive)
+                {
+                    continue;
+                }
+
                 _rooms[room.RoomId] = room;
             }
-            if (room.IsLive) LiveCount++;
+            if (room.IsLive)
+            {
+                LiveCount++;
+            }
         }
         if (!IsSearch && (NextPage == 1 || NeedsMoreLive))
         {
@@ -48,7 +55,11 @@ internal sealed class RoomListing(string keyword = "")
 
     public bool RevealOffline(AppSettings settings, long current)
     {
-        if (!_deferOffline || NeedsMoreLive) return false;
+        if (!_deferOffline || NeedsMoreLive)
+        {
+            return false;
+        }
+
         _deferOffline = false;
         Update(settings, current);
         return true;
@@ -65,7 +76,10 @@ internal sealed class RoomListing(string keyword = "")
         foreach (Room room in rooms)
         {
             RoomItem item = new(room, settings.Stars.Contains(room.RoomId), room.RoomId == current);
-            if (index == Items.Count) Items.Add(item);
+            if (index == Items.Count)
+            {
+                Items.Add(item);
+            }
             else if (!item.Equals(Items[index]))
             {
                 // 相同内容不替换集合项，避免列表重建当前行和重新请求头像。

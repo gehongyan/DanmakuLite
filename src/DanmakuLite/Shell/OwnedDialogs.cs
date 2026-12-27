@@ -8,7 +8,9 @@ internal static class OwnedDialogs
     {
         // 浮窗的 Close 会把面板停靠回主窗口。老板键只关闭对话框，浮窗由工作台统一隐藏。
         foreach (Window dialog in Enumerate(owner).ToArray())
+        {
             dialog.Close();
+        }
     }
 
     internal static void Activate(Window owner) =>

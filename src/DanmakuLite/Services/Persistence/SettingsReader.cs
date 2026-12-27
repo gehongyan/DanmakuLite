@@ -22,9 +22,13 @@ internal static class SettingsReader
         PresetReader.Sanitize(json, mode, includesShared: true);
 
         if (json[nameof(AppSettings.AlternateLayout)] is JsonObject alternate)
+        {
             PresetReader.Sanitize(alternate, streamer ? DisplayPreset.Viewer : DisplayPreset.Streamer);
+        }
         else
+        {
             json.Remove(nameof(AppSettings.AlternateLayout));
+        }
 
         AppSettings settings = json.Deserialize<AppSettings>() ?? throw new JsonException("无法读取设置。");
         Normalize(settings, maxWidth, maxHeight);
@@ -53,11 +57,22 @@ internal static class SettingsReader
         settings.Opacity = Math.Clamp(settings.Opacity, 0, 100);
         settings.ForegroundOpacity = Math.Clamp(settings.ForegroundOpacity, 5, 100);
         settings.FontSize = Math.Clamp(settings.FontSize, 12, 19);
-        if (!Enum.IsDefined(settings.Theme)) settings.Theme = WindowTheme.Dark;
-        if (!Enum.IsDefined(settings.SpeechLanguage)) settings.SpeechLanguage = SpeechLanguage.LightweightChinese;
+        if (!Enum.IsDefined(settings.Theme))
+        {
+            settings.Theme = WindowTheme.Dark;
+        }
+
+        if (!Enum.IsDefined(settings.SpeechLanguage))
+        {
+            settings.SpeechLanguage = SpeechLanguage.LightweightChinese;
+        }
 
         // 仅释放 0.1.0 与 Rider 撤回更改冲突的旧默认值，保留用户主动录入的同名组合。
-        if (settings.Version == 0 && settings.HotKey == "Ctrl+Alt+Z") settings.HotKey = "";
+        if (settings.Version == 0 && settings.HotKey == "Ctrl+Alt+Z")
+        {
+            settings.HotKey = "";
+        }
+
         settings.HotKey = HotKeyGesture.TryParse(settings.HotKey, out HotKeyGesture gesture)
             ? gesture.ToString()
             : "";
@@ -72,7 +87,12 @@ internal static class SettingsReader
         }
 
         foreach ((string name, JsonNode? node) in colors.ToArray())
-            if (ThemeColors.Parse(node.Text()) == null) colors.Remove(name);
+        {
+            if (ThemeColors.Parse(node.Text()) == null)
+            {
+                colors.Remove(name);
+            }
+        }
     }
 
     private static void SanitizeAccount(JsonObject json)
@@ -100,7 +120,9 @@ internal static class SettingsReader
     {
         // 缺失字段使用模式默认值，损坏字段则关闭对应的上报。
         if (json.TryGetPropertyValue(key, out JsonNode? value) && value.Scalar<bool>() == null)
+        {
             json[key] = false;
+        }
     }
 
     private static void SanitizeRoomIds(JsonObject json, string key)
@@ -112,7 +134,12 @@ internal static class SettingsReader
         }
 
         for (int i = rooms.Count - 1; i >= 0; i--)
-            if (rooms[i].Scalar<long>() is not > 0) rooms.RemoveAt(i);
+        {
+            if (rooms[i].Scalar<long>() is not > 0)
+            {
+                rooms.RemoveAt(i);
+            }
+        }
     }
 
     private static void SanitizeVisits(JsonObject json)
@@ -127,7 +154,9 @@ internal static class SettingsReader
         {
             if (!long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out long roomId) ||
                 roomId <= 0 || key != roomId.ToString(CultureInfo.InvariantCulture) || value.Scalar<int>() is not > 0)
+            {
                 visits.Remove(key);
+            }
         }
     }
 }

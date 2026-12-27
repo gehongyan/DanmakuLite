@@ -24,7 +24,9 @@ public sealed class EmoticonImageTests(WpfTestHost host)
         { Url = url };
         Assert.Equal(expected, image.SourceUri?.AbsoluteUri);
         if (url.StartsWith("http://", StringComparison.Ordinal))
+        {
             Assert.Null(new Avatar { Url = url }.SourceUri);
+        }
     });
 
     [Fact]

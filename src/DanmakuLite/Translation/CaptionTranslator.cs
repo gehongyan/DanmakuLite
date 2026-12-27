@@ -16,7 +16,10 @@ internal sealed class CaptionTranslator(HttpClient http)
     {
         ct.ThrowIfCancellationRequested();
         if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAi))
+        {
             throw new InvalidOperationException("当前翻译服务不支持选择模型。");
+        }
+
         bool local = options.Mode == TranslationMode.Ollama;
         Uri endpoint = local
             ? new Uri(ChatTranslator.OllamaRoot + "tags")
@@ -40,7 +43,10 @@ internal sealed class CaptionTranslator(HttpClient http)
             token.ThrowIfCancellationRequested();
             return catalog.SortedNames();
         }
-        catch (JsonException) { throw InvalidReply(); }
+        catch (JsonException)
+        {
+            throw InvalidReply();
+        }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new InvalidOperationException("获取模型列表超时，请检查服务或稍后重试。");
@@ -51,11 +57,19 @@ internal sealed class CaptionTranslator(HttpClient http)
     {
         ct.ThrowIfCancellationRequested();
         if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAi or TranslationMode.Baidu or TranslationMode.Google))
+        {
             throw new InvalidOperationException("请先选择字幕翻译服务。");
+        }
+
         if (!TranslationValidation.HasLanguagePair(options))
+        {
             throw new InvalidOperationException("请选择不同的原文语言和目标语言。");
+        }
+
         if (string.IsNullOrWhiteSpace(text) || text.Length > 4096)
+        {
             throw new InvalidOperationException("字幕为空或过长，已跳过翻译。");
+        }
 
         bool local = options.Mode == TranslationMode.Ollama;
         bool machine = options.Mode is TranslationMode.Baidu or TranslationMode.Google;
@@ -69,12 +83,23 @@ internal sealed class CaptionTranslator(HttpClient http)
             byte[] bytes = await ReadReplyAsync(request, local, MaxResponseBytes, timeout.Token).ConfigureAwait(false);
             using JsonDocument json = Parse(bytes);
             JsonElement root = json.RootElement;
-            if (Field(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)) throw InvalidReply();
+            if (Field(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
+            {
+                throw InvalidReply();
+            }
+
             string? translated = machine ? MachineTranslator.ReadResponse(options.Mode, root) : ChatTranslator.ReadResponse(root, local);
-            if (translated?.Trim() is not { Length: > 0 and <= 4096 } line) throw InvalidReply();
+            if (translated?.Trim() is not { Length: > 0 and <= 4096 } line)
+            {
+                throw InvalidReply();
+            }
+
             return line.ReplaceLineEndings(" ");
         }
-        catch (JsonException) { throw InvalidReply(); }
+        catch (JsonException)
+        {
+            throw InvalidReply();
+        }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new InvalidOperationException("翻译超时，请检查服务或稍后重试。");
@@ -84,12 +109,19 @@ internal sealed class CaptionTranslator(HttpClient http)
     private async Task<byte[]> ReadReplyAsync(HttpRequestMessage request, bool local, int maxBytes, CancellationToken ct)
     {
         if (request.RequestUri is not { IsAbsoluteUri: true } endpoint)
+        {
             throw new InvalidOperationException("翻译接口地址无效，请检查设置。");
+        }
+
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             CheckResponse(response, endpoint, local, listing: request.Method == HttpMethod.Get);
-            if (response.Content.Headers.ContentLength > maxBytes) throw InvalidReply();
+            if (response.Content.Headers.ContentLength > maxBytes)
+            {
+                throw InvalidReply();
+            }
+
             await response.Content.LoadIntoBufferAsync(maxBytes, ct).ConfigureAwait(false);
             return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         }
@@ -118,7 +150,10 @@ internal sealed class CaptionTranslator(HttpClient http)
             OllamaPullProgress reader = new(progress);
             await reader.ReadAsync(input, token).ConfigureAwait(false);
         }
-        catch (JsonException) { throw InvalidReply(); }
+        catch (JsonException)
+        {
+            throw InvalidReply();
+        }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new InvalidOperationException("模型下载超时，请稍后重试。");
@@ -133,8 +168,15 @@ internal sealed class CaptionTranslator(HttpClient http)
     private static void CheckResponse(HttpResponseMessage response, Uri endpoint, bool local, bool listing = false)
     {
         if (response.RequestMessage?.RequestUri is { } address && address != endpoint || (int)response.StatusCode is >= 300 and < 400)
+        {
             throw new InvalidOperationException("翻译接口返回了重定向，请检查接口地址。");
-        if (response.StatusCode == HttpStatusCode.OK) return;
+        }
+
+        if (response.StatusCode == HttpStatusCode.OK)
+        {
+            return;
+        }
+
         throw new InvalidOperationException(response.StatusCode switch
         {
             HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed when listing => "当前接口不支持获取模型列表。",

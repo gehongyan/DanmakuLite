@@ -23,19 +23,30 @@ internal sealed class AccountSession(
 
     internal async Task<AccountRestoration?> RestoreAsync(Action started)
     {
-        if (Current != null || Restoring) return null;
+        if (Current != null || Restoring)
+        {
+            return null;
+        }
 
         using CancellationTokenSource request = new();
         _restoring = request;
         try
         {
             string? session = store.ReadSession();
-            if (string.IsNullOrEmpty(session)) return null;
+            if (string.IsNullOrEmpty(session))
+            {
+                return null;
+            }
+
             client.ImportSession(session);
             started();
             request.Token.ThrowIfCancellationRequested();
             Account? account = await verify(request.Token);
-            if (_restoring != request) return null;
+            if (_restoring != request)
+            {
+                return null;
+            }
+
             if (account == null)
             {
                 string? warning = SignOut();
@@ -47,7 +58,10 @@ internal sealed class AccountSession(
         }
         catch (Exception error)
         {
-            if (_restoring != request) return null;
+            if (_restoring != request)
+            {
+                return null;
+            }
             // 网络中断时保留磁盘上的会话，避免临时错误导致用户下次启动必须重新扫码。
             client.ClearSession();
             string message = error is CryptographicException or InvalidDataException or IOException
@@ -57,7 +71,10 @@ internal sealed class AccountSession(
         }
         finally
         {
-            if (_restoring == request) _restoring = null;
+            if (_restoring == request)
+            {
+                _restoring = null;
+            }
         }
     }
 

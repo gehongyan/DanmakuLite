@@ -18,7 +18,10 @@ internal sealed record LicenseNotice(string Name, string License, string Scope, 
             {
                 int titleEnd = section.IndexOf('\n');
                 if (titleEnd < 0 || section[..titleEnd].Split(" | ") is not [var name, var license, var scope])
+                {
                     throw new InvalidDataException($"许可公示缺少组件信息。{resource}");
+                }
+
                 items.Add(new(name, license, scope, section[titleEnd..].Trim('\n')));
             }
         }

@@ -48,7 +48,10 @@ internal sealed class SenseVoiceRecognizer(OfflineRecognizer recognizer, Cancell
         cancellationToken.ThrowIfCancellationRequested();
         using OfflineStream stream = recognizer.CreateStream();
         if (stream.Handle == 0)
+        {
             throw new InvalidOperationException("本地多语种模型加载失败，请检查模型目录及运行库。");
+        }
+
         stream.AcceptWaveform(PcmFrameReader.SampleRate, samples);
         recognizer.Decode(stream);
         cancellationToken.ThrowIfCancellationRequested();

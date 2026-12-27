@@ -30,7 +30,11 @@ internal sealed class TranslationCoordinator : IDisposable
     private void OpenTranslation(TranslationArea area)
     {
         TranslationWindow dialog = new(Profile, area, _clients.Get) { Owner = _window };
-        if (dialog.ShowDialog() != true || _window.ClosingDown) return;
+        if (dialog.ShowDialog() != true || _window.ClosingDown)
+        {
+            return;
+        }
+
         try
         {
             TranslationProfile previous = Profile;
@@ -45,13 +49,24 @@ internal sealed class TranslationCoordinator : IDisposable
             if (affected.Length != 0 && MessageBox.Show(_window,
                 $"「{string.Join("、", affected)}」也在使用此服务。保存会同步修改这些区域的服务设置，清除必需的密钥会关闭相应翻译。\n\n确认保存？",
                 "更新共用翻译服务", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
-                != MessageBoxResult.OK) return;
-            if (_window.ClosingDown) return;
+                != MessageBoxResult.OK)
+            {
+                return;
+            }
+
+            if (_window.ClosingDown)
+            {
+                return;
+            }
+
             _store.SaveTranslation(next);
             Profile = next;
             Configure(previous);
         }
-        catch (InvalidOperationException error) { _window.Toast(error.Message); }
+        catch (InvalidOperationException error)
+        {
+            _window.Toast(error.Message);
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
         {
             _window.Toast("无法加密保存翻译设置，请检查用户目录权限");
@@ -65,7 +80,11 @@ internal sealed class TranslationCoordinator : IDisposable
             TranslationOptions options = Profile.For(area);
             _window.Settings.ShowTranslation(area, options);
             if (previous != null && previous.SameService(Profile, area) &&
-                (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal)) continue;
+                (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal))
+            {
+                continue;
+            }
+
             Func<string, CancellationToken, Task<string>>? translate = _clients.Bind(options, Profile.KeyFor(options.Mode));
             switch (area)
             {

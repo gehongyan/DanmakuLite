@@ -40,7 +40,10 @@ internal sealed class ZipformerRecognizer(
         using OnlineRecognizer recognizer = new(CreateConfig(folder));
         using OnlineStream stream = recognizer.CreateStream();
         if (stream.Handle == 0)
+        {
             throw new InvalidOperationException("本地语音模型加载失败，请检查模型目录及运行库。");
+        }
+
         ZipformerRecognizer decoder = new(recognizer, stream, report, ct);
         await PcmFrameReader.ReadAsync(pcm, decoder.Append, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
@@ -68,8 +71,16 @@ internal sealed class ZipformerRecognizer(
         cancellationToken.ThrowIfCancellationRequested();
         string text = recognizer.GetResult(stream).Text.Trim();
         bool endpoint = final || recognizer.IsEndpoint(stream);
-        if (text.Length != 0 && (endpoint || text != _previous)) report(text, endpoint);
-        if (endpoint && !final) recognizer.Reset(stream);
+        if (text.Length != 0 && (endpoint || text != _previous))
+        {
+            report(text, endpoint);
+        }
+
+        if (endpoint && !final)
+        {
+            recognizer.Reset(stream);
+        }
+
         _previous = endpoint ? "" : text;
     }
 }

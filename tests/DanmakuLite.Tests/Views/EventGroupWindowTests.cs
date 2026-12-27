@@ -38,7 +38,10 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
             Assert.Empty(editor.Selection);
             Assert.False(editor.Save.IsEnabled);
         }
-        finally { editor.Close(); }
+        finally
+        {
+            editor.Close();
+        }
     });
 
     [Fact]
@@ -46,7 +49,8 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
     {
         LiveEventKind[] original = [LiveEventKind.Gift];
         EventGroupWindow editor = new("支持", original, ["支持", "提醒"],
-            kind => kind == LiveEventKind.Share ? "已关闭" : null) { KeepOriginal = false };
+            kind => kind == LiveEventKind.Share ? "已关闭" : null)
+        { KeepOriginal = false };
         try
         {
             Assert.True(editor.Save.IsEnabled);
@@ -71,7 +75,10 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
             Assert.Equal(Visibility.Collapsed, editor.NoResults.Visibility);
             Assert.True(editor.ClearSelection.IsEnabled);
         }
-        finally { editor.Close(); }
+        finally
+        {
+            editor.Close();
+        }
         Assert.Equal([LiveEventKind.Gift], original);
     });
 
@@ -89,6 +96,9 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
             Assert.Equal(LiveEventKind.Gift, Assert.Single(editor.Selection));
             Assert.StartsWith("已选 1 /", editor.SelectedCount.Text);
         }
-        finally { editor.Close(); }
+        finally
+        {
+            editor.Close();
+        }
     });
 }

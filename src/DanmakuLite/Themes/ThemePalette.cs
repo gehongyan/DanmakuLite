@@ -26,13 +26,29 @@ internal static class ThemePalette
         ResourceDictionary? current = dictionaries.FirstOrDefault(d => d.Source == LightSource);
         ResourceDictionary? custom = dictionaries.FirstOrDefault(d => d.Contains(PaletteKey));
         bool switching = (current != null) != light;
-        if (!switching && Equals(custom?[PaletteKey] ?? ThemeColors.Default, colors ?? ThemeColors.Default)) return;
-        if (custom != null) dictionaries.Remove(custom);
+        if (!switching && Equals(custom?[PaletteKey] ?? ThemeColors.Default, colors ?? ThemeColors.Default))
+        {
+            return;
+        }
+
+        if (custom != null)
+        {
+            dictionaries.Remove(custom);
+        }
+
         if (light && current == null)
+        {
             dictionaries.Add(new ResourceDictionary { Source = LightSource });
+        }
         else if (!light && current != null)
+        {
             dictionaries.Remove(current);
-        if (colors != null && colors != ThemeColors.Default) dictionaries.Add(CreateOverrides(colors, light));
+        }
+
+        if (colors != null && colors != ThemeColors.Default)
+        {
+            dictionaries.Add(CreateOverrides(colors, light));
+        }
     }
 
     internal static void ApplyFromOwner(Window target)
@@ -56,7 +72,11 @@ internal static class ThemePalette
             result[key] = brush;
         }
 
-        if (ThemeColors.Parse(colors.Background) is { } background) Add("Panel", background, 252);
+        if (ThemeColors.Parse(colors.Background) is { } background)
+        {
+            Add("Panel", background, 252);
+        }
+
         if (ThemeColors.Parse(colors.Foreground) is { } ink)
         {
             Add("Ink", ink);

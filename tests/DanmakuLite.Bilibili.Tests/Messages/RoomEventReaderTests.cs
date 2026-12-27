@@ -23,8 +23,15 @@ public sealed class RoomEventReaderTests
         LiveMessage end = Assert.Single(Read("ANCHOR_LOT_END", new { data = new { id = 11 } }));
         string[] winners = ["小花", "甲", "乙", "丙"];
         LiveMessage result = Assert.Single(Read("ANCHOR_LOT_AWARD",
-            new { data = new { id = 11, award_name = "签名照",
-                award_users = winners.Select(uname => new { uname }) } }));
+            new
+            {
+                data = new
+                {
+                    id = 11,
+                    award_name = "签名照",
+                    award_users = winners.Select(uname => new { uname })
+                }
+            }));
 
         Assert.Equal(LiveEventKind.LotteryStart, start.Event);
         Assert.Contains("签名照", start.Text);

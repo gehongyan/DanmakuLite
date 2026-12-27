@@ -14,11 +14,15 @@ public sealed class RetainedMessageTests
             LiveEventKind.Gift => MessageKind.Gift,
             LiveEventKind.SuperChat => MessageKind.SuperChat,
             _ => MessageKind.Interaction
-        }, "观众", "内容", DateTimeOffset.UnixEpoch, id) { Event = category };
+        }, "观众", "内容", DateTimeOffset.UnixEpoch, id)
+    { Event = category };
 
     private static void Chats(MessageTimeline timeline, int count, string prefix = "chat")
     {
-        for (int i = 0; i < count; i++) timeline.Accept(Message(LiveEventKind.Chat, $"{prefix}-{i}"));
+        for (int i = 0; i < count; i++)
+        {
+            timeline.Accept(Message(LiveEventKind.Chat, $"{prefix}-{i}"));
+        }
     }
 
     [Fact]
@@ -26,7 +30,11 @@ public sealed class RetainedMessageTests
     {
         MessageTimeline timeline = new(3);
         timeline.SetRetainedEvents([.. Important, LiveEventKind.Chat, LiveEventKind.Enter, LiveEventKind.Like]);
-        foreach (LiveEventKind kind in Important) timeline.Accept(Message(kind, kind.ToString()));
+        foreach (LiveEventKind kind in Important)
+        {
+            timeline.Accept(Message(kind, kind.ToString()));
+        }
+
         TimelineEntry[] original = timeline.Read();
         Assert.Equal(Important, original.Select(row => row.Message.Category!.Value));
         timeline.Accept(Message(LiveEventKind.Enter, "arrival"));
@@ -34,10 +42,18 @@ public sealed class RetainedMessageTests
         Chats(timeline, 30);
         TimelineEntry[] rows = timeline.Read();
         Assert.Equal([1L, 2L, 3L, 4L, 34L, 35L, 36L], rows.Select(row => row.Sequence));
-        for (int i = 0; i < original.Length; i++) Assert.Same(original[i], rows[i]);
+        for (int i = 0; i < original.Length; i++)
+        {
+            Assert.Same(original[i], rows[i]);
+        }
+
         Assert.Equal([original[2], original[3]], timeline.Read(MessageKind.Interaction, includeEntrances: false));
         Assert.Same(original[0], Assert.Single(timeline.Read(MessageKind.Gift)));
-        foreach (TimelineEntry entry in original) timeline.Accept(entry.Message);
+        foreach (TimelineEntry entry in original)
+        {
+            timeline.Accept(entry.Message);
+        }
+
         Assert.Equal(rows, timeline.Read());
     }
 
@@ -46,7 +62,11 @@ public sealed class RetainedMessageTests
     {
         MessageTimeline timeline = new();
         timeline.SetRetainedEvents(Important);
-        for (int i = 0; i < 1_050; i++) timeline.Accept(Message(Important[i % 4], $"item-{i}"));
+        for (int i = 0; i < 1_050; i++)
+        {
+            timeline.Accept(Message(Important[i % 4], $"item-{i}"));
+        }
+
         Chats(timeline, 500);
         Assert.Equal(Enumerable.Range(51, 1_500).Select(i => (long)i), timeline.Read().Select(row => row.Sequence));
         timeline.MarkRead(timeline.Read());
@@ -77,7 +97,11 @@ public sealed class RetainedMessageTests
         MessageTimeline timeline = new(1);
         timeline.SetRetainedEvents(Important);
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
-        foreach (LiveEventKind kind in Important) timeline.Accept(Message(kind, kind.ToString()));
+        foreach (LiveEventKind kind in Important)
+        {
+            timeline.Accept(Message(kind, kind.ToString()));
+        }
+
         Chats(timeline, 10);
         Assert.Equal(MessageKind.Chat, Assert.Single(timeline.Read()).Message.Kind);
         timeline.SetVisibleEvents(Important);
@@ -167,7 +191,10 @@ public sealed class RetainedMessageTests
     {
         MessageTimeline timeline = new(1);
         for (int i = 0; i < 5; i++)
+        {
             timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, $"gone-{i}"));
+        }
+
         Chats(timeline, 10);
         timeline.Accept(Message(LiveEventKind.Chat, "gone-1"));
         Assert.Equal("chat-9", Assert.Single(timeline.Read()).Message.Id);
@@ -213,8 +240,14 @@ public sealed class RetainedMessageTests
         Assert.Equal(LiveEventKind.GuardRenew, corrected.Message.Event);
         Chats(timeline, 6, "later");
         timeline.SetRetainedEvents(Important);
-        if (protectRenewals) Assert.Same(corrected, Assert.Single(timeline.Read(MessageKind.Interaction)));
-        else Assert.Empty(timeline.Read(MessageKind.Interaction));
+        if (protectRenewals)
+        {
+            Assert.Same(corrected, Assert.Single(timeline.Read(MessageKind.Interaction)));
+        }
+        else
+        {
+            Assert.Empty(timeline.Read(MessageKind.Interaction));
+        }
     }
 
     [Theory]
@@ -237,8 +270,14 @@ public sealed class RetainedMessageTests
         Assert.True(purchase.IsInvalidated);
         Assert.Equal(marked, corrected.IsMarkedRead);
         Chats(timeline, 5, "later");
-        if (marked) Assert.Empty(timeline.Read(MessageKind.Interaction));
-        else Assert.Same(corrected, Assert.Single(timeline.Read(MessageKind.Interaction)));
+        if (marked)
+        {
+            Assert.Empty(timeline.Read(MessageKind.Interaction));
+        }
+        else
+        {
+            Assert.Same(corrected, Assert.Single(timeline.Read(MessageKind.Interaction)));
+        }
     }
 
     [Theory]
@@ -250,8 +289,15 @@ public sealed class RetainedMessageTests
         timeline.SetRetainedEvents(Important);
         timeline.Accept(Message(LiveEventKind.Guard, "order"));
         TimelineEntry purchase = Assert.Single(timeline.Read());
-        if (marked) timeline.SetRead(purchase, true);
-        else Chats(timeline, 10);
+        if (marked)
+        {
+            timeline.SetRead(purchase, true);
+        }
+        else
+        {
+            Chats(timeline, 10);
+        }
+
         LiveMessage renewal = Message(LiveEventKind.GuardRenew, "order");
         timeline.Accept(renewal);
         timeline.Accept(renewal);
@@ -261,7 +307,13 @@ public sealed class RetainedMessageTests
         Assert.Equal(marked, upgraded.IsMarkedRead);
         timeline.SetRead(purchase, false);
         Chats(timeline, 2, "after");
-        if (marked) Assert.Empty(timeline.Read(MessageKind.Interaction));
-        else Assert.Same(upgraded, Assert.Single(timeline.Read(MessageKind.Interaction)));
+        if (marked)
+        {
+            Assert.Empty(timeline.Read(MessageKind.Interaction));
+        }
+        else
+        {
+            Assert.Same(upgraded, Assert.Single(timeline.Read(MessageKind.Interaction)));
+        }
     }
 }

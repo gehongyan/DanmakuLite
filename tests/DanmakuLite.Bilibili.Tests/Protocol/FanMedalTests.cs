@@ -31,10 +31,16 @@ public sealed class FanMedalTests
     {
         var medal = new
         {
-            level = 42, name = " 歌友 ", guard_level = 2, guard_icon = "//i0.hdslb.com/icon.png?discard=1",
-            v2_medal_color_start = "#A773F199", v2_medal_color_end = "#1177FF99",
-            v2_medal_color_border = "#A775EE", v2_medal_color_text = "#FFFFFF",
-            v2_medal_color_level = "#A773F1E6", ruid = 12345678
+            level = 42,
+            name = " 歌友 ",
+            guard_level = 2,
+            guard_icon = "//i0.hdslb.com/icon.png?discard=1",
+            v2_medal_color_start = "#A773F199",
+            v2_medal_color_end = "#1177FF99",
+            v2_medal_color_border = "#A775EE",
+            v2_medal_color_text = "#FFFFFF",
+            v2_medal_color_level = "#A773F1E6",
+            ruid = 12345678
         };
         LiveMessage chat = Chat(new { uid = 7, medal }, new object[] { 3, "旧牌" });
         Assert.Equal("用***", chat.Nickname);
@@ -65,8 +71,14 @@ public sealed class FanMedalTests
     public void MissingOrNullRankCanUseTheSameLegacyMedalWithoutLosingModernStyle()
     {
         object[] badge = new object[] { "24", "歌友", "", 0, 0, "", 0, 0, 0, 0, "3", 1, "123" };
-        var medal = new { name = "歌友", level = 24, ruid = 123, guard_icon = "//i0.hdslb.com/guard.png",
-            v2_medal_color_start = "#1177FF99" };
+        var medal = new
+        {
+            name = "歌友",
+            level = 24,
+            ruid = 123,
+            guard_icon = "//i0.hdslb.com/guard.png",
+            v2_medal_color_start = "#1177FF99"
+        };
         FanMedal expected = new("歌友", 24, 3, "https://i0.hdslb.com/guard.png", "#1177FF99");
         Assert.Equal(expected, Chat(new { medal, guard = new { level = 2 } }, badge).Medal);
         var missing = new { medal.name, medal.level, medal.guard_icon, medal.v2_medal_color_start, guard_level = (int?)null };
@@ -113,9 +125,15 @@ public sealed class FanMedalTests
     {
         var medal = new
         {
-            name = "歌友", level = "20", guard_level = 3, guard_icon = "https://i0.hdslb.com.invalid/a",
-            color_start = 0x010203, color_end = 0x1000000, color_border = -1,
-            v2_medal_color_start = "url(https://example.com)", v2_medal_color_level = "#11223G"
+            name = "歌友",
+            level = "20",
+            guard_level = 3,
+            guard_icon = "https://i0.hdslb.com.invalid/a",
+            color_start = 0x010203,
+            color_end = 0x1000000,
+            color_border = -1,
+            v2_medal_color_start = "url(https://example.com)",
+            v2_medal_color_level = "#11223G"
         };
         Assert.Equal(new FanMedal("歌友", 20, 3, ColorStart: "#010203"), Chat(new { medal }).Medal);
         Assert.Null(Chat(null, new object[] { long.MaxValue, "勋章" }).Medal);

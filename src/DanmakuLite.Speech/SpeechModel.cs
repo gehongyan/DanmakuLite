@@ -15,7 +15,8 @@ public sealed class SpeechModel
     /// <summary>使用默认缓存中的指定语言模型。</summary>
     /// <param name="language">识别语种。</param>
     public SpeechModel(SpeechLanguage language) : this(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DanmakuLite", "Speech"), language) { }
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DanmakuLite", "Speech"), language)
+    { }
 
     /// <summary>从指定缓存目录加载轻量中文模型。</summary>
     /// <param name="cacheDirectory">包含各模型子目录的缓存根目录。</param>
@@ -28,7 +29,11 @@ public sealed class SpeechModel
     public SpeechModel(string cacheDirectory, SpeechLanguage language)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheDirectory);
-        if (!Enum.IsDefined(language)) throw new ArgumentOutOfRangeException(nameof(language));
+        if (!Enum.IsDefined(language))
+        {
+            throw new ArgumentOutOfRangeException(nameof(language));
+        }
+
         Language = language;
         _files = language == SpeechLanguage.LightweightChinese ? SpeechFiles.Zipformer : SpeechFiles.SenseVoice;
         _folder = Path.Combine(Path.GetFullPath(cacheDirectory), _files.Folder);
@@ -58,7 +63,10 @@ public sealed class SpeechModel
             await SpeechInstaller.InstallAsync(_files, _folder, progress, ct).ConfigureAwait(false);
             _failedVerification = false;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex) when (ct.IsCancellationRequested)
         {
             throw new OperationCanceledException("已取消安装语音模型。", ex, ct);
@@ -103,7 +111,10 @@ public sealed class SpeechModel
                     : SenseVoiceRecognizer.RunAsync(_folder, Language, pcm, report, ct);
                 await recognition.ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex) when (ct.IsCancellationRequested)
             {
                 throw new OperationCanceledException("已停止语音转写。", ex, ct);

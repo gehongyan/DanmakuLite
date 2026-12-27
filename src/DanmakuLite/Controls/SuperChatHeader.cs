@@ -35,8 +35,16 @@ internal sealed class SuperChatHeader : Panel
     protected override Size ArrangeOverride(Size final)
     {
         double row = Math.Max(Label.DesiredSize.Height, Price.DesiredSize.Height);
-        if (!_wrapSender) row = Math.Max(row, Sender.DesiredSize.Height);
-        if (_wrapPrice) row = Label.DesiredSize.Height;
+        if (!_wrapSender)
+        {
+            row = Math.Max(row, Sender.DesiredSize.Height);
+        }
+
+        if (_wrapPrice)
+        {
+            row = Label.DesiredSize.Height;
+        }
+
         Label.Arrange(new Rect(0, 0, Label.DesiredSize.Width, row));
         double priceY = _wrapPrice ? row + LineGap : 0;
         double priceHeight = _wrapPrice ? Price.DesiredSize.Height : row;

@@ -34,7 +34,10 @@ public sealed class EmoticonImage : CdnThumbnail
 
     private protected override void OnThumbnailReady()
     {
-        if (!Nullable.Equals(_measuredAspect, Aspect)) InvalidateMeasure();
+        if (!Nullable.Equals(_measuredAspect, Aspect))
+        {
+            InvalidateMeasure();
+        }
     }
 
     /// <inheritdoc/>
@@ -51,7 +54,11 @@ public sealed class EmoticonImage : CdnThumbnail
     /// <inheritdoc/>
     protected override void OnRender(DrawingContext context)
     {
-        if (ActualWidth < 1 || ActualHeight < 1) return;
+        if (ActualWidth < 1 || ActualHeight < 1)
+        {
+            return;
+        }
+
         Rect bounds = new(RenderSize);
         if (Thumbnail != null)
         {

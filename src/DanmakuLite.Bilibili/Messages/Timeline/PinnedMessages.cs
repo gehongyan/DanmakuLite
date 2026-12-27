@@ -17,7 +17,11 @@ internal sealed class PinnedMessages
 
     internal bool TryAdd(TimelineEntry entry)
     {
-        if (_entries.Count >= MessageTimeline.PinLimit) return false;
+        if (_entries.Count >= MessageTimeline.PinLimit)
+        {
+            return false;
+        }
+
         Restore(entry, ++_order);
         return true;
     }
@@ -25,15 +29,27 @@ internal sealed class PinnedMessages
     internal void Restore(TimelineEntry entry, long order)
     {
         _entries.Add(entry.Sequence, entry);
-        if (entry.Message.Id is { Length: > 0 } id) _byId.Add(id, entry);
+        if (entry.Message.Id is { Length: > 0 } id)
+        {
+            _byId.Add(id, entry);
+        }
+
         entry.PinOrder = order;
     }
 
     internal void Remove(TimelineEntry entry)
     {
-        if (entry.PinOrder == 0) return;
+        if (entry.PinOrder == 0)
+        {
+            return;
+        }
+
         _entries.Remove(entry.Sequence);
-        if (entry.Message.Id is { Length: > 0 } id) _byId.Remove(id);
+        if (entry.Message.Id is { Length: > 0 } id)
+        {
+            _byId.Remove(id);
+        }
+
         entry.PinOrder = 0;
     }
 
@@ -43,9 +59,19 @@ internal sealed class PinnedMessages
         int index = 0;
         foreach (TimelineEntry row in rows)
         {
-            while (index < pins.Count && pins[index].Sequence <= row.Sequence) yield return pins[index++];
-            if (row.PinOrder == 0) yield return row;
+            while (index < pins.Count && pins[index].Sequence <= row.Sequence)
+            {
+                yield return pins[index++];
+            }
+
+            if (row.PinOrder == 0)
+            {
+                yield return row;
+            }
         }
-        while (index < pins.Count) yield return pins[index++];
+        while (index < pins.Count)
+        {
+            yield return pins[index++];
+        }
     }
 }

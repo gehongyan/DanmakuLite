@@ -18,7 +18,9 @@ internal sealed class ScriptedWebSocket(params byte[][] incoming) : WebSocket
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_index == incoming.Length)
+        {
             return Task.FromResult(new WebSocketReceiveResult(0, WebSocketMessageType.Close, true));
+        }
 
         byte[] frame = incoming[_index];
         // Split inside the length header as well as at the caller's receive-buffer boundary.
@@ -38,7 +40,11 @@ internal sealed class ScriptedWebSocket(params byte[][] incoming) : WebSocket
         bool endOfMessage, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Sent.Count > 0 && FailHeartbeat) throw new WebSocketException("心跳发送失败");
+        if (Sent.Count > 0 && FailHeartbeat)
+        {
+            throw new WebSocketException("心跳发送失败");
+        }
+
         Sent.Add(buffer.ToArray());
         return Task.CompletedTask;
     }

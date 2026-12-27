@@ -64,7 +64,10 @@ internal partial class ChatComposer
     {
         _inputOnly = inputOnly;
         EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
-        if (inputOnly) ClosePicker();
+        if (inputOnly)
+        {
+            ClosePicker();
+        }
     }
 
     internal void SetLoggedIn(bool loggedIn)
@@ -134,7 +137,11 @@ internal partial class ChatComposer
 
     internal async Task PreviewDraftAsync()
     {
-        if (!TranslateDraft.IsEnabled || _drafts.RoomId == 0 || _translateDraft is not { } translate) return;
+        if (!TranslateDraft.IsEnabled || _drafts.RoomId == 0 || _translateDraft is not { } translate)
+        {
+            return;
+        }
+
         ClosePicker();
         using CancellationTokenSource request = _draftRequest = new CancellationTokenSource();
         DraftOriginal.Text = Input.Text;
@@ -149,8 +156,16 @@ internal partial class ChatComposer
         {
             string translated = await translate(DraftOriginal.Text.Trim(), request.Token);
             // 网络请求即使在取消后才返回，也不得覆盖新的草稿或预览。
-            if (_draftRequest != request) return;
-            if (string.IsNullOrWhiteSpace(translated)) throw new InvalidOperationException("未返回译文，请重试。");
+            if (_draftRequest != request)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(translated))
+            {
+                throw new InvalidOperationException("未返回译文，请重试。");
+            }
+
             DraftResult.Text = translated.Trim().ReplaceLineEndings(" ");
             DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
             DraftGoogleBadge.Visibility = _draftUsesGoogle ? Visibility.Visible : Visibility.Collapsed;
@@ -158,47 +173,76 @@ internal partial class ChatComposer
         }
         catch (Exception error)
         {
-            if (_draftRequest != request) return;
+            if (_draftRequest != request)
+            {
+                return;
+            }
+
             DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Gold");
             DraftResult.Text = error is InvalidOperationException ? error.Message : "翻译失败，请检查翻译设置或稍后重试。";
         }
         finally
         {
-            if (_draftRequest == request) _draftRequest = null;
+            if (_draftRequest == request)
+            {
+                _draftRequest = null;
+            }
         }
     }
 
     private void AdoptTranslationClick(object sender, RoutedEventArgs e)
     {
-        if (!AdoptTranslation.IsEnabled || !_loggedIn || Model.Sending || Input.Text != DraftOriginal.Text) return;
+        if (!AdoptTranslation.IsEnabled || !_loggedIn || Model.Sending || Input.Text != DraftOriginal.Text)
+        {
+            return;
+        }
+
         string translated = DraftResult.Text;
         CloseDraftPreview();
         Model.Draft = translated;
-        if (IsVisible) Input.Focus();
+        if (IsVisible)
+        {
+            Input.Focus();
+        }
+
         Input.CaretIndex = translated.Length;
     }
 
     private void CancelTranslationClick(object sender, RoutedEventArgs e)
     {
         CloseDraftPreview();
-        if (_loggedIn && IsVisible) Input.Focus();
+        if (_loggedIn && IsVisible)
+        {
+            Input.Focus();
+        }
     }
 
     private void DraftPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
         e.Handled = true;
         CancelTranslationClick(sender, e);
     }
 
     private void DraftPopupClosed(object? sender, EventArgs e)
     {
-        if (!DraftPopup.IsOpen) CloseDraftPreview();
+        if (!DraftPopup.IsOpen)
+        {
+            CloseDraftPreview();
+        }
     }
 
     private void CloseDraftPreview()
     {
-        if (DraftPreview.Visibility != Visibility.Visible) return;
+        if (DraftPreview.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
         CancellationTokenSource? pending = _draftRequest;
         _draftRequest = null;
         DraftPreview.Visibility = Visibility.Collapsed;
@@ -212,14 +256,22 @@ internal partial class ChatComposer
 
     internal void Compose()
     {
-        if (!_loggedIn || Input.IsKeyboardFocused) return;
+        if (!_loggedIn || Input.IsKeyboardFocused)
+        {
+            return;
+        }
+
         Input.Focus();
         Input.CaretIndex = Model.Draft.Length;
     }
 
     internal bool CloseComposer()
     {
-        if (EmojiPanel.Visibility != Visibility.Visible && DraftPreview.Visibility != Visibility.Visible) return false;
+        if (EmojiPanel.Visibility != Visibility.Visible && DraftPreview.Visibility != Visibility.Visible)
+        {
+            return false;
+        }
+
         ClosePicker();
         return true;
     }
@@ -227,7 +279,11 @@ internal partial class ChatComposer
     internal void ClosePicker()
     {
         CloseDraftPreview();
-        if (EmojiPanel.Visibility != Visibility.Visible) return;
+        if (EmojiPanel.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
         EmojiPanel.Visibility = Visibility.Collapsed;
         EmojiPopup.IsOpen = false;
         EmojiPanel.Reset();
@@ -235,19 +291,30 @@ internal partial class ChatComposer
 
     private void SelectEmoticon(LiveEmoticon item)
     {
-        if (EmojiPanel.Visibility != Visibility.Visible || !_loggedIn || Model.Sending) return;
+        if (EmojiPanel.Visibility != Visibility.Visible || !_loggedIn || Model.Sending)
+        {
+            return;
+        }
+
         ClosePicker();
         SendRequested?.Invoke(item);
     }
 
     private void PickerClosed(object? sender, EventArgs e)
     {
-        if (EmojiPanel.Visibility == Visibility.Visible && !EmojiPopup.IsOpen) ClosePicker();
+        if (EmojiPanel.Visibility == Visibility.Visible && !EmojiPopup.IsOpen)
+        {
+            ClosePicker();
+        }
     }
 
     private void PickerKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
         e.Handled = true;
         ClosePicker();
         Compose();
@@ -255,27 +322,52 @@ internal partial class ChatComposer
 
     private void InputKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter) return;
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
         e.Handled = true;
-        if (!e.IsRepeat) SendClick(sender, e);
+        if (!e.IsRepeat)
+        {
+            SendClick(sender, e);
+        }
     }
 
     private void SendClick(object sender, RoutedEventArgs e)
     {
-        if (DraftPreview.Visibility == Visibility.Visible) return;
+        if (DraftPreview.Visibility == Visibility.Visible)
+        {
+            return;
+        }
+
         ClosePicker();
-        if (!Model.Sending && _loggedIn) SendRequested?.Invoke(null);
+        if (!Model.Sending && _loggedIn)
+        {
+            SendRequested?.Invoke(null);
+        }
     }
 
     private void LoginClick(object sender, RoutedEventArgs e)
     {
-        if (!_loggedIn && !Model.Sending) LoginRequested?.Invoke();
+        if (!_loggedIn && !Model.Sending)
+        {
+            LoginRequested?.Invoke();
+        }
     }
 
     private async void EmojiClick(object sender, RoutedEventArgs e)
     {
-        if (_inputOnly || !_loggedIn || Model.Sending || _drafts.RoomId == 0 || DraftPreview.Visibility == Visibility.Visible) return;
-        if (EmojiPanel.Visibility == Visibility.Visible) { ClosePicker(); return; }
+        if (_inputOnly || !_loggedIn || Model.Sending || _drafts.RoomId == 0 || DraftPreview.Visibility == Visibility.Visible)
+        {
+            return;
+        }
+
+        if (EmojiPanel.Visibility == Visibility.Visible)
+        {
+            ClosePicker();
+            return;
+        }
         EmojiPanel.Visibility = Visibility.Visible;
         EmojiPopup.IsOpen = IsVisible;
         await EmojiPanel.LoadAsync(_drafts.RoomId);

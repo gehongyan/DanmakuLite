@@ -16,7 +16,9 @@ public sealed class MessageRefreshTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.Manual);
         MessageTimeline timeline = new();
         for (int i = 1; i <= 4; i++)
+        {
             timeline.Accept(new LiveMessage(MessageKind.Chat, "观众", $"第 {i} 条", DateTimeOffset.UnixEpoch));
+        }
 
         TimelineEntry[] entries = timeline.Read();
         timeline.SetRead(entries[1], true);

@@ -91,7 +91,10 @@ public sealed class CustomPaletteTests(WpfTestHost host)
             Assert.Equal(ThemeColors.Default, settings.DarkColors);
             Assert.Equal(ThemeColors.Default, settings.LightColors);
         }
-        finally { editor.Close(); }
+        finally
+        {
+            editor.Close();
+        }
     });
 
     [Fact]
@@ -117,6 +120,9 @@ public sealed class CustomPaletteTests(WpfTestHost host)
             Assert.Equal(settings.LightColors, restored.LightColors);
             Assert.Equal("#FACE00", restored.DarkColors.Foreground);
         }
-        finally { folder.Delete(recursive: true); }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     });
 }

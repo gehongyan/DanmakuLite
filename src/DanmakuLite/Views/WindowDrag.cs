@@ -11,8 +11,15 @@ internal static class WindowDrag
         for (DependencyObject? node = source; node != null; node = Parent(node))
         {
             if (node is ButtonBase or TextBoxBase or PasswordBox or Hyperlink or Thumb or ScrollBar
-                or Slider or MenuBase or Popup or (Selector and not ListBox)) return false;
-            if (node == root) return true;
+                or Slider or MenuBase or Popup or (Selector and not ListBox))
+            {
+                return false;
+            }
+
+            if (node == root)
+            {
+                return true;
+            }
         }
         return false;
     }

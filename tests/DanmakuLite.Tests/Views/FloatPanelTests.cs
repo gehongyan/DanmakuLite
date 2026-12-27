@@ -62,7 +62,10 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 Assert.True(workspace.CanFloatPanel(FeedGroup.Gift));
             });
         }
-        finally { await host.RunAsync(() => owner?.Close()); }
+        finally
+        {
+            await host.RunAsync(() => owner?.Close());
+        }
     }
 
     [Theory]
@@ -102,7 +105,10 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 Assert.Null(view.Workspace.Ranking);
             });
         }
-        finally { await host.RunAsync(() => owner?.Close()); }
+        finally
+        {
+            await host.RunAsync(() => owner?.Close());
+        }
     }
 
     [Fact]

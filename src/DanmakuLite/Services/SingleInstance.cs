@@ -13,14 +13,26 @@ internal sealed class SingleInstance : IDisposable
         NamedWaitHandleOptions scope = new()
         { CurrentUserOnly = true, CurrentSessionOnly = true };
         EventWaitHandle signal = new(false, EventResetMode.AutoReset, name + ".Activate", scope, out bool first);
-        if (first) return new SingleInstance(signal);
-        using (signal) signal.Set();
+        if (first)
+        {
+            return new SingleInstance(signal);
+        }
+
+        using (signal)
+        {
+            signal.Set();
+        }
+
         return null;
     }
 
     internal void Listen(Action activate)
     {
-        if (_listener != null) throw new InvalidOperationException("已在监听窗口唤回请求。");
+        if (_listener != null)
+        {
+            throw new InvalidOperationException("已在监听窗口唤回请求。");
+        }
+
         _listener = ThreadPool.RegisterWaitForSingleObject(_activate, (_, _) => activate(),
             null, Timeout.Infinite, executeOnlyOnce: false);
     }

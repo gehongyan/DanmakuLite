@@ -14,7 +14,10 @@ internal readonly struct RoomEventReader(
 {
     internal static void Read(string command, JsonElement packet, DateTimeOffset now, Action<LiveMessage> publish)
     {
-        if (packet.ValueKind != JsonValueKind.Object) return;
+        if (packet.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
 
         RoomEventReader reader = new(packet, Field(packet, "data"), now, publish);
         reader.Dispatch(command);
@@ -81,25 +84,38 @@ internal readonly struct RoomEventReader(
         if (command == "ANCHOR_LOT_END")
         {
             // END 只有抽奖 ID，不能抢占稍后公布的中奖名单。
-            if (id != null) Emit(LiveEventKind.LotteryAward, "天选时刻已结束", id: $"end-{id}");
+            if (id != null)
+            {
+                Emit(LiveEventKind.LotteryAward, "天选时刻已结束", id: $"end-{id}");
+            }
+
             return;
         }
 
         string? prize = Value(data, "award_name", 128);
         if (prize != null && Number(data, "award_num") is > 1 and var amount)
+        {
             prize += $" × {amount}";
+        }
 
         if (command == "ANCHOR_LOT_AWARD")
         {
             string? winners = Winners(Field(data, "award_users"), out string? count);
             if (id != null || prize != null || winners != null)
+            {
                 Emit(LiveEventKind.LotteryAward, Join("天选开奖", prize, winners), id: id,
                     withoutNames: Join("天选开奖", prize, count));
+            }
+
             return;
         }
 
         string? phrase = Value(data, "danmu", 128);
-        if (id == null && prize == null && phrase == null) return;
+        if (id == null && prize == null && phrase == null)
+        {
+            return;
+        }
+
         string? instruction = phrase == null ? null : $"口令「{phrase}」";
         string announcement = Join("天选时刻开始", prize, instruction, Value(data, "require_text", 128));
         Emit(LiveEventKind.LotteryStart, announcement, id: id);
@@ -109,7 +125,10 @@ internal readonly struct RoomEventReader(
     {
         string? id = PositiveId(data, "lot_id");
         string? sender = IsMystery(data) ? "神秘人" : Value(data, "sender_name", 64);
-        if (id == null && sender == null) return;
+        if (id == null && sender == null)
+        {
+            return;
+        }
 
         string type = Number(data, "rp_type") switch
         {
@@ -126,8 +145,10 @@ internal readonly struct RoomEventReader(
         string? id = PositiveId(data, "lot_id");
         string? result = Winners(Field(data, "winner_info"), out string? count, Number(data, "total_num"));
         if (result != null || id != null)
+        {
             Emit(LiveEventKind.RedPacketAward, Join("红包开奖", result), id: id,
                 withoutNames: Join("红包开奖", count));
+        }
     }
 
     private void Effect()
@@ -143,12 +164,14 @@ internal readonly struct RoomEventReader(
         string? title = Value(data, "title", 256);
         string? area = Value(data, "area_name", 64) ?? Value(data, "parent_area_name", 64);
         if (title != null || area != null)
+        {
             publish(new LiveMessage(MessageKind.Interaction, "", "", now)
             {
                 Event = LiveEventKind.RoomChange,
                 RoomTitle = title,
                 RoomArea = area
             });
+        }
     }
 
     private void RoomState(string command)
@@ -182,22 +205,39 @@ internal readonly struct RoomEventReader(
         {
             case "ROOM_BLOCK_MSG":
                 string? blocked = Value(data, "uname", 64) ?? Value(packet, "uname", 64);
-                if (blocked == null && !(Number(data, "uid") > 0 || Number(packet, "uid") > 0)) return;
+                if (blocked == null && !(Number(data, "uid") > 0 || Number(packet, "uid") > 0))
+                {
+                    return;
+                }
+
                 string? period = Value(data, "vaild_period", 64) ?? Value(data, "valid_period", 64);
                 Emit(LiveEventKind.Block, Join("被禁言", period), blocked ?? "用户");
                 break;
             case "ROOM_ADMINS":
                 JsonElement admins = Field(packet, "uids");
-                if (admins.ValueKind != JsonValueKind.Array) admins = Field(data, "uids");
+                if (admins.ValueKind != JsonValueKind.Array)
+                {
+                    admins = Field(data, "uids");
+                }
+
                 if (admins.ValueKind == JsonValueKind.Array && admins.EnumerateArray().All(IsUserId))
+                {
                     Emit(LiveEventKind.AdminList, $"房管名单已更新，共 {admins.GetArrayLength()} 人");
+                }
+
                 break;
             case "room_admin_entrance":
             case "ROOM_ADMIN_REVOKE":
                 string? admin = Value(packet, "uname", 64) ?? Value(data, "uname", 64);
                 if (command == "room_admin_entrance")
+                {
                     Emit(LiveEventKind.AdminAdd, admin == null ? "新增一名房管" : "被设为房管", admin);
-                else Emit(LiveEventKind.AdminRemove, admin == null ? "撤销一名房管" : "被撤销房管权限", admin);
+                }
+                else
+                {
+                    Emit(LiveEventKind.AdminRemove, admin == null ? "撤销一名房管" : "被撤销房管权限", admin);
+                }
+
                 break;
         }
     }
@@ -228,7 +268,11 @@ internal readonly struct RoomEventReader(
         string? id = null,
         string? withoutNames = null)
     {
-        if (Clean(text) is not { } body) return;
+        if (Clean(text) is not { } body)
+        {
+            return;
+        }
+
         id ??= Value(packet, "msg_id", 256) ?? PositiveId(packet, "msg_id");
         string? key = string.IsNullOrEmpty(id) || id == "0" ? null : $"room-{kind}-{id}";
         // 只有明确的发送者字段才能标识活动发起人。开奖名单、房管、PK 对手等不能用来推断发送者。
@@ -243,12 +287,20 @@ internal readonly struct RoomEventReader(
             senderId = Number(data, "sender_uid") ?? profileId ?? 0;
             sender = SenderInfo.Read(data, user, senderId);
             if (sender.IsAnonymous)
+            {
                 name = kind == LiveEventKind.RedPacketStart ? "神秘人" : null;
+            }
             else if (profileId == null || profileId == senderId)
             {
                 if (kind == LiveEventKind.Effect)
+                {
                     name = Value(Field(user, "base"), "name", 64);
-                if (senderId > 0) medal = FanMedal.Read(default, user, senderId);
+                }
+
+                if (senderId > 0)
+                {
+                    medal = FanMedal.Read(default, user, senderId);
+                }
             }
         }
         publish(new LiveMessage(MessageKind.Interaction, name ?? "", body, now, key, UserId: senderId)

@@ -31,7 +31,11 @@ internal sealed class FloatingFeedWindow : Window
     {
         _pane = pane;
         // 工作台可能在主窗首次显示前恢复，WPF 设置 Owner 时要求它已有原生句柄。
-        if (!owner.IsLoaded) new WindowInteropHelper(owner).EnsureHandle();
+        if (!owner.IsLoaded)
+        {
+            new WindowInteropHelper(owner).EnsureHandle();
+        }
+
         Owner = owner;
         Title = title;
         ShowInTaskbar = ShowActivated = false;
@@ -63,12 +67,19 @@ internal sealed class FloatingFeedWindow : Window
         header.Children.Add(close);
         header.Children.Add(new TextBlock
         {
-            Text = title, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0)
+            Text = title,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(4, 0, 0, 0)
         });
         header.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.LeftButton != MouseButtonState.Pressed || !WindowDrag.CanStart(header, e.OriginalSource as DependencyObject)) return;
+            if (e.LeftButton != MouseButtonState.Pressed || !WindowDrag.CanStart(header, e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
+
             e.Handled = true;
             DragMove();
         };
@@ -127,11 +138,23 @@ internal sealed class FloatingFeedWindow : Window
 
     private static void KeepOnScreen(nint handle)
     {
-        if (GetWindowRect(handle, out WindowRect rect) == 0) return;
+        if (GetWindowRect(handle, out WindowRect rect) == 0)
+        {
+            return;
+        }
+
         System.Drawing.Rectangle area = FormsScreen.FromHandle(handle).WorkingArea;
-        if (area.Width <= 0 || area.Height <= 0) return;
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
         System.Drawing.Rectangle target = rect.ConstrainTo(area);
-        if (target.Left == rect.Left && target.Right == rect.Right && target.Top == rect.Top && target.Bottom == rect.Bottom) return;
+        if (target.Left == rect.Left && target.Right == rect.Right && target.Top == rect.Top && target.Bottom == rect.Bottom)
+        {
+            return;
+        }
+
         SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height, SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
     }
 
@@ -140,16 +163,27 @@ internal sealed class FloatingFeedWindow : Window
 
     private void QueueBounds()
     {
-        if (_boundsPending || !CanSaveBounds) return;
+        if (_boundsPending || !CanSaveBounds)
+        {
+            return;
+        }
+
         _boundsPending = true;
         Dispatcher.InvokeAsync(() =>
         {
             _boundsPending = false;
-            if (!CanSaveBounds || _source is not { IsDisposed: false }) return;
+            if (!CanSaveBounds || _source is not { IsDisposed: false })
+            {
+                return;
+            }
             // 先等 WPF 应用新 DPI 和建议位置，再按目标屏幕的物理工作区约束窗口。
             KeepOnScreen(_source.Handle);
             FloatingPane next = _pane with { Left = Left, Top = Top, Width = ActualWidth, Height = ActualHeight };
-            if (!next.HasValidBounds() || next == _pane) return;
+            if (!next.HasValidBounds() || next == _pane)
+            {
+                return;
+            }
+
             _pane = next;
             BoundsChanged?.Invoke(next);
         }, DispatcherPriority.Loaded);
@@ -158,21 +192,36 @@ internal sealed class FloatingFeedWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_dismissed || Dispatcher.HasShutdownStarted) return;
+        if (_dismissed || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
         e.Cancel = true;
-        if (_dockPending) return;
+        if (_dockPending)
+        {
+            return;
+        }
+
         _dockPending = true;
         // 停靠会重建面板并调用 Dismiss，必须等当前 Closing 返回。
         Dispatcher.InvokeAsync(() =>
         {
             _dockPending = false;
-            if (!_dismissed) DockRequested?.Invoke();
+            if (!_dismissed)
+            {
+                DockRequested?.Invoke();
+            }
         });
     }
 
     internal void Dismiss()
     {
-        if (_dismissed) return;
+        if (_dismissed)
+        {
+            return;
+        }
+
         _dismissed = true;
         Close();
     }
@@ -180,7 +229,11 @@ internal sealed class FloatingFeedWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _dismissed = true;
-        if (_source is { IsDisposed: false }) _source.RemoveHook(WindowProc);
+        if (_source is { IsDisposed: false })
+        {
+            _source.RemoveHook(WindowProc);
+        }
+
         _source = null;
         DockRequested = null;
         BoundsChanged = null;

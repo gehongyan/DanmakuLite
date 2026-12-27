@@ -50,16 +50,33 @@ internal sealed class TranslationProfile
     {
         // 旧密钥与服务地址一起保存。切换服务时绝不把旧密钥转发到新地址。
         if (newKey == null && next.Endpoint != Endpoint && !string.IsNullOrEmpty(ApiKey))
+        {
             throw new InvalidOperationException("服务地址已变更，请重新输入或清除密钥。");
-        if (next.Mode == TranslationMode.OpenAi) ChatTranslator.ChatEndpoint(next.Endpoint);
+        }
+
+        if (next.Mode == TranslationMode.OpenAi)
+        {
+            ChatTranslator.ChatEndpoint(next.Endpoint);
+        }
+
         if (newBaiduSecret == null && next.BaiduAppId != BaiduAppId && !string.IsNullOrEmpty(BaiduSecret))
+        {
             throw new InvalidOperationException("百度 App ID 已变更，请重新输入或清除密钥。");
+        }
+
         TranslationRoute ChangeRoute(TranslationArea target, TranslationRoute old)
         {
-            if (area == target) return new TranslationRoute(next.Mode, next.Source, next.Target, next.ShowOriginal);
+            if (area == target)
+            {
+                return new TranslationRoute(next.Mode, next.Source, next.Target, next.ShowOriginal);
+            }
+
             if (old.Mode == TranslationMode.Google && newGoogleKey == "" ||
                 old.Mode == TranslationMode.Baidu && newBaiduSecret == "")
+            {
                 return old with { Mode = TranslationMode.Off };
+            }
+
             return old;
         }
         return new TranslationProfile
@@ -67,9 +84,13 @@ internal sealed class TranslationProfile
             Captions = ChangeRoute(TranslationArea.Captions, Captions),
             Incoming = ChangeRoute(TranslationArea.Incoming, Incoming),
             Draft = ChangeRoute(TranslationArea.Draft, Draft),
-            Endpoint = next.Endpoint, Model = next.Model, OllamaModel = next.OllamaModel, BaiduAppId = next.BaiduAppId,
+            Endpoint = next.Endpoint,
+            Model = next.Model,
+            OllamaModel = next.OllamaModel,
+            BaiduAppId = next.BaiduAppId,
             ApiKey = newKey?.Trim() ?? ApiKey,
-            BaiduSecret = newBaiduSecret?.Trim() ?? BaiduSecret, GoogleKey = newGoogleKey?.Trim() ?? GoogleKey
+            BaiduSecret = newBaiduSecret?.Trim() ?? BaiduSecret,
+            GoogleKey = newGoogleKey?.Trim() ?? GoogleKey
         };
     }
 }

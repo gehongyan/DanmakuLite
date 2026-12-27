@@ -48,6 +48,9 @@ internal partial class ToolbarSettingRow
 
     private void ChoiceClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is RadioButton { Tag: ToolbarVisibility mode }) ModeSelected?.Invoke(mode);
+        if (sender is RadioButton { Tag: ToolbarVisibility mode })
+        {
+            ModeSelected?.Invoke(mode);
+        }
     }
 }

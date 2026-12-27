@@ -68,8 +68,14 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     {
         Window window = new()
         {
-            WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false,
-            ShowActivated = false, Width = 360, Height = 54, MinWidth = 240, Topmost = true
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Width = 360,
+            Height = 54,
+            MinWidth = 240,
+            Topmost = true
         };
         try
         {
@@ -91,6 +97,9 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
             Assert.True(window.Topmost);
             Assert.False(window.IsVisible);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 }

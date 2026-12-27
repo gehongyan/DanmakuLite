@@ -38,7 +38,11 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
         Assert.Equal("你好", runs[^1]);
         Assert.Equal(showOriginal, runs.Contains("hello"));
         Assert.Equal(showOriginal, message.Inlines.OfType<LineBreak>().Any());
-        if (!showOriginal) Assert.Equal("hello", message.ToolTip);
+        if (!showOriginal)
+        {
+            Assert.Equal("hello", message.ToolTip);
+        }
+
         view.ConfigureIncomingTranslation(null, showOriginal: false);
         view.UpdateLayout();
         Assert.Null(line.Translation);
@@ -49,9 +53,19 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
 
     private static MessageText? FindMessage(DependencyObject root)
     {
-        if (root is MessageText message) return message;
+        if (root is MessageText message)
+        {
+            return message;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            if (FindMessage(VisualTreeHelper.GetChild(root, i)) is { } child) return child;
+        {
+            if (FindMessage(VisualTreeHelper.GetChild(root, i)) is { } child)
+            {
+                return child;
+            }
+        }
+
         return null;
     }
 }

@@ -12,7 +12,10 @@ internal partial class RankPane
         // 其他统计项可能频繁刷新。只在只读快照或空列表提示变化时更新榜单控件。
         IReadOnlyList<RankEntry>? items = showNickname ? ranking : null;
         string hint = !showNickname ? "已关闭昵称显示" : received ? "暂无上榜用户" : "等待高能榜推送";
-        if (ReferenceEquals(_displayed, items) && _emptyHint == hint) return;
+        if (ReferenceEquals(_displayed, items) && _emptyHint == hint)
+        {
+            return;
+        }
 
         _displayed = items;
         _emptyHint = hint;

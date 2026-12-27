@@ -9,7 +9,11 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
     // 佩戴的灯牌可能属于其他主播，只用当前房间的身份字段。
     internal int ReadGuardLevel(JsonElement user, long senderId, long? legacy)
     {
-        if (IsAnonymous) return 0;
+        if (IsAnonymous)
+        {
+            return 0;
+        }
+
         long? profileId = Number(user, "uid");
         long? level = profileId == null || profileId == senderId ? Number(Field(user, "guard"), "level") : null;
         return (level ?? legacy) is >= 1 and <= 3 and var rank ? (int)rank : 0;
@@ -17,9 +21,16 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
 
     internal static SenderInfo Read(JsonElement data, JsonElement user, long senderId, long? legacyLevel = null)
     {
-        if (IsHidden(data) || IsHidden(user) || IsHidden(Field(user, "base"))) return new(true, 0);
+        if (IsHidden(data) || IsHidden(user) || IsHidden(Field(user, "base")))
+        {
+            return new(true, 0);
+        }
+
         if (senderId <= 0 || Field(user, "uid").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)
-            && Number(user, "uid") != senderId) return default;
+            && Number(user, "uid") != senderId)
+        {
+            return default;
+        }
 
         JsonElement wealth = Field(user, "wealth");
         long? level = Field(wealth, "level").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
@@ -29,8 +40,16 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
 
     internal static SenderInfo ReadProto(JsonElement data, SenderProfile? user, long senderId)
     {
-        if (IsHidden(data) || user?.Base?.IsMystery == true || user?.Anonymous != null) return new(true, 0);
-        if (user == null || !user.BelongsTo(senderId)) return default;
+        if (IsHidden(data) || user?.Base?.IsMystery == true || user?.Anonymous != null)
+        {
+            return new(true, 0);
+        }
+
+        if (user == null || !user.BelongsTo(senderId))
+        {
+            return default;
+        }
+
         return new(false, ValidLevel(user.Wealth?.Level));
     }
 

@@ -30,7 +30,9 @@ internal sealed class PacketBuffer : IDisposable
     public void Dispose()
     {
         if (_bytes == null)
+        {
             return;
+        }
 
         ArrayPool<byte>.Shared.Return(_bytes, clearArray: true);
         _bytes = null;

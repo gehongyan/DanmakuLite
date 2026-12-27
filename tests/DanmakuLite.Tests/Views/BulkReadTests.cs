@@ -44,9 +44,18 @@ public sealed class BulkReadTests(WpfTestHost host)
 
     private static IEnumerable<T> Children<T>(DependencyObject parent) where T : FrameworkElement
     {
-        if (parent is T item) yield return item;
+        if (parent is T item)
+        {
+            yield return item;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (T child in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
+        {
+            foreach (T child in Children<T>(VisualTreeHelper.GetChild(parent, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static IEnumerable<Button> ReadButtons(ChatView view) =>
@@ -267,7 +276,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.Gift));
         timeline.Accept(Message(MessageKind.SuperChat));
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "0", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.LikeCount });
+        { Event = LiveEventKind.LikeCount });
         Layout(view);
         Counts(view, sc: 1);
         long revision = timeline.StatisticsRevision;

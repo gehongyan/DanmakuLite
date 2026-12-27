@@ -26,7 +26,11 @@ public sealed class EmoticonPreview : ToolTip
     protected override async void OnOpened(RoutedEventArgs e)
     {
         base.OnOpened(e);
-        if (PlacementTarget is not FrameworkElement owner) return;
+        if (PlacementTarget is not FrameworkElement owner)
+        {
+            return;
+        }
+
         _owner = owner;
         owner.DataContextChanged += OwnerChanged;
         owner.Unloaded += OwnerUnloaded;
@@ -45,13 +49,25 @@ public sealed class EmoticonPreview : ToolTip
         // ToolTip 单独渲染。只在实际悬停时按原地址读取大图，失败时保留标题。
         using CancellationTokenSource request = _loading = new CancellationTokenSource();
         BitmapSource? bitmap = await CdnThumbnail.GetPreviewAsync(url, request.Token);
-        if (_loading != request) return;
+        if (_loading != request)
+        {
+            return;
+        }
+
         _loading = null;
-        if (bitmap == null) return;
+        if (bitmap == null)
+        {
+            return;
+        }
+
         Image image = new()
         {
-            Source = bitmap, Stretch = Stretch.Uniform, MaxWidth = 160, MaxHeight = 160,
-            Margin = new Thickness(0, 0, 0, 5), Opacity = opacity
+            Source = bitmap,
+            Stretch = Stretch.Uniform,
+            MaxWidth = 160,
+            MaxHeight = 160,
+            Margin = new Thickness(0, 0, 0, 5),
+            Opacity = opacity
         };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         content.Children.Insert(0, image);
@@ -88,8 +104,15 @@ public sealed class EmoticonPreview : ToolTip
         for (DependencyObject? node = owner; node is Visual;
              node = VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node))
         {
-            if (node is EmoticonPicker picker) return Readable(picker.Frame.Background, picker.ForegroundLayer);
-            if (node is MainWindow window) return Readable(window.Frame.Background, window.ForegroundLayer);
+            if (node is EmoticonPicker picker)
+            {
+                return Readable(picker.Frame.Background, picker.ForegroundLayer);
+            }
+
+            if (node is MainWindow window)
+            {
+                return Readable(window.Frame.Background, window.ForegroundLayer);
+            }
         }
         return (owner.TryFindResource("Panel") as Brush ?? SystemColors.InfoBrush, 1, false);
 

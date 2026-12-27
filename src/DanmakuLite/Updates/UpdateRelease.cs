@@ -26,7 +26,8 @@ internal sealed class UpdateRelease
         {
             using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions
             {
-                MaxDepth = 8, AllowDuplicateProperties = false
+                MaxDepth = 8,
+                AllowDuplicateProperties = false
             });
             JsonElement root = document.RootElement;
             string? Read(string name) => root.TryGetProperty(name, out JsonElement field) &&
@@ -40,7 +41,9 @@ internal sealed class UpdateRelease
                 !sizeField.TryGetInt64(out long size) || size is <= 0 or > MaxPackageBytes ||
                 Read("sha256") is not { Length: 64 } hash || !hash.All(char.IsAsciiHexDigitLower) ||
                 Read("signature") is not { } signature)
+            {
                 throw new InvalidOperationException("更新清单格式不正确。");
+            }
 
             // 验签使用发布端的 UTF-8 字段序列，包含末尾的换行，和 JSON 排版无关。
             string payload = FormattableString.Invariant($"DanmakuLite/win-x64\n{version}\n{size}\n{hash}\n");
@@ -50,7 +53,10 @@ internal sealed class UpdateRelease
             if (read != key.Length || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
                 !verifier.VerifyData(Encoding.UTF8.GetBytes(payload), Convert.FromBase64String(signature),
                     HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
+            {
                 throw new InvalidOperationException("更新清单签名校验失败。");
+            }
+
             return new UpdateRelease(version, size, hash);
         }
         catch (JsonException ex)

@@ -40,7 +40,10 @@ public partial class EventGroupWindow
             { Tag = group.Key };
             TextBlock heading = new()
             {
-                Text = group.Key, Margin = new Thickness(5, 9, 0, 4), FontSize = 12, FontWeight = FontWeights.SemiBold
+                Text = group.Key,
+                Margin = new Thickness(5, 9, 0, 4),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold
             };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "Mint");
             section.Children.Add(heading);
@@ -51,7 +54,11 @@ public partial class EventGroupWindow
                 CheckBox box = new()
                 { Content = label, IsChecked = selected.Contains(kind), Tag = note, ToolTip = note };
                 AutomationProperties.SetName(box, label);
-                if (!string.IsNullOrEmpty(note)) AutomationProperties.SetHelpText(box, note);
+                if (!string.IsNullOrEmpty(note))
+                {
+                    AutomationProperties.SetHelpText(box, note);
+                }
+
                 _options.Add(kind, box);
                 section.Children.Add(box);
             }
@@ -60,7 +67,11 @@ public partial class EventGroupWindow
         Sections.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => UpdateState()));
         NameInput.TextChanged += (_, _) => UpdateState();
         SearchInput.TextChanged += (_, _) => Filter();
-        Loaded += (_, _) => { NameInput.Focus(); NameInput.SelectAll(); };
+        Loaded += (_, _) =>
+{
+    NameInput.Focus();
+    NameInput.SelectAll();
+};
         Filter();
     }
 
@@ -80,7 +91,11 @@ public partial class EventGroupWindow
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control) return;
+        if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            return;
+        }
+
         SearchInput.Focus();
         SearchInput.SelectAll();
         e.Handled = true;
@@ -121,7 +136,13 @@ public partial class EventGroupWindow
     private void SelectClick(object sender, RoutedEventArgs e)
     {
         foreach (CheckBox box in _options.Values)
-            if (box.Visibility == Visibility.Visible) box.IsChecked = ReferenceEquals(sender, SelectAll);
+        {
+            if (box.Visibility == Visibility.Visible)
+            {
+                box.IsChecked = ReferenceEquals(sender, SelectAll);
+            }
+        }
+
         UpdateState();
     }
 
@@ -142,6 +163,9 @@ public partial class EventGroupWindow
 
     private void SaveClick(object sender, RoutedEventArgs e)
     {
-        if (Save.IsEnabled) DialogResult = true;
+        if (Save.IsEnabled)
+        {
+            DialogResult = true;
+        }
     }
 }

@@ -59,6 +59,9 @@ public sealed class SpeechModelInstallInfoTests(WpfTestHost host)
             Assert.Equal(model.InstallInfo.ManualInstructions, window.Instructions.Text);
             Assert.False(Directory.Exists(_root));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 }

@@ -28,7 +28,7 @@ public sealed class LiveMessageReaderTests
         meta[15] = new { user = new { uid = profileId, @base = new { name = "显示名", is_mystery = mystery } } };
         var packet = new { cmd = "DANMU_MSG:3:7", msg_id = "345", info = new object[] { meta, "赞", new object[] { 7, name } } };
         Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7)
-            { IsAnonymous = mystery, Event = LiveEventKind.EmoticonChat },
+        { IsAnonymous = mystery, Event = LiveEventKind.EmoticonChat },
             Assert.Single(Read(new { msg = packet })));
     }
 
@@ -41,8 +41,14 @@ public sealed class LiveMessageReaderTests
     {
         string body = new('字', length);
         List<LiveMessage> messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new[] { 0, 0, 0, 0, long.MaxValue }, body } });
-        if (accepted) Assert.Equal(new LiveMessage(MessageKind.Chat, "", body, Now), Assert.Single(messages));
-        else Assert.Empty(messages);
+        if (accepted)
+        {
+            Assert.Equal(new LiveMessage(MessageKind.Chat, "", body, Now), Assert.Single(messages));
+        }
+        else
+        {
+            Assert.Empty(messages);
+        }
     }
 
     [Fact]
@@ -56,8 +62,14 @@ public sealed class LiveMessageReaderTests
         List<LiveMessage> batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         var data = new
         {
-            giftName = "花", uid = 7, uname = "甲", num = 2, price = 9900, timestamp = 1799999999,
-            tid = "tid1", coin_type = "gold"
+            giftName = "花",
+            uid = 7,
+            uname = "甲",
+            num = 2,
+            price = 9900,
+            timestamp = 1799999999,
+            tid = "tid1",
+            coin_type = "gold"
         };
         LiveMessage direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.NotNull(direct.Id);
@@ -77,7 +89,9 @@ public sealed class LiveMessageReaderTests
     {
         var data = new
         {
-            giftName = "花", num = 1, face = "https://i0.hdslb.com/avatar.jpg",
+            giftName = "花",
+            num = 1,
+            face = "https://i0.hdslb.com/avatar.jpg",
             blind_gift = new { original_gift_name = "惊喜盲盒", img_basic = "https://i0.hdslb.com/box.png" },
             gift_info = new { img_basic = "http://i0.hdslb.com/flower.png?token=test", gif = "//i0.hdslb.com/flower.gif" }
         };
@@ -116,7 +130,14 @@ public sealed class LiveMessageReaderTests
         List<LiveMessage> batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         var data = new
         {
-            giftName = "花", uid = 7, uname = "甲", num = 2, price = 9900, total_coin = 5000, coin_type = "gold", tid = "tid1",
+            giftName = "花",
+            uid = 7,
+            uname = "甲",
+            num = 2,
+            price = 9900,
+            total_coin = 5000,
+            coin_type = "gold",
+            tid = "tid1",
             blind_gift = new { original_gift_name = "惊喜盲盒", original_gift_price = "5000", gift_tip_price = 1 }
         };
         LiveMessage direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
@@ -128,7 +149,11 @@ public sealed class LiveMessageReaderTests
         });
         MessageTimeline timeline = new();
         timeline.Accept(direct);
-        foreach (LiveMessage gift in batch) timeline.Accept(gift);
+        foreach (LiveMessage gift in batch)
+        {
+            timeline.Accept(gift);
+        }
+
         Assert.Equal([19.8m, 0.3m], timeline.Read().Select(line => line.Message.Price));
     }
 
@@ -137,7 +162,10 @@ public sealed class LiveMessageReaderTests
     {
         var data = new
         {
-            giftName = "花", num = 3, coin_type = "gold", total_coin = 15000,
+            giftName = "花",
+            num = 3,
+            coin_type = "gold",
+            total_coin = 15000,
             blind_gift = new { original_gift_name = "惊喜盲盒", gift_tip_price = "1250" }
         };
         LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
@@ -155,7 +183,11 @@ public sealed class LiveMessageReaderTests
     {
         var data = new
         {
-            giftName = "星", num = 2, coin_type = coinType, price, total_coin = 10000,
+            giftName = "星",
+            num = 2,
+            coin_type = coinType,
+            price,
+            total_coin = 10000,
             blind_gift = new { original_gift_name = name, original_gift_price = boxPrice }
         };
         LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
@@ -180,8 +212,12 @@ public sealed class LiveMessageReaderTests
     {
         var data = new
         {
-            id = 25633924938475009L, message = "留言", price = 30, start_time = 1799999999,
-            uid = 83, user_info = new { uname = "乙" }
+            id = 25633924938475009L,
+            message = "留言",
+            price = 30,
+            start_time = 1799999999,
+            uid = 83,
+            user_info = new { uname = "乙" }
         };
         LiveMessage message = Assert.Single(Read(new { cmd = "SUPER_CHAT_MESSAGE", data }));
         Assert.Equal(new LiveMessage(MessageKind.SuperChat, "乙", "留言", Now.AddSeconds(-1),

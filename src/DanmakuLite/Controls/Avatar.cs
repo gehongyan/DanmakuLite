@@ -35,7 +35,11 @@ public sealed class Avatar : CdnThumbnail
         const string prefix = "/bfs/face/";
         string path = original.AbsolutePath;
         if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.AsSpan(prefix.Length).ContainsAny('/', '@', '%')
-            || original.Query.Length != 0 || original.Fragment.Length != 0) return null;
+            || original.Query.Length != 0 || original.Fragment.Length != 0)
+        {
+            return null;
+        }
+
         string? format = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".jpg" or ".jpeg" => "jpg",
@@ -50,16 +54,27 @@ public sealed class Avatar : CdnThumbnail
         Func<Uri, CancellationToken, Task<BitmapSource?>> load,
         CancellationToken token)
     {
-        if (CroppedSource(original) is not { } cropped) return await load(original, token).ConfigureAwait(false);
+        if (CroppedSource(original) is not { } cropped)
+        {
+            return await load(original, token).ConfigureAwait(false);
+        }
         // 同一头像可同时出现在房间列表和标题栏。复用已成功的任一路径，避免重复试探失败的缩略地址。
         TaskCompletionSource<BitmapSource?> owner;
         while (true)
         {
-            if (token.IsCancellationRequested) return null;
+            if (token.IsCancellationRequested)
+            {
+                return null;
+            }
+
             Task<BitmapSource?> pending;
             lock (Fetching)
             {
-                if ((CachedThumbnail(cropped) ?? CachedThumbnail(original)) is { } cached) return cached;
+                if ((CachedThumbnail(cropped) ?? CachedThumbnail(original)) is { } cached)
+                {
+                    return cached;
+                }
+
                 if (!Fetching.TryGetValue(original.AbsoluteUri, out TaskCompletionSource<BitmapSource?>? current))
                 {
                     owner = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -68,7 +83,10 @@ public sealed class Avatar : CdnThumbnail
                 }
                 pending = current.Task;
             }
-            try { return await pending.WaitAsync(token).ConfigureAwait(false); }
+            try
+            {
+                return await pending.WaitAsync(token).ConfigureAwait(false);
+            }
             // 最先请求的控件被回收，仍在显示头像的控件可接手。
             catch (OperationCanceledException) { }
         }
@@ -77,14 +95,27 @@ public sealed class Avatar : CdnThumbnail
         {
             image = await load(cropped, token).ConfigureAwait(false);
             if (image == null && !token.IsCancellationRequested)
+            {
                 image = await load(original, token).ConfigureAwait(false);
+            }
+
             return image;
         }
         finally
         {
-            lock (Fetching) Fetching.Remove(original.AbsoluteUri);
-            if (token.IsCancellationRequested) owner.SetCanceled(token);
-            else owner.SetResult(image);
+            lock (Fetching)
+            {
+                Fetching.Remove(original.AbsoluteUri);
+            }
+
+            if (token.IsCancellationRequested)
+            {
+                owner.SetCanceled(token);
+            }
+            else
+            {
+                owner.SetResult(image);
+            }
         }
     }
 
@@ -92,7 +123,11 @@ public sealed class Avatar : CdnThumbnail
     protected override void OnRender(DrawingContext context)
     {
         double radius = Math.Min(ActualWidth, ActualHeight) / 2;
-        if (radius <= 0) return;
+        if (radius <= 0)
+        {
+            return;
+        }
+
         Point center = new(ActualWidth / 2, ActualHeight / 2);
         if (Thumbnail != null)
         {

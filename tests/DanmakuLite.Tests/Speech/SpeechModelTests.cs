@@ -62,6 +62,9 @@ public sealed class SpeechModelTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_cache)) Directory.Delete(_cache, true);
+        if (Directory.Exists(_cache))
+        {
+            Directory.Delete(_cache, true);
+        }
     }
 }

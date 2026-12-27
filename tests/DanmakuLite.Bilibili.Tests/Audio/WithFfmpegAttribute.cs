@@ -7,7 +7,13 @@ internal sealed class WithFfmpegAttribute : FactAttribute
 {
     public WithFfmpegAttribute()
     {
-        try { _ = new FfmpegDecoder(); }
-        catch (BilibiliException) { Skip = "需要安装本机 FFmpeg 才能运行离线解码测试。"; }
+        try
+        {
+            _ = new FfmpegDecoder();
+        }
+        catch (BilibiliException)
+        {
+            Skip = "需要安装本机 FFmpeg 才能运行离线解码测试。";
+        }
     }
 }

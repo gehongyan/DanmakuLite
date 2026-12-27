@@ -133,7 +133,7 @@ public sealed class LiveVoiceTests
             Assert.Equal("one.bilivideo.com", req.RequestUri!.Host);
             Assert.False(req.Headers.Contains("Cookie"));
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
-                { Headers = { Location = new Uri("https://wrong.example/track.flv") } });
+            { Headers = { Location = new Uri("https://wrong.example/track.flv") } });
         });
         handler.Queue((req, _) =>
         {

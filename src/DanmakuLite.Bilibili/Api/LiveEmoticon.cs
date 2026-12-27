@@ -37,17 +37,31 @@ public sealed class LiveEmoticon(string package, string name, string unique, str
 
     internal static IReadOnlyList<LiveEmoticon> ReadList(JsonElement packages, long roomId, object sessionKey)
     {
-        if (packages.ValueKind == JsonValueKind.Null) return [];
-        if (packages.ValueKind != JsonValueKind.Array) throw BilibiliException.InvalidResponse();
+        if (packages.ValueKind == JsonValueKind.Null)
+        {
+            return [];
+        }
+
+        if (packages.ValueKind != JsonValueKind.Array)
+        {
+            throw BilibiliException.InvalidResponse();
+        }
 
         List<LiveEmoticon> result = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
         foreach (JsonElement group in packages.EnumerateArray())
         {
             JsonElement items = Field(group, "emoticons");
-            if (items.ValueKind != JsonValueKind.Array) continue;
+            if (items.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
             long? type = Number(group, "pkg_type");
-            if (type == 3) continue; // 小黄脸是插入文字的短码，不走独立表情弹幕发送接口。
+            if (type == 3)
+            {
+                continue; // 小黄脸是插入文字的短码，不走独立表情弹幕发送接口。
+            }
             // 充电和装扮可能使用相同的 upower_ 前缀，必须按接口的包类型区分。
             EmoticonCategory category = type switch
             {
@@ -58,21 +72,44 @@ public sealed class LiveEmoticon(string package, string name, string unique, str
             };
             bool personal = category == EmoticonCategory.Personal;
             long packageId = Number(group, "pkg_id") ?? 0;
-            if (personal && packageId <= 0) continue;
-            if (category is EmoticonCategory.Personal or EmoticonCategory.Charge && Number(group, "pkg_perm") == 0) continue;
+            if (personal && packageId <= 0)
+            {
+                continue;
+            }
+
+            if (category is EmoticonCategory.Personal or EmoticonCategory.Charge && Number(group, "pkg_perm") == 0)
+            {
+                continue;
+            }
+
             string? cover = personal ? ImageUrl(Text(group, "current_cover")) : null;
             string title = Text(group, "pkg_name").Trim();
-            if (title.Length is 0 or > 64 || title.Any(char.IsControl)) title = "直播表情";
-            if (personal) title = $"{title} · {packageId}";
+            if (title.Length is 0 or > 64 || title.Any(char.IsControl))
+            {
+                title = "直播表情";
+            }
+
+            if (personal)
+            {
+                title = $"{title} · {packageId}";
+            }
+
             foreach (JsonElement item in items.EnumerateArray())
             {
                 // 即使同属一个包，也可能有单独的粉丝牌、舰长等解锁条件。
-                if (Number(item, "perm") != 1) continue;
+                if (Number(item, "perm") != 1)
+                {
+                    continue;
+                }
+
                 string id = Text(item, "emoticon_unique");
                 string label = Text(item, "emoji").Trim();
                 // 装扮表情的标识可能含空格。交给 FormUrlEncodedContent 按原值编码。
                 if (id.Length > 256 || string.IsNullOrWhiteSpace(id) || id.Any(char.IsControl) ||
-                    label.Length is 0 or > 128 || label.Any(char.IsControl) || !seen.Add(id)) continue;
+                    label.Length is 0 or > 128 || label.Any(char.IsControl) || !seen.Add(id))
+                {
+                    continue;
+                }
 
                 EmoticonCategory itemCategory = type == null && id.StartsWith("room_", StringComparison.Ordinal)
                     ? EmoticonCategory.Room : category;

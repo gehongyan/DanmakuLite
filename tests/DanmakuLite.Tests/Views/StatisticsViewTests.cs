@@ -62,7 +62,7 @@ public sealed class StatisticsViewTests(WpfTestHost host)
         });
         Assert.Contains(cells, cell => cell.Text == $"高能榜 {LongName}");
         scroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
-            { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+        { RoutedEvent = Mouse.PreviewMouseWheelEvent });
         view.UpdateLayout();
         Assert.True(scroll.VerticalOffset > 0);
         scroll.ScrollToBottom();

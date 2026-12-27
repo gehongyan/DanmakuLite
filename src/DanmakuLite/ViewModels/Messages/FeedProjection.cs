@@ -36,7 +36,12 @@ internal sealed class FeedProjection
     internal void ClearTranslations()
     {
         foreach ((_, ChatLine line) in _lines)
-            if (line.Translation != null) line.SetTranslation(null);
+        {
+            if (line.Translation != null)
+            {
+                line.SetTranslation(null);
+            }
+        }
     }
 
     internal void MarkRead(FeedGroup groups)
@@ -46,16 +51,27 @@ internal sealed class FeedProjection
         Timeline.CopyVisibleTo(_snapshot, Subscriptions.ShowPins);
         foreach (TimelineEntry entry in _snapshot)
         {
-            if ((groups & Subscriptions.Route(entry.Message.Category)) == 0) continue;
+            if ((groups & Subscriptions.Route(entry.Message.Category)) == 0)
+            {
+                continue;
+            }
+
             ChatLine line = LineFor(entry);
-            if (!line.IsUnread) continue;
+            if (!line.IsUnread)
+            {
+                continue;
+            }
+
             line.Seen = true;
             pending.Add(line);
         }
 
         _snapshot.Clear();
         Timeline.MarkRead(pending.Select(line => line.Entry));
-        foreach (ChatLine line in pending) line.NotifyReadChanged();
+        foreach (ChatLine line in pending)
+        {
+            line.NotifyReadChanged();
+        }
     }
 
     private ChatLine LineFor(TimelineEntry entry)
@@ -71,10 +87,18 @@ internal sealed class FeedProjection
     {
         bool showPreview = !split && Filter == null;
         long revision = showPreview && Subscriptions.SilentEntrances ? Timeline.NonEntranceRevision : Timeline.Revision;
-        if (revision == _revision) return false;
+        if (revision == _revision)
+        {
+            return false;
+        }
+
         _revision = revision;
 
-        foreach (PaneFeed pane in panes) pane.BeginSnapshot();
+        foreach (PaneFeed pane in panes)
+        {
+            pane.BeginSnapshot();
+        }
+
         Array.Clear(_counts);
         TotalUnread = Waiting = 0;
         Timeline.CopyVisibleTo(_snapshot, Subscriptions.ShowPins);
@@ -82,17 +106,27 @@ internal sealed class FeedProjection
         foreach (TimelineEntry entry in _snapshot)
         {
             FeedGroup route = Subscriptions.Route(entry.Message.Category);
-            if (route == FeedGroup.None) continue;
+            if (route == FeedGroup.None)
+            {
+                continue;
+            }
 
             ChatLine line = LineFor(entry);
             if ((selected & route) != 0)
             {
                 bool previewOnly = showPreview && !Subscriptions.OnlyUnread && line.IsEntrance && !line.CanMarkRead;
-                if (previewOnly && displaying && ReferenceEquals(preview, entry.Message)) line.Seen = true;
+                if (previewOnly && displaying && ReferenceEquals(preview, entry.Message))
+                {
+                    line.Seen = true;
+                }
+
                 Distribute(panes, route, line, previewOnly, displaying);
             }
 
-            if (line.IsUnread) CountUnread(route);
+            if (line.IsUnread)
+            {
+                CountUnread(route);
+            }
         }
 
         _snapshot.Clear();
@@ -106,26 +140,55 @@ internal sealed class FeedProjection
         bool include = !previewOnly && (!Subscriptions.OnlyUnread || line.IsUnread);
         foreach (PaneFeed pane in panes)
         {
-            if ((pane.Groups & route) == 0) continue;
-            if (pinned) pane.Pinned.Add(line);
-            if (!include) continue;
+            if ((pane.Groups & route) == 0)
+            {
+                continue;
+            }
+
+            if (pinned)
+            {
+                pane.Pinned.Add(line);
+            }
+
+            if (!include)
+            {
+                continue;
+            }
 
             pane.Snapshot.Add(line);
             waiting |= pane.IsWaiting(line);
-            if (!Subscriptions.OnlyUnread && displaying && !pane.Paused) line.Seen = true;
+            if (!Subscriptions.OnlyUnread && displaying && !pane.Paused)
+            {
+                line.Seen = true;
+            }
         }
 
         // 同一事件可能同时在多个面板中显示。等所有面板处理完再计算共享已读状态。
-        if (waiting) Waiting++;
-        if (!line.IsUnread) return;
+        if (waiting)
+        {
+            Waiting++;
+        }
+
+        if (!line.IsUnread)
+        {
+            return;
+        }
+
         foreach (PaneFeed pane in panes)
-            if ((pane.Groups & route) != 0) pane.UnreadCount++;
+        {
+            if ((pane.Groups & route) != 0)
+            {
+                pane.UnreadCount++;
+            }
+        }
     }
 
     private void CountUnread(FeedGroup route)
     {
         TotalUnread++;
         for (uint bits = (uint)route; bits != 0; bits &= bits - 1)
+        {
             _counts[BitOperations.TrailingZeroCount(bits)]++;
+        }
     }
 }

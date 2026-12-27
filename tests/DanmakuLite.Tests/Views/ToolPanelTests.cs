@@ -56,7 +56,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
 
     private static void Push(MessageTimeline timeline, params RankEntry[] entries) =>
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", entries.FirstOrDefault()?.Name ?? "暂无",
-            DateTimeOffset.UnixEpoch) { Event = LiveEventKind.Rank, Ranking = entries });
+            DateTimeOffset.UnixEpoch)
+        { Event = LiveEventKind.Rank, Ranking = entries });
 
     [Theory]
     [InlineData(336, false)]
@@ -96,16 +97,26 @@ public sealed class ToolPanelTests(WpfTestHost host)
                 Assert.Equal(2, view.Workspace.Ranking!.Rows.Items.Count);
                 Assert.Equal("看过 42", view.StatisticsText.Text);
                 Assert.Null(Assert.Single(view.StatisticsText.Children.Cast<TextBlock>()).ContextMenu);
-                if (!split) Assert.True(view.Tabs[FeedGroup.Rank].IsChecked);
+                if (!split)
+                {
+                    Assert.True(view.Tabs[FeedGroup.Rank].IsChecked);
+                }
             }
             else
             {
                 Assert.NotNull(view.Workspace.Captions);
-                if (!split) Assert.True(view.Tabs[FeedGroup.Captions].IsChecked);
+                if (!split)
+                {
+                    Assert.True(view.Tabs[FeedGroup.Captions].IsChecked);
+                }
             }
         }
         Assert.Equal(0, changes);
-        if (split) return;
+        if (split)
+        {
+            return;
+        }
+
         WorkspaceLayout? saved = settings.ChatLayout.Workspace;
         view.Workspace.Commands.PopulateTool(FeedGroup.Rank, menu);
         MenuItem existing = Assert.Single(menu.Items.OfType<MenuItem>());
@@ -196,7 +207,7 @@ public sealed class ToolPanelTests(WpfTestHost host)
         MessageTimeline timeline = new();
         ChatView view = Open(settings, timeline);
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "42", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Watched });
+        { Event = LiveEventKind.Watched });
         Push(timeline, new(1, "夏"), new(2, "秋"));
         Click(Tool(view, FeedGroup.Rank));
         Assert.Equal("看过 42", view.StatisticsText.Text);

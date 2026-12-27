@@ -19,14 +19,21 @@ internal static class PcmFrameReader
             int count = await pcm.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct)
                 .ConfigureAwait(false);
             if (count == 0)
+            {
                 return;
+            }
+
             if (count % sizeof(short) != 0)
+            {
                 throw new InvalidDataException("语音数据不完整。");
+            }
 
             ct.ThrowIfCancellationRequested();
             int valid = count / sizeof(short);
             for (int i = 0; i < valid; i++)
+            {
                 samples[i] = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(i * sizeof(short))) * SampleScale;
+            }
 
             samples.AsSpan(valid).Clear();
             consume(samples);

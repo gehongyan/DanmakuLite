@@ -36,15 +36,50 @@ internal record struct WindowRect
         const double edge = ResizeEdge;
         const double corner = 16;
         if (horizontalOnly)
+        {
             return left < edge ? WindowHit.Left : right < edge ? WindowHit.Right : WindowHit.Client;
-        if (left < corner && top < corner) return WindowHit.TopLeft;
-        if (right < corner && top < corner) return WindowHit.TopRight;
-        if (left < corner && bottom < corner) return WindowHit.BottomLeft;
-        if (right < corner && bottom < corner) return WindowHit.BottomRight;
-        if (left < edge) return WindowHit.Left;
-        if (right < edge) return WindowHit.Right;
-        if (top < edge) return WindowHit.Top;
-        if (bottom < edge) return WindowHit.Bottom;
+        }
+
+        if (left < corner && top < corner)
+        {
+            return WindowHit.TopLeft;
+        }
+
+        if (right < corner && top < corner)
+        {
+            return WindowHit.TopRight;
+        }
+
+        if (left < corner && bottom < corner)
+        {
+            return WindowHit.BottomLeft;
+        }
+
+        if (right < corner && bottom < corner)
+        {
+            return WindowHit.BottomRight;
+        }
+
+        if (left < edge)
+        {
+            return WindowHit.Left;
+        }
+
+        if (right < edge)
+        {
+            return WindowHit.Right;
+        }
+
+        if (top < edge)
+        {
+            return WindowHit.Top;
+        }
+
+        if (bottom < edge)
+        {
+            return WindowHit.Bottom;
+        }
+
         return WindowHit.Client;
     }
 }

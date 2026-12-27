@@ -191,7 +191,11 @@ public sealed class ToolbarStoreTests : IDisposable
 
     public void Dispose()
     {
-        if (!Directory.Exists(_folder)) return;
+        if (!Directory.Exists(_folder))
+        {
+            return;
+        }
+
         File.Delete(SettingsPath);
         Directory.Delete(_folder);
     }

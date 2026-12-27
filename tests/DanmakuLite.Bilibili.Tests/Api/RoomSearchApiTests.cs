@@ -68,11 +68,14 @@ public sealed class RoomSearchApiTests
         handler.Queue(Navigation.Replace(@"""code"":0", @"""code"":-101").Replace("true", "false"));
         handler.Queue("""{"code":0,"data":{"b_3":"guest-device"}}""");
         for (int i = 0; i < 2; i++)
+        {
             handler.Queue((request, _) =>
             {
                 Assert.Equal("buvid3=guest-device", request.Headers.GetValues("Cookie").Single());
                 return Task.FromResult(ApiHandler.Reply("""{"code":0,"data":{"result":{"live_room":[],"live_user":[]}}}"""));
             });
+        }
+
         using BilibiliClient client = new(handler);
         Assert.Empty((await client.SearchRoomsAsync("音乐", 1, default)).Items);
         Assert.False((await client.SearchRoomsAsync("聊天", 1, default)).HasMore);

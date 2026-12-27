@@ -59,7 +59,9 @@ public sealed class MultilingualSpeechModelTests : IDisposable
 
         Assert.False(new SpeechModel(_cache).IsInstalled);
         foreach (SpeechLanguage language in Enum.GetValues<SpeechLanguage>().Except([SpeechLanguage.LightweightChinese]))
+        {
             Assert.True(new SpeechModel(_cache, language).IsInstalled);
+        }
 
         SpeechModel model = new(_cache, SpeechLanguage.Auto);
         using MemoryStream audio = new([1, 2]);
@@ -72,6 +74,9 @@ public sealed class MultilingualSpeechModelTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_cache)) Directory.Delete(_cache, true);
+        if (Directory.Exists(_cache))
+        {
+            Directory.Delete(_cache, true);
+        }
     }
 }

@@ -16,7 +16,9 @@ internal static class SpeechInstaller
         try
         {
             if (!await files.VerifyAsync(target, ct).ConfigureAwait(false))
+            {
                 await PrepareAndInstallAsync(files, target, progress, ct).ConfigureAwait(false);
+            }
 
             progress.Report(100);
         }
@@ -45,9 +47,13 @@ internal static class SpeechInstaller
             {
                 // 修复词表时复用已经校验通过的模型，避免重新下载大型文件。
                 if (await file.VerifyAsync(target, ct).ConfigureAwait(false))
+                {
                     download.Advance(file.Size);
+                }
                 else
+                {
                     await download.FetchAsync(files.ModelBase, file, ct).ConfigureAwait(false);
+                }
             }
 
             await CommitAsync(files.Installed, staging, target, ct).ConfigureAwait(false);
@@ -55,7 +61,9 @@ internal static class SpeechInstaller
         finally
         {
             if (Directory.Exists(staging))
+            {
                 Directory.Delete(staging, true);
+            }
         }
     }
 
@@ -68,7 +76,9 @@ internal static class SpeechInstaller
             {
                 ZipArchiveEntry? entry = archive.GetEntry("runtimes/win-x64/native/" + library.Name);
                 if (entry?.Length != library.Size)
+                {
                     throw SpeechFile.CorruptFile();
+                }
 
                 await using Stream input = entry.Open();
                 await using FileStream output = File.Create(Path.Combine(staging, library.Name));
@@ -78,7 +88,9 @@ internal static class SpeechInstaller
 
         File.Delete(package);
         foreach (SpeechFile library in SpeechFiles.Libraries)
+        {
             await library.VerifyOrThrowAsync(staging, ct).ConfigureAwait(false);
+        }
     }
 
     internal static async Task CommitAsync(SpeechFile[] files, string staging, string target, CancellationToken ct)
@@ -94,7 +106,9 @@ internal static class SpeechInstaller
         foreach (SpeechFile file in files)
         {
             if (!await file.VerifyAsync(target, ct).ConfigureAwait(false))
+            {
                 File.Move(Path.Combine(staging, file.Name), Path.Combine(target, file.Name), true);
+            }
         }
     }
 }

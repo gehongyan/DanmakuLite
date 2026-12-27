@@ -96,8 +96,15 @@ public sealed class SenderInfoTests
     {
         var data = new
         {
-            uid = 7, uname = "甲", msg_type = 2, id = 11, price = 30, message = "留言", goods_name = "虚拟道具",
-            user_info = new { uname = "甲", user_level = 33 }, is_mystery = false,
+            uid = 7,
+            uname = "甲",
+            msg_type = 2,
+            id = 11,
+            price = 30,
+            message = "留言",
+            goods_name = "虚拟道具",
+            user_info = new { uname = "甲", user_level = 33 },
+            is_mystery = false,
             uinfo = new { uid = 7, wealth = new { level = 24 } }
         };
         Assert.Equal(24, Read(new { cmd, data }).WealthLevel);

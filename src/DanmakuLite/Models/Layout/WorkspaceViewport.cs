@@ -15,12 +15,20 @@ internal readonly record struct WorkspaceViewport(double Width, double Height, F
     {
         bool oneCategory = (Available & ~FeedGroup.All) == 0 && BitOperations.IsPow2((uint)Available);
         if (single || !CanSplit || columns < 2 || Available == FeedGroup.None || oneCategory)
+        {
             return WorkspaceMode.Single;
+        }
 
         if (saved != null && Fits(saved) && (hasOwner || !HasFloatingPanels(saved)))
+        {
             return WorkspaceMode.Saved;
+        }
 
-        if ((Available & FeedGroup.Messages) == 0) return WorkspaceMode.Single;
+        if ((Available & FeedGroup.Messages) == 0)
+        {
+            return WorkspaceMode.Single;
+        }
+
         return columns >= 3 && Width >= 840 ? WorkspaceMode.ThreeColumns : WorkspaceMode.TwoColumns;
     }
 
@@ -33,20 +41,36 @@ internal readonly record struct WorkspaceViewport(double Width, double Height, F
     private bool HasFloatingPanels(WorkspaceLayout layout)
     {
         foreach (FloatingPane pane in layout.Floating)
-            if ((pane.Groups & Available) != 0) return true;
+        {
+            if ((pane.Groups & Available) != 0)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     internal static Size Minimum(PaneNode node, FeedGroup available)
     {
         if (node.Groups != FeedGroup.None)
+        {
             return (node.Groups & available) == 0 ? Size.Empty : new Size(PaneWidth, PaneHeight);
+        }
 
         (PaneNode? firstNode, PaneNode? secondNode) = node.Branches();
         Size first = Minimum(firstNode, available);
         Size second = Minimum(secondNode, available);
-        if (first.IsEmpty) return second;
-        if (second.IsEmpty) return first;
+        if (first.IsEmpty)
+        {
+            return second;
+        }
+
+        if (second.IsEmpty)
+        {
+            return first;
+        }
+
         return node.Vertical
             ? new Size(Math.Max(first.Width, second.Width), first.Height + Divider + second.Height)
             : new Size(first.Width + Divider + second.Width, Math.Max(first.Height, second.Height));

@@ -31,11 +31,22 @@ internal static class TranslationValidation
         string? replacement,
         bool modelsOnly)
     {
-        if (options.Mode == TranslationMode.Off) return null;
-        if (!modelsOnly && !HasLanguagePair(options)) return "请选择不同的原文和目标语言。";
+        if (options.Mode == TranslationMode.Off)
+        {
+            return null;
+        }
+
+        if (!modelsOnly && !HasLanguagePair(options))
+        {
+            return "请选择不同的原文和目标语言。";
+        }
 
         string? key = replacement ?? profile.KeyFor(options.Mode);
-        if (!string.IsNullOrEmpty(key) && !IsKey(key)) return "请检查密钥格式。";
+        if (!string.IsNullOrEmpty(key) && !IsKey(key))
+        {
+            return "请检查密钥格式。";
+        }
+
         switch (options.Mode)
         {
             case TranslationMode.OpenAi:
@@ -43,12 +54,23 @@ internal static class TranslationValidation
             case TranslationMode.Ollama:
                 return modelsOnly || IsModel(options.OllamaModel) ? null : "请填写有效的模型名称。";
             case TranslationMode.Baidu:
-                if (!IsBaiduAppId(options.BaiduAppId)) return "请填写有效的百度翻译 App ID，仅可输入数字。";
+                if (!IsBaiduAppId(options.BaiduAppId))
+                {
+                    return "请填写有效的百度翻译 App ID，仅可输入数字。";
+                }
+
                 if (string.IsNullOrEmpty(key) || replacement == null && options.BaiduAppId != profile.BaiduAppId)
+                {
                     return "请为当前 App ID 输入百度翻译密钥。";
+                }
+
                 return null;
             case TranslationMode.Google:
-                if (options.Source == "粤语" || options.Target == "粤语") return "Google Cloud 暂不支持粤语，请调整语言。";
+                if (options.Source == "粤语" || options.Target == "粤语")
+                {
+                    return "Google Cloud 暂不支持粤语，请调整语言。";
+                }
+
                 return string.IsNullOrEmpty(key) ? "请输入 Google Cloud API 密钥。" : null;
             default:
                 return "请选择翻译服务。";
@@ -75,7 +97,10 @@ internal static class TranslationValidation
         }
 
         if (replacement == null && !string.IsNullOrEmpty(profile.ApiKey) && options.Endpoint != profile.Endpoint)
+        {
             return "地址已修改，请输入新密钥或点「清除密钥」。";
+        }
+
         return modelsOnly || IsModel(options.Model) ? null : "请填写有效的模型名称。";
     }
 }

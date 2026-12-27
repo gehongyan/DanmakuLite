@@ -47,14 +47,26 @@ public partial class LoginView
         try
         {
             Account? account = await flow.RunAsync(DisplayCode, UpdateStatus, polling.Token);
-            if (polling != _polling || account == null) return;
+            if (polling != _polling || account == null)
+            {
+                return;
+            }
+
             string session = export();
-            if (string.IsNullOrWhiteSpace(session)) throw new InvalidDataException();
+            if (string.IsNullOrWhiteSpace(session))
+            {
+                throw new InvalidDataException();
+            }
+
             Confirmed?.Invoke(account, session);
         }
         catch (Exception error)
         {
-            if (polling != _polling) return;
+            if (polling != _polling)
+            {
+                return;
+            }
+
             Code.Source = null;
             Overlay.Text = "暂时无法登录";
             Hint.Text = Feedback.Describe(error);

@@ -23,7 +23,9 @@ internal sealed class PaneSplit : Grid
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             ResizeDirection = node.Vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns,
-            ToolTip = "拖动调整面板大小", ShowsPreview = false, Focusable = false
+            ToolTip = "拖动调整面板大小",
+            ShowsPreview = false,
+            Focusable = false
         };
         handle.SetResourceReference(BackgroundProperty, "Line");
         handle.MouseEnter += (_, _) => handle.SetResourceReference(BackgroundProperty, "AccentLine");
@@ -31,7 +33,11 @@ internal sealed class PaneSplit : Grid
         handle.DragCompleted += (_, e) =>
         {
             double total = (node.Vertical ? ActualHeight : ActualWidth) - divider;
-            if (e.Canceled || total <= 0) return;
+            if (e.Canceled || total <= 0)
+            {
+                return;
+            }
+
             double length = node.Vertical ? RowDefinitions[0].ActualHeight : ColumnDefinitions[0].ActualWidth;
             resized(length / total);
         };

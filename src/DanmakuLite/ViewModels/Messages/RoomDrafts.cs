@@ -13,12 +13,23 @@ internal sealed class RoomDrafts
     internal string Open(long roomId, long anchorId, string currentDraft)
     {
         if (RoomId != 0 && currentDraft.Length > 0)
+        {
             _saved[_current] = currentDraft;
+        }
         else
+        {
             _saved.Remove(_current);
+        }
 
-        if (roomId == 0) _saved.Clear();
-        while (_saved.Count > Capacity) _saved.Remove(_saved.Keys.First());
+        if (roomId == 0)
+        {
+            _saved.Clear();
+        }
+
+        while (_saved.Count > Capacity)
+        {
+            _saved.Remove(_saved.Keys.First());
+        }
 
         _current = (roomId, anchorId);
         DiscardPending();

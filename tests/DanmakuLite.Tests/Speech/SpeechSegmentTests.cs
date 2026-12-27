@@ -19,9 +19,15 @@ public sealed class SpeechSegmentTests
         }, (text, final) => results.Add((text, final)));
 
         for (int i = 0; i < 24; i++)
+        {
             segment.Append(Voice);
+        }
+
         for (int i = 0; i < 6; i++)
+        {
             segment.Append(Silence);
+        }
+
         segment.Finish();
 
         Assert.Equal([1_600 * 12, 1_600 * 24, 1_600 * 26], lengths);
@@ -33,7 +39,10 @@ public sealed class SpeechSegmentTests
     {
         SpeechSegment segment = new(_ => throw new InvalidOperationException(), (_, _) => Assert.Fail());
         for (int i = 0; i < 100; i++)
+        {
             segment.Append(i == 20 ? Voice : Silence);
+        }
+
         segment.Finish();
     }
 
@@ -44,11 +53,16 @@ public sealed class SpeechSegmentTests
         SpeechSegment segment = new(samples => samples.Length.ToString(), (text, final) =>
         {
             if (final)
+            {
                 finalSamples.Add(int.Parse(text));
+            }
         });
 
         for (int i = 0; i < 82; i++)
+        {
             segment.Append(Voice);
+        }
+
         segment.Finish();
         Assert.Equal([1_600 * 80, 1_600 * 2], finalSamples);
     }

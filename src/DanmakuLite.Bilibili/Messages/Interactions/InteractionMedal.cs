@@ -18,7 +18,11 @@ internal sealed class InteractionMedal
     internal FanMedal? Read(SenderMedal? worn)
     {
         // fans_medal 只有旧版整数色。同一块灯牌优先用 uinfo 中的新版配色，逐项回退。
-        if (worn != null && (worn.Level != Level || worn.Name?.Trim() != Name?.Trim())) worn = null;
+        if (worn != null && (worn.Level != Level || worn.Name?.Trim() != Name?.Trim()))
+        {
+            worn = null;
+        }
+
         return FanMedal.Create(Name, Level, GuardLevel,
             start: Start > 0 ? Start : Color, end: End, border: Border,
             colorStart: worn?.ColorStart, colorEnd: worn?.ColorEnd, colorBorder: worn?.ColorBorder,

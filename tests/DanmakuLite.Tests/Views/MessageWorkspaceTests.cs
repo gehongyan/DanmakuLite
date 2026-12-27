@@ -25,9 +25,18 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
 
     private static IEnumerable<T> Children<T>(DependencyObject parent) where T : FrameworkElement
     {
-        if (parent is T element) yield return element;
+        if (parent is T element)
+        {
+            yield return element;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (T item in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return item;
+        {
+            foreach (T item in Children<T>(VisualTreeHelper.GetChild(parent, i)))
+            {
+                yield return item;
+            }
+        }
     }
 
     private static ChatView Create(AppSettings settings, MessageTimeline timeline)
@@ -41,7 +50,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.Chat, "春", "你好", DateTimeOffset.UnixEpoch));
         timeline.Accept(new LiveMessage(MessageKind.Gift, "夏", "花束", DateTimeOffset.UnixEpoch));
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "秋", "进入了直播间", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Enter });
+        { Event = LiveEventKind.Enter });
         timeline.Accept(new LiveMessage(MessageKind.SuperChat, "冬", "晚上好", DateTimeOffset.UnixEpoch, "sc"));
         view.Refresh();
         return view;
@@ -306,7 +315,10 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
                 Assert.Equal(3, view.Tabs.All.Unread);
             });
         }
-        finally { await host.RunAsync(() => owner?.Close()); }
+        finally
+        {
+            await host.RunAsync(() => owner?.Close());
+        }
     }
 
     [Fact]
@@ -323,10 +335,16 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         view.Status(true, true);
         string text = new('夏', 512);
         for (int i = 0; i < 1000; i++)
+        {
             timeline.Accept(new LiveMessage(MessageKind.SuperChat, "小夏", text, DateTimeOffset.UnixEpoch, $"sc-{i}"));
+        }
+
         for (int i = 0; i < 500; i++)
+        {
             timeline.Accept(i % 4 == 0 ? new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
-                { Event = LiveEventKind.Follow } : new LiveMessage(MessageKind.Chat, "秋", text, DateTimeOffset.UnixEpoch));
+            { Event = LiveEventKind.Follow } : new LiveMessage(MessageKind.Chat, "秋", text, DateTimeOffset.UnixEpoch));
+        }
+
         view.Refresh();
         Arrange(view, 962);
         Assert.Equal([375, 1000, 125], view.Workspace.Panes.Select(p => p.Feed.Items.Count));
@@ -357,7 +375,10 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         MessageTimeline timeline = new();
         view.Attach(123, timeline);
         foreach (MessageKind kind in new[] { MessageKind.Gift, MessageKind.SuperChat })
+        {
             timeline.Accept(new LiveMessage(kind, "夏日演奏会", "花束", DateTimeOffset.Now, Count: 999, Price: 9999.99m));
+        }
+
         view.Refresh();
         Arrange(view, 240);
         Assert.Equal(2, Children<MessageText>(view.Feed).Count());

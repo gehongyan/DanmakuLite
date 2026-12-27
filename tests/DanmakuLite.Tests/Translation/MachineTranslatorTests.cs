@@ -62,8 +62,15 @@ public sealed class MachineTranslatorTests
         Assert.Equal("text", handler.Body.GetProperty("format").GetString());
         Assert.Equal("字幕", Assert.Single(handler.Body.GetProperty("q").EnumerateArray()).GetString());
         Assert.Equal(targetCode, handler.Body.GetProperty("target").GetString());
-        if (sourceCode == null) Assert.False(handler.Body.TryGetProperty("source", out _));
-        else Assert.Equal(sourceCode, handler.Body.GetProperty("source").GetString());
+        if (sourceCode == null)
+        {
+            Assert.False(handler.Body.TryGetProperty("source", out _));
+        }
+        else
+        {
+            Assert.Equal(sourceCode, handler.Body.GetProperty("source").GetString());
+        }
+
         Assert.DoesNotContain("google-key", handler.Body.GetRawText());
         Assert.DoesNotContain("private-model", handler.Body.GetRawText());
         Assert.DoesNotContain(Baidu.BaiduAppId, handler.Body.GetRawText());
@@ -81,7 +88,10 @@ public sealed class MachineTranslatorTests
             (Google with { Source = "粤语" }, "key", "hello"), (Google with { Target = "粤语" }, "key", "hello"),
             (Baidu with { Target = "无效" }, "key", "hello"), (Baidu, "key", new string('花', 2001))
         })
+        {
             await Assert.ThrowsAsync<InvalidOperationException>(() => service.TranslateAsync(options, key, text, default));
+        }
+
         Assert.Null(handler.Endpoint);
     }
 

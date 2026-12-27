@@ -81,7 +81,10 @@ public sealed class ModelListTests
             Cloud with { Mode = TranslationMode.Baidu }, Cloud with { Endpoint = "http://example.invalid" },
             Cloud with { Endpoint = "https://example.invalid/v1?key=secret" }
         })
+        {
             await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListModelsAsync(options, "test-key", default));
+        }
+
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListModelsAsync(Cloud, "bad\nkey", default));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ListModelsAsync(Cloud, null, new CancellationToken(true)));
     }

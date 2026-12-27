@@ -16,7 +16,9 @@ internal static class SherpaRuntime
         lock (RuntimeLock)
         {
             if (_library != 0)
+            {
                 return;
+            }
 
             Assembly assembly = typeof(OnlineRecognizer).Assembly;
             nint handle = NativeLibrary.Load(

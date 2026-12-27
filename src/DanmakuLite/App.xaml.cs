@@ -21,7 +21,10 @@ public partial class App
         window.Show();
         _instance.Listen(() => Dispatcher.InvokeAsync(() =>
         {
-            if (MainWindow == window && !Dispatcher.HasShutdownStarted) window.RestoreWindow();
+            if (MainWindow == window && !Dispatcher.HasShutdownStarted)
+            {
+                window.RestoreWindow();
+            }
         }));
     }
 

@@ -75,9 +75,16 @@ public sealed class FfmpegSetupTests
         List<FfmpegSource> started = new();
         FfmpegSetup setup = new(_ => installed, _ => true, (source, _) =>
         {
-            if (source == WinGet) return Task.FromException(failure);
+            if (source == WinGet)
+            {
+                return Task.FromException(failure);
+            }
             // Chocolatey 返回成功，但复检时仍未找到文件。
-            if (source == Portable) installed = Executable;
+            if (source == Portable)
+            {
+                installed = Executable;
+            }
+
             return Task.CompletedTask;
         });
         string? result = await setup.EnsureAsync(null, (source, error) =>
@@ -139,7 +146,11 @@ public sealed class FfmpegSetupTests
     {
         using CancellationTokenSource stop = new();
         Action cancel = stop.Cancel;
-        if (beforeStart) cancel();
+        if (beforeStart)
+        {
+            cancel();
+        }
+
         List<FfmpegSource> prompts = new();
         List<FfmpegSource> started = new();
         FfmpegSetup setup = new(_ => null, _ => true, (_, ct) =>

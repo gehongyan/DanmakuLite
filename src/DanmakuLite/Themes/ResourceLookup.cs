@@ -11,7 +11,11 @@ internal static class ResourceLookup
 
     private static T RequireValue<T>(string key, object? value) where T : class
     {
-        if (value is T resource) return resource;
+        if (value is T resource)
+        {
+            return resource;
+        }
+
         string actual = value?.GetType().Name ?? "未找到";
         throw new InvalidOperationException($"界面资源「{key}」需要 {typeof(T).Name}，实际为{actual}。");
     }

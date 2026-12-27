@@ -24,15 +24,24 @@ internal static class PortableFfmpeg
         UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(15),
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-    }) { Timeout = Timeout.InfiniteTimeSpan };
+    })
+    { Timeout = Timeout.InfiniteTimeSpan };
 
     internal static string? InstallDirectory =>
         GetInstallDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
 
     internal static string? GetInstallDirectory(string root)
     {
-        if (!Path.IsPathFullyQualified(root) || !char.IsAsciiLetter(root[0]) || root[1] != ':') return null;
-        if (new DriveInfo(root).DriveType != DriveType.Fixed) return null;
+        if (!Path.IsPathFullyQualified(root) || !char.IsAsciiLetter(root[0]) || root[1] != ':')
+        {
+            return null;
+        }
+
+        if (new DriveInfo(root).DriveType != DriveType.Fixed)
+        {
+            return null;
+        }
+
         return Path.Combine(root, "DanmakuLite", "Tools", "FFmpeg", Version);
     }
 
@@ -51,7 +60,11 @@ internal static class PortableFfmpeg
             timeout.CancelAfter(TimeSpan.FromMinutes(10));
             CancellationToken token = timeout.Token;
             string target = Path.Combine(directory, "ffmpeg.exe");
-            if (Path.Exists(target)) throw AlreadyExists();
+            if (Path.Exists(target))
+            {
+                throw AlreadyExists();
+            }
+
             Directory.CreateDirectory(directory);
             string staging = Path.Combine(directory, Guid.NewGuid().ToString("N"));
             // 从下载到解压始终持有同一个独占句柄，防止校验后文件被换掉。
@@ -60,12 +73,20 @@ internal static class PortableFfmpeg
             await DownloadAsync(client, zip, size, token).ConfigureAwait(false);
             zip.Position = 0;
             byte[] hash = await SHA256.HashDataAsync(zip, token).ConfigureAwait(false);
-            if (Convert.ToHexString(hash) != sha256) throw CorruptPackage();
+            if (Convert.ToHexString(hash) != sha256)
+            {
+                throw CorruptPackage();
+            }
+
             zip.Position = 0;
             using ZipArchive archive = new(zip, ZipArchiveMode.Read, leaveOpen: true);
             ZipArchiveEntry[] matches = archive.Entries.Where(entry =>
                 entry.FullName.Replace('\\', '/') == Build + "/bin/ffmpeg.exe").Take(2).ToArray();
-            if (matches.Length != 1 || matches[0].Length is <= 0 or > MaxExecutableSize) throw CorruptPackage();
+            if (matches.Length != 1 || matches[0].Length is <= 0 or > MaxExecutableSize)
+            {
+                throw CorruptPackage();
+            }
+
             await ExtractAsync(matches[0], staging + ".exe.tmp", target, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
@@ -78,7 +99,10 @@ internal static class PortableFfmpeg
             ct.ThrowIfCancellationRequested();
             throw new InvalidOperationException("安装 FFmpeg 失败，请检查网络、磁盘空间和目录写入权限。", ex);
         }
-        finally { InstallLock.Release(); }
+        finally
+        {
+            InstallLock.Release();
+        }
     }
 
     private static async Task DownloadAsync(HttpClient client, Stream zip, long size, CancellationToken ct)
@@ -90,17 +114,31 @@ internal static class PortableFfmpeg
             Uri? uri = response.Headers.Location;
             if (uri is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "" } ||
                 uri.Host is not ("release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
+            {
                 throw new InvalidOperationException("FFmpeg 下载地址异常，已停止安装。");
+            }
+
             using HttpResponseMessage asset = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             await SaveAsync(asset, zip, size, ct).ConfigureAwait(false);
         }
-        else await SaveAsync(response, zip, size, ct).ConfigureAwait(false);
+        else
+        {
+            await SaveAsync(response, zip, size, ct).ConfigureAwait(false);
+        }
     }
 
     private static async Task SaveAsync(HttpResponseMessage response, Stream zip, long size, CancellationToken ct)
     {
-        if (response.StatusCode != HttpStatusCode.OK) throw new InvalidOperationException("暂时无法下载 FFmpeg，请稍后再试。");
-        if (response.Content.Headers.ContentLength is { } length && length != size) throw CorruptPackage();
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new InvalidOperationException("暂时无法下载 FFmpeg，请稍后再试。");
+        }
+
+        if (response.Content.Headers.ContentLength is { } length && length != size)
+        {
+            throw CorruptPackage();
+        }
+
         await using Stream input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await PackageTransfer.CopyExactlyAsync(input, zip, size, CorruptPackage, ct).ConfigureAwait(false);
     }
@@ -112,13 +150,22 @@ internal static class PortableFfmpeg
         try
         {
             await using (output)
+            {
                 await PackageTransfer.CopyExactlyAsync(input, output, entry.Length, CorruptPackage, ct).ConfigureAwait(false);
+            }
+
             ct.ThrowIfCancellationRequested();
             // 临时文件与目标同目录，最后一步原子发布。其他进程抢先完成时保留其文件。
             File.Move(staging, target, overwrite: false);
         }
-        catch (IOException) when (Path.Exists(target)) { throw AlreadyExists(); }
-        finally { File.Delete(staging); }
+        catch (IOException) when (Path.Exists(target))
+        {
+            throw AlreadyExists();
+        }
+        finally
+        {
+            File.Delete(staging);
+        }
     }
 
     private static InvalidOperationException CorruptPackage() => new("FFmpeg 安装包校验失败，请重新下载。");

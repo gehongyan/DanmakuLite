@@ -39,9 +39,18 @@ public sealed class PresetChatTests(WpfTestHost host)
 
     private static IEnumerable<T> Descendants<T>(DependencyObject parent) where T : FrameworkElement
     {
-        if (parent is T item) yield return item;
+        if (parent is T item)
+        {
+            yield return item;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (T child in Descendants<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
+        {
+            foreach (T child in Descendants<T>(VisualTreeHelper.GetChild(parent, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static void Click(Button button)
@@ -99,7 +108,10 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.Tabs[FeedGroup.Gift].IsChecked = true;
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
+        {
             settings.SetEventVisible(kind, kind == source || kind is LiveEventKind.Online or LiveEventKind.GuardRenew);
+        }
+
         view.Configure(settings, false);
         Layout(view);
         Assert.True(view.Tabs.All.IsChecked);
@@ -233,7 +245,11 @@ public sealed class PresetChatTests(WpfTestHost host)
         MessageTimeline timeline = new();
         ChatView view = Open(settings, timeline);
         ReadOnlySpan<string> chatIds = ["first", "middle", "last"];
-        foreach (string id in chatIds) timeline.Accept(Message(MessageKind.Chat, id));
+        foreach (string id in chatIds)
+        {
+            timeline.Accept(Message(MessageKind.Chat, id));
+        }
+
         Layout(view);
         ChatLine original = Assert.IsType<ChatLine>(view.Feed.Items[1]);
         Click(Descendants<Button>(view.Feed).Single(button => button.Name == "PinMessage" &&
@@ -288,7 +304,11 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.All(view.Workspace.Panes, pane => Assert.Empty(pane.Pinned));
         Assert.Equal(["gift", "sc"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
-        for (int i = 0; i < 550; i++) timeline.Accept(Message(MessageKind.Chat, $"c-{i}"));
+        for (int i = 0; i < 550; i++)
+        {
+            timeline.Accept(Message(MessageKind.Chat, $"c-{i}"));
+        }
+
         Layout(view);
         settings.SwitchPreset("主播");
         view.Configure(settings, false);
@@ -513,7 +533,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.Chat, "seen"));
         timeline.Accept(Message(MessageKind.Interaction, "follow", LiveEventKind.Follow));
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "42", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.LikeCount });
+        { Event = LiveEventKind.LikeCount });
         Layout(view);
         view.ToggleUnreadFilter();
         Assert.True(settings.OnlyUnread);
@@ -534,7 +554,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.Follow, false);
         view.Configure(settings, compact: false);
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "65", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Watched });
+        { Event = LiveEventKind.Watched });
         Layout(view);
         Assert.Equal("看过 65", view.StatisticsText.Text);
         Assert.Empty(view.Workspace.For(FeedGroup.Interaction).Feed.Items);
@@ -581,7 +601,11 @@ public sealed class PresetChatTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.SuperChat, "sc"));
         timeline.Accept(Message(MessageKind.Interaction, "guard", LiveEventKind.Guard));
         timeline.Accept(Message(MessageKind.Interaction, "follow", LiveEventKind.Follow));
-        for (int i = 0; i < 650; i++) timeline.Accept(Message(MessageKind.Chat, $"c-{i}"));
+        for (int i = 0; i < 650; i++)
+        {
+            timeline.Accept(Message(MessageKind.Chat, $"c-{i}"));
+        }
+
         Layout(view);
         Assert.Equal(500, view.Feed.Items.Count);
         PaneSurface surface = Descendants<PaneSurface>(view).Single(item => item.Groups.HasFlag(FeedGroup.Gift));
@@ -616,8 +640,15 @@ public sealed class PresetChatTests(WpfTestHost host)
         Click(surface.MarkPaneRead);
         Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Equal(Visibility.Collapsed, surface.Pending.Visibility);
-        if (showRecall) Assert.Equal(LiveEventKind.SuperChatRecall, Assert.Single(support.Items.Cast<ChatLine>()).Event);
-        else Assert.Empty(support.Items);
+        if (showRecall)
+        {
+            Assert.Equal(LiveEventKind.SuperChatRecall, Assert.Single(support.Items.Cast<ChatLine>()).Event);
+        }
+        else
+        {
+            Assert.Empty(support.Items);
+        }
+
         Assert.Equal(500, timeline.Read().Length);
     });
 

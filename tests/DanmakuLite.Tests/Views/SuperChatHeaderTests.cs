@@ -21,16 +21,26 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         view.Attach(101, timeline);
         view.Status(live: true, loggedIn: true);
         timeline.Accept(new LiveMessage(MessageKind.SuperChat, nickname, "今晚演出顺利！", DateTimeOffset.UnixEpoch,
-            "sc", Price: price) { Medal = new FanMedal("听歌", 12) });
+            "sc", Price: price)
+        { Medal = new FanMedal("听歌", 12) });
         view.Refresh();
         return view;
     }
 
     private static IEnumerable<SuperChatHeader> Headers(DependencyObject parent)
     {
-        if (parent is SuperChatHeader header) yield return header;
+        if (parent is SuperChatHeader header)
+        {
+            yield return header;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (SuperChatHeader child in Headers(VisualTreeHelper.GetChild(parent, i))) yield return child;
+        {
+            foreach (SuperChatHeader child in Headers(VisualTreeHelper.GetChild(parent, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static SuperChatHeader Layout(ChatView view, AppSettings settings, int width = 336)

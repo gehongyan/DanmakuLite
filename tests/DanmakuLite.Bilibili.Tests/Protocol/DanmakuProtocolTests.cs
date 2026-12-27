@@ -59,7 +59,10 @@ public sealed class DanmakuProtocolTests
         Assert.Equal(2, body.GetProperty("type").GetInt32());
         Assert.Equal(3, body.GetProperty("protover").GetInt32());
         Assert.Equal(signedIn, body.TryGetProperty("buvid", out JsonElement buvid));
-        if (signedIn) Assert.Equal("sample-device", buvid.GetString());
+        if (signedIn)
+        {
+            Assert.Equal("sample-device", buvid.GetString());
+        }
     }
 
     [Theory]
@@ -159,7 +162,10 @@ public sealed class DanmakuProtocolTests
         using (Stream compressor = version == 3
                    ? new BrotliStream(result, CompressionLevel.Fastest, leaveOpen: true)
                    : new ZLibStream(result, CompressionLevel.Fastest, leaveOpen: true))
+        {
             compressor.Write(data);
+        }
+
         return DanmakuProtocol.Packet(5, result.ToArray(), version);
     }
 }

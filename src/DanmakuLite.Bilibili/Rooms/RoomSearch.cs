@@ -14,13 +14,23 @@ public static class RoomSearch
         id = 0;
         string value = text.Trim();
         if (value.StartsWith("live.bilibili.com/", StringComparison.OrdinalIgnoreCase))
+        {
             value = "https://" + value;
+        }
+
         if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
             if (uri.Scheme is not ("https" or "http") || uri.Host != "live.bilibili.com" ||
-                uri.UserInfo.Length != 0 || !uri.IsDefaultPort) return false;
+                uri.UserInfo.Length != 0 || !uri.IsDefaultPort)
+            {
+                return false;
+            }
+
             value = uri.AbsolutePath.Trim('/');
-            if (value.StartsWith("blanc/", StringComparison.Ordinal)) value = value[6..];
+            if (value.StartsWith("blanc/", StringComparison.Ordinal))
+            {
+                value = value[6..];
+            }
         }
         return value.All(char.IsAsciiDigit) && long.TryParse(value, out id) && id > 0;
     }

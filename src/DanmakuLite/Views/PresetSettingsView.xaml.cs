@@ -23,16 +23,28 @@ public partial class PresetSettingsView
 
     private void SwitchClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         string target = ReferenceEquals(sender, Streamer) ? DisplayPreset.Streamer : DisplayPreset.Viewer;
-        if (target == _settings.CurrentPreset) return;
+        if (target == _settings.CurrentPreset)
+        {
+            return;
+        }
+
         _settings.SwitchPreset(target);
         Changed?.Invoke();
     }
 
     private void ResetClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         _settings.ResetPreset();
         Changed?.Invoke();
     }

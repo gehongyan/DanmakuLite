@@ -41,7 +41,10 @@ internal static class GiftReader
     internal static void ReadBatch(JsonElement data, DateTimeOffset now, Action<LiveMessage> publish)
     {
         GiftBroadcast? broadcast = ProtobufPayload.Decode<GiftBroadcast>(Text(Field(data, "pb")));
-        if (broadcast == null) return;
+        if (broadcast == null)
+        {
+            return;
+        }
 
         SenderInfo sender = SenderInfo.ReadProto(data, broadcast.Sender, broadcast.UserId);
         FanMedal? medal = broadcast.Sender?.Medal?.Read() ?? broadcast.Medal?.Read();
@@ -49,7 +52,10 @@ internal static class GiftReader
         {
             LiveMessage? message = CreateMessage(
                 item, broadcast.Nickname, broadcast.UserId, now, medal, broadcast.Box, sender);
-            if (message != null) publish(message);
+            if (message != null)
+            {
+                publish(message);
+            }
         }
     }
 
@@ -63,7 +69,10 @@ internal static class GiftReader
         SenderInfo sender)
     {
         if (item.Name?.Trim() is not { Length: > 0 and <= 128 } label ||
-            item.Count is <= 0 or > int.MaxValue) return null;
+            item.Count is <= 0 or > int.MaxValue)
+        {
+            return null;
+        }
 
         string? id = OpaqueId("gift", item.Transaction);
         // total_coin 可能受折扣或盲盒影响。礼物显示标价合计，盲盒只显示每盒标价。

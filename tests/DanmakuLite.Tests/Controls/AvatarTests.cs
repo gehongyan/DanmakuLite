@@ -59,7 +59,11 @@ public class AvatarTests
         {
             requests.Add(source);
             await ready.Task.WaitAsync(token);
-            if (!supported && source == cropped) return null;
+            if (!supported && source == cropped)
+            {
+                return null;
+            }
+
             CdnThumbnail.CacheImage(source, 96, bitmap);
             return bitmap;
         }

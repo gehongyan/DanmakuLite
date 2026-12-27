@@ -12,12 +12,19 @@ internal static class RoomStatisticReader
     {
         void Emit(LiveEventKind kind, string? text)
         {
-            if (text != null) publish(new LiveMessage(MessageKind.Statistic, "", text, now) { Event = kind });
+            if (text != null)
+            {
+                publish(new LiveMessage(MessageKind.Statistic, "", text, now) { Event = kind });
+            }
         }
 
         void EmitRank(IReadOnlyList<RankEntry>? ranking)
         {
-            if (ranking == null) return;
+            if (ranking == null)
+            {
+                return;
+            }
+
             string first = ranking.Count == 0 ? "暂无" : ranking[0].Name;
             publish(new LiveMessage(MessageKind.Statistic, "", first, now) { Event = LiveEventKind.Rank, Ranking = ranking });
         }
@@ -54,14 +61,25 @@ internal static class RoomStatisticReader
     {
         if (displayField != null && Text(data, displayField).Trim() is { Length: > 0 and <= 24 } value &&
             value.Any(char.IsAsciiDigit) && value.All(c => char.IsAsciiDigit(c) || c is '.' or ',' or '+' or '万' or '亿'))
+        {
             return value;
+        }
+
         return Number(data, field) is { } count && count >= 0 ? count.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     private static ReadOnlyCollection<RankEntry>? Ranking(JsonElement users)
     {
-        if (users.ValueKind != JsonValueKind.Array) return null;
-        if (users.GetArrayLength() == 0) return ReadOnlyCollection<RankEntry>.Empty;
+        if (users.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        if (users.GetArrayLength() == 0)
+        {
+            return ReadOnlyCollection<RankEntry>.Empty;
+        }
+
         return Snapshot(users.EnumerateArray().Select(user =>
             (Number(user, "rank") ?? 0, (string?)Text(user, "uname"), SenderInfo.IsHidden(user))));
     }
@@ -69,8 +87,16 @@ internal static class RoomStatisticReader
     private static ReadOnlyCollection<RankEntry>? Ranking(string encoded)
     {
         OnlineRankBroadcast? rank = ProtobufPayload.Decode<OnlineRankBroadcast>(encoded);
-        if (rank == null) return null;
-        if (rank.Users.Count == 0) return rank.Type == "online_rank" ? ReadOnlyCollection<RankEntry>.Empty : null;
+        if (rank == null)
+        {
+            return null;
+        }
+
+        if (rank.Users.Count == 0)
+        {
+            return rank.Type == "online_rank" ? ReadOnlyCollection<RankEntry>.Empty : null;
+        }
+
         return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
     }
 
@@ -80,16 +106,36 @@ internal static class RoomStatisticReader
         string?[] names = new string?[RankEntry.MaxRank];
         foreach ((long rank, string? name, bool hidden) in users)
         {
-            if (rank is < 1 or > RankEntry.MaxRank) continue;
+            if (rank is < 1 or > RankEntry.MaxRank)
+            {
+                continue;
+            }
+
             int index = (int)rank - 1;
-            if (hidden) names[index] = "神秘人";
-            else names[index] ??= DisplayName(name);
+            if (hidden)
+            {
+                names[index] = "神秘人";
+            }
+            else
+            {
+                names[index] ??= DisplayName(name);
+            }
         }
         // 非空推送缺失有效榜首时忽略本次数据，避免损坏的推送清空旧榜单。
-        if (names[0] == null) return null;
+        if (names[0] == null)
+        {
+            return null;
+        }
+
         List<RankEntry> ranking = [];
         for (int i = 0; i < names.Length; i++)
-            if (names[i] is { } name) ranking.Add(new(i + 1, name));
+        {
+            if (names[i] is { } name)
+            {
+                ranking.Add(new(i + 1, name));
+            }
+        }
+
         return ranking.AsReadOnly();
     }
 

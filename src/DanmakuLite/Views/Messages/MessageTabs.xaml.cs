@@ -24,7 +24,9 @@ internal partial class MessageTabs
     {
         // 标签与分栏面板共用分类定义，不靠 XAML 子元素的位置匹配事件。
         foreach ((FeedGroup group, string name) in EventGroup.BuiltIn)
+        {
             AddTab(group, name, commands);
+        }
 
         commands.TabRequested += SelectTab;
         All.ContextMenu = new ContextMenu();
@@ -44,13 +46,20 @@ internal partial class MessageTabs
         {
             bool visible = (available & group) != 0;
             tab.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            if (!visible && tab.IsChecked == true) SelectAll();
+            if (!visible && tab.IsChecked == true)
+            {
+                SelectAll();
+            }
         }
     }
 
     internal void UpdateUnread(FeedProjection feed)
     {
-        foreach ((FeedGroup id, MessageTab tab) in _tabs) tab.Unread = feed.Unread(id);
+        foreach ((FeedGroup id, MessageTab tab) in _tabs)
+        {
+            tab.Unread = feed.Unread(id);
+        }
+
         All.Unread = feed.TotalUnread;
     }
 
@@ -60,9 +69,17 @@ internal partial class MessageTabs
     {
         foreach (EventGroup previous in _custom)
         {
-            if (groups.Any(item => item.Id == previous.Id)) continue;
+            if (groups.Any(item => item.Id == previous.Id))
+            {
+                continue;
+            }
+
             MessageTab tab = _tabs[previous.Id];
-            if (tab.IsChecked == true) SelectAll();
+            if (tab.IsChecked == true)
+            {
+                SelectAll();
+            }
+
             Strip.Children.Remove(tab);
             _tabs.Remove(previous.Id);
         }
@@ -70,9 +87,13 @@ internal partial class MessageTabs
         foreach (EventGroup item in groups)
         {
             if (_tabs.TryGetValue(item.Id, out MessageTab? tab))
+            {
                 tab.Content = item.Name;
+            }
             else
+            {
                 AddTab(item.Id, item.Name, commands);
+            }
         }
 
         _custom = groups;
@@ -95,7 +116,10 @@ internal partial class MessageTabs
 
     private void SelectTab(FeedGroup group)
     {
-        if (!_tabs.TryGetValue(group, out MessageTab? tab) || tab.Visibility != Visibility.Visible) return;
+        if (!_tabs.TryGetValue(group, out MessageTab? tab) || tab.Visibility != Visibility.Visible)
+        {
+            return;
+        }
 
         tab.IsChecked = true;
         tab.BringIntoView();
@@ -103,14 +127,22 @@ internal partial class MessageTabs
 
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsInitialized || e.OriginalSource is not MessageTab tab) return;
+        if (!IsInitialized || e.OriginalSource is not MessageTab tab)
+        {
+            return;
+        }
+
         Selected?.Invoke(tab.Tag is FeedGroup group ? group : null);
         tab.BringIntoView();
     }
 
     private void TabWheel(object sender, MouseWheelEventArgs e)
     {
-        if (Scroll.ScrollableWidth <= 0) return;
+        if (Scroll.ScrollableWidth <= 0)
+        {
+            return;
+        }
+
         Scroll.ScrollToHorizontalOffset(Scroll.HorizontalOffset - Math.Sign(e.Delta) * 100);
         e.Handled = true;
     }

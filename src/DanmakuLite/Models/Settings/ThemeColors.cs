@@ -10,11 +10,22 @@ internal sealed record ThemeColors(string? Background = null, string? Foreground
 
     internal static Color? Parse(string? value)
     {
-        if (value == null) return null;
-        ReadOnlySpan<char> hex = value.AsSpan().Trim();
-        if (hex.StartsWith('#')) hex = hex[1..];
-        if (hex.Length != 6 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgb))
+        if (value == null)
+        {
             return null;
+        }
+
+        ReadOnlySpan<char> hex = value.AsSpan().Trim();
+        if (hex.StartsWith('#'))
+        {
+            hex = hex[1..];
+        }
+
+        if (hex.Length != 6 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgb))
+        {
+            return null;
+        }
+
         return Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     }
 

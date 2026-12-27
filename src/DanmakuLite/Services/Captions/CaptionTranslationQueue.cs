@@ -52,13 +52,20 @@ internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>
     internal async Task EnqueueAsync(long id, string text)
     {
         if (_translate is not { } translate || Now < _retryAfter)
+        {
             return;
+        }
 
         if (_pending.Count == Capacity)
+        {
             _pending.Dequeue();
+        }
+
         _pending.Enqueue((id, text));
         if (_active != null)
+        {
             return;
+        }
 
         using CancellationTokenSource batch = new();
         _active = batch;
@@ -68,9 +75,14 @@ internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>
             {
                 string result = await translate(line.Text, batch.Token);
                 if (_active != batch)
+                {
                     return;
+                }
+
                 if (_keepHistory && !history.SetTranslation(line.Id, result))
+                {
                     continue;
+                }
 
                 _latest = new CaptionLine(line.Id, line.Text, result);
                 _translatedAt = Now;
@@ -81,7 +93,9 @@ internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>
         catch (Exception error)
         {
             if (_active != batch)
+            {
                 return;
+            }
 
             _pending.Clear();
             _latest = null;
@@ -92,7 +106,9 @@ internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>
         finally
         {
             if (_active == batch)
+            {
                 _active = null;
+            }
         }
     }
 }

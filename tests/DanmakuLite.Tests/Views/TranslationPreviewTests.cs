@@ -16,8 +16,12 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
         Captions = new(TranslationMode.OpenAi),
         Incoming = new(TranslationMode.Ollama, "日语"),
         Draft = new(TranslationMode.Baidu, "中文", "英语"),
-        Endpoint = "https://previous.invalid/v1", ApiKey = "previous-key", Model = "previous-model",
-        BaiduAppId = "123", BaiduSecret = "example-baidu", GoogleKey = "example-google"
+        Endpoint = "https://previous.invalid/v1",
+        ApiKey = "previous-key",
+        Model = "previous-model",
+        BaiduAppId = "123",
+        BaiduSecret = "example-baidu",
+        GoogleKey = "example-google"
     };
 
     private static HttpResponseMessage Reply(string body, HttpStatusCode code = HttpStatusCode.OK) =>
@@ -32,7 +36,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             requests.Add(request.RequestUri!.AbsoluteUri);
             Assert.Equal("Bearer entered-key", request.Headers.Authorization?.ToString());
             if (request.Method == HttpMethod.Get)
+            {
                 return Reply("""{"data":[{"id":"alpha"},{"id":"beta"}]}""");
+            }
+
             string body = await request.Content!.ReadAsStringAsync(ct);
             Assert.Contains("\"model\":\"beta\"", body);
             return Reply("""{"choices":[{"message":{"content":"译文"}}]}""");
@@ -69,7 +76,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.Equal("manual", view.Result.Model);
             Assert.Equal("updated-key", view.NewApiKey);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -81,7 +91,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.True(request.RequestUri!.IsLoopback);
             Assert.Null(request.Headers.Authorization);
             if (request.Method == HttpMethod.Get)
+            {
                 return Reply(++calls == 1 ? """{"models":[{"name":"sample:1"}]}""" : """{"models":[]}""");
+            }
+
             Assert.Contains("sample:1", await request.Content!.ReadAsStringAsync(ct));
             return Reply("""{"message":{"content":"欢迎"}}""");
         }));
@@ -106,7 +119,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.Equal("sample:1", view.Result.OllamaModel);
             Assert.Equal("previous-model", view.Result.Model);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -145,7 +161,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             view.Off.IsChecked = true;
             Assert.Equal(Visibility.Collapsed, view.Test.Visibility);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Fact]
@@ -171,7 +190,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.True(view.TrySave());
             Assert.Equal("manual", view.Result.Model);
         }
-        finally { view.Close(); }
+        finally
+        {
+            view.Close();
+        }
     });
 
     [Theory]
@@ -206,7 +228,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
                     Assert.Equal(Visibility.Collapsed, view.TestPreview.Visibility);
                 }
             }
-            finally { view.Close(); }
+            finally
+            {
+                view.Close();
+            }
         });
         Assert.True(token.IsCancellationRequested);
         await Task.WhenAll(lookup, test).WaitAsync(TimeSpan.FromSeconds(5));

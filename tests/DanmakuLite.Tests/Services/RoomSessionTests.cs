@@ -16,7 +16,7 @@ public sealed class RoomSessionTests
         session.Timeline.SetVisibleEvents([]);
         long revision = session.Timeline.Revision;
         LiveMessage change = new(MessageKind.Interaction, "", "不从文案解析", DateTimeOffset.Now)
-            { Event = LiveEventKind.RoomChange, RoomTitle = "  春日歌单  " };
+        { Event = LiveEventKind.RoomChange, RoomTitle = "  春日歌单  " };
         session.Receive(change);
         Assert.Equal(original with { Title = "春日歌单" }, session.Room);
         session.Receive(change with { RoomTitle = " ", RoomArea = "  音乐  " });
@@ -41,7 +41,7 @@ public sealed class RoomSessionTests
         session.EntranceReceived += entrances.Add;
         session.Timeline.SetVisibleEvents([LiveEventKind.GuardChat]);
         LiveMessage guardChat = new(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.Now, UserId: 77)
-            { Event = LiveEventKind.GuardChat };
+        { Event = LiveEventKind.GuardChat };
         session.Receive(guardChat);
         session.Receive(guardChat with { Event = null, Text = "普通弹幕" });
         session.Receive(guardChat with { Event = LiveEventKind.Mirror, Text = "跨房弹幕" });

@@ -17,7 +17,11 @@ public sealed class CaptionStripTests(WpfTestHost host)
     {
         SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, emit, token) =>
         {
-            for (int index = 1; index <= 40; index++) emit($"第 {index} 句", true);
+            for (int index = 1; index <= 40; index++)
+            {
+                emit($"第 {index} 句", true);
+            }
+
             return Task.Delay(Timeout.Infinite, token);
         });
         Task stream = Task.CompletedTask;

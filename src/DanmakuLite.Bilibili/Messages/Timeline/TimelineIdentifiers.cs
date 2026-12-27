@@ -18,22 +18,36 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
 
     internal bool Recall(string id)
     {
-        if (!_recalled.Add(id)) return false;
+        if (!_recalled.Add(id))
+        {
+            return false;
+        }
 
         _recentRecalls.Enqueue(id);
-        if (_recentRecalls.Count > _limit) _recalled.Remove(_recentRecalls.Dequeue());
+        if (_recentRecalls.Count > _limit)
+        {
+            _recalled.Remove(_recentRecalls.Dequeue());
+        }
+
         return true;
     }
 
     internal bool Remember(string id)
     {
-        if (!_ids.Add(id)) return false;
+        if (!_ids.Add(id))
+        {
+            return false;
+        }
+
         _recent.Enqueue(id);
         if (_recent.Count > _limit)
         {
             string expired = _recent.Dequeue();
             _ids.Remove(expired);
-            if (_purchases.Count > 0) _purchases.Remove(expired);
+            if (_purchases.Count > 0)
+            {
+                _purchases.Remove(expired);
+            }
         }
         return true;
     }
@@ -45,7 +59,9 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
     {
         if (_purchases.TryGetValue(id, out (WeakReference<TimelineEntry> Entry, bool Read) purchase) &&
             purchase.Entry.TryGetTarget(out TimelineEntry? original) && ReferenceEquals(original, entry))
+        {
             _purchases[id] = (purchase.Entry, read);
+        }
     }
 
     internal bool TakePurchase(string id, out TimelineEntry? entry, out bool read)

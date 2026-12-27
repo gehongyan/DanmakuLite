@@ -45,9 +45,18 @@ public sealed class EntranceViewTests(WpfTestHost host)
 
     private static IEnumerable<T> Elements<T>(DependencyObject root) where T : FrameworkElement
     {
-        if (root is T element) yield return element;
+        if (root is T element)
+        {
+            yield return element;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(root, i))) yield return child;
+        {
+            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(root, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static IEnumerable<T> Badges<T>(MessageText message) where T : FrameworkElement =>
@@ -83,14 +92,17 @@ public sealed class EntranceViewTests(WpfTestHost host)
     {
         AppSettings settings = new();
         foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
+        {
             settings.SetEventVisible(kind, kind is LiveEventKind.GuardChat or LiveEventKind.RoomChange);
+        }
+
         MessageTimeline timeline = new();
         ChatView view = CreateView(timeline, settings);
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "分区变化", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.RoomChange });
+        { Event = LiveEventKind.RoomChange });
         timeline.Accept(new LiveMessage(MessageKind.Chat, "甲", "普通弹幕", DateTimeOffset.UnixEpoch));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "乙", "晚上好", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.GuardChat });
+        { Event = LiveEventKind.GuardChat });
         view.Refresh();
         Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Chat].Visibility);
         Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Entrance].Visibility);
@@ -304,7 +316,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.Follow, true);
         MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Follow });
+        { Event = LiveEventKind.Follow });
         ChatView view = CreateView(timeline, settings);
         view.TogglePause();
         timeline.Accept(Entrance("小秋"));
@@ -364,7 +376,8 @@ public sealed class EntranceViewTests(WpfTestHost host)
         MessageTimeline timeline = new();
         ChatView view = CreateView(timeline, settings);
         LiveMessage like = new(MessageKind.Interaction, "小夏", "为主播点赞", DateTimeOffset.UnixEpoch,
-            UserId: 7) { Event = LiveEventKind.Like };
+            UserId: 7)
+        { Event = LiveEventKind.Like };
         timeline.Accept(like);
         timeline.Accept(new(MessageKind.Chat, "小冬", "早上好", DateTimeOffset.UnixEpoch, "c1"));
         timeline.Accept(Entrance("小春"));
@@ -397,7 +410,11 @@ public sealed class EntranceViewTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.Enter, true);
         MessageTimeline timeline = new();
         ChatView view = CreateView(timeline, settings);
-        for (int i = 1; i <= 115; i++) timeline.Accept(Entrance($"观众{i}"));
+        for (int i = 1; i <= 115; i++)
+        {
+            timeline.Accept(Entrance($"观众{i}"));
+        }
+
         SelectEntrances(view);
         Assert.Equal(Enumerable.Range(1, 115).Select(i => $"观众{i}"),
             view.Feed.Items.Cast<ChatLine>().Select(line => line.Nickname));

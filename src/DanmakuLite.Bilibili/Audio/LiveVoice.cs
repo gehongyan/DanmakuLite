@@ -18,7 +18,11 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
         string? ffmpegPath, CancellationToken ct)
     {
         Uri[] sources = Sources(data, roomId).Distinct().Take(3).ToArray();
-        if (sources.Length == 0) throw new BilibiliException(-1, "当前直播间没有可用的语音流。");
+        if (sources.Length == 0)
+        {
+            throw new BilibiliException(-1, "当前直播间没有可用的语音流。");
+        }
+
         ct.ThrowIfCancellationRequested();
         FfmpegDecoder decoder = new(ffmpegPath);
 
@@ -42,7 +46,11 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
             {
                 HttpResponseMessage response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, ct)
                     .ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) return response;
+                if (response.IsSuccessStatusCode)
+                {
+                    return response;
+                }
+
                 response.Dispose();
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException)
@@ -58,23 +66,39 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
     {
         if (Number(data, "room_id") != roomId || Number(data, "live_status") != 1 ||
             Enabled(data, "encrypted") || Enabled(data, "is_hidden") || Enabled(data, "is_locked"))
+        {
             yield break;
+        }
 
         JsonElement play = Field(Field(data, "playurl_info"), "playurl");
         foreach (JsonElement stream in Items(play, "stream"))
         {
-            if (Text(stream, "protocol_name") != "http_stream") continue;
+            if (Text(stream, "protocol_name") != "http_stream")
+            {
+                continue;
+            }
+
             foreach (JsonElement format in Items(stream, "format"))
             {
-                if (Text(format, "format_name") != "flv") continue;
+                if (Text(format, "format_name") != "flv")
+                {
+                    continue;
+                }
+
                 foreach (JsonElement codec in Items(format, "codec").OrderBy(c => Number(c, "current_qn") ?? long.MaxValue))
                 {
-                    if (Enabled(codec, "drm_tech_type") || Enabled(codec, "is_drm")) continue;
+                    if (Enabled(codec, "drm_tech_type") || Enabled(codec, "is_drm"))
+                    {
+                        continue;
+                    }
+
                     string path = Text(codec, "base_url");
                     foreach (JsonElement endpoint in Items(codec, "url_info"))
                     {
                         if (MediaUri(Text(endpoint, "host"), path, Text(endpoint, "extra")) is { } uri)
+                        {
                             yield return uri;
+                        }
                     }
                 }
             }
@@ -95,11 +119,17 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
             !(origin.IdnHost.EndsWith(".bilivideo.com", StringComparison.OrdinalIgnoreCase) ||
               origin.IdnHost.EndsWith(".bilivideo.cn", StringComparison.OrdinalIgnoreCase)) ||
             !path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) || path.Contains('\\'))
+        {
             return null;
+        }
 
         // The API may place the question mark in either base_url or extra.
         string suffix = path.EndsWith('?') ? extra.TrimStart('?') : extra;
-        if (suffix.Length > 0 && !path.Contains('?') && !suffix.StartsWith('?')) suffix = "?" + suffix;
+        if (suffix.Length > 0 && !path.Contains('?') && !suffix.StartsWith('?'))
+        {
+            suffix = "?" + suffix;
+        }
+
         return Uri.TryCreate(origin, path + suffix, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps &&
                uri.Host == origin.Host && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
                uri.Fragment.Length == 0 && uri.AbsolutePath.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)

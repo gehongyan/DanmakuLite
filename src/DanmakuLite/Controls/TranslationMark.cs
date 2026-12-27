@@ -20,9 +20,12 @@ public sealed class TranslationMark : Grid
     {
         TextBlock text = new()
         {
-            Text = value, FontSize = 10, FontWeight = FontWeights.SemiBold,
+            Text = value,
+            FontSize = 10,
+            FontWeight = FontWeights.SemiBold,
             FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI"),
-            HorizontalAlignment = horizontal, VerticalAlignment = vertical
+            HorizontalAlignment = horizontal,
+            VerticalAlignment = vertical
         };
         text.SetResourceReference(TextBlock.ForegroundProperty, "Mint");
         return text;

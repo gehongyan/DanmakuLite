@@ -28,7 +28,11 @@ internal sealed class RoomCoordinator(
 
     internal async Task SelectAsync(long id)
     {
-        if (Selecting || window.ClosingDown || window.Page != Screen.Rooms) return;
+        if (Selecting || window.ClosingDown || window.Page != Screen.Rooms)
+        {
+            return;
+        }
+
         if (accounts.Restoring)
         {
             window.Rooms.Error("正在恢复登录状态，请稍候再试");
@@ -42,14 +46,25 @@ internal sealed class RoomCoordinator(
         try
         {
             room = await stream.GetRoomAsync(id, request.Token);
-            if (_selection != request) return;
+            if (_selection != request)
+            {
+                return;
+            }
         }
         catch (Exception error)
         {
-            if (_selection != request) return;
+            if (_selection != request)
+            {
+                return;
+            }
+
             FinishSelection();
             bool needsLogin = Feedback.NeedsLogin(error);
-            if (needsLogin) window.SessionExpired();
+            if (needsLogin)
+            {
+                window.SessionExpired();
+            }
+
             window.Rooms.Error(Feedback.Describe(error), needsLogin);
             return;
         }
@@ -75,12 +90,20 @@ internal sealed class RoomCoordinator(
         MessageTimeline? history = Session is { } previous &&
             previous.Room.RoomId == room.RoomId && previous.Room.UserId == room.UserId
             ? previous.Timeline : null;
-        if (history == null) window.Speech.Stop();
+        if (history == null)
+        {
+            window.Speech.Stop();
+        }
+
         StopConnection();
 
         RoomSession session = new(stream, room, Task.Delay, history);
         Session = session;
-        if (history == null) window.Chat.Attach(room.RoomId, session.Timeline, room.UserId);
+        if (history == null)
+        {
+            window.Chat.Attach(room.RoomId, session.Timeline, room.UserId);
+        }
+
         settings.Visit(room.RoomId);
         window.Navigate(Screen.Chat);
         _ = ConnectAsync(session);
@@ -89,7 +112,11 @@ internal sealed class RoomCoordinator(
 
     internal async Task SendAsync(LiveEmoticon? emoticon)
     {
-        if (window.ClosingDown || Session is not { } session || window.Chat.Sending) return;
+        if (window.ClosingDown || Session is not { } session || window.Chat.Sending)
+        {
+            return;
+        }
+
         if (accounts.Current is not { } account)
         {
             window.OpenLogin();
@@ -108,21 +135,42 @@ internal sealed class RoomCoordinator(
         try
         {
             long roomId = session.Room.RoomId;
-            if (emoticon == null) await stream.SendAsync(roomId, text, window.Lifetime);
-            else await stream.SendAsync(roomId, emoticon, window.Lifetime);
+            if (emoticon == null)
+            {
+                await stream.SendAsync(roomId, text, window.Lifetime);
+            }
+            else
+            {
+                await stream.SendAsync(roomId, emoticon, window.Lifetime);
+            }
         }
         catch (Exception error)
         {
-            if (window.ClosingDown || Session != session) return;
+            if (window.ClosingDown || Session != session)
+            {
+                return;
+            }
+
             window.Chat.EndSend(success: false);
             // 同一账号也可能已重新登录。旧凭据的失败不能注销新的登录。
-            if (ReferenceEquals(account, accounts.Current)) ShowSendError(error);
+            if (ReferenceEquals(account, accounts.Current))
+            {
+                ShowSendError(error);
+            }
+
             return;
         }
 
-        if (window.ClosingDown || Session != session) return;
+        if (window.ClosingDown || Session != session)
+        {
+            return;
+        }
+
         window.Chat.EndSend(success: true);
-        if (ReferenceEquals(account, accounts.Current)) window.ConfirmSend(emoticon != null);
+        if (ReferenceEquals(account, accounts.Current))
+        {
+            window.ConfirmSend(emoticon != null);
+        }
     }
 
     private void ShowSendError(Exception error)
@@ -130,7 +178,11 @@ internal sealed class RoomCoordinator(
         if (Feedback.NeedsLogin(error))
         {
             window.SessionExpired();
-            if (window.IsVisible && window.Page == Screen.Chat) window.OpenLogin();
+            if (window.IsVisible && window.Page == Screen.Chat)
+            {
+                window.OpenLogin();
+            }
+
             window.Toast("登录已失效，草稿已保留");
             return;
         }
@@ -151,7 +203,11 @@ internal sealed class RoomCoordinator(
 
     internal void Reconnect()
     {
-        if (Session is not { } session || window.ClosingDown) return;
+        if (Session is not { } session || window.ClosingDown)
+        {
+            return;
+        }
+
         if (accounts.Current == null)
         {
             window.OpenLogin();
@@ -180,18 +236,35 @@ internal sealed class RoomCoordinator(
         {
             await session.RunAsync(status =>
             {
-                if (token.IsCancellationRequested || window.ClosingDown) return;
+                if (token.IsCancellationRequested || window.ClosingDown)
+                {
+                    return;
+                }
+
                 ShowStatus(session, status);
             }, token, room =>
             {
-                if (!token.IsCancellationRequested && !window.ClosingDown) UpdateHeader(room);
+                if (!token.IsCancellationRequested && !window.ClosingDown)
+                {
+                    UpdateHeader(room);
+                }
             });
         }
         catch (Exception error)
         {
-            if (_connection != connection || window.ClosingDown) return;
-            if (Feedback.NeedsLogin(error) && accounts.Current != null) window.SessionExpired();
-            else ShowDisconnected(Feedback.Describe(error), retry: true);
+            if (_connection != connection || window.ClosingDown)
+            {
+                return;
+            }
+
+            if (Feedback.NeedsLogin(error) && accounts.Current != null)
+            {
+                window.SessionExpired();
+            }
+            else
+            {
+                ShowDisconnected(Feedback.Describe(error), retry: true);
+            }
         }
         finally
         {
@@ -219,7 +292,10 @@ internal sealed class RoomCoordinator(
 
     internal void ShowDisconnected(string reason, bool retry = false)
     {
-        if (Session is { } session) RenderConnection(session, "未连接", reason, retry);
+        if (Session is { } session)
+        {
+            RenderConnection(session, "未连接", reason, retry);
+        }
     }
 
     private void RenderConnection(RoomSession session, string label, string? detail, bool retry)
@@ -232,7 +308,11 @@ internal sealed class RoomCoordinator(
         window.StateLabel.SetResourceReference(TextBlock.ForegroundProperty, color);
         UpdatePresence();
         window.Chat.Status(room.IsLive, accounts.Current != null, detail, retry);
-        if (!room.IsLive && window.Speech.Listening) window.Speech.Stop();
+        if (!room.IsLive && window.Speech.Listening)
+        {
+            window.Speech.Stop();
+        }
+
         window.UpdateSpeech();
     }
 

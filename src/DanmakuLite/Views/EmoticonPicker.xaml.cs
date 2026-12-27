@@ -28,7 +28,11 @@ public partial class EmoticonPicker
     internal static SolidColorBrush ReadableBackground(SolidColorBrush background)
     {
         Color color = background.Color;
-        if (color.A >= 217) return background;
+        if (color.A >= 217)
+        {
+            return background;
+        }
+
         color.A = 217; // 85%，不改变主窗口的画刷。
         return new SolidColorBrush(color);
     }
@@ -44,7 +48,11 @@ public partial class EmoticonPicker
     {
         Reset();
         _room = room;
-        if (LoadItems == null) { Hint.Text = "表情服务暂不可用"; return; }
+        if (LoadItems == null)
+        {
+            Hint.Text = "表情服务暂不可用";
+            return;
+        }
         Hint.Text = "正在加载表情…";
         using CancellationTokenSource request = _loading = new CancellationTokenSource();
         Refresh.IsEnabled = false;
@@ -52,8 +60,16 @@ public partial class EmoticonPicker
         try
         {
             IReadOnlyList<LiveEmoticon> items = await LoadItems(room, request.Token);
-            if (_loading != request) return;
-            if (items.Count == 0) { Hint.Text = "当前账号在此房间暂无可用表情"; return; }
+            if (_loading != request)
+            {
+                return;
+            }
+
+            if (items.Count == 0)
+            {
+                Hint.Text = "当前账号在此房间暂无可用表情";
+                return;
+            }
             _general = items.Where(item => item.Category == EmoticonCategory.General).ToArray();
             _exclusive = items.Where(item => item.Category == EmoticonCategory.Room).ToArray();
             _charge = items.Where(item => item.Category == EmoticonCategory.Charge).ToArray();
@@ -74,9 +90,16 @@ public partial class EmoticonPicker
         }
         catch (Exception error)
         {
-            if (_loading != request) return;
+            if (_loading != request)
+            {
+                return;
+            }
+
             Hint.Text = Feedback.Describe(error);
-            if (Feedback.NeedsLogin(error)) SessionExpired?.Invoke();
+            if (Feedback.NeedsLogin(error))
+            {
+                SessionExpired?.Invoke();
+            }
         }
         finally
         {
@@ -118,8 +141,14 @@ public partial class EmoticonPicker
     private void CategoryClick(object sender, RoutedEventArgs e)
     {
         _lastPackId = null;
-        if (Search.Text.Length > 0) Search.Clear();
-        else ShowCategory();
+        if (Search.Text.Length > 0)
+        {
+            Search.Clear();
+        }
+        else
+        {
+            ShowCategory();
+        }
     }
 
     private void ShowCategory()
@@ -130,12 +159,26 @@ public partial class EmoticonPicker
         // 弹层从下向上展开，搜索时保持输入框位置和输入法焦点不变。
         bool personal = PersonalTab.IsChecked == true && _packs.Length > 0;
         Results.Height = personal ? 211 : double.NaN;
-        if (!personal) SearchBox.Visibility = Visibility.Collapsed;
+        if (!personal)
+        {
+            SearchBox.Visibility = Visibility.Collapsed;
+        }
+
         if (PersonalTab.IsChecked != true)
         {
-            if (RoomTab.IsChecked == true) ShowRows(_exclusive, "此房间暂无可用的专属表情");
-            else if (ChargeTab.IsChecked == true) ShowRows(_charge, "此房间暂无可用的充电表情");
-            else ShowRows(_general, "暂无可用的通用表情");
+            if (RoomTab.IsChecked == true)
+            {
+                ShowRows(_exclusive, "此房间暂无可用的专属表情");
+            }
+            else if (ChargeTab.IsChecked == true)
+            {
+                ShowRows(_charge, "此房间暂无可用的充电表情");
+            }
+            else
+            {
+                ShowRows(_general, "暂无可用的通用表情");
+            }
+
             return;
         }
         if (_packs.Length == 0)
@@ -185,7 +228,11 @@ public partial class EmoticonPicker
 
     private void PackClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: EmoticonPack pack }) return;
+        if (sender is not Button { DataContext: EmoticonPack pack })
+        {
+            return;
+        }
+
         _lastPackId = pack.Id;
         ShowCategory();
     }
@@ -200,7 +247,10 @@ public partial class EmoticonPicker
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearSearch.Visibility = Search.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (_room > 0) ShowCategory();
+        if (_room > 0)
+        {
+            ShowCategory();
+        }
     }
 
     private void ClearSearchClick(object sender, RoutedEventArgs e)
@@ -211,11 +261,17 @@ public partial class EmoticonPicker
 
     private async void RefreshClick(object sender, RoutedEventArgs e)
     {
-        if (_room > 0 && _loading == null) await LoadAsync(_room);
+        if (_room > 0 && _loading == null)
+        {
+            await LoadAsync(_room);
+        }
     }
 
     private void SelectClick(object sender, RoutedEventArgs e)
     {
-        if (_room > 0 && sender is Button { DataContext: LiveEmoticon item }) Selected?.Invoke(item);
+        if (_room > 0 && sender is Button { DataContext: LiveEmoticon item })
+        {
+            Selected?.Invoke(item);
+        }
     }
 }

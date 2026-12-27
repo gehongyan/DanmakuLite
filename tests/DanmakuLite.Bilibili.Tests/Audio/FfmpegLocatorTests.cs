@@ -46,7 +46,10 @@ public sealed class FfmpegLocatorTests : IDisposable
     public void RejectsScriptsOtherExecutablesAndDirectoriesNamedLikeTheBinary()
     {
         foreach (string? name in new[] { "ffmpeg.cmd", "ffmpeg.bat", "ffprobe.exe", "ffmpeg.exe.ps1" })
+        {
             Assert.Null(FfmpegLocator.Find(AddFile("tools", name), [], []));
+        }
+
         string directory = _root.CreateSubdirectory("ffmpeg.exe").FullName;
         Assert.Null(FfmpegLocator.Find(directory, [], []));
         Assert.Null(FfmpegLocator.Find(null, [_root.FullName], [Path.Combine(_root.FullName, "tools")]));

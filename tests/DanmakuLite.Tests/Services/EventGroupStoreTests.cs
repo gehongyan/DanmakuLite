@@ -124,7 +124,11 @@ public sealed class EventGroupStoreTests : IDisposable
 
     public void Dispose()
     {
-        if (!Directory.Exists(_folder)) return;
+        if (!Directory.Exists(_folder))
+        {
+            return;
+        }
+
         File.Delete(Path.Combine(_folder, "settings.json"));
         Directory.Delete(_folder);
     }

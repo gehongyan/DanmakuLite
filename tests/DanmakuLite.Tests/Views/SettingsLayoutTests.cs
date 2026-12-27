@@ -17,7 +17,8 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
         SettingsView view = new()
         {
             FontFamily = new FontFamily("Segoe UI, Noto Sans SC, Microsoft YaHei UI"),
-            FontSize = 13, UseLayoutRounding = true
+            FontSize = 13,
+            UseLayoutRounding = true
         };
         view.Open(new AppSettings(), null, true);
         return view;

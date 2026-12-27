@@ -35,7 +35,10 @@ public sealed class WpfTestHost : IAsyncLifetime
         }
         catch (Exception ex)
         {
-            if (!_ready.TrySetException(ex)) _stopped.TrySetException(ex);
+            if (!_ready.TrySetException(ex))
+            {
+                _stopped.TrySetException(ex);
+            }
         }
     }
 
@@ -53,7 +56,11 @@ public sealed class WpfTestHost : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (!_ready.Task.IsCompletedSuccessfully) return;
+        if (!_ready.Task.IsCompletedSuccessfully)
+        {
+            return;
+        }
+
         Application application = await _ready.Task;
         await application.Dispatcher.InvokeAsync(application.Shutdown).Task.WaitAsync(Timeout);
         await _stopped.Task.WaitAsync(Timeout);

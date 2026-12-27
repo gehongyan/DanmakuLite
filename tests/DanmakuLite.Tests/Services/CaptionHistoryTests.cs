@@ -99,11 +99,19 @@ public sealed class CaptionHistoryTests
     public void TwoHundredFinalsFitAlongsideAPartialAndEvictionClampsToOldestLine()
     {
         CaptionHistory history = new();
-        for (int i = 1; i <= 200; i++) history.Report($"第{i}句", true);
+        for (int i = 1; i <= 200; i++)
+        {
+            history.Report($"第{i}句", true);
+        }
+
         history.Report("临时", false);
         Assert.Equal(201, history.Lines.Count);
         Assert.Null(history.Lines[^1].Id);
-        for (int i = 0; i < 200; i++) Assert.True(history.Previous());
+        for (int i = 0; i < 200; i++)
+        {
+            Assert.True(history.Previous());
+        }
+
         Assert.False(history.Previous());
         Assert.Equal("第1句", history.Current);
         history.Report("第201句", true);
@@ -172,7 +180,11 @@ public sealed class CaptionHistoryTests
     {
         CaptionHistory history = new();
         long evicted = Assert.IsType<long>(history.Report("最早", true));
-        for (int i = 0; i < 199; i++) history.Report("内容", true);
+        for (int i = 0; i < 199; i++)
+        {
+            history.Report("内容", true);
+        }
+
         long previous = Assert.IsType<long>(history.Report("最后", true));
         Assert.False(history.SetTranslation(evicted, "Too late"));
         Assert.True(history.SetTranslation(previous, "Last"));

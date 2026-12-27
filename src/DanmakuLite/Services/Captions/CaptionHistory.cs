@@ -18,14 +18,25 @@ internal sealed class CaptionHistory
 
     public long? Report(string text, bool final)
     {
-        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
         long? id = final ? ++_sequence : null;
         CaptionLine line = new(id, text, null);
-        if (_lines.Count > 0 && _lines[^1].Id == null) _lines[^1] = line;
+        if (_lines.Count > 0 && _lines[^1].Id == null)
+        {
+            _lines[^1] = line;
+        }
         else
         {
             // 回看时只在新句开始时增加距离，同一句的修订和定稿不移动阅读位置。
-            if (Reviewing) Behind++;
+            if (Reviewing)
+            {
+                Behind++;
+            }
+
             _lines.Add(line);
         }
         if (final && _lines.Count > Capacity)
@@ -38,10 +49,18 @@ internal sealed class CaptionHistory
 
     public bool SetTranslation(long id, string translated)
     {
-        if (id <= 0 || string.IsNullOrWhiteSpace(translated)) return false;
+        if (id <= 0 || string.IsNullOrWhiteSpace(translated))
+        {
+            return false;
+        }
+
         for (int i = _lines.Count - 1; i >= 0; i--)
         {
-            if (_lines[i].Id != id) continue;
+            if (_lines[i].Id != id)
+            {
+                continue;
+            }
+
             _lines[i] = _lines[i] with { Translation = translated };
             return true;
         }
@@ -51,26 +70,43 @@ internal sealed class CaptionHistory
     public void ClearTranslations()
     {
         for (int i = 0; i < _lines.Count; i++)
-            if (_lines[i].Translation != null) _lines[i] = _lines[i] with { Translation = null };
+        {
+            if (_lines[i].Translation != null)
+            {
+                _lines[i] = _lines[i] with { Translation = null };
+            }
+        }
     }
 
     public bool Previous()
     {
-        if (Behind >= _lines.Count - 1) return false;
+        if (Behind >= _lines.Count - 1)
+        {
+            return false;
+        }
+
         Behind++;
         return true;
     }
 
     public bool Next()
     {
-        if (!Reviewing) return false;
+        if (!Reviewing)
+        {
+            return false;
+        }
+
         Behind--;
         return true;
     }
 
     public bool Resume()
     {
-        if (!Reviewing) return false;
+        if (!Reviewing)
+        {
+            return false;
+        }
+
         Behind = 0;
         return true;
     }

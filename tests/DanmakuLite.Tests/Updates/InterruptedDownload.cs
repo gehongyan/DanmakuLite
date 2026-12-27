@@ -6,7 +6,11 @@ internal sealed class InterruptedDownload(byte[] content, CancellationTokenSourc
 {
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        if (Position != 0) stop.Cancel();
+        if (Position != 0)
+        {
+            stop.Cancel();
+        }
+
         return base.ReadAsync(buffer[..Math.Min(buffer.Length, 3)], cancellationToken);
     }
 }

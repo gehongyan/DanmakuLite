@@ -15,8 +15,14 @@ public partial class RoomMenu
         _currentRoom = currentRoom;
         _open = open;
         _copy = copy;
-        if (restore == null) RestoreItem.Visibility = Visibility.Collapsed;
-        else RestoreItem.Click += (_, _) => restore();
+        if (restore == null)
+        {
+            RestoreItem.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            RestoreItem.Click += (_, _) => restore();
+        }
     }
 
     // 窗口切房后会复用菜单，每次操作都从当前会话取正式房间号。
@@ -25,18 +31,27 @@ public partial class RoomMenu
 
     internal void OpenRoom()
     {
-        if (RoomLink is { } link) _open(link);
+        if (RoomLink is { } link)
+        {
+            _open(link);
+        }
     }
 
     private void OpenClick(object sender, RoutedEventArgs e) => OpenRoom();
 
     private void CopyLinkClick(object sender, RoutedEventArgs e)
     {
-        if (RoomLink is { } link) _copy(link, "已复制直播间链接");
+        if (RoomLink is { } link)
+        {
+            _copy(link, "已复制直播间链接");
+        }
     }
 
     private void CopyNumberClick(object sender, RoutedEventArgs e)
     {
-        if (RoomNumber is { } number) _copy(number, "已复制房间号");
+        if (RoomNumber is { } number)
+        {
+            _copy(number, "已复制房间号");
+        }
     }
 }

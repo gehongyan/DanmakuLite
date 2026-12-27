@@ -36,9 +36,18 @@ public sealed class PanelCommandsTests(WpfTestHost host)
 
     private static IEnumerable<PaneSurface> Surfaces(DependencyObject root)
     {
-        if (root is PaneSurface surface) { yield return surface; yield break; }
+        if (root is PaneSurface surface)
+        {
+            yield return surface;
+            yield break;
+        }
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (PaneSurface child in Surfaces(VisualTreeHelper.GetChild(root, i))) yield return child;
+        {
+            foreach (PaneSurface child in Surfaces(VisualTreeHelper.GetChild(root, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static void Click(ItemCollection items, string startsWith)
@@ -53,7 +62,7 @@ public sealed class PanelCommandsTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.Gift, "春", "星星", DateTimeOffset.UnixEpoch, "gift"));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "夏", "晚上好", DateTimeOffset.UnixEpoch, "chat"));
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "秋", "进入了直播间", DateTimeOffset.UnixEpoch, "guard")
-            { Event = LiveEventKind.GuardEntry });
+        { Event = LiveEventKind.GuardEntry });
     }
 
     [Fact]
@@ -170,7 +179,11 @@ public sealed class PanelCommandsTests(WpfTestHost host)
     public Task AddingOneSelectedEventWorksFromAnEmptyWorkspaceAndLastRemovalIsRecoverable() => host.RunAsync(() =>
     {
         AppSettings settings = new();
-        foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>()) settings.SetEventVisible(kind, false);
+        foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
+        {
+            settings.SetEventVisible(kind, false);
+        }
+
         ChatView view = Open(settings, new());
         MessageWorkspace workspace = view.Workspace;
         Assert.True(workspace.CanManagePanels);

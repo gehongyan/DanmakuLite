@@ -7,8 +7,10 @@ internal sealed class RoomDetails : Grid
     internal TextBlock Area { get; } = new() { FontSize = 11, Margin = new Thickness(0, 1, 0, 0) };
     private readonly Border _body = new()
     {
-        BorderThickness = new Thickness(1, 0, 0, 0), Padding = new Thickness(10, 0, 6, 0),
-        VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed
+        BorderThickness = new Thickness(1, 0, 0, 0),
+        Padding = new Thickness(10, 0, 6, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed
     };
     private string _summary = "";
 
@@ -42,6 +44,7 @@ internal sealed class RoomDetails : Grid
     internal TextBlock Hint(string action = "") => new()
     {
         Text = _summary.Length == 0 ? action : action.Length == 0 ? _summary : $"{_summary}\n{action}",
-        MaxWidth = 320, TextWrapping = TextWrapping.Wrap
+        MaxWidth = 320,
+        TextWrapping = TextWrapping.Wrap
     };
 }

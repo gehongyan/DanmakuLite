@@ -118,9 +118,16 @@ public sealed class UpdateFeedTests : IDisposable
         using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
         UpdateFeed feed = new(client, Root, _fixture.Key);
         UpdateRelease release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, stop.Token));
-        if (cancelBeforeDownload) stop.Cancel();
+        if (cancelBeforeDownload)
+        {
+            stop.Cancel();
+        }
+
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.DownloadAsync(release, _directory, stop.Token));
-        if (Directory.Exists(_directory)) Assert.Empty(Directory.GetFiles(_directory));
+        if (Directory.Exists(_directory))
+        {
+            Assert.Empty(Directory.GetFiles(_directory));
+        }
     }
 
     [Theory]
@@ -138,6 +145,9 @@ public sealed class UpdateFeedTests : IDisposable
     public void Dispose()
     {
         _fixture.Dispose();
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+        if (Directory.Exists(_directory))
+        {
+            Directory.Delete(_directory, true);
+        }
     }
 }

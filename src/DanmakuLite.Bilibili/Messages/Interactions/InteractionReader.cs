@@ -10,7 +10,11 @@ internal static class InteractionReader
     internal static void Read(string command, JsonElement packet, DateTimeOffset now, Action<LiveMessage> publish)
     {
         JsonElement data = Field(packet, "data");
-        if (data.ValueKind != JsonValueKind.Object) return;
+        if (data.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
         LiveMessage? message = command switch
         {
             "INTERACT_WORD" or "INTERACT_WORD_V2" => Word(packet, data, now),
@@ -19,7 +23,10 @@ internal static class InteractionReader
             "ENTRY_EFFECT" or "LIKE_INFO_V3_CLICK" or "USER_VIRTUAL_MVP" => UserAction(command, packet, data, now),
             _ => null
         };
-        if (message != null) publish(message);
+        if (message != null)
+        {
+            publish(message);
+        }
     }
 
     private static LiveMessage? Word(JsonElement packet, JsonElement data, DateTimeOffset now)
@@ -35,14 +42,26 @@ internal static class InteractionReader
             5 => (LiveEventKind.Follow, "与主播互相关注"),
             _ => (default, "")
         };
-        if (text.Length == 0) return null;
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
         JsonElement user = Field(data, "uinfo");
         long uid = word?.UserId ?? UserId(data, user);
         string name = word != null ? Clean(word.Nickname) : Name(data, user);
-        if (uid < 0 || uid == 0 && name.Length == 0) return null;
+        if (uid < 0 || uid == 0 && name.Length == 0)
+        {
+            return null;
+        }
+
         long trigger = word?.TriggerTime ?? Number(data, "trigger_time") ?? 0;
         long stamp = word?.Timestamp ?? Number(data, "timestamp") ?? 0;
-        if (stamp <= 0) stamp = trigger;
+        if (stamp <= 0)
+        {
+            stamp = trigger;
+        }
+
         string? id = uid > 0 && stamp > 0
             ? $"word-{type}-{uid}-{(trigger > 0 ? trigger : stamp)}" : PacketId(packet);
         SenderInfo sender = word == null ? SenderInfo.Read(data, user, uid) : SenderInfo.ReadProto(data, word.Sender, uid);
@@ -71,7 +90,11 @@ internal static class InteractionReader
         long uid = UserId(data, sender);
         string notice = Clean(Text(data, "toast_msg"), 512);
         string name = Name(data, sender, MarkedName(notice));
-        if (uid < 0 || uid == 0 && name.Length == 0) return null;
+        if (uid < 0 || uid == 0 && name.Length == 0)
+        {
+            return null;
+        }
+
         string role = (Number(guard, "guard_level") ?? Number(data, "guard_level")) switch
         {
             1 => "总督",
@@ -79,11 +102,23 @@ internal static class InteractionReader
             3 => "舰长",
             _ => FirstLabel(Text(guard, "role_name"), Text(data, "role_name"), Text(data, "gift_name"))
         };
-        if (role.Length == 0) return null;
+        if (role.Length == 0)
+        {
+            return null;
+        }
+
         long count = Number(pay, "num") ?? Number(data, "num") ?? 1;
-        if (count is <= 0 or > int.MaxValue) return null;
+        if (count is <= 0 or > int.MaxValue)
+        {
+            return null;
+        }
+
         string unit = Text(pay, "unit");
-        if (unit.Length == 0) unit = Text(data, "unit");
+        if (unit.Length == 0)
+        {
+            unit = Text(data, "unit");
+        }
+
         string amount = unit switch
         {
             "月" or "个月" => $" · {count} 个月",
@@ -115,7 +150,11 @@ internal static class InteractionReader
         string? display = command == "ENTRY_EFFECT" ? MarkedName(Text(data, "copy_writing"))
             ?? MarkedName(Text(data, "copy_writing_v2")) : null;
         string name = Name(data, user, display);
-        if (uid < 0 || uid == 0 && name.Length == 0) return null;
+        if (uid < 0 || uid == 0 && name.Length == 0)
+        {
+            return null;
+        }
+
         long stamp = Number(data, "timestamp") ?? Number(data, "trigger_time") ?? 0;
         string? id = PacketId(packet);
         long count = 1;
@@ -126,7 +165,11 @@ internal static class InteractionReader
             case "ENTRY_EFFECT":
                 kind = LiveEventKind.EntryEffect;
                 text = "进入了直播间";
-                if (id == null && uid > 0 && stamp > 0) id = $"entry-{uid}-{stamp}";
+                if (id == null && uid > 0 && stamp > 0)
+                {
+                    id = $"entry-{uid}-{stamp}";
+                }
+
                 break;
             case "LIKE_INFO_V3_CLICK":
                 kind = LiveEventKind.Like;
@@ -136,9 +179,17 @@ internal static class InteractionReader
                 kind = LiveEventKind.Mvp;
                 string goods = Clean(Text(data, "goods_name"), 128);
                 count = Number(data, "goods_num") ?? 1;
-                if (goods.Length == 0 || count is <= 0 or > int.MaxValue) return null;
+                if (goods.Length == 0 || count is <= 0 or > int.MaxValue)
+                {
+                    return null;
+                }
+
                 text = Text(data, "action") == "解锁" ? $"解锁了{goods}" : $"虚拟特权 · {goods}";
-                if (count > 1) text += $" × {count}";
+                if (count > 1)
+                {
+                    text += $" × {count}";
+                }
+
                 id = OpaqueId("mvp", Field(data, "order_id")) ?? id;
                 break;
         }
@@ -147,7 +198,11 @@ internal static class InteractionReader
         SenderInfo sender = SenderInfo.Read(data, user, uid, level);
         int guardLevel = kind == LiveEventKind.EntryEffect
             ? sender.ReadGuardLevel(user, uid, Number(data, "guard_level") ?? Number(data, "privilege_type")) : 0;
-        if (guardLevel > 0) kind = LiveEventKind.GuardEntry;
+        if (guardLevel > 0)
+        {
+            kind = LiveEventKind.GuardEntry;
+        }
+
         return new(MessageKind.Interaction, name, text, SentAt(stamp, now), id, (int)count, UserId: uid)
         {
             Event = kind,
@@ -165,7 +220,11 @@ internal static class InteractionReader
         JsonElement profile = Field(user, "base");
         string name = FirstLabel(Text(data, "uname"), Text(data, "username"), display);
         if (name.Length > 0 || SenderInfo.IsHidden(data) || SenderInfo.IsHidden(user) || SenderInfo.IsHidden(profile) ||
-            Number(data, "uid") is { } uid && uid != Number(user, "uid")) return name;
+            Number(data, "uid") is { } uid && uid != Number(user, "uid"))
+        {
+            return name;
+        }
+
         return Clean(Text(profile, "name"));
     }
 
@@ -174,9 +233,17 @@ internal static class InteractionReader
 
     private static string? MarkedName(string text)
     {
-        if (text.Length > 512) return null;
+        if (text.Length > 512)
+        {
+            return null;
+        }
+
         int start = text.IndexOf("<%", StringComparison.Ordinal);
-        if (start < 0) return null;
+        if (start < 0)
+        {
+            return null;
+        }
+
         int end = text.IndexOf("%>", start + 2, StringComparison.Ordinal);
         return end > start + 2 ? text[(start + 2)..end] : null;
     }
@@ -200,7 +267,11 @@ internal static class InteractionReader
     private static DateTimeOffset SentAt(long stamp, DateTimeOffset now)
     {
         // trigger_time 使用纳秒，timestamp 和 start_time 通常为秒。
-        while (stamp >= 10_000_000_000_000) stamp /= 1000;
+        while (stamp >= 10_000_000_000_000)
+        {
+            stamp /= 1000;
+        }
+
         return MessageFields.SentAt(stamp, now);
     }
 }

@@ -59,7 +59,11 @@ internal sealed record SettingsWindowPlacement(Rectangle Origin, DpiScale Dpi, d
         }
         Rectangle target = Fit(area, dpi, size, origin);
         if (handle != 0 && SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height,
-                SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder) != 0) return;
+                SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder) != 0)
+        {
+            return;
+        }
+
         window.Left = target.Left / dpi.DpiScaleX;
         window.Top = target.Top / dpi.DpiScaleY;
         window.Width = target.Width / dpi.DpiScaleX;

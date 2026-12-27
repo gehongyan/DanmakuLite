@@ -155,7 +155,11 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         {
             CheckBox toggle = row.VisibilityToggle;
             bool initiallyVisible = toggle.IsChecked == true;
-            if (!initiallyVisible) Toggle(toggle);
+            if (!initiallyVisible)
+            {
+                Toggle(toggle);
+            }
+
             Assert.Equal(Visibility.Visible, row.ModeChoices.Visibility);
             Assert.True(row.Silent.IsChecked);
             Assert.Equal(Visibility.Hidden, row.FollowPreset.Visibility);
@@ -173,7 +177,10 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
             row.FollowPreset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(row.Silent.IsChecked);
             Assert.Empty(settings.EventReadModes);
-            if (!initiallyVisible) Toggle(toggle);
+            if (!initiallyVisible)
+            {
+                Toggle(toggle);
+            }
         }
         Assert.Empty(settings.EventVisibility);
     });

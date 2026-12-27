@@ -42,9 +42,18 @@ public sealed class ReadModeTests(WpfTestHost host)
 
     private static IEnumerable<T> Elements<T>(DependencyObject root) where T : FrameworkElement
     {
-        if (root is T element) yield return element;
+        if (root is T element)
+        {
+            yield return element;
+        }
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(root, i))) yield return child;
+        {
+            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(root, i)))
+            {
+                yield return child;
+            }
+        }
     }
 
     private static Button MarkRead(ChatView view) =>
@@ -210,7 +219,10 @@ public sealed class ReadModeTests(WpfTestHost host)
         AppSettings settings = new();
         settings.SwitchPreset("主播");
         if (activity is LiveEventKind.Enter or LiveEventKind.EntryEffect)
+        {
             settings.SetReadMode(activity, ReadMode.Manual);
+        }
+
         MessageTimeline timeline = new();
         ChatView view = Open(timeline, settings);
         timeline.Accept(Message(kind, activity));
@@ -336,7 +348,11 @@ public sealed class ReadModeTests(WpfTestHost host)
         MessageTimeline timeline = new();
         ChatView view = Open(timeline, settings);
         view.Tabs[FeedGroup.SuperChat].IsChecked = true;
-        if (unread) timeline.Accept(Message(MessageKind.SuperChat));
+        if (unread)
+        {
+            timeline.Accept(Message(MessageKind.SuperChat));
+        }
+
         Layout(view, 480);
         Assert.Equal(unread ? 1 : 0, view.Tabs[FeedGroup.SuperChat].Unread);
         Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Entrance].Visibility);
@@ -348,7 +364,11 @@ public sealed class ReadModeTests(WpfTestHost host)
             ContentPresenter label = Assert.Single(Elements<ContentPresenter>(tab));
             Border badge = Assert.IsType<Border>(tab.Template.FindName("Badge", tab));
             double left = label.TranslatePoint(default, view.Tabs.Strip).X;
-            if (previousEnd is { } end) Assert.InRange(left - end, 13, 15);
+            if (previousEnd is { } end)
+            {
+                Assert.InRange(left - end, 13, 15);
+            }
+
             FrameworkElement last = tab.Unread == 0 ? label : badge;
             previousEnd = last.TranslatePoint(new Point(last.ActualWidth, 0), view.Tabs.Strip).X;
         }
@@ -364,7 +384,11 @@ public sealed class ReadModeTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
         ChatView view = Open(timeline, settings);
         view.Tabs[FeedGroup.Chat].IsChecked = true;
-        for (int i = 0; i < 123; i++) timeline.Accept(Message(MessageKind.Gift));
+        for (int i = 0; i < 123; i++)
+        {
+            timeline.Accept(Message(MessageKind.Gift));
+        }
+
         Layout(view, width);
         AssertCounts(view, gifts: 123);
         foreach (MessageTab? tab in new[] { view.Tabs.All, view.Tabs[FeedGroup.Gift] })
@@ -400,7 +424,7 @@ public sealed class ReadModeTests(WpfTestHost host)
             view.Tabs.Strip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible));
         Assert.True(view.Tabs.Scroll.ScrollableWidth > 0);
         MouseWheelEventArgs wheel = new(Mouse.PrimaryDevice, 0, -120)
-            { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+        { RoutedEvent = Mouse.PreviewMouseWheelEvent };
         view.Tabs.Scroll.RaiseEvent(wheel);
         view.UpdateLayout();
         Assert.True(wheel.Handled);

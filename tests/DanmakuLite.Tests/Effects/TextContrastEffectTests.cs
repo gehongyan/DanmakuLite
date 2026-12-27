@@ -41,7 +41,8 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
         layer.Children.Add(new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(96, 62, 180, 142)),
-            Width = 2, HorizontalAlignment = HorizontalAlignment.Right
+            Width = 2,
+            HorizontalAlignment = HorizontalAlignment.Right
         });
         layer.Measure(new Size(12, 12));
         layer.Arrange(new Rect(0, 0, 12, 12));
@@ -56,7 +57,9 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
             byte[] row = RenderRow(layer, opacity, light);
             // 预乘颜色和透明度必须一起缩放，避免低不透明度下残留黑边或白边。
             for (int i = 0; i < row.Length; i++)
+            {
                 Assert.InRange(Math.Abs(row[i] - full[i] * opacity), 0, 2);
+            }
         }
     });
 

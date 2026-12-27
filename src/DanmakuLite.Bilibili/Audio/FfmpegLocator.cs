@@ -15,13 +15,23 @@ public static class FfmpegLocator
     internal static string? Find(string? preferred, IEnumerable<string> locations, IEnumerable<string?> paths)
     {
         // 手动指定时只检查这一份，路径失效不能悄悄改用另一份程序。
-        if (!string.IsNullOrWhiteSpace(preferred)) return Resolve(Unquote(preferred));
+        if (!string.IsNullOrWhiteSpace(preferred))
+        {
+            return Resolve(Unquote(preferred));
+        }
 
         HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
         foreach (string? directory in locations.Concat(PathDirectories(paths)))
         {
-            if (!IsLocalPath(directory) || !visited.Add(directory)) continue;
-            if (Resolve(Path.Combine(directory, Executable)) is { } file) return file;
+            if (!IsLocalPath(directory) || !visited.Add(directory))
+            {
+                continue;
+            }
+
+            if (Resolve(Path.Combine(directory, Executable)) is { } file)
+            {
+                return file;
+            }
         }
         return null;
     }
@@ -42,7 +52,10 @@ public static class FfmpegLocator
                      EnvironmentVariableTarget.Process })
         {
             string? path;
-            try { path = Environment.GetEnvironmentVariable("PATH", target); }
+            try
+            {
+                path = Environment.GetEnvironmentVariable("PATH", target);
+            }
             catch (Exception error) when (error is SecurityException or UnauthorizedAccessException or IOException)
             {
                 continue;
@@ -55,16 +68,26 @@ public static class FfmpegLocator
     {
         foreach (string? path in paths)
         {
-            if (string.IsNullOrWhiteSpace(path)) continue;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                continue;
+            }
+
             foreach (string part in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
                 yield return Unquote(part);
+            }
         }
     }
 
     private static string Unquote(string value)
     {
         string path = value.Trim();
-        if (path.Contains('%')) path = Environment.ExpandEnvironmentVariables(path).Trim();
+        if (path.Contains('%'))
+        {
+            path = Environment.ExpandEnvironmentVariables(path).Trim();
+        }
+
         return path is ['"', .., '"'] ? path[1..^1] : path;
     }
 
@@ -75,7 +98,11 @@ public static class FfmpegLocator
 
     private static string? Resolve(string path)
     {
-        if (!IsLocalPath(path)) return null;
+        if (!IsLocalPath(path))
+        {
+            return null;
+        }
+
         try
         {
             // 检查 WinGet 链接的每一跳，跳过失效、循环、远程链接及脚本。
@@ -83,10 +110,26 @@ public static class FfmpegLocator
             for (int i = 0; i < 8; i++)
             {
                 // 映射的网络共享也有盘符，先跳过它，避免等待离线共享的响应。
-                if (OperatingSystem.IsWindows() && new DriveInfo(file.FullName).DriveType == DriveType.Network) return null;
-                if (!file.Name.Equals(Executable, StringComparison.OrdinalIgnoreCase) || !file.Exists) return null;
-                if ((file.Attributes & FileAttributes.ReparsePoint) == 0) return file.FullName;
-                if (file.ResolveLinkTarget(false) is not FileInfo target || !IsLocalPath(target.FullName)) return null;
+                if (OperatingSystem.IsWindows() && new DriveInfo(file.FullName).DriveType == DriveType.Network)
+                {
+                    return null;
+                }
+
+                if (!file.Name.Equals(Executable, StringComparison.OrdinalIgnoreCase) || !file.Exists)
+                {
+                    return null;
+                }
+
+                if ((file.Attributes & FileAttributes.ReparsePoint) == 0)
+                {
+                    return file.FullName;
+                }
+
+                if (file.ResolveLinkTarget(false) is not FileInfo target || !IsLocalPath(target.FullName))
+                {
+                    return null;
+                }
+
                 file = target;
             }
         }

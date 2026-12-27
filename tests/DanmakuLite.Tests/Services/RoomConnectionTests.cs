@@ -17,7 +17,11 @@ public sealed class RoomConnectionTests(WpfTestHost host)
         Action stop) => (duration, _) =>
     {
         delays.Add(duration);
-        if (delays.Count == limit) stop();
+        if (delays.Count == limit)
+        {
+            stop();
+        }
+
         return Task.CompletedTask;
     };
 
@@ -29,7 +33,11 @@ public sealed class RoomConnectionTests(WpfTestHost host)
         {
             Listen = (attempt, joined, _, _) =>
             {
-                if (attempt == 8) joined();
+                if (attempt == 8)
+                {
+                    joined();
+                }
+
                 return Task.FromException(new IOException("模拟断线"));
             }
         };

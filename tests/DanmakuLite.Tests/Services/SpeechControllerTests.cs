@@ -13,7 +13,10 @@ public sealed class SpeechControllerTests
         TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnChanged()
         {
-            if (expected?.Invoke() != false) received.TrySetResult();
+            if (expected?.Invoke() != false)
+            {
+                received.TrySetResult();
+            }
         }
 
         controller.Changed += OnChanged;
@@ -87,7 +90,11 @@ public sealed class SpeechControllerTests
         int calls = 0;
         controller.ConfigureTranslation((_, _) =>
         {
-            if (++calls == 1) return first.Task;
+            if (++calls == 1)
+            {
+                return first.Task;
+            }
+
             secondRequested.TrySetResult();
             return second.Task;
         }, keepHistory: false);
@@ -148,7 +155,10 @@ public sealed class SpeechControllerTests
         int calls = 0;
         SpeechController speech = new(() => false, async (_, token) =>
         {
-            if (++calls == 1) await Task.Delay(Timeout.Infinite, token);
+            if (++calls == 1)
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
         }, (_, _, _) => throw new InvalidOperationException());
         Assert.False(speech.Installed);
         Assert.Equal(0, calls);
@@ -196,7 +206,10 @@ public sealed class SpeechControllerTests
         TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
         speech.Changed += () =>
         {
-            if (speech.Caption == "第二个房间") received.TrySetResult();
+            if (speech.Caption == "第二个房间")
+            {
+                received.TrySetResult();
+            }
         };
         Task first = speech.ListenAsync(12);
         speech.Stop();
@@ -237,7 +250,10 @@ public sealed class SpeechControllerTests
                 report(text, final);
                 await updated.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }
-            finally { speech.Changed -= Reported; }
+            finally
+            {
+                speech.Changed -= Reported;
+            }
         }
 
         Task stream = speech.ListenAsync(11);

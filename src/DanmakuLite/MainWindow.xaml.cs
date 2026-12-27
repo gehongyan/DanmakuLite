@@ -168,7 +168,11 @@ public partial class MainWindow
         Chat.OnlyUnreadChanged += onlyUnread =>
         {
             _settings.OnlyUnread = onlyUnread;
-            if (_page == Screen.Settings) Settings.OnlyUnread.IsChecked = onlyUnread;
+            if (_page == Screen.Settings)
+            {
+                Settings.OnlyUnread.IsChecked = onlyUnread;
+            }
+
             _shortcuts.Refresh();
             ScheduleSave();
         };
@@ -177,7 +181,9 @@ public partial class MainWindow
         {
             UpdateSpeech();
             if (Captions.Expanded)
+            {
                 Dispatcher.InvokeAsync(() => _desktop?.KeepOnScreen(), DispatcherPriority.Loaded);
+            }
         };
     }
 
@@ -186,7 +192,11 @@ public partial class MainWindow
         // 等待分栏的 SizeChanged 返回，再切换字幕条与独立字幕面板。
         Dispatcher.InvokeAsync(() =>
         {
-            if (_exiting || _page != Screen.Chat) return;
+            if (_exiting || _page != Screen.Chat)
+            {
+                return;
+            }
+
             _shortcuts.Arrange();
             UpdateSpeech();
         }, DispatcherPriority.Loaded);
@@ -201,7 +211,11 @@ public partial class MainWindow
         Deactivated += (_, _) => Settings.CancelRecording();
         Settings.RegisterKey += key =>
         {
-            if (_desktop?.TrySetHotKey(key) != true) return false;
+            if (_desktop?.TrySetHotKey(key) != true)
+            {
+                return false;
+            }
+
             _hotKeyActive = true;
             return true;
         };
@@ -213,17 +227,37 @@ public partial class MainWindow
 
     private async void WindowLoaded(object sender, RoutedEventArgs e)
     {
-        if (_desktop != null) return;
+        if (_desktop != null)
+        {
+            return;
+        }
+
         _desktop = new DesktopIntegration(this, ToggleFromDesktop, RestoreWindow,
-            () => { RestoreWindow(); Navigate(Screen.Rooms); },
-            () => { RestoreWindow(); Navigate(Screen.Settings); }, Exit);
+            () =>
+{
+    RestoreWindow();
+    Navigate(Screen.Rooms);
+},
+            () =>
+{
+    RestoreWindow();
+    Navigate(Screen.Settings);
+}, Exit);
         _desktop.SystemSettingsChanged += RefreshSystemTheme;
         _desktop.ResizeEdgeHovered += UpdateHoverFrame;
         UpdateHoverFrame();
         _hotKeyActive = _desktop.TrySetHotKey(_settings.HotKey);
-        if (_settings.Version == 0) ScheduleSave();
+        if (_settings.Version == 0)
+        {
+            ScheduleSave();
+        }
+
         Navigate(Screen.Rooms);
-        if (!_hotKeyActive) Toast("老板键不可用，请在设置中重新录制");
+        if (!_hotKeyActive)
+        {
+            Toast("老板键不可用，请在设置中重新录制");
+        }
+
         _updates.Start();
         await RestoreSessionAsync();
     }
@@ -232,9 +266,16 @@ public partial class MainWindow
     {
         AccountRestoration? restored = await _accounts.RestoreAsync(() =>
         {
-            if (_page == Screen.Rooms) Rooms.Open(_client, _settings, null, 0, true);
+            if (_page == Screen.Rooms)
+            {
+                Rooms.Open(_client, _settings, null, 0, true);
+            }
         });
-        if (restored == null || _exiting || !ReferenceEquals(restored.Account, _accounts.Current)) return;
+        if (restored == null || _exiting || !ReferenceEquals(restored.Account, _accounts.Current))
+        {
+            return;
+        }
+
         if (restored.Account is { } account)
         {
             _settings.SwitchAccount(account.UserId);
@@ -244,15 +285,26 @@ public partial class MainWindow
         {
             Rooms.Open(_client, _settings, restored.Account, 0, false, keepQuery: true);
         }
-        if (_page == Screen.Settings) Settings.Open(_settings, restored.Account, _hotKeyActive);
-        if (restored.Error is { } error) Toast(error);
+        if (_page == Screen.Settings)
+        {
+            Settings.Open(_settings, restored.Account, _hotKeyActive);
+        }
+
+        if (restored.Error is { } error)
+        {
+            Toast(error);
+        }
     }
 
     internal void SignedIn(Account account, string session)
     {
         string? warning = _accounts.SignIn(account, session);
         Chat.Composer.ClosePicker();
-        if (_settings.Owner != 0 && _settings.Owner != account.UserId) RoomConnection.Forget();
+        if (_settings.Owner != 0 && _settings.Owner != account.UserId)
+        {
+            RoomConnection.Forget();
+        }
+
         _settings.SwitchAccount(account.UserId);
         Rooms.Reset();
         RoomConnection.Reconnect();
@@ -264,12 +316,20 @@ public partial class MainWindow
     internal void SessionExpired()
     {
         Speech.Stop();
-        if (_accounts.Current == null) return;
+        if (_accounts.Current == null)
+        {
+            return;
+        }
+
         RoomConnection.StopConnection();
         string? warning = _accounts.SignOut();
         RoomConnection.UpdatePresence();
         Rooms.Reset();
-        if (warning != null) Toast(warning);
+        if (warning != null)
+        {
+            Toast(warning);
+        }
+
         const string hint = "登录已失效，请重新扫码";
         RoomConnection.ShowDisconnected(hint);
         if (_page == Screen.Rooms)
@@ -277,27 +337,52 @@ public partial class MainWindow
             Rooms.Open(_client, _settings, null, Session?.Room.RoomId ?? 0, false);
             Rooms.Error(hint);
         }
-        else if (_page == Screen.Settings) Settings.Open(_settings, null, _hotKeyActive);
+        else if (_page == Screen.Settings)
+        {
+            Settings.Open(_settings, null, _hotKeyActive);
+        }
     }
 
     private void AccountAction()
     {
-        if (Chat.Sending) { Toast("请等待本次发送完成"); return; }
-        if (_accounts.Current == null) { OpenLogin(); return; }
+        if (Chat.Sending)
+        {
+            Toast("请等待本次发送完成");
+            return;
+        }
+        if (_accounts.Current == null)
+        {
+            OpenLogin();
+            return;
+        }
         RoomConnection.Forget();
         string? warning = _accounts.SignOut();
         _settings.SwitchAccount(0);
         Rooms.Reset();
         Save();
         Navigate(Screen.Rooms);
-        if (warning == null) Toast("已退出登录");
-        else Rooms.Error(warning);
+        if (warning == null)
+        {
+            Toast("已退出登录");
+        }
+        else
+        {
+            Rooms.Error(warning);
+        }
     }
 
     internal void UpdateSpeech()
     {
-        if (_exiting) return;
-        if (_page == Screen.Settings) Settings.ShowSpeech(Speech, Session?.Room.IsLive == true);
+        if (_exiting)
+        {
+            return;
+        }
+
+        if (_page == Screen.Settings)
+        {
+            Settings.ShowSpeech(Speech, Session?.Room.IsLive == true);
+        }
+
         string label = _captions.Preparing ? "取消安装 FFmpeg" :
             Session == null ? "字幕设置" : Speech.Listening ? "关闭字幕" :
             !Speech.Installed ? "安装字幕模型" : "开启字幕";
@@ -308,9 +393,15 @@ public partial class MainWindow
             pane == null && Speech.StreamError, Chat.ExtraRowsHeight);
         bool visible = _page == Screen.Chat && layout.Visible;
         if (_inputOnly && Captions.Visibility == Visibility.Visible && !visible && Speech.StreamError)
+        {
             Toast(Speech.Error ?? "语音转写已停止");
+        }
+
         Captions.Prepare(Speech, visible);
-        if (_page == Screen.Chat && !_inputOnly) ResizeForCaptions(layout.MinimumHeight(Captions.Expanded));
+        if (_page == Screen.Chat && !_inputOnly)
+        {
+            ResizeForCaptions(layout.MinimumHeight(Captions.Expanded));
+        }
 
         bool google = Captions.ShowGoogleCredit(_translations.Profile.Captions.Mode);
         GoogleBadge.Visibility = VisibleWhen(google ||
@@ -319,17 +410,29 @@ public partial class MainWindow
         double listHeight = Captions.Expanded
             ? layout.ListHeight(Height, GoogleBadge.Visibility == Visibility.Visible, Chat.Alert.Visibility == Visibility.Visible)
             : 0;
-        if (_inputOnly) ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
+        if (_inputOnly)
+        {
+            ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
+        }
+
         Captions.Display(layout, _translations.Profile.Captions, Width, listHeight);
     }
 
     private void ResizeForCaptions(double minimum)
     {
-        if (MinHeight.Equals(minimum)) return;
+        if (MinHeight.Equals(minimum))
+        {
+            return;
+        }
+
         _arranging = true;
         try
         {
-            if (minimum < MinHeight) MinHeight = minimum;
+            if (minimum < MinHeight)
+            {
+                MinHeight = minimum;
+            }
+
             Height = Math.Max(minimum, _settings.Height);
             MinHeight = minimum;
         }
@@ -341,7 +444,10 @@ public partial class MainWindow
 
     private void ResizeStrip(double height)
     {
-        if (Height.Equals(height) && MaxHeight.Equals(height)) return;
+        if (Height.Equals(height) && MaxHeight.Equals(height))
+        {
+            return;
+        }
         // 先解除高度限制，避免系统在缩小时把高度钳制到普通窗口的最小值。
         MinHeight = 0;
         MaxHeight = height;
@@ -356,12 +462,19 @@ public partial class MainWindow
             Chat.Composer.ShowSendConfirmation(true);
             _noticeTimer.Start();
         }
-        else Toast(emoticon ? "表情已提交" : "弹幕已提交");
+        else
+        {
+            Toast(emoticon ? "表情已提交" : "弹幕已提交");
+        }
     }
 
     internal void OpenLogin()
     {
-        if (Chat.Sending) { Toast("请等待本次发送完成"); return; }
+        if (Chat.Sending)
+        {
+            Toast("请等待本次发送完成");
+            return;
+        }
         _loginFrom = _page;
         _loginFromStrip = _inputOnly;
         Navigate(Screen.Login);
@@ -369,25 +482,44 @@ public partial class MainWindow
 
     internal void Navigate(Screen destination, bool inputOnly = false)
     {
-        if (_page == Screen.Login) Login.Stop();
+        if (_page == Screen.Login)
+        {
+            Login.Stop();
+        }
+
         if (_page == Screen.Rooms && destination != Screen.Rooms)
         {
             Rooms.StopLoading();
             RoomConnection.CancelSelection();
         }
-        if (destination == Screen.Chat && Session == null) destination = Screen.Rooms;
+        if (destination == Screen.Chat && Session == null)
+        {
+            destination = Screen.Rooms;
+        }
+
         bool pageChanged = _page != destination;
         bool enteringSettings = destination == Screen.Settings && _settingsOrigin == null;
-        if (enteringSettings) _settingsOrigin = SettingsWindowPlacement.Capture(this, _inputOnly);
+        if (enteringSettings)
+        {
+            _settingsOrigin = SettingsWindowPlacement.Capture(this, _inputOnly);
+        }
         // 从设置进入扫码页再返回时，继续使用第一次进入设置前的小窗位置和迷你模式。
         bool temporary = _settingsOrigin != null && destination is Screen.Settings or Screen.Login;
         Dismiss();
         _page = destination;
         ApplyAppearance();
         bool chat = _page == Screen.Chat;
-        if (_inputOnly != (chat && inputOnly)) Captions.Collapse();
+        if (_inputOnly != (chat && inputOnly))
+        {
+            Captions.Collapse();
+        }
+
         _inputOnly = chat && inputOnly;
-        if (pageChanged || !temporary) SizeForPage(temporary);
+        if (pageChanged || !temporary)
+        {
+            SizeForPage(temporary);
+        }
+
         UpdatePageVisibility(chat);
         UpdateLayoutMode();
         if (!temporary && _settingsOrigin != null)
@@ -433,17 +565,29 @@ public partial class MainWindow
                 Rooms.Open(_client, _settings, _accounts.Current, Session?.Room.RoomId ?? 0, _accounts.Restoring);
                 break;
             case Screen.Login:
-                if (IsVisible) Login.Start();
+                if (IsVisible)
+                {
+                    Login.Start();
+                }
+
                 break;
             case Screen.Settings:
                 Settings.Open(_settings, _accounts.Current, _hotKeyActive);
-                if (enteringSettings) Settings.ScrollToTop();
+                if (enteringSettings)
+                {
+                    Settings.ScrollToTop();
+                }
+
                 RoomConnection.UpdatePresence();
                 Settings.ShowSpeech(Speech, Session?.Room.IsLive == true);
                 break;
             case Screen.Chat:
                 Chat.Focus();
-                if (_inputOnly) Chat.Compose();
+                if (_inputOnly)
+                {
+                    Chat.Compose();
+                }
+
                 break;
         }
     }
@@ -473,7 +617,10 @@ public partial class MainWindow
             Width = _page == Screen.Chat ? _settings.Width : SettingsWindowPlacement.Default.Width;
             Height = _page == Screen.Chat ? _settings.Height : SettingsWindowPlacement.Default.Height;
         }
-        finally { _arranging = false; }
+        finally
+        {
+            _arranging = false;
+        }
     }
 
     private static Visibility VisibleWhen(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
@@ -505,7 +652,10 @@ public partial class MainWindow
 
     private void RefreshSystemTheme()
     {
-        if (!_exiting && _settings.Theme == WindowTheme.FollowSystem) ApplyAppearance();
+        if (!_exiting && _settings.Theme == WindowTheme.FollowSystem)
+        {
+            ApplyAppearance();
+        }
     }
 
     private void ApplyAppearance()
@@ -537,7 +687,10 @@ public partial class MainWindow
         TextContrastEffect.Apply(ForegroundLayer, highContrast, foregroundOpacity, light);
         Chat.Composer.EmojiPanel.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
         Chat.Workspace.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
-        if (Captions.IsVisible) UpdateSpeech();
+        if (Captions.IsVisible)
+        {
+            UpdateSpeech();
+        }
     }
 
     private void UpdateHoverFrame()
@@ -559,12 +712,19 @@ public partial class MainWindow
         Chat.Configure(_settings, _compact, _inputOnly);
         RoomConnection.UpdatePresence();
         Session?.SeedMissingStatistics();
-        if (IsLoaded) ScheduleSave();
+        if (IsLoaded)
+        {
+            ScheduleSave();
+        }
     }
 
     private void SavePresetChange()
     {
-        if (_page == Screen.Settings) Settings.LoadPreset(_settings);
+        if (_page == Screen.Settings)
+        {
+            Settings.LoadPreset(_settings);
+        }
+
         _shortcuts.Refresh();
         ScheduleSave();
     }
@@ -572,36 +732,69 @@ public partial class MainWindow
     /// <inheritdoc/>
     protected override void OnStateChanged(EventArgs e)
     {
-        if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
         base.OnStateChanged(e);
     }
 
     private void WindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_arranging || !IsLoaded || WindowState != WindowState.Normal) return;
-        if (_page == Screen.Settings && e.WidthChanged) _shortcuts.Arrange();
-        if (_page != Screen.Chat || _settingsOrigin != null) return;
+        if (_arranging || !IsLoaded || WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        if (_page == Screen.Settings && e.WidthChanged)
+        {
+            _shortcuts.Arrange();
+        }
+
+        if (_page != Screen.Chat || _settingsOrigin != null)
+        {
+            return;
+        }
+
         if (_inputOnly)
         {
-            if (e.WidthChanged) UpdateSpeech();
+            if (e.WidthChanged)
+            {
+                UpdateSpeech();
+            }
+
             return;
         }
         // 系统工作区限制、切换 DPI 和展开字幕也会触发 SizeChanged，只有手动缩放才保存窗口大小。
         bool resizing = _desktop?.IsSizing == true;
         if (resizing)
         {
-            if (e.WidthChanged) _settings.Width = e.NewSize.Width;
+            if (e.WidthChanged)
+            {
+                _settings.Width = e.NewSize.Width;
+            }
+
             if (e.HeightChanged && (e.NewSize.Height > MinHeight || _settings.Height >= MinHeight))
+            {
                 _settings.Height = e.NewSize.Height;
+            }
         }
         UpdateLayoutMode();
-        if (resizing) ScheduleSave();
+        if (resizing)
+        {
+            ScheduleSave();
+        }
     }
 
     private void WindowMoved(object? sender, EventArgs e)
     {
         if (_desktop == null || !IsVisible || WindowState != WindowState.Normal || _exiting ||
-            _arranging || _settingsOrigin != null) return;
+            _arranging || _settingsOrigin != null)
+        {
+            return;
+        }
+
         _settings.Left = Left;
         _settings.Top = Top;
         ScheduleSave();
@@ -622,7 +815,10 @@ public partial class MainWindow
     private void DragWindow(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount != 1 || e.LeftButton != MouseButtonState.Pressed || Mouse.Captured != null ||
-            !WindowDrag.CanStart(this, e.OriginalSource as DependencyObject)) return;
+            !WindowDrag.CanStart(this, e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
         // 在 ListBoxItem 捕获鼠标之前交给系统移动，滚轮和滚动条仍由列表处理。
         e.Handled = true;
         DragMove();
@@ -630,21 +826,44 @@ public partial class MainWindow
 
     private void StripHandleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2) Navigate(Screen.Chat);
+        if (e.ClickCount == 2)
+        {
+            Navigate(Screen.Chat);
+        }
     }
 
     private void Back()
     {
         if (_page == Screen.Chat)
         {
-            if (Chat.CloseComposer()) return;
-            if (Captions.Expanded) Captions.ToggleList();
-            else if (_inputOnly) Navigate(Screen.Chat);
+            if (Chat.CloseComposer())
+            {
+                return;
+            }
+
+            if (Captions.Expanded)
+            {
+                Captions.ToggleList();
+            }
+            else if (_inputOnly)
+            {
+                Navigate(Screen.Chat);
+            }
+
             return;
         }
-        if (_page == Screen.Login) Navigate(_loginFrom, _loginFromStrip);
-        else if (Session != null) Navigate(Screen.Chat, _page == Screen.Settings && SettingsFromStrip);
-        else Navigate(Screen.Rooms);
+        if (_page == Screen.Login)
+        {
+            Navigate(_loginFrom, _loginFromStrip);
+        }
+        else if (Session != null)
+        {
+            Navigate(Screen.Chat, _page == Screen.Settings && SettingsFromStrip);
+        }
+        else
+        {
+            Navigate(Screen.Rooms);
+        }
     }
 
     private void OnWindowKey(object sender, KeyEventArgs e)
@@ -654,7 +873,11 @@ public partial class MainWindow
             e.Handled = true;
             _shortcuts.Execute(ToolbarAction.Settings);
         }
-        else if (e.Key == Key.Escape) { Back(); e.Handled = true; }
+        else if (e.Key == Key.Escape)
+        {
+            Back();
+            e.Handled = true;
+        }
         else if (e.Key == Key.Enter && _page == Screen.Chat && e.OriginalSource is not (ButtonBase or TextBox))
         {
             Chat.Compose();
@@ -668,8 +891,14 @@ public partial class MainWindow
     private void ToggleFromDesktop()
     {
         // Windows consumes a registered shortcut before WPF receives PreviewKeyDown.
-        if (Settings.Recording) Settings.CancelRecording();
-        else ToggleWindow();
+        if (Settings.Recording)
+        {
+            Settings.CancelRecording();
+        }
+        else
+        {
+            ToggleWindow();
+        }
     }
 
     internal void ToggleWindow()
@@ -684,21 +913,39 @@ public partial class MainWindow
             Login.Stop();
             Hide();
         }
-        else RestoreWindow();
+        else
+        {
+            RestoreWindow();
+        }
     }
 
     internal void RestoreWindow()
     {
-        if (_exiting || Dispatcher.HasShutdownStarted) return;
+        if (_exiting || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
         bool hidden = !IsVisible;
-        if (hidden) Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (hidden)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
         RefreshSystemTheme();
         _desktop?.KeepOnScreen();
         Activate();
         OwnedDialogs.Activate(this);
         UpdateHoverFrame();
-        if (hidden && _page == Screen.Login) Login.Start();
+        if (hidden && _page == Screen.Login)
+        {
+            Login.Start();
+        }
     }
 
     private void CopyText(string text, string confirmation)
@@ -728,7 +975,11 @@ public partial class MainWindow
 
     internal void Toast(string message)
     {
-        if (!IsVisible || _exiting) return;
+        if (!IsVisible || _exiting)
+        {
+            return;
+        }
+
         Dismiss();
         NoticeText.Text = message;
         Notice.Visibility = Visibility.Visible;
@@ -751,7 +1002,10 @@ public partial class MainWindow
     private void Save()
     {
         _saveTimer.Stop();
-        try { _store.SaveSettings(_settings); }
+        try
+        {
+            _store.SaveSettings(_settings);
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Toast(_store.SettingsUnavailable
@@ -771,7 +1025,11 @@ public partial class MainWindow
         if (!_exiting && !Dispatcher.HasShutdownStarted)
         {
             e.Cancel = true;
-            if (IsVisible) ToggleWindow();
+            if (IsVisible)
+            {
+                ToggleWindow();
+            }
+
             return;
         }
         _exiting = true;

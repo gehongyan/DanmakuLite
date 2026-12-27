@@ -51,13 +51,23 @@ public partial class SettingsView
         Shortcuts.Changed += () => Changed?.Invoke();
         EventsPanel.Changed += () =>
         {
-            if (_settings == null) return;
+            if (_settings == null)
+            {
+                return;
+            }
+
             UpdateUnreadOptions(_settings);
             Changed?.Invoke();
         };
         VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
         RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
-        IsVisibleChanged += (_, _) => { if (!IsVisible) CancelRecording(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+            {
+                CancelRecording();
+            }
+        };
     }
 
     internal void Open(AppSettings settings, Account? account, bool registered)
@@ -79,7 +89,11 @@ public partial class SettingsView
 
     private void PresetChanged()
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         LoadPreset(_settings);
         Changed?.Invoke();
         WorkspaceRequested?.Invoke();
@@ -140,14 +154,21 @@ public partial class SettingsView
 
     private void SettingsSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!e.WidthChanged || e.NewSize.Width <= 0) return;
+        if (!e.WidthChanged || e.NewSize.Width <= 0)
+        {
+            return;
+        }
+
         double width = e.NewSize.Width;
         ThemeChoices.Columns = width < 290 ? 2 : 4;
         Languages.Columns = width < 300 ? 3 : 6;
         Languages.Rows = width < 300 ? 2 : 1;
         MessageDisplayOptions.Columns = width < 310 ? 1 : 2;
         bool wide = width >= 680;
-        if (wide == (DetailsScroll.Content != null)) return;
+        if (wide == (DetailsScroll.Content != null))
+        {
+            return;
+        }
 
         // 窄屏只保留一个滚动容器。复用同一组控件，保留展开状态和当前选择。
         if (wide)
@@ -168,8 +189,16 @@ public partial class SettingsView
 
     private void ChangeKey(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
-        if (Recording) { EndRecording(); return; }
+        if (_settings == null)
+        {
+            return;
+        }
+
+        if (Recording)
+        {
+            EndRecording();
+            return;
+        }
         KeyChoice.Focus();
         Recording = true;
         KeyChoice.Content = "请按快捷键…";
@@ -179,19 +208,43 @@ public partial class SettingsView
 
     private void CaptureKey(object sender, KeyEventArgs e)
     {
-        if (!Recording) return;
+        if (!Recording)
+        {
+            return;
+        }
+
         e.Handled = true;
-        if (e.IsRepeat) return;
+        if (e.IsRepeat)
+        {
+            return;
+        }
+
         RecordKey(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
     }
 
     internal void RecordKey(Key key, ModifierKeys modifiers)
     {
-        if (!Recording) return;
+        if (!Recording)
+        {
+            return;
+        }
+
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
-            or Key.LWin or Key.RWin) return;
-        if (key == Key.Escape) { EndRecording(); return; }
-        if (modifiers == ModifierKeys.None && key is Key.Delete or Key.Back) { SetKey(""); return; }
+            or Key.LWin or Key.RWin)
+        {
+            return;
+        }
+
+        if (key == Key.Escape)
+        {
+            EndRecording();
+            return;
+        }
+        if (modifiers == ModifierKeys.None && key is Key.Delete or Key.Back)
+        {
+            SetKey("");
+            return;
+        }
         if (!HotKeyGesture.TryCreate(key, modifiers, out HotKeyGesture gesture))
         {
             ShowHint("请使用 Ctrl 或 Alt 组合键，或功能键（F12 除外）");
@@ -202,7 +255,11 @@ public partial class SettingsView
 
     private void SetKey(string next)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         if (RegisterKey?.Invoke(next) != true)
         {
             ShowHint(next.Length == 0 ? "清除失败，原快捷键已保留" : "组合已被占用或不可用，请换一组，Esc 取消");
@@ -226,13 +283,22 @@ public partial class SettingsView
         string current = _settings?.HotKey ?? "";
         KeyChoice.Content = current.Length == 0 ? "点击设置" : current;
         ClearKey.Visibility = current.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (!_keyReady && current.Length != 0) ShowHint("老板键不可用，请点击重新设置");
-        else KeyHint.Visibility = Visibility.Collapsed;
+        if (!_keyReady && current.Length != 0)
+        {
+            ShowHint("老板键不可用，请点击重新设置");
+        }
+        else
+        {
+            KeyHint.Visibility = Visibility.Collapsed;
+        }
     }
 
     internal void CancelRecording()
     {
-        if (Recording) EndRecording();
+        if (Recording)
+        {
+            EndRecording();
+        }
     }
 
     private void StopRecording(object sender, KeyboardFocusChangedEventArgs e) => CancelRecording();
@@ -241,10 +307,24 @@ public partial class SettingsView
     private void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateShared();
     private void CheckChanged(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
-        if (ReferenceEquals(sender, MaintainPresence)) _settings.MaintainPresence = MaintainPresence.IsChecked == true;
-        else if (ReferenceEquals(sender, AutoUpdate)) _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
-        else { UpdateShared(); return; }
+        if (_settings == null)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(sender, MaintainPresence))
+        {
+            _settings.MaintainPresence = MaintainPresence.IsChecked == true;
+        }
+        else if (ReferenceEquals(sender, AutoUpdate))
+        {
+            _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
+        }
+        else
+        {
+            UpdateShared();
+            return;
+        }
         Changed?.Invoke();
     }
 
@@ -256,9 +336,17 @@ public partial class SettingsView
 
     private void EditColorsClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         PaletteWindow dialog = new(_settings, _light) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() != true) return;
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
         _settings.DarkColors = dialog.DarkColors;
         _settings.LightColors = dialog.LightColors;
         Changed?.Invoke();
@@ -266,7 +354,11 @@ public partial class SettingsView
 
     private void UpdatePreview()
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         bool light = _settings.Theme switch
         {
             WindowTheme.Dark => false,
@@ -279,15 +371,26 @@ public partial class SettingsView
     private void LayoutChanged(object sender, RoutedEventArgs e)
     {
         bool split = ReferenceEquals(sender, SplitColumns);
-        if (_settings == null || (_settings.ChatLayout.Columns > 1) == split) return;
+        if (_settings == null || (_settings.ChatLayout.Columns > 1) == split)
+        {
+            return;
+        }
+
         _settings.ChatLayout = _settings.ChatLayout with { Columns = split ? 2 : 1 };
         Changed?.Invoke();
-        if (split) WorkspaceRequested?.Invoke();
+        if (split)
+        {
+            WorkspaceRequested?.Invoke();
+        }
     }
 
     private void PresetOptionChanged(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         _settings.ShowComposer = ShowComposer.IsChecked == true;
         _settings.ShowMessagePins = ShowMessagePins.IsChecked == true;
         Changed?.Invoke();
@@ -295,7 +398,11 @@ public partial class SettingsView
 
     private void UpdateShared()
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         _settings.OnlyUnread = OnlyUnread.IsChecked == true;
         _settings.KeepImportantUnread = KeepImportantUnread.IsChecked == true;
         _settings.ShowTime = ShowTime.IsChecked == true;
@@ -363,19 +470,29 @@ public partial class SettingsView
         UpdateStatus.Text = message;
         UpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
         if (IsVisible && !string.IsNullOrEmpty(message))
+        {
             UpdateStatus.BringIntoView();
+        }
     }
 
     private void ChooseFfmpegClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         OpenFileDialog dialog = new()
         {
             Title = "选择 FFmpeg 可执行文件",
             Filter = "FFmpeg (ffmpeg.exe)|ffmpeg.exe",
             CheckFileExists = true
         };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true)
+        {
+            return;
+        }
+
         if (FfmpegLocator.Find(dialog.FileName) == null)
         {
             FfmpegStatus.Text = "请选择本机的 ffmpeg.exe，已保留原设置";
@@ -388,7 +505,11 @@ public partial class SettingsView
 
     private void AutoFfmpegClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         _settings.FfmpegPath = null;
         CheckFfmpeg();
         Changed?.Invoke();
@@ -415,11 +536,23 @@ public partial class SettingsView
         }
         string? preferred = _settings?.FfmpegPath;
         InstallFfmpeg.Visibility = Visibility.Collapsed;
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
+
         FfmpegStatus.Text = "正在检查安装位置…";
         string? path = await Task.Run(() => FfmpegSetup.Find(preferred));
-        if (check != _ffmpegCheck) return;
-        if (path == null && string.IsNullOrWhiteSpace(preferred)) InstallFfmpeg.Visibility = Visibility.Visible;
+        if (check != _ffmpegCheck)
+        {
+            return;
+        }
+
+        if (path == null && string.IsNullOrWhiteSpace(preferred))
+        {
+            InstallFfmpeg.Visibility = Visibility.Visible;
+        }
+
         FfmpegStatus.Text = path ?? (string.IsNullOrWhiteSpace(preferred)
             ? "未找到，可点「安装」或选择 ffmpeg.exe"
             : "指定文件不可用，请重新选择或自动检测");
@@ -432,17 +565,30 @@ public partial class SettingsView
         Multilingual.IsChecked = !simple;
         LanguagePanel.Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
         foreach (RadioButton option in Languages.Children.OfType<RadioButton>())
+        {
             option.IsChecked = Equals(option.Tag, language);
+        }
     }
 
     private void LanguageClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null || e.Source is not RadioButton { Tag: SpeechLanguage language } choice) return;
+        if (_settings == null || e.Source is not RadioButton { Tag: SpeechLanguage language } choice)
+        {
+            return;
+        }
+
         SpeechLanguage previous = _settings.SpeechLanguage;
         if (!SpeechChoices.IsEnabled || (choice == Multilingual && previous != SpeechLanguage.LightweightChinese))
+        {
             language = previous;
+        }
+
         SelectLanguage(language);
-        if (previous == language) return;
+        if (previous == language)
+        {
+            return;
+        }
+
         _settings.SpeechLanguage = language;
         LanguageChanged?.Invoke(language);
         Changed?.Invoke();

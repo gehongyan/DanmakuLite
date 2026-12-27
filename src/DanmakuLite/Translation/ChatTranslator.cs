@@ -22,10 +22,16 @@ internal static class ChatTranslator
             !Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || !uri.IsWellFormedOriginalString() ||
             uri.Host.Length == 0 || uri.Port == 0 || uri.UserInfo.Length != 0 ||
             (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && IsLocal(uri))))
+        {
             throw new InvalidOperationException("请输入 HTTPS 接口根地址，仅本机可使用 HTTP。地址不能包含账号、参数或片段。");
+        }
+
         string address = uri.AbsoluteUri.TrimEnd('/');
         if (address.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidOperationException("请填写接口根地址，去掉结尾的 /chat/completions。");
+        }
+
         return new Uri(address + "/" + route);
 
         static bool IsLocal(Uri uri) => uri.IdnHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
@@ -34,9 +40,16 @@ internal static class ChatTranslator
 
     internal static AuthenticationHeaderValue? Authorization(string? apiKey)
     {
-        if (string.IsNullOrWhiteSpace(apiKey)) return null;
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return null;
+        }
+
         if (!TranslationValidation.IsKey(apiKey))
+        {
             throw new InvalidOperationException("翻译 API Key 格式不正确。");
+        }
+
         return new AuthenticationHeaderValue("Bearer", apiKey);
     }
 
@@ -44,7 +57,10 @@ internal static class ChatTranslator
     {
         string? model = value?.Trim();
         if (!TranslationValidation.IsModel(model))
+        {
             throw new InvalidOperationException("请填写有效的翻译模型名称。");
+        }
+
         return model;
     }
 
@@ -73,12 +89,20 @@ internal static class ChatTranslator
         if (!local)
         {
             JsonElement choices = Field(root, "choices");
-            if (choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0) throw InvalidReply();
+            if (choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
+            {
+                throw InvalidReply();
+            }
+
             result = choices[0];
         }
         JsonElement reason = Field(result, local ? "done_reason" : "finish_reason");
         if (reason.ValueKind == JsonValueKind.String && !reason.ValueEquals("stop") ||
-            local && Field(result, "done").ValueKind == JsonValueKind.False) throw InvalidReply();
+            local && Field(result, "done").ValueKind == JsonValueKind.False)
+        {
+            throw InvalidReply();
+        }
+
         JsonElement content = Field(Field(result, "message"), "content");
         return content.ValueKind == JsonValueKind.String ? content.GetString() : null;
     }
