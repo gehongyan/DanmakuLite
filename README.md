@@ -111,12 +111,15 @@
 
 ## 本地构建
 
+日常开发可运行 `./scripts/check.ps1` 完成构建、格式检查和测试。模块入口、数据保存与全量格式化见[开发指南](docs/development.md)。
+
 在 Windows x64 上安装 Git 和 .NET 10 SDK，使用包含完整历史和标签的仓库，在根目录执行以下命令。
 
 ```powershell
 dotnet restore DanmakuLite.slnx
 dotnet test DanmakuLite.slnx -c Release --no-restore
-dotnet publish src/DanmakuLite/DanmakuLite.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false --no-restore -o artifacts/win-x64
+dotnet publish src/DanmakuLite/DanmakuLite.csproj -c Release -r win-x64 --self-contained false `
+    -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false --no-restore -o artifacts/win-x64
 ```
 
 单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。项目使用 WPF，平台接入和本地转写分别位于 [DanmakuLite.Bilibili](src/DanmakuLite.Bilibili) 和 [DanmakuLite.Speech](src/DanmakuLite.Speech)。

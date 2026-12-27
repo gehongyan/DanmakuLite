@@ -1,0 +1,64 @@
+# 开发与验证
+
+## 本地检查
+
+在 Windows x64 上使用 .NET 10 SDK、PowerShell 7.4 或更高版本和 Python 3。
+从仓库根目录运行 `./scripts/check.ps1`，可通过 `-Configuration Debug` 检查调试配置。
+已还原依赖时可以加 `-NoRestore`。脚本依次进行零警告构建、格式检查、.NET 测试和发布脚本的单元测试。
+它不会运行安装包、调用发布脚本或向远端推送代码。
+
+编辑器遵循 [仓库配置](../.editorconfig)。每个类型单独建文件，按职责放入对应目录。
+命名空间与目录保持一致。可命名的局部变量使用显式类型，声明已给出类型时可使用 `new()`。
+使用大括号组织分支，C# 和 XAML 以 120 字符为行宽上限。生产项目启用了可空引用和 XML 文档检查。
+
+在工作区没有其他未完成的编辑时，可以一次格式化整个解决方案，再检查差异。
+
+```powershell
+dotnet format DanmakuLite.slnx --no-restore
+git diff --check
+```
+
+如果需要批量调整显式类型、大括号和目标类型构造，另外运行以下命令，再检查受影响的可空类型。
+WPF 的生成字段和资源返回值需要结合实际控件生命周期判断。
+
+```powershell
+dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics IDE0008 IDE0011 IDE0090
+```
+
+`dotnet format` 无法完成全部长行拆分，也不负责 XAML 排版。
+长调用优先按参数分行，复杂条件将逻辑运算符放在续行开头。
+在 WPF 中，相邻的 `Run` 标签之间换行可能增加可见空格。修改行内文本后检查实际渲染。
+
+## 模块入口
+
+| 改动范围 | 主要入口 | 关注点 |
+| --- | --- | --- |
+| 登录与选房 | [账号会话](../src/DanmakuLite/Services/Accounts/AccountSession.cs)、[房间协调](../src/DanmakuLite/Shell/RoomCoordinator.cs) | 旧请求不能改变新账号或新房间 |
+| 收包与解析 | [连接协议](../src/DanmakuLite.Bilibili/Protocol)、[事件解析](../src/DanmakuLite.Bilibili/Messages/LiveMessageReader.cs) | 校验数据长度和事件字段，隔离损坏负载 |
+| 已读与置顶 | [消息时间线](../src/DanmakuLite.Bilibili/Messages/MessageTimeline.cs)、[视图投影](../src/DanmakuLite/ViewModels/Messages/FeedProjection.cs) | 一条消息在多个位置共享状态 |
+| 订阅与布局 | [事件规则](../src/DanmakuLite/Models/Settings/LiveEventOptions.cs)、[工作台](../src/DanmakuLite/Views/Workspace/MessageWorkspace.cs) | 分开保存模式偏好和窗口当前能容纳的布局 |
+| 标题栏和菜单 | [快捷操作](../src/DanmakuLite/Shell/ShortcutCoordinator.cs)、[控件样式](../src/DanmakuLite/Themes) | 菜单与快捷按钮共用可用状态 |
+| 字幕和翻译 | [本地识别](../src/DanmakuLite.Speech/Recognition)、[字幕服务](../src/DanmakuLite/Services/Captions)、[翻译](../src/DanmakuLite/Translation) | 切换房间和服务时取消旧任务，凭据只交给对应服务 |
+| 下载和更新 | [下载传输](../src/DanmakuLite/Services/Downloads/PackageTransfer.cs)、[更新流程](../src/DanmakuLite/Updates/UpdateWorkflow.cs) | 区分后台检查与手动安装，验证下载结果 |
+
+## 消息如何到达窗口
+
+1. [房间会话](../src/DanmakuLite/Services/Rooms/RoomSession.cs) 管理连接、重试和统计快照。
+   后台接收的消息写入时间线。连接状态、标题和分区变更单独送回 UI 线程。
+2. [聊天视图](../src/DanmakuLite/Views/ChatView.xaml.cs) 在可见的消息区按 120 毫秒的计时周期刷新。
+   这是界面刷新间隔。实际显示延迟还受平台推送、网络和 UI 调度影响。
+3. 单栏、分栏和浮窗通过事件筛选读取同一时间线。新事件应同时检查解析、订阅默认值、阅读策略和分类归属。
+   新增显示模板时检查虚拟化复用、窄窗、重置和主题切换。避免为每条消息创建独立计时器或动效。
+
+## 数据和测试边界
+
+[本地存储](../src/DanmakuLite/Services/Persistence/LocalStore.cs) 使用 `%LOCALAPPDATA%\DanmakuLite`。
+`settings.json` 保存设置和房间偏好。`session.dat` 和 `translation.dat` 分别保存登录和翻译配置，
+使用当前 Windows 用户的 DPAPI 保护。单个文件上限为 4 MiB。设置文件因占用、权限或大小无法读取时，
+本次运行关闭自动观看上报并暂停写回。恢复可读后重启应用。格式损坏的 JSON 可以重新设置并保存。
+
+测试使用合成事件、模拟传输和临时目录。WPF 测试通过 `WpfTestHost` 在 STA 线程调度控件操作。
+涉及主窗口生命周期时可注入临时 `LocalStore` 与 `IRoomStream`，无需加载用户的真实账号。
+离屏测试不能覆盖系统输入法、托盘、全局热键冲突和真实平台的进房可见性，这些需要在对应环境另行验证。
+
+打包、签名和发布步骤见[发布指南](release.md)。
