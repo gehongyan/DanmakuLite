@@ -2,4 +2,5 @@
   <Project Path="Shared/RenderLab.csproj" />
   <Project Path="Wpf/DanmakuLite.RenderLab.Wpf.csproj" />
   <Project Path="Avalonia/DanmakuLite.RenderLab.Avalonia.csproj" />
+  <Project Path="Client/DanmakuLite.RenderLab.Client.csproj" />
 </Solution>
