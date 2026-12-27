@@ -73,7 +73,8 @@ internal sealed class TranslationEditor
         _fields.Children.Add(_notice);
         string title = TranslationManager.Label(area) + "翻译";
         _dialog = new Sheet(title, Ui.Stack(8, _fields, _cancel, _result, _credit),
-            shell.Context.Demo ? "完成" : "保存", 422, 678) { Validate = Validate };
+            shell.Context.Demo ? "完成" : "保存", 422, 678)
+        { Validate = Validate };
         _dialog.Closed += (_, _) =>
         {
             _closed = true;
@@ -236,7 +237,8 @@ internal sealed class TranslationEditor
         try
         {
             _next = _profile.Change(_area, next, _mode == TranslationMode.OpenAi ? replacement : null,
-                _mode == TranslationMode.Baidu ? replacement : null, _mode == TranslationMode.Google ? replacement : null);
+                _mode == TranslationMode.Baidu ? replacement : null,
+                _mode == TranslationMode.Google ? replacement : null);
             return null;
         }
         catch (Exception invalid) when (invalid is InvalidOperationException or UriFormatException)
@@ -294,7 +296,8 @@ internal sealed class TranslationEditor
 
     private async Task Translate(TranslationOptions options, string? key, CancellationToken token)
     {
-        _result.Text = await _shell.Translations.Client(options).TranslateAsync(options, key, _trial.Text ?? "", token);
+        _result.Text = await _shell.Translations.Client(options)
+            .TranslateAsync(options, key, _trial.Text ?? "", token);
         _credit.Show(options.Mode == TranslationMode.Google);
     }
 

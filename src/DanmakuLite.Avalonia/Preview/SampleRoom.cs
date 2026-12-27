@@ -34,7 +34,8 @@ internal sealed class SampleRoom(bool play) : IRoomStream, IRoomDirectory, IRoom
         Task.FromResult(new RoomPage(Rooms, false, 2));
 
     public Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct) =>
-        Task.FromResult(new RoomPage(Rooms.Where(room => room.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+        Task.FromResult(new RoomPage(Rooms.Where(room =>
+            room.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
             || room.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase)).ToArray(), false));
 
     public Task<RoomRankPage> GetRoomRankAsync(long roomId, long anchorId, RoomRankKind kind, int page,

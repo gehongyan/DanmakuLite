@@ -65,7 +65,8 @@ internal sealed class GroupEditor
         {
             return false;
         }
-        LiveEventKind[] selected = _events.Where(item => item.Value.IsChecked == true).Select(item => item.Key).ToArray();
+        LiveEventKind[] selected = _events.Where(item => item.Value.IsChecked == true)
+            .Select(item => item.Key).ToArray();
         EventGroup group = new(_id, _name.Text!.Trim(), selected, _keep.IsChecked == true);
         _settings.ChatLayout = _settings.ChatLayout.SaveGroup(group);
         if (_enable.IsChecked == true)

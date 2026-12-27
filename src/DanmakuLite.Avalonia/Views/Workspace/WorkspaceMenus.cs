@@ -138,7 +138,8 @@ internal sealed class WorkspaceMenus(
         }
         if (enabled > 0)
         {
-            bool shared = events.Any(kind => settings.IsEventVisible(kind) && (settings.ChatLayout.Route(kind) & ~group) != 0);
+            bool shared = events.Any(kind => settings.IsEventVisible(kind)
+                && (settings.ChatLayout.Route(kind) & ~group) != 0);
             string label = $"关闭分类并停订 {enabled} 项" + (shared ? "（含共享事件）" : "");
             yield return Ui.Menu(label, () => Subscribe(events, false), "\uE711");
         }

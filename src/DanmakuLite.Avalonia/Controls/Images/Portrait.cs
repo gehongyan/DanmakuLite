@@ -4,8 +4,12 @@ namespace DanmakuLite.Desktop.Controls.Images;
 
 internal sealed class Portrait : Border
 {
-    private readonly TextBlock _letter = new() { HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock _letter = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        FontWeight = FontWeight.SemiBold
+    };
     private readonly Image _avatar = new() { Stretch = Stretch.UniformToFill };
     private readonly ImageCache _cache;
     private ImageHandle? _handle;

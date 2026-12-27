@@ -33,7 +33,8 @@ internal sealed class ChatWorkspace : UserControl
     internal event Action? LayoutSaved;
     internal event Action? Rebuilt;
 
-    internal ChatWorkspace(Window owner, AppSettings settings, FeedController feed, RoomTools tools, Action<string> toast)
+    internal ChatWorkspace(Window owner, AppSettings settings, FeedController feed,
+        RoomTools tools, Action<string> toast)
     {
         _owner = owner;
         _settings = settings;
@@ -414,7 +415,8 @@ internal sealed class ChatWorkspace : UserControl
         FeedGroup target = _surfaces.FirstOrDefault(item => !item.Floating && (item.Groups & returnTo) != 0).Groups;
         if (target == FeedGroup.None)
         {
-            target = _surfaces.FirstOrDefault(item => !item.Floating && (item.Groups & FeedGroup.Messages) != 0).Groups;
+            target = _surfaces.FirstOrDefault(item =>
+                !item.Floating && (item.Groups & FeedGroup.Messages) != 0).Groups;
         }
         if (target == FeedGroup.None)
         {

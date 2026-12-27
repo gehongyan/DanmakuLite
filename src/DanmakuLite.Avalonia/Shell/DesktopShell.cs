@@ -61,7 +61,8 @@ internal sealed class DesktopShell : IRoomHost
     internal TranslationManager Translations { get; }
     internal bool Mini { get; private set; }
     internal string Presence { get; private set; } = "";
-    internal bool CanGoBack => Page is Screen.Settings or Screen.Login || Page == Screen.Rooms && Session != null || Mini;
+    internal bool CanGoBack => Page is Screen.Settings or Screen.Login
+        || Page == Screen.Rooms && Session != null || Mini;
     IRoomPicker IRoomHost.Rooms => Picker;
     IRoomChat IRoomHost.Chat => Timeline;
     public SpeechController Speech => Captions.Speech;

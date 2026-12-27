@@ -134,12 +134,13 @@ internal sealed class CaptionManager
         }
         try
         {
-            IReadOnlyList<IStorageFile> files = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            FilePickerOpenOptions options = new()
             {
                 Title = "选择 ffmpeg.exe",
                 AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType("FFmpeg") { Patterns = ["ffmpeg.exe"] }]
-            });
+            };
+            IReadOnlyList<IStorageFile> files = await _owner.StorageProvider.OpenFilePickerAsync(options);
             if (_closed || files.FirstOrDefault()?.TryGetLocalPath() is not { } file)
             {
                 return;
@@ -189,7 +190,8 @@ internal sealed class CaptionManager
         OnChanged();
         try
         {
-            _engine.DecoderPath = await new FfmpegSetup().EnsureWithPromptAsync(preferred, Ask, Started, request.Token);
+            _engine.DecoderPath = await new FfmpegSetup()
+                .EnsureWithPromptAsync(preferred, Ask, Started, request.Token);
             if (_engine.DecoderPath == null || !Current())
             {
                 return false;

@@ -128,7 +128,8 @@ internal sealed class WindowHeader : UserControl
         foreach (ToolbarItem item in _shell.Settings.Toolbar)
         {
             bool visible = Chat
-                ? item.Visibility == ToolbarVisibility.Visible || _hover && item.Visibility == ToolbarVisibility.OnHover
+                ? item.Visibility == ToolbarVisibility.Visible
+                    || _hover && item.Visibility == ToolbarVisibility.OnHover
                 : item.Action is ToolbarAction.Pin or ToolbarAction.Hide
                     || item.Action == ToolbarAction.Settings && _shell.Page == Screen.Rooms;
             Button button = _icons[item.Action];

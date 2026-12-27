@@ -6,10 +6,10 @@ using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Themes;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Messages;
 using DanmakuLite.Views.Toolbar;
-using DanmakuLite.Themes;
 
 namespace DanmakuLite.Tests.Views;
 

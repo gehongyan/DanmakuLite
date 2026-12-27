@@ -128,7 +128,8 @@ internal sealed class EventPreferences(DesktopShell shell)
         }
         foreach (ReadMode mode in Enum.GetValues<ReadMode>())
         {
-            yield return Ui.Menu(Mode(mode), () => SetMode(mode), Settings.GetReadMode(kind) == mode ? "\uE73E" : null);
+            yield return Ui.Menu(Mode(mode), () => SetMode(mode),
+                Settings.GetReadMode(kind) == mode ? "\uE73E" : null);
         }
         yield return new Separator();
         yield return Ui.Menu($"恢复默认 · {Mode(Settings.DefaultReadMode(kind))}", () => SetMode(null));
