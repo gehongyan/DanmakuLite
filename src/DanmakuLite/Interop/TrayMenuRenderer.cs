@@ -9,9 +9,9 @@ namespace DanmakuLite.Interop;
 internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
 {
     private Drawing.Color _frame, _line, _accent, _hover;
-    private int _dpi;
+    private int? _dpi;
 
-    private int Pixels(int dip) => (dip * _dpi + 48) / 96;
+    private int Pixels(int dip) => (dip * (_dpi ?? 96) + 48) / 96;
 
     internal void Apply(Forms.ContextMenuStrip menu, Window owner)
     {
@@ -73,6 +73,18 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
 
     protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e)
     {
+        // WinForms 还会为右侧的快捷键触发一次空文本绘制，图标只跟随主标题画一次。
+        if (string.IsNullOrEmpty(e.Text))
+        {
+            return;
+        }
+
+        // 系统提供的文字矩形没有包含菜单项上下的留白。让文字和图标共用整行的中线。
+        int left = Pixels(30);
+        int width = Math.Max(0, e.Item.Width - left - Pixels(9));
+        e.TextRectangle = new Rectangle(left, 0, width, e.Item.Height);
+        e.TextFormat = Forms.TextFormatFlags.SingleLine | Forms.TextFormatFlags.VerticalCenter
+            | Forms.TextFormatFlags.NoPadding | Forms.TextFormatFlags.EndEllipsis | Forms.TextFormatFlags.NoPrefix;
         e.TextColor = e.Item.ForeColor;
         base.OnRenderItemText(e);
         if (e.Item.Tag is not string glyph)
@@ -81,9 +93,10 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
         }
 
         using Font font = new("Segoe MDL2 Assets", Pixels(14), GraphicsUnit.Pixel);
-        Rectangle bounds = new(0, 0, e.TextRectangle.Left, e.Item.Height);
+        Rectangle bounds = new(Pixels(4), 0, Pixels(26), e.Item.Height);
         Forms.TextRenderer.DrawText(e.Graphics, glyph, font, bounds, _accent,
             Forms.TextFormatFlags.HorizontalCenter
+                | Forms.TextFormatFlags.SingleLine
                 | Forms.TextFormatFlags.VerticalCenter
                 | Forms.TextFormatFlags.NoPadding);
     }
