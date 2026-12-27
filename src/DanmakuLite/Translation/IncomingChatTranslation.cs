@@ -16,6 +16,7 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
     private long Now => milliseconds?.Invoke() ?? Environment.TickCount64;
 
     internal event Action<string>? Failed;
+    internal bool Enabled => _translate != null;
 
     internal void Configure(Func<string, CancellationToken, Task<string>>? translate, bool showOriginal)
     {

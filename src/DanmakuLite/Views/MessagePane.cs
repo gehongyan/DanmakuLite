@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using DanmakuLite.Models;
@@ -6,43 +5,30 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 
-// 每栏独立滚动；回看礼物时，旁边的弹幕仍可跟随直播。
+// 将单栏的数据变化应用到虚拟化列表。每栏保留独立的滚动位置。
 internal sealed class MessagePane
 {
-    private ObservableCollection<ChatLine> _lines = [];
     private readonly Action _pauseChanged;
     private ScrollViewer? _scroll;
     private bool _scrollPending;
-    private bool _paused;
-    private bool _jumpToEnd;
-    private long _last;
     private readonly ChatViewModel _model;
     private readonly Style _pinnableRow;
     private PinnedStrip? _strip;
     private bool _showPins;
 
     internal DockPanel Content { get; } = new();
-    internal List<ChatLine> Pinned { get; } = [];
+    internal PaneFeed Messages { get; }
+    internal List<ChatLine> Pinned => Messages.Pinned;
     internal event Action<ChatLine>? UnpinRequested;
     internal event Action<ChatLine>? ReadRequested;
     public ListBox Feed { get; } = new();
-    public List<ChatLine> Snapshot { get; } = [];
-    public int UnreadCount { get; set; }
-    public bool Paused
-    {
-        get => _paused;
-        set
-        {
-            if (_paused && !value) _jumpToEnd = true;
-            _paused = value;
-        }
-    }
-    internal bool IsWaiting(ChatLine line) => Paused && line.Sequence > _last;
-    public FeedGroup Groups { get; }
+    public int UnreadCount { get => Messages.UnreadCount; set => Messages.UnreadCount = value; }
+    public bool Paused { get => Messages.Paused; set => Messages.Paused = value; }
+    public FeedGroup Groups => Messages.Groups;
 
     public MessagePane(FeedGroup groups, ChatViewModel model, ChatTemplateSelector templates, Action pauseChanged)
     {
-        Groups = groups;
+        Messages = new PaneFeed(groups);
         _pauseChanged = pauseChanged;
         _model = model;
         _pinnableRow = templates.PinnableRow;
@@ -50,7 +36,7 @@ internal sealed class MessagePane
         Feed.DataContext = model;
         Feed.SetBinding(Control.FontSizeProperty, nameof(ChatViewModel.TextSize));
         Feed.ItemTemplateSelector = templates;
-        Feed.ItemsSource = _lines;
+        Feed.ItemsSource = Messages.Items;
         // 混排短弹幕和长 SC 时，小窗中预排屏外行可能反复重测。只复用视口内的行。
         VirtualizingPanel.SetCacheLength(Feed, new VirtualizationCacheLength(0));
         Feed.PreviewMouseWheel += FeedWheel;
@@ -60,12 +46,8 @@ internal sealed class MessagePane
 
     public void Clear()
     {
-        Paused = false;
-        _lines.Clear();
-        Snapshot.Clear();
-        Pinned.Clear();
+        Messages.Clear();
         _strip?.Update(Pinned, _model);
-        _last = 0;
     }
 
     private void UpdatePins()
@@ -102,56 +84,9 @@ internal sealed class MessagePane
     public void Update(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread)
     {
         UpdatePins();
-        if (Paused)
-        {
-            // 仅看未读时，过期记录也要离开列表，确保可见的待处理项仍能一键已读。
-            int visible = Snapshot.Count - 1;
-            for (var i = _lines.Count - 1; i >= 0; i--)
-            {
-                var sequence = _lines[i].Sequence;
-                if (onlyUnread)
-                    while (visible >= 0 && Snapshot[visible].Sequence > sequence) visible--;
-                if (onlyUnread && (visible < 0 || Snapshot[visible].Sequence != sequence) || _lines[i].Entry.IsInvalidated ||
-                    _lines[i].Id is { } id && recalled?.Contains(id) == true)
-                    _lines.RemoveAt(i);
-            }
-            return;
-        }
-        // 其他栏收到新消息时，当前栏不重复更新列表或滚动。
-        if (!_jumpToEnd && _lines.Count == Snapshot.Count &&
-            (_lines.Count == 0 || ReferenceEquals(_lines[^1], Snapshot[^1]))) return;
-        _jumpToEnd = false;
-        // 切换标签或重排时，直接挂载整份历史，避免逐条通知 WPF 创建和更新集合视图。
-        if (Snapshot.Count >= 32 && (_lines.Count == 0 || _lines[^1].Sequence < Snapshot[0].Sequence))
-        {
-            _lines = new ObservableCollection<ChatLine>(Snapshot);
-            Feed.ItemsSource = _lines;
-            if (translate != null)
-                foreach (var line in Snapshot)
-                    if (line.Sequence > _last) translate(line);
-            _last = Snapshot[^1].Sequence;
-            QueueScroll();
-            return;
-        }
-        if (_lines.Count > 0 && (Snapshot.Count == 0 || _lines[^1].Sequence < Snapshot[0].Sequence))
-            _lines.Clear();
-        // 两边按序号递增，一次倒序遍历即可剔除撤回和过期的消息。
-        int index = Snapshot.Count - 1;
-        for (var i = _lines.Count - 1; i >= 0; i--)
-        {
-            long sequence = _lines[i].Sequence;
-            while (index >= 0 && Snapshot[index].Sequence > sequence) index--;
-            if (index < 0 || Snapshot[index].Sequence != sequence) _lines.RemoveAt(i);
-        }
-        // 恢复未读时可能在历史中间补回一行，按原序插入，不重复翻译。
-        for (int i = 0; i < Snapshot.Count; i++)
-        {
-            var line = Snapshot[i];
-            if (i < _lines.Count && ReferenceEquals(_lines[i], line)) continue;
-            _lines.Insert(i, line);
-            if (line.Sequence > _last) translate?.Invoke(line);
-        }
-        _last = Snapshot.Count == 0 ? 0 : Snapshot[^1].Sequence;
+        if (!Messages.Synchronize(recalled, translate, onlyUnread)) return;
+
+        if (!ReferenceEquals(Feed.ItemsSource, Messages.Items)) Feed.ItemsSource = Messages.Items;
         QueueScroll();
     }
 
@@ -189,13 +124,13 @@ internal sealed class MessagePane
 
     private void QueueScroll()
     {
-        if (_scrollPending || !Feed.IsVisible || _lines.Count == 0) return;
+        if (_scrollPending || !Feed.IsVisible || Messages.Items.Count == 0) return;
         _scrollPending = true;
         Feed.Dispatcher.InvokeAsync(() =>
         {
             _scrollPending = false;
-            if (Paused || !Feed.IsVisible || _lines.Count == 0) return;
-            if (_scroll is null) Feed.ScrollIntoView(_lines[^1]);
+            if (Paused || !Feed.IsVisible || Messages.Items.Count == 0) return;
+            if (_scroll is null) Feed.ScrollIntoView(Messages.Items[^1]);
             else _scroll.ScrollToEnd();
         }, DispatcherPriority.Loaded);
     }

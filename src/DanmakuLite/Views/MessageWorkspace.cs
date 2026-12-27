@@ -25,6 +25,7 @@ internal sealed class MessageWorkspace
     private int _columns;
     private Action<FloatingFeedWindow>? _appearance;
     internal IReadOnlyList<MessagePane> Panes => _panes;
+    internal PaneFeed[] Feeds { get; private set; } = [];
     internal MessageMenu Actions { get; } = new();
     internal PanelCommands Commands { get; }
     internal CaptionPane? Captions { get; private set; }
@@ -240,6 +241,7 @@ internal sealed class MessageWorkspace
             // 只打开工具面板时，消息时间线仍需保留一个空的接收端。
             if (_panes.Count == 0) NewPane(FeedGroup.None);
         }
+        Feeds = _panes.Select(pane => pane.Messages).ToArray();
         PanelsChanged?.Invoke();
         if (notify) _refresh();
     }
