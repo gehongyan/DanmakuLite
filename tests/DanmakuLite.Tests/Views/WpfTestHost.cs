@@ -45,6 +45,12 @@ public sealed class WpfTestHost : IAsyncLifetime
         await application.Dispatcher.InvokeAsync(action).Task.WaitAsync(Timeout);
     }
 
+    public async Task RunAsync(Func<Task> action)
+    {
+        Application application = await _ready.Task;
+        await application.Dispatcher.InvokeAsync(action).Task.Unwrap().WaitAsync(Timeout);
+    }
+
     public async Task DisposeAsync()
     {
         if (!_ready.Task.IsCompletedSuccessfully) return;

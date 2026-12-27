@@ -1,7 +1,6 @@
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels.Messages;
-using DanmakuLite.Views.Messages;
 using DanmakuLite.Views.Workspace;
 using System.Windows.Threading;
 using DanmakuLite.Controls;
