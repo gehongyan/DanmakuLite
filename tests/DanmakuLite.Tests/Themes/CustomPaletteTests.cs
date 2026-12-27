@@ -72,7 +72,9 @@ public sealed class CustomPaletteTests(WpfTestHost host)
         {
             editor.TextColor.HexCode.Text = "zzzzzz";
             Assert.False(editor.Save.IsEnabled);
+            Assert.False(editor.Light.IsEnabled);
             Assert.True(editor.ResetColors.IsEnabled);
+            Assert.Equal(ThemeColors.Default, editor.DarkColors);
             editor.TextColor.HexCode.Text = "ddee00";
             Assert.True(editor.Save.IsEnabled);
             Assert.Equal("#DDEE00", editor.DarkColors.Foreground);

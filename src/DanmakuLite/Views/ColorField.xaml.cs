@@ -2,18 +2,22 @@ using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Views;
 
+/// <summary>支持输入十六进制颜色或通过系统对话框选色。</summary>
 public partial class ColorField
 {
+    /// <summary>创建带预览色块的颜色输入框。</summary>
     public ColorField() => InitializeComponent();
 
     internal event Action? Edited;
 
-    internal Color? Value => ThemeColors.Parse(HexCode.Text);
+    internal Color? Value { get; private set; }
 
     internal void LoadCode(string? hex) => HexCode.Text = hex ?? "";
 
     private void CodeChanged(object sender, TextChangedEventArgs e)
     {
+        if (sender is not TextBox input) return;
+        Value = ThemeColors.Parse(input.Text);
         if (Swatch == null) return;
         Swatch.Background = Value is { } color ? new SolidColorBrush(color) : Brushes.Transparent;
         Edited?.Invoke();
