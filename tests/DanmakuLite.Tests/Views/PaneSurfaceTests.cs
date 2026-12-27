@@ -12,7 +12,7 @@ namespace DanmakuLite.Tests.Views;
 public sealed class PaneSurfaceTests(WpfTestHost host)
 {
     private static MessagePane CreatePane(FeedGroup groups) =>
-        new(groups, new ChatViewModel(), new ChatView().Templates, () => { });
+        new(groups, new ChatViewModel(), new ChatView().PaneHost.Templates, () => { });
 
     [Theory]
     [InlineData(false)]

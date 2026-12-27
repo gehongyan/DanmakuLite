@@ -15,7 +15,7 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
     private const FeedGroup Activity = FeedGroup.Entrance | FeedGroup.Interaction | FeedGroup.Activity | FeedGroup.Room;
 
     private static MessageWorkspace Create(Grid grid) =>
-        new(grid, new ChatViewModel(), new ChatView().Templates, () => { });
+        new(grid, new ChatViewModel(), new ChatView().PaneHost.Templates, () => { });
 
     private static void Arrange(Grid grid, int width = 920)
     {

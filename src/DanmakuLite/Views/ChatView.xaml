@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:msg="clr-namespace:DanmakuLite.Bilibili.Messages;assembly=DanmakuLite.Bilibili"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
+    xmlns:workspace="clr-namespace:DanmakuLite.Views.Workspace"
     xmlns:messages="clr-namespace:DanmakuLite.Views.Messages"
     xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:vm="clr-namespace:DanmakuLite.ViewModels">
@@ -185,7 +186,7 @@
                 </MultiDataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
-        <messages:ChatTemplateSelector x:Key="{x:Type messages:ChatTemplateSelector}"
+        <messages:ChatTemplateSelector x:Key="ChatTemplates"
                                        Chat="{StaticResource Chat}"
                                        Gift="{StaticResource Gift}"
                                        SuperChat="{StaticResource SuperChat}"
@@ -229,7 +230,7 @@
             </Border>
         </StackPanel>
         <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
-            <Grid x:Name="PaneHost"/>
+            <workspace:MessagePaneHost x:Name="PaneHost" Templates="{StaticResource ChatTemplates}"/>
             <TextBlock x:Name="EmptyHint" Text="等待新消息" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
             <Button x:Name="Jump" Visibility="Collapsed" Click="ResumeClick" VerticalAlignment="Bottom" Margin="0,0,0,6"
                 Background="{DynamicResource Panel}" Foreground="{DynamicResource Mint}" FontSize="12" Padding="12,2" HorizontalAlignment="Center"/>

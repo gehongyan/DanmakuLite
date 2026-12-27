@@ -1,4 +1,3 @@
-using DanmakuLite.Themes;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels.Messages;
@@ -31,8 +30,6 @@ public partial class ChatView
     private readonly HashSet<ChatLine> _queuedTranslations = [];
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private ChatViewModel Model { get; }
-
-    internal ChatTemplateSelector Templates { get; }
 
     private MessageTimeline Timeline => _feed.Timeline;
     private FeedSubscriptions Subscriptions => _feed.Subscriptions;
@@ -69,8 +66,7 @@ public partial class ChatView
     {
         InitializeComponent();
         Model = DataContext as ChatViewModel ?? throw new InvalidOperationException("缺少聊天视图模型。");
-        Templates = Resources.Require<ChatTemplateSelector>();
-        Workspace = new MessageWorkspace(PaneHost, Model, Templates, RefreshPanes);
+        Workspace = PaneHost.CreateWorkspace(Model, RefreshPanes);
         InitializeWorkspace();
         Composer.SendRequested += item => SendRequested?.Invoke(item);
         Composer.LoginRequested += () => LoginRequested?.Invoke();

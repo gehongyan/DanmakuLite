@@ -29,12 +29,12 @@ public sealed class ResourceLookupTests(WpfTestHost host)
     {
         ChatView view = new();
         ResourceDictionary resources = view.Resources;
-        Assert.Same(resources.Require<DataTemplate>("Chat"), view.Templates.Chat);
-        Assert.Same(resources.Require<DataTemplate>("Gift"), view.Templates.Gift);
-        Assert.Same(resources.Require<DataTemplate>("SuperChat"), view.Templates.SuperChat);
-        Assert.Same(resources.Require<DataTemplate>("Interaction"), view.Templates.Interaction);
-        Assert.Same(resources.Require<DataTemplate>("ManualReadRow"), view.Templates.ManualReadRow);
-        Assert.Same(resources.Require<Style>("PinnableRow"), view.Templates.PinnableRow);
+        Assert.Same(resources.Require<DataTemplate>("Chat"), view.PaneHost.Templates.Chat);
+        Assert.Same(resources.Require<DataTemplate>("Gift"), view.PaneHost.Templates.Gift);
+        Assert.Same(resources.Require<DataTemplate>("SuperChat"), view.PaneHost.Templates.SuperChat);
+        Assert.Same(resources.Require<DataTemplate>("Interaction"), view.PaneHost.Templates.Interaction);
+        Assert.Same(resources.Require<DataTemplate>("ManualReadRow"), view.PaneHost.Templates.ManualReadRow);
+        Assert.Same(resources.Require<Style>("PinnableRow"), view.PaneHost.Templates.PinnableRow);
         Assert.Same(resources["ChatOptions"], view.DataContext);
     });
 
