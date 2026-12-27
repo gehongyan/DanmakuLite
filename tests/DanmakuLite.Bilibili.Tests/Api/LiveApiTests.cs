@@ -24,25 +24,25 @@ public sealed class LiveApiTests
     {
         ApiHandler handler = new();
         handler.Queue(Navigation);
-        handler.Queue((req, _) =>
-        {
-            Assert.NotNull(req.RequestUri);
-            Assert.Equal("/xlive/web-room/v1/index/getDanmuInfo", req.RequestUri.AbsolutePath);
-            Assert.Equal(ConnectQuery, req.RequestUri.Query);
-            Assert.Equal("https://live.bilibili.com/567", req.Headers.Referrer?.AbsoluteUri);
-            return Task.FromResult(ApiHandler.Reply("""
-                {"code":0,"data":{"token":"test-ticket","host_list":[
-                   {"host":"one.chat.bilibili.com","wss_port":443},
-                   {"host":"two.chat.bilibili.com","wss_port":9999},
-                   {"host":"bad.chat.bilibili.com.example.org","wss_port":443},
-                   {"host":"four.chat.bilibili.com","wss_port":2245},
-                   {"host":"three.chat.bilibili.com"}
-                ]}}
-                """));
-        });
+        handler.Queue("""
+            {"code":0,"data":{"token":"test-ticket","host_list":[
+               {"host":"one.chat.bilibili.com","wss_port":443},
+               {"host":"two.chat.bilibili.com","wss_port":9999},
+               {"host":"bad.chat.bilibili.com.example.org","wss_port":443},
+               {"host":"four.chat.bilibili.com","wss_port":2245},
+               {"host":"three.chat.bilibili.com"}
+            ]}}
+            """);
 
         using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
         DanmakuConnection connection = await client.GetDanmakuConnectionAsync(567, default);
+
+        Assert.Equal(2, handler.RequestCount);
+        (HttpMethod method, Uri uri, Uri? referrer) = handler.Requests[1];
+        Assert.Equal(HttpMethod.Get, method);
+        Assert.Equal("/xlive/web-room/v1/index/getDanmuInfo", uri.AbsolutePath);
+        Assert.Equal(ConnectQuery, uri.Query);
+        Assert.Equal("https://live.bilibili.com/567", referrer?.AbsoluteUri);
         Assert.Equal(567, connection.RoomId);
         Assert.Equal(789, connection.UserId);
         Assert.Equal("test-ticket", connection.Token);

@@ -17,6 +17,7 @@ public sealed class WindowSizingTests(WpfTestHost host)
         {
             WindowSizing sizing = new(window, settings);
             CaptionLayout layout = new(false, true, true, false);
+            ReadOnlySpan<double> stripHeights = [80, 224, 80, 54, 54];
             for (int cycle = 0; cycle < 24; cycle++)
             {
                 sizing.SizeForPage(Screen.Chat, strip: false);
@@ -31,7 +32,7 @@ public sealed class WindowSizingTests(WpfTestHost host)
                 Assert.Equal(190, window.Height);
 
                 sizing.SizeForPage(Screen.Chat, strip: true);
-                foreach (double height in new[] { 80d, 224d, 80d, 54d, 54d })
+                foreach (double height in stripHeights)
                 {
                     sizing.ResizeStrip(height);
                     Assert.Equal(height, window.Height);

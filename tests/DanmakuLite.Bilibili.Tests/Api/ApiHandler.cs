@@ -8,9 +8,9 @@ internal sealed class ApiHandler : HttpMessageHandler
 {
     private readonly Queue<Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>> _replies = new();
 
-    private readonly List<(HttpMethod Method, Uri Uri)> _requests = [];
+    private readonly List<(HttpMethod Method, Uri Uri, Uri? Referrer)> _requests = [];
 
-    internal IReadOnlyList<(HttpMethod Method, Uri Uri)> Requests => _requests;
+    internal IReadOnlyList<(HttpMethod Method, Uri Uri, Uri? Referrer)> Requests => _requests;
     internal int RequestCount => _requests.Count;
 
     internal RequestGate PauseNext(string json)
@@ -63,7 +63,7 @@ internal sealed class ApiHandler : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         Uri uri = request.RequestUri ?? throw new InvalidOperationException("模拟请求缺少地址。");
-        _requests.Add((request.Method, uri));
+        _requests.Add((request.Method, uri, request.Headers.Referrer));
         return _replies.Dequeue()(request, ct);
     }
 }
