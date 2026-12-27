@@ -87,6 +87,58 @@ internal sealed class RoomCoordinator(
         window.ScheduleSave();
     }
 
+    internal async Task SendAsync(LiveEmoticon? emoticon)
+    {
+        if (window.ClosingDown || Session is not { } session || window.Chat.Sending) return;
+        if (accounts.Current is not { } account)
+        {
+            window.OpenLogin();
+            return;
+        }
+
+        string text = emoticon == null ? window.Chat.Draft.Trim() : "";
+        if (emoticon == null && text.Length == 0)
+        {
+            window.Toast("请输入弹幕内容");
+            window.Chat.Compose();
+            return;
+        }
+
+        window.Chat.BeginSend(emoticon != null);
+        try
+        {
+            long roomId = session.Room.RoomId;
+            if (emoticon == null) await stream.SendAsync(roomId, text, window.Lifetime);
+            else await stream.SendAsync(roomId, emoticon, window.Lifetime);
+        }
+        catch (Exception error)
+        {
+            if (window.ClosingDown || Session != session) return;
+            window.Chat.EndSend(success: false);
+            // 同一账号也可能已重新登录。旧凭据的失败不能注销新的登录。
+            if (ReferenceEquals(account, accounts.Current)) ShowSendError(error);
+            return;
+        }
+
+        if (window.ClosingDown || Session != session) return;
+        window.Chat.EndSend(success: true);
+        if (ReferenceEquals(account, accounts.Current)) window.ConfirmSend(emoticon != null);
+    }
+
+    private void ShowSendError(Exception error)
+    {
+        if (Feedback.NeedsLogin(error))
+        {
+            window.SessionExpired();
+            if (window.IsVisible && window.Page == Screen.Chat) window.OpenLogin();
+            window.Toast("登录已失效，草稿已保留");
+            return;
+        }
+
+        // 网络异常时服务端可能已经收到消息，避免自动重发造成重复弹幕。
+        window.Toast(error is BilibiliException ? Feedback.Describe(error) : "发送结果未确认，请检查直播间后再试");
+    }
+
     internal void Forget()
     {
         window.Speech.Stop();

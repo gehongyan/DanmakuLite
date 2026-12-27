@@ -102,4 +102,133 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
             Assert.Empty(window.Chat.Draft);
         });
     }
+
+    private static void SignIn(MainWindow window, string credential = "test-a")
+    {
+        string data = $$"""[{"Name":"SESSDATA","Value":"{{credential}}"},{"Name":"DedeUserID","Value":"71"}]""";
+        window.SignedIn(new Account(71, "模拟观众", null), data);
+    }
+
+    private static async Task EnterAndSignInAsync(MainWindow window)
+    {
+        await window.RoomConnection.SelectAsync(First.RoomId);
+        window.OpenLogin();
+        SignIn(window);
+        Assert.Equal(Screen.Chat, window.Page);
+    }
+
+    [Fact]
+    public Task SendingWhileOfflineLocksOnlyTheRequestAndPreservesTheNextDraft()
+    {
+        TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<(long RoomId, string Text, LiveEmoticon? Emoticon)> sent = [];
+        TestRoomStream stream = new(First)
+        {
+            Send = (roomId, text, emoticon, _) =>
+            {
+                sent.Add((roomId, text, emoticon));
+                return pending.Task;
+            }
+        };
+
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            window.Chat.Composer.Input.Text = "  晚上好 ";
+            Task send = window.RoomConnection.SendAsync(null);
+            Assert.True(window.Chat.Sending);
+            Assert.Empty(window.Chat.Draft);
+            window.Chat.Composer.Input.Text = "接着聊";
+            await window.RoomConnection.SendAsync(null);
+            Assert.Single(sent);
+            Assert.Equal(First.RoomId, sent[0].RoomId);
+            Assert.Equal("晚上好", sent[0].Text);
+            Assert.Null(sent[0].Emoticon);
+
+            window.OpenLogin();
+            Assert.Equal(Screen.Chat, window.Page);
+            pending.SetException(new IOException("模拟连接中断"));
+            await send;
+
+            Assert.False(window.Chat.Sending);
+            Assert.Equal("接着聊", window.Chat.Draft);
+            Assert.Single(sent);
+        });
+    }
+
+    [Fact]
+    public Task EmoticonSendUsesTheSelectedImageAndDoesNotClearTheText()
+    {
+        LiveEmoticon? sent = null;
+        TestRoomStream stream = new(First)
+        {
+            Send = (_, _, image, _) =>
+            {
+                sent = image;
+                return Task.CompletedTask;
+            }
+        };
+
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            window.Chat.Composer.Input.Text = "未提交";
+            LiveEmoticon selected = new("模拟表情", "微笑", "test-face", null);
+            await window.RoomConnection.SendAsync(selected);
+            Assert.Same(selected, sent);
+            Assert.False(window.Chat.Sending);
+            Assert.Equal("未提交", window.Chat.Draft);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task OnlyTheFailingLoginCanExpireWhileASendIsInFlight(bool signedInAgain)
+    {
+        TaskCompletionSource response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sends = 0;
+        TestRoomStream stream = new(First)
+        {
+            Send = (_, _, _, _) => ++sends == 1 ? response.Task : Task.CompletedTask
+        };
+
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            window.Chat.Composer.Input.Text = "当前草稿";
+            Task send = window.RoomConnection.SendAsync(null);
+            if (signedInAgain) SignIn(window, "test-b");
+            response.SetException(new BilibiliException(-101, "登录已失效"));
+            await send;
+
+            Assert.False(window.Chat.Sending);
+            Assert.Equal("当前草稿", window.Chat.Draft);
+            await window.RoomConnection.SendAsync(null);
+            Assert.Equal(signedInAgain ? 2 : 1, sends);
+            Assert.Equal(signedInAgain ? Screen.Chat : Screen.Login, window.Page);
+            Assert.Equal(signedInAgain ? "" : "当前草稿", window.Chat.Draft);
+        });
+    }
+
+    [Fact]
+    public Task LateSendFailureCannotRestoreAnOldDraftAfterLeaving()
+    {
+        TaskCompletionSource response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TestRoomStream stream = new(First) { Send = (_, _, _, _) => response.Task };
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            window.Chat.Composer.Input.Text = "原房间";
+            Task send = window.RoomConnection.SendAsync(null);
+            window.RoomConnection.Forget();
+            window.Chat.Composer.Input.Text = "新会话";
+            response.SetException(new BilibiliException(-101, "旧会话"));
+            await send;
+
+            Assert.Equal(Screen.Chat, window.Page);
+            Assert.Equal("新会话", window.Chat.Draft);
+            Assert.False(window.Chat.Sending);
+        });
+    }
 }

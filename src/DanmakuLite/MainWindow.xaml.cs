@@ -135,7 +135,7 @@ public partial class MainWindow
         Rooms.RequestLogin += OpenLogin;
         Rooms.SessionExpired += SessionExpired;
         Rooms.FavoritesChanged += ScheduleSave;
-        Chat.SendRequested += SendMessage;
+        Chat.SendRequested += async emoticon => await RoomConnection.SendAsync(emoticon);
         Chat.RetryRequested += RoomConnection.Reconnect;
         Chat.LoginRequested += OpenLogin;
         Chat.IncomingTranslationFailed += Toast;
@@ -248,7 +248,7 @@ public partial class MainWindow
         if (restored.Error is { } error) Toast(error);
     }
 
-    private void SignedIn(Account account, string session)
+    internal void SignedIn(Account account, string session)
     {
         string? warning = _accounts.SignIn(account, session);
         Chat.Composer.ClosePicker();
@@ -348,41 +348,15 @@ public partial class MainWindow
         MinHeight = Height = height;
     }
 
-    private async void SendMessage(LiveEmoticon? emoticon)
+    internal void ConfirmSend(bool emoticon)
     {
-        var session = Session;
-        if (session == null || Chat.Sending) return;
-        if (_accounts.Current == null) { OpenLogin(); return; }
-        var text = emoticon == null ? Chat.Draft.Trim() : "";
-        if (emoticon == null && text.Length == 0) { Toast("请输入弹幕内容"); Chat.Compose(); return; }
-        Chat.BeginSend(emoticon != null);
-        try
-        {
-            if (emoticon != null) await _client.SendEmoticonAsync(session.Room.RoomId, emoticon, _lifetime.Token);
-            else await _client.SendAsync(session.Room.RoomId, text, _lifetime.Token);
-        }
-        catch (Exception error)
-        {
-            if (Session != session || _exiting) return;
-            Chat.EndSend(success: false);
-            if (Feedback.NeedsLogin(error))
-            {
-                SessionExpired();
-                if (IsVisible && _page == Screen.Chat) OpenLogin();
-                Toast("登录已失效，草稿已保留");
-            }
-            else Toast(error is BilibiliException ? Feedback.Describe(error) : "发送结果未确认，请检查直播间后再试");
-            return;
-        }
-        if (Session != session || _exiting) return;
-        Chat.EndSend(success: true);
         if (_inputOnly && IsVisible)
         {
             Dismiss();
             Chat.Composer.ShowSendConfirmation(true);
             _noticeTimer.Start();
         }
-        else Toast(emoticon == null ? "弹幕已提交" : "表情已提交");
+        else Toast(emoticon ? "表情已提交" : "弹幕已提交");
     }
 
     internal void OpenLogin()

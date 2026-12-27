@@ -8,6 +8,12 @@ internal sealed class BilibiliRoomStream(BilibiliClient client) : IRoomStream
 
     public Task<Room> GetRoomAsync(long roomId, CancellationToken token) => client.GetRoomAsync(roomId, token);
 
+    public Task SendAsync(long roomId, string message, CancellationToken token) =>
+        client.SendAsync(roomId, message, token);
+
+    public Task SendAsync(long roomId, LiveEmoticon emoticon, CancellationToken token) =>
+        client.SendEmoticonAsync(roomId, emoticon, token);
+
     public async Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token)
     {
         // 每次重连都要重新取票。取票与收包均无需占用窗口线程。
