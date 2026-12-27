@@ -70,7 +70,8 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             double width = settings.Width;
             double height = settings.Height;
             window.MinWidth = 240;
-            window.MinHeight = mini ? 52 : 160;
+            window.SizeToContent = SizeToContent.Manual;
+            window.MinHeight = mini ? 54 : 160;
             if (page == Screen.Settings)
             {
                 width = Math.Max(826, width);
@@ -109,6 +110,11 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             window.Width = width;
             window.Height = height;
             window.Position = Constrain(origin, work, width, height, scale);
+            // 迷你模式只为字幕和草稿译文增加高度，不把变化写回普通窗口。
+            if (mini)
+            {
+                window.SizeToContent = SizeToContent.Height;
+            }
         }
         finally
         {

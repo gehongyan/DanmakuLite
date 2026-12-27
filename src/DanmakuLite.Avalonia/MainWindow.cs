@@ -22,7 +22,7 @@ internal sealed class MainWindow : Window
     private readonly Grid _main;
     private readonly TextBlock _message = Ui.Text("", null, true);
     private readonly Border _toast;
-    private readonly Button _expand;
+    private readonly Grid _miniBar;
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(3.4) };
     private readonly WindowPlacement _placement;
@@ -61,9 +61,21 @@ internal sealed class MainWindow : Window
         ApplyTheme();
         Shell = new DesktopShell(this);
         _frame.Bind(Border.BorderBrushProperty, _frame.GetResourceObservable("FrameLine"));
-        _expand = Ui.Icon("\uE740", "还原窗口 · Esc", Shell.Back);
-        _expand.Margin = new Thickness(7, 0, 0, 0);
-        Grid pages = Ui.Row("Auto,*", _expand, _page);
+        Button expand = Ui.Icon("\uE740", "还原窗口 · Esc", Shell.Back);
+        TextBlock drag = Ui.Glyph("\uE76F", 11);
+        drag.Cursor = new Cursor(StandardCursorType.SizeAll);
+        drag.Padding = new Thickness(3, 8);
+        Ui.Hint(drag, "拖动窗口");
+        drag.PointerPressed += (_, args) =>
+        {
+            if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                BeginMoveDrag(args);
+            }
+        };
+        _miniBar = Ui.Row("Auto,Auto", drag, expand);
+        _miniBar.Margin = new Thickness(5, 0, 0, 0);
+        Grid pages = Ui.Row("Auto,*", _miniBar, _page);
         _main = Ui.Rows("Auto,*", Shell.Header, pages);
         _message.MaxLines = 4;
         _toast = new Border
@@ -150,7 +162,7 @@ internal sealed class MainWindow : Window
         _toast.IsVisible = false;
         _placement.Arrange(Shell.Page, Shell.Mini);
         Shell.Header.IsVisible = !Shell.Mini;
-        _expand.IsVisible = Shell.Mini;
+        _miniBar.IsVisible = Shell.Mini;
         _page.Content = page;
         ApplyAppearance();
     }
@@ -197,8 +209,17 @@ internal sealed class MainWindow : Window
         int opacity = chat ? Settings.Opacity : Math.Max(94, Settings.Opacity);
         _frame.Background = Palette.Fade(Palette.Current.Surface, (int)Math.Round(opacity * 2.55));
         _main.Opacity = chat ? Settings.ForegroundOpacity / 100d : 1;
-        Topmost = Settings.OnTop;
+        ApplyTopmost();
         UpdateBackdrop();
+    }
+
+    internal void ApplyTopmost()
+    {
+        Topmost = Settings.OnTop;
+        foreach (var panel in Shell.Timeline.Workspace.Windows)
+        {
+            panel.Topmost = Settings.OnTop;
+        }
     }
 
     private void UpdateBackdrop() =>

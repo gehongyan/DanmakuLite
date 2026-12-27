@@ -12,12 +12,15 @@ internal sealed class CaptionsPane : UserControl
     private readonly TextBlock _hint = Ui.Text("", "subtle", true);
     private readonly TextBlock _liveOnly = Ui.Text("", "mint", true);
     private readonly Button _resume;
+    private readonly TranslationCredit _credit = new();
+    private readonly Func<bool>? _google;
     private bool _follow = true;
     private bool _scheduled;
 
-    internal CaptionsPane(SpeechController speech, Action toggle, DesktopActions desktop)
+    internal CaptionsPane(SpeechController speech, Action toggle, DesktopActions desktop, Func<bool>? google = null)
     {
         _speech = speech;
+        _google = google;
         _toggle = Ui.Button("", toggle, "link");
         _resume = Ui.Button("最新", () =>
         {
@@ -48,7 +51,7 @@ internal sealed class CaptionsPane : UserControl
             return pair;
         }, supportsRecycling: true);
         _lines.AddHandler(ScrollViewer.ScrollChangedEvent, Scrolled);
-        Content = Ui.Rows("Auto,*,Auto", bar, _lines, _liveOnly);
+        Content = Ui.Rows("Auto,*,Auto,Auto", bar, _lines, _liveOnly, _credit);
         Padding = new Thickness(9, 0, 6, 5);
         AttachedToVisualTree += (_, _) =>
         {
@@ -73,6 +76,8 @@ internal sealed class CaptionsPane : UserControl
         _hint.Text = _speech.Error ?? (_speech.Listening ? "实时字幕" : "字幕未开启");
         _liveOnly.IsVisible = !string.IsNullOrEmpty(_speech.LiveOnlyTranslation);
         _liveOnly.Text = _speech.LiveOnlyTranslation;
+        _credit.Show(_google?.Invoke() == true && (_liveOnly.IsVisible
+            || _speech.CaptionLines.Any(line => !string.IsNullOrEmpty(line.Translation))));
         _resume.IsVisible = !_follow;
         if (_follow && !_scheduled && _lines.ItemCount > 0)
         {

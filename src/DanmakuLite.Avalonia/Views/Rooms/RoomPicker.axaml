@@ -29,7 +29,8 @@
                         <Viewbox Width="31" Height="31">
                             <Canvas Width="32" Height="32">
                                 <Path Fill="{DynamicResource Mint}"
-                                      Data="M4 11 A7 7 0 0 1 11 4 H22 A6 6 0 0 1 28 10 V18 Q28 24 22 24 H15 L8 29 V24 Q4 22 4 18Z" />
+                                      Data="M4 11 A7 7 0 0 1 11 4 H22 A6 6 0 0 1 28 10 V18
+                                            Q28 24 22 24 H15 L8 29 V24 Q4 22 4 18Z" />
                                 <Path Stroke="{DynamicResource OnMint}" StrokeThickness="3.2"
                                       StrokeLineCap="Round" Data="M10 17 L13.5 11 M16 17 L19.5 11" />
                             </Canvas>

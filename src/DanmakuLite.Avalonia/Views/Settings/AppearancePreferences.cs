@@ -8,7 +8,7 @@ internal sealed class AppearancePreferences(DesktopShell shell)
 {
     private AppSettings Settings => shell.Settings;
 
-    internal Control Build()
+    internal Control Build(CheckBox pin)
     {
         Grid choices = Fields.Options(["深色", "浅色", "跟随系统", "跟随背景"],
             (int)Settings.Theme switch { 2 => 3, 3 => 2, var i => i },
@@ -24,11 +24,6 @@ internal sealed class AppearancePreferences(DesktopShell shell)
             });
         Grid palettes = Ui.Row("*,*", Colors(false), Colors(true));
         palettes.ColumnSpacing = 8;
-        CheckBox pin = Fields.Toggle("窗口置顶", Settings.OnTop, enabled =>
-        {
-            Settings.OnTop = enabled;
-            Changed();
-        });
         CheckBox contrast = Fields.Toggle("高对比度文字", Settings.HighContrast, enabled =>
         {
             Settings.HighContrast = enabled;

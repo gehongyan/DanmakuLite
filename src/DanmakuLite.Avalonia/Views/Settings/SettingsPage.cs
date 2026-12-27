@@ -15,6 +15,10 @@ internal sealed class SettingsPage : UserControl
     private TextBlock _presence = Ui.Text("", "subtle", true);
     private CaptionPreferences? _captions;
     private CheckBox? _onlyUnread;
+    private CheckBox? _pin;
+    private CheckBox? _composer;
+    private ToolbarEditor? _toolbar;
+    private bool _updating;
     private bool? _narrow;
     private AppSettings Settings => _shell.Settings;
 
@@ -36,7 +40,8 @@ internal sealed class SettingsPage : UserControl
         _captions = new CaptionPreferences(_shell);
         _left.Children.Add(_accountSlot);
         UpdateAccount();
-        _left.Children.Add(new AppearancePreferences(_shell).Build());
+        _pin = Toggle("窗口置顶", Settings.OnTop, value => Settings.OnTop = value);
+        _left.Children.Add(new AppearancePreferences(_shell).Build(_pin));
         _left.Children.Add(new HotKeyEditor(_shell).Build());
         _left.Children.Add(_captions.Build());
         _left.Children.Add(new TranslationPreferences(_shell).Build());
@@ -102,13 +107,8 @@ internal sealed class SettingsPage : UserControl
         Grid modes = Fields.Options(["观众", "主播"], Settings.CurrentPreset == DisplayPreset.Streamer ? 1 : 0,
             _ => _shell.ChangeMode());
         Button reset = Ui.Button("重置当前模式", () => _ = ResetAsync(), "link");
-        Grid columns = Fields.Options(["单栏", "两栏", "三栏"], Settings.ChatLayout.Columns - 1, index =>
-        {
-            Settings.ChatLayout = Settings.ChatLayout with { Columns = index + 1 };
-            _shell.ApplySettings();
-        });
-        _right.Children.Add(Fields.Section("模式与布局", modes, columns,
-            Toggle("底部显示发送框", Settings.ShowComposer, value => Settings.ShowComposer = value),
+        _composer = Toggle("底部显示发送框", Settings.ShowComposer, value => Settings.ShowComposer = value);
+        _right.Children.Add(Fields.Section("模式与布局", modes, LayoutChoices(), _composer,
             Toggle("允许置顶消息", Settings.ShowMessagePins, value => Settings.ShowMessagePins = value),
             Toggle("以账号进入并保持在线", Settings.MaintainPresence, value => Settings.MaintainPresence = value),
             _presence, reset));
@@ -117,23 +117,75 @@ internal sealed class SettingsPage : UserControl
         _right.Children.Add(Fields.Section("消息提醒", _onlyUnread,
             Toggle("保留重要未读", Settings.KeepImportantUnread, value => Settings.KeepImportantUnread = value),
             new Disclosure("消息显示", events.Display)));
-        _right.Children.Add(Fields.Section("工具栏", new Disclosure("快捷按钮", new ToolbarEditor(_shell).Build)));
+        _toolbar = new ToolbarEditor(_shell);
+        _right.Children.Add(Fields.Section("工具栏", new Disclosure("快捷按钮", _toolbar.Build)));
         _right.Children.Add(events.Build());
-        UpdateFilters();
+        UpdateCommands();
         UpdatePresence();
     }
 
-    internal void UpdateFilters()
+    private Control LayoutChoices()
     {
-        if (_onlyUnread != null)
+        ChatLayout layout = Settings.ChatLayout;
+        if (layout.Workspace == null)
         {
-            _onlyUnread.IsEnabled = _shell.Timeline.Feed.Subscriptions.Manual != FeedGroup.None;
-            _onlyUnread.IsChecked = Settings.OnlyUnread;
+            return Fields.Options(["单栏", "两栏", "三栏"], layout.Columns - 1, index => Select(index + 1));
+        }
+
+        // 保存过工作台后，实际布局优先于自动分栏。切到单栏时保留拖放结果。
+        Grid choices = Fields.Options(["单栏", "自定义分栏"], layout.Columns == 1 ? 0 : 1, index =>
+            Select(index == 0 ? 1 : Math.Max(2, layout.Columns)));
+        return Ui.Stack(2, choices, Ui.Button("恢复自动分栏", () => _ = RestoreColumnsAsync(), "link"));
+
+        void Select(int columns)
+        {
+            Settings.ChatLayout = Settings.ChatLayout with { Columns = columns };
+            _shell.ApplySettings();
+        }
+    }
+
+    private async Task RestoreColumnsAsync()
+    {
+        ChatLayout layout = Settings.ChatLayout;
+        if (await Sheet.Ask(_shell.Window, "恢复自动分栏",
+            "将移除当前模式的面板位置、浮窗和独立工具。消息分组、订阅和其他设置保留。", "恢复")
+            && !_shell.ClosingDown && layout == Settings.ChatLayout)
+        {
+            Settings.ChatLayout = layout with { Workspace = null };
+            _shell.ApplySettings();
+            UpdateMode();
+        }
+    }
+
+    internal void UpdateCommands()
+    {
+        if (_onlyUnread == null || _pin == null || _composer == null)
+        {
+            return;
+        }
+
+        _updating = true;
+        try
+        {
+            var subscriptions = _shell.Timeline.Feed.Subscriptions;
+            _onlyUnread.IsEnabled = subscriptions.CanFilterUnread;
+            _onlyUnread.IsChecked = subscriptions.OnlyUnread;
+            _composer.IsChecked = Settings.ShowComposer;
+            _pin.IsChecked = Settings.OnTop;
+            _toolbar?.Refresh();
+        }
+        finally
+        {
+            _updating = false;
         }
     }
 
     private CheckBox Toggle(string label, bool value, Action<bool> set) => Fields.Toggle(label, value, next =>
     {
+        if (_updating)
+        {
+            return;
+        }
         set(next);
         _shell.ApplySettings();
     });

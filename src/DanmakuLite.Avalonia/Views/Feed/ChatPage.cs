@@ -135,19 +135,15 @@ internal sealed class ChatPage : UserControl, IRoomChat
     internal void ApplyTranslation(TranslationProfile profile)
     {
         _googleIncoming = profile.Incoming.Mode == TranslationMode.Google;
-        _googleCaptions = profile.Captions.Mode == TranslationMode.Google;
+        _tools.GoogleCaptions = _googleCaptions = profile.Captions.Mode == TranslationMode.Google;
         _captions.ShowOriginal = profile.Captions.ShowOriginal;
         RefreshSpeech();
     }
 
     internal void RefreshSpeech()
     {
-        _captions.Update(Feed.Model.TextSize);
-        _credit.Show(!_strip && (_googleIncoming || _googleCaptions && _captions.IsVisible));
-        if (_strip)
-        {
-            _captions.IsVisible = false;
-        }
+        _captions.Update(Feed.Model.TextSize, _strip, _compact);
+        _credit.Show(!_strip && _googleIncoming || _googleCaptions && _captions.IsVisible);
     }
 
     private void ShowEntry(LiveMessage? entry)

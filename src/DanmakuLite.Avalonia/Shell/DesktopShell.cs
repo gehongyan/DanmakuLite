@@ -41,7 +41,14 @@ internal sealed class DesktopShell : IRoomHost
         Timeline.Composer.Login += OpenLogin;
         Timeline.Composer.Expired += SessionExpired;
         Timeline.Workspace.LayoutSaved += ScheduleSave;
-        Timeline.Workspace.SettingsEdited += ApplySettings;
+        Timeline.Workspace.SettingsEdited += () =>
+        {
+            ApplySettings();
+            if (Page == Screen.Settings)
+            {
+                _preferences?.UpdateMode();
+            }
+        };
         Timeline.Workspace.Rebuilt += Header.RefreshAvailability;
         Timeline.Feed.Updated += Header.Refresh;
         Captions.Changed += UpdateSpeech;
@@ -231,10 +238,18 @@ internal sealed class DesktopShell : IRoomHost
         Window.ApplyAppearance();
         Header.Configure();
         ConfigureChat();
-        _preferences?.UpdateFilters();
+        UpdatePreferences();
         _connection.UpdatePresence();
         Session?.SeedMissingStatistics();
         ScheduleSave();
+    }
+
+    internal void UpdatePreferences()
+    {
+        if (!ClosingDown && Page == Screen.Settings)
+        {
+            _preferences?.UpdateCommands();
+        }
     }
 
     internal void ChangeMode()

@@ -51,7 +51,7 @@ internal sealed class TranslationEditor
         _keep = Fields.Toggle("同时显示原文", _original.ShowOriginal, _ => { });
         _clear = Fields.Toggle("清除密钥", false, enabled =>
         {
-            _key.IsEnabled = !enabled;
+            _key.IsEnabled = !_shell.Context.Demo && !enabled;
             _key.Clear();
         });
         _models.SelectionChanged += (_, _) =>
@@ -138,6 +138,7 @@ internal sealed class TranslationEditor
             _key.PlaceholderText = string.IsNullOrEmpty(_profile.KeyFor(mode)) ? "输入密钥" : "已保存，留空沿用原密钥";
             _key.IsEnabled = !_shell.Context.Demo;
             _options.Children.Add(_key);
+            _clear.IsEnabled = !_shell.Context.Demo;
             _options.Children.Add(_clear);
         }
         if (mode is TranslationMode.Ollama or TranslationMode.OpenAi)

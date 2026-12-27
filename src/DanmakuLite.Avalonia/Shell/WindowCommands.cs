@@ -13,7 +13,8 @@ internal sealed class WindowCommands(DesktopShell shell)
     internal bool Available(ToolbarAction action) => action switch
     {
         ToolbarAction.Mini or ToolbarAction.Pause => InRoom,
-        ToolbarAction.OnlyUnread or ToolbarAction.MarkRead => InRoom && Feed.Subscriptions.Manual != FeedGroup.None,
+        ToolbarAction.OnlyUnread => Feed.Subscriptions.CanFilterUnread,
+        ToolbarAction.MarkRead => InRoom && Feed.Subscriptions.CanFilterUnread,
         ToolbarAction.MarkCurrentRead => InRoom && !shell.Timeline.Workspace.Split
             && (Feed.Subscriptions.Manual & Scope) != 0,
         _ => true
@@ -66,7 +67,7 @@ internal sealed class WindowCommands(DesktopShell shell)
         {
             case ToolbarAction.Pin:
                 Settings.OnTop = !Settings.OnTop;
-                shell.Window.ApplyAppearance();
+                shell.Window.ApplyTopmost();
                 shell.Header.Refresh();
                 shell.ScheduleSave();
                 break;
@@ -116,5 +117,6 @@ internal sealed class WindowCommands(DesktopShell shell)
                 shell.Window.Close();
                 break;
         }
+        shell.UpdatePreferences();
     }
 }

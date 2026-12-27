@@ -11,6 +11,8 @@ internal sealed class RoomTools(ClientContext context, DesktopActions desktop, S
     private long _room;
     private long _anchor;
 
+    internal bool GoogleCaptions { get; set; }
+
     internal void Attach(long room, long anchor)
     {
         _room = room;
@@ -36,7 +38,7 @@ internal sealed class RoomTools(ClientContext context, DesktopActions desktop, S
     {
         FeedGroup.Rank => new RankPane(_audience, desktop),
         FeedGroup.GuardMembers => new RankPane(_members, desktop),
-        FeedGroup.Captions => new CaptionsPane(speech, toggle, desktop),
+        FeedGroup.Captions => new CaptionsPane(speech, toggle, desktop, () => GoogleCaptions),
         _ => throw new ArgumentOutOfRangeException(nameof(group))
     };
 }

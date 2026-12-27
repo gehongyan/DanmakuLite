@@ -30,6 +30,7 @@ internal sealed class CaptionStrip : UserControl
         _behind = Ui.Button("", speech.ResumeCaptions, "link");
         _expand = Ui.Icon("\uE70E", "展开字幕记录", ToggleHistory);
         _current = Ui.Stack(1, _line, _translation);
+        _current.VerticalAlignment = VerticalAlignment.Center;
         _body = Ui.Row("*,Auto,Auto", _current, _behind, _expand);
         Border strip = new() { Child = _body, Padding = new Thickness(12, 5, 6, 5) };
         strip.Bind(Border.BackgroundProperty, strip.GetResourceObservable("Input"));
@@ -56,9 +57,10 @@ internal sealed class CaptionStrip : UserControl
         }
     }
 
-    internal void Update(double size)
+    internal void Update(double size, bool mini, bool compact)
     {
-        IsVisible = _speech.Listening && (_workspace.Tools & FeedGroup.Captions) == 0;
+        bool separate = !mini && (_workspace.Tools & FeedGroup.Captions) != 0;
+        IsVisible = !separate && (_speech.Listening || !mini && _speech.StreamError);
         if (!IsVisible)
         {
             if (_history != null)
@@ -67,11 +69,19 @@ internal sealed class CaptionStrip : UserControl
             }
             return;
         }
+        bool single = mini || compact;
+        _line.MaxLines = _translation.MaxLines = single ? 1 : 3;
+        _line.TextTrimming = _translation.TextTrimming = TextTrimming.CharacterEllipsis;
         _line.FontSize = size;
-        _line.Text = _speech.TranslationOriginal;
+        _line.Text = _speech.StreamError ? _speech.Error : _speech.TranslationOriginal;
         _translation.Text = _speech.Translation;
         _translation.IsVisible = !string.IsNullOrEmpty(_translation.Text);
-        _line.IsVisible = ShowOriginal || !_translation.IsVisible;
+        _line.IsVisible = ShowOriginal && !single || !_translation.IsVisible;
+        _expand.IsVisible = _speech.Listening;
+        if (!_speech.Listening && _history != null)
+        {
+            ToggleHistory();
+        }
         _behind.IsVisible = _speech.CaptionsBehind != 0;
         _behind.Content = $"最新 +{_speech.CaptionsBehind}";
     }

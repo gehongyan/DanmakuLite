@@ -5,6 +5,7 @@ namespace DanmakuLite.Desktop.Views.Settings;
 internal sealed class ToolbarEditor(DesktopShell shell)
 {
     private readonly StackPanel _body = Ui.Stack(4);
+    private readonly Dictionary<ToolbarAction, Button> _commands = [];
     private AppSettings Settings => shell.Settings;
     private static readonly string[] Labels = ["显示", "悬停", "收纳"];
 
@@ -14,13 +15,24 @@ internal sealed class ToolbarEditor(DesktopShell shell)
         return _body;
     }
 
+    internal void Refresh()
+    {
+        foreach ((ToolbarAction action, Button button) in _commands)
+        {
+            button.IsEnabled = shell.Commands.Enabled(action);
+            button.Classes.Set("active", shell.Commands.Active(action));
+        }
+    }
+
     private void Render()
     {
+        _commands.Clear();
         _body.Children.Clear();
         for (int i = 0; i < Settings.Toolbar.Length; i++)
         {
             _body.Children.Add(Row(i));
         }
+        Refresh();
         _body.Children.Add(Ui.Button("恢复默认快捷按钮", () =>
         {
             Settings.Toolbar = Settings.DefaultToolbar;
@@ -34,7 +46,7 @@ internal sealed class ToolbarEditor(DesktopShell shell)
         Button? run = null;
         run = Ui.Icon(WindowCommands.Icon(item.Action), $"执行{item.Label}",
             () => shell.Commands.Invoke(item.Action, run!));
-        run.IsEnabled = shell.Commands.Enabled(item.Action);
+        _commands.Add(item.Action, run);
         Button? visibility = null;
         visibility = Ui.Button(Labels[(int)item.Visibility], () =>
         {

@@ -173,6 +173,101 @@ public sealed class SettingsInteractionTests(UiHost ui)
         }
     });
 
+    [Fact]
+    public Task ToolbarChangesAlsoUpdateOpenSettingsAndFloatingWindows() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            await Flush(window);
+            var shell = window.Shell;
+            var workspace = shell.Timeline.Workspace;
+            workspace.OpenFloating(Assert.IsType<WorkspaceLayout>(workspace.Current), FeedGroup.SuperChat);
+            await Flush(window);
+            Assert.False(Assert.Single(workspace.Windows).Topmost);
+            shell.Commands.Invoke(ToolbarAction.Pin, shell.Header);
+            Assert.True(Assert.Single(workspace.Windows).Topmost);
+            shell.Navigate(Screen.Settings);
+            await Flush(window);
+
+            CheckBox Find(string label) => window.GetVisualDescendants().OfType<CheckBox>()
+                .Single(box => Equals(box.Content, label));
+
+            Assert.True(Find("窗口置顶").IsChecked);
+            shell.Commands.Invoke(ToolbarAction.Pin, shell.Header);
+            shell.Commands.Invoke(ToolbarAction.Composer, shell.Header);
+            shell.Commands.Invoke(ToolbarAction.OnlyUnread, shell.Header);
+            Assert.False(Find("窗口置顶").IsChecked);
+            Assert.False(Find("底部显示发送框").IsChecked);
+            Assert.True(Find("仅看未读").IsChecked);
+
+            Click(window, "单栏");
+            Assert.NotNull(shell.Settings.ChatLayout.Workspace);
+            Click(window, "自定义分栏");
+            Click(window, "恢复自动分栏");
+            Window dialog = Assert.Single(window.OwnedWindows, w => w.IsVisible);
+            await Flush(dialog);
+            Click(dialog, "恢复");
+            await Flush(window);
+            Assert.Null(shell.Settings.ChatLayout.Workspace);
+            Assert.True(shell.Settings.OnlyUnread);
+            Assert.False(shell.Settings.ShowComposer);
+            Click(window, "三栏");
+            Assert.Equal(3, shell.Settings.ChatLayout.Columns);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task MiniModeFitsLiveCaptionsAndRestoresOriginalWindow() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            await Flush(window);
+            var shell = window.Shell;
+            Size normal = window.ClientSize;
+            shell.Show(Screen.Chat, true);
+            await Flush(window);
+            double collapsed = window.ClientSize.Height;
+            shell.Captions.Toggle();
+            await Flush(window);
+            Assert.True(shell.Speech.Listening);
+            var strip = Assert.Single(window.GetVisualDescendants().OfType<CaptionStrip>());
+            Assert.True(strip.IsEffectivelyVisible);
+            Assert.True(window.ClientSize.Height > collapsed);
+            Assert.True(shell.Timeline.Composer.IsEffectivelyVisible);
+            UiHost.Render(window, "mini-captions");
+            double singleLine = window.ClientSize.Height;
+            for (int i = 0; i < 4; i++)
+            {
+                Button expand = strip.GetVisualDescendants().OfType<Button>()
+                    .Single(button => ToolTip.GetTip(button) is "展开字幕记录" or "收起字幕记录");
+                expand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Flush(window);
+                Assert.Equal(i % 2 == 0, window.ClientSize.Height > singleLine);
+            }
+            shell.Captions.Toggle();
+            await Flush(window);
+            Assert.Equal(collapsed, window.ClientSize.Height);
+            shell.Back();
+            await Flush(window);
+            Assert.Equal(normal, window.ClientSize);
+            Assert.Equal(SizeToContent.Manual, window.SizeToContent);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     private static async Task WaitForMembers(Window window)
     {
         RankPane pane = Assert.Single(window.GetVisualDescendants().OfType<RankPane>());
