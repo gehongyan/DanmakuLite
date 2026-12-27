@@ -232,7 +232,7 @@ public sealed class MessageTextTests(WpfTestHost host)
         Assert.Equal("小花 · 16 级", badge.ToolTip);
         Assert.True(WindowDrag.CanStart(root, badge));
         Assert.Equal(3, visuals.Length);
-        foreach (UIElement? visual in visuals.Skip(1))
+        foreach (UIElement visual in visuals.Skip(1))
         {
             EmoticonImage image = Assert.IsType<EmoticonImage>(visual);
             Assert.Equal("[花]", image.Label);

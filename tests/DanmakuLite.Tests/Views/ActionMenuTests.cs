@@ -35,7 +35,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         MessageMenu messages = new();
         messages.Prepare(new LiveMessage(MessageKind.Chat, "春", "你好", DateTimeOffset.UnixEpoch), true);
         RoomMenu room = new(() => 101, _ => { }, (_, _) => { });
-        foreach (ContextMenu? menu in new[] { room, messages, bar.Menu })
+        foreach (ContextMenu menu in new[] { room, messages, bar.Menu })
         {
             Arrange(menu);
             Assert.Same(menu.FindResource("ActionMenu"), menu.Style);

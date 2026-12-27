@@ -548,7 +548,7 @@ internal sealed class MessageWorkspace
         }
         WorkspaceLayout layout = Displayed;
         // 使用捕获鼠标的 Thumb，在不同窗口间移动也无需导出剪贴板或接受外部拖放。
-        foreach (PaneSurface? surface in _surfaces.OrderByDescending(s => s.Floating))
+        foreach (PaneSurface surface in _surfaces.OrderByDescending(s => s.Floating))
         {
             Point point = Mouse.GetPosition(surface);
             if (!new Rect(surface.RenderSize).Contains(point))
@@ -587,7 +587,7 @@ internal sealed class MessageWorkspace
 
             return;
         }
-        Window owner = Window.GetWindow(_host);
+        Window? owner = Window.GetWindow(_host);
         if (owner == null || new Rect(owner.RenderSize).Contains(Mouse.GetPosition(owner)))
         {
             return;

@@ -32,7 +32,7 @@ public partial class TranslationWindow
         TranslationOptions options = profile.For(area);
         _original = Result = options;
         InitializeComponent();
-        (string? title, string? purpose, string? data) = area switch
+        (string title, string purpose, string data) = area switch
         {
             TranslationArea.Incoming => ("接收弹幕", "只翻译正在浏览的新文字弹幕。消息较多时会跳过部分翻译。", "接收的弹幕正文"),
             TranslationArea.Draft => ("待发弹幕", "点击输入框旁的「文A」预览。采用译文只会替换草稿，仍需手动发送。", "你点「文A」时的草稿"),
@@ -242,7 +242,7 @@ public partial class TranslationWindow
 
     internal bool TrySave()
     {
-        if (_download != null || !TryRead(out TranslationOptions? next, out string? key))
+        if (_download != null || !TryRead(out TranslationOptions next, out string? key))
         {
             return false;
         }
@@ -361,7 +361,7 @@ public partial class TranslationWindow
 
         ResetTest();
         ComboBox picker = ActivePicker;
-        if (!TryRead(out TranslationOptions? options, out string? key, modelsOnly: true))
+        if (!TryRead(out TranslationOptions options, out string? key, modelsOnly: true))
         {
             picker.IsDropDownOpen = false;
             return;
@@ -429,7 +429,7 @@ public partial class TranslationWindow
         if (cancel
             || _download != null
             || Mode == TranslationMode.Off
-            || !TryRead(out TranslationOptions? options, out string? key))
+            || !TryRead(out TranslationOptions options, out string? key))
         {
             return;
         }

@@ -14,7 +14,7 @@ internal sealed record LicenseNotice(string Name, string License, string Scope, 
         // 界面和仓库共用同一份公示。每个三级标题依次列出组件、许可和用途。
         void AddNotices(string resource)
         {
-            foreach (string? section in Read(resource).Split("\n### ").Skip(1))
+            foreach (string section in Read(resource).Split("\n### ").Skip(1))
             {
                 int titleEnd = section.IndexOf('\n');
                 if (titleEnd < 0 || section[..titleEnd].Split(" | ") is not [var name, var license, var scope])

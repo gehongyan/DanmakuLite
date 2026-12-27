@@ -360,7 +360,7 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
 
         double? previousEnd = null;
-        foreach (MessageTab? tab in view.Tabs.Strip.Children.OfType<MessageTab>().Where(t =>
+        foreach (MessageTab tab in view.Tabs.Strip.Children.OfType<MessageTab>().Where(t =>
             t.Visibility == Visibility.Visible))
         {
             ContentPresenter label = Assert.Single(Elements<ContentPresenter>(tab));

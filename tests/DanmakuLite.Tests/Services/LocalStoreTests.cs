@@ -213,7 +213,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.Equal("观众", legacy.CurrentPreset);
         Assert.Equal(fresh.ChatLayout, legacy.ChatLayout);
         Assert.Equal(ReadMode.Silent, legacy.GetReadMode(LiveEventKind.Follow));
-        foreach (AppSettings? settings in new[] { fresh, legacy })
+        foreach (AppSettings settings in new[] { fresh, legacy })
         {
             Assert.Empty(settings.EventReadModes);
             Assert.True(settings.MaintainPresence);

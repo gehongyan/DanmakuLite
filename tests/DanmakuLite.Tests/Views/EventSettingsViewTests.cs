@@ -154,7 +154,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Assert.Equal(Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode), rows.Select(row =>
             row.Kind).Order());
         Assert.Equal(7, view.EventsPanel.StatisticsGrid.Children.Count);
-        foreach (EventSettingRow? row in rows)
+        foreach (EventSettingRow row in rows)
         {
             CheckBox toggle = row.VisibilityToggle;
             bool initiallyVisible = toggle.IsChecked == true;
@@ -405,7 +405,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
             StackPanel visible = Assert.Single(panel.EventSections.Children.Cast<StackPanel>(),
                 grid => grid.Visibility == Visibility.Visible);
             EventSettingRow[] rows = visible.Children.Cast<EventSettingRow>().ToArray();
-            foreach (EventSettingRow? row in rows)
+            foreach (EventSettingRow row in rows)
             {
                 Assert.Equal(group.Content, LiveEventOptions.Group(row.Kind));
                 Assert.Equal(width == 240 ? 1 : 0, Grid.GetRow(row.ModeChoices));

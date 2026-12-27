@@ -43,7 +43,7 @@ public class ChatViewTests(WpfTestHost host)
     public Task WindowIconIsAvailableAsAWpfResource() => host.RunAsync(() =>
     {
         Uri icon = new("/DanmakuLite;component/Assets/Floating.ico", UriKind.Relative);
-        StreamResourceInfo resource = Application.GetResourceStream(icon);
+        StreamResourceInfo? resource = Application.GetResourceStream(icon);
         Assert.NotNull(resource);
         using Stream stream = resource.Stream;
         Assert.True(stream.Length > 0);

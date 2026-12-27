@@ -14,10 +14,10 @@ internal static class TranslationValidation
     internal static bool IsModel([NotNullWhen(true)] string? model) =>
         model is { Length: > 0 and <= 256 } && !string.IsNullOrWhiteSpace(model) && !model.Any(char.IsControl);
 
-    internal static bool HasLanguagePair(TranslationOptions options)
+    internal static bool HasLanguagePair(string? source, string? target)
     {
-        string? source = options.Source?.Trim();
-        string? target = options.Target?.Trim();
+        source = source?.Trim();
+        target = target?.Trim();
         return source is { Length: > 0 and <= 32 } && !source.Any(char.IsControl)
             && target is { Length: > 0 and <= 32 } && !target.Any(char.IsControl)
             && target is not ("自动检测" or "自动")
@@ -36,7 +36,7 @@ internal static class TranslationValidation
             return null;
         }
 
-        if (!modelsOnly && !HasLanguagePair(options))
+        if (!modelsOnly && !HasLanguagePair(options.Source, options.Target))
         {
             return "请选择不同的原文和目标语言。";
         }

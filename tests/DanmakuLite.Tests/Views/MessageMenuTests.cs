@@ -23,7 +23,7 @@ public sealed class MessageMenuTests(WpfTestHost host)
 
     private static void CheckAndClick(MessageMenu menu, params string[] visible)
     {
-        foreach (string? label in new[] { "复制文本", "复制用户昵称", "复制主页链接", "打开主页" })
+        foreach (string label in new[] { "复制文本", "复制用户昵称", "复制主页链接", "打开主页" })
         {
             MenuItem item = Assert.Single(menu.Items.OfType<MenuItem>(), option => Equals(option.Header, label));
             Assert.Equal(visible.Contains(label) ? Visibility.Visible : Visibility.Collapsed, item.Visibility);

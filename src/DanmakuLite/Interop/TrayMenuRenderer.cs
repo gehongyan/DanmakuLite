@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Windows.Forms;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
@@ -40,7 +39,7 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
 
         _dpi = menu.DeviceDpi;
         menu.Padding = new Forms.Padding(menu.Padding.Left, Pixels(5), menu.Padding.Right, Pixels(5));
-        foreach (ToolStripMenuItem item in menu.Items.OfType<Forms.ToolStripMenuItem>())
+        foreach (Forms.ToolStripMenuItem item in menu.Items.OfType<Forms.ToolStripMenuItem>())
         {
             item.Padding = new Forms.Padding(0, Pixels(6), 0, Pixels(6));
         }
@@ -81,7 +80,7 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
             return;
         }
 
-        using Font font = new("Segoe MDL2 Assets", Pixels(14), Drawing.GraphicsUnit.Pixel);
+        using Font font = new("Segoe MDL2 Assets", Pixels(14), GraphicsUnit.Pixel);
         Rectangle bounds = new(0, 0, e.TextRectangle.Left, e.Item.Height);
         Forms.TextRenderer.DrawText(e.Graphics, glyph, font, bounds, _accent,
             Forms.TextFormatFlags.HorizontalCenter

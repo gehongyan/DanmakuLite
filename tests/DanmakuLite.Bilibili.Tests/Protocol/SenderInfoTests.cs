@@ -159,7 +159,7 @@ public sealed class SenderInfoTests
         }
         Assert.Equal(24, Decode("06080722020818").WealthLevel);
         Assert.Equal(0, Decode("06080822020818").WealthLevel);
-        foreach (string? suffix in new[] { "0A08071202200122020818", "0A0807220208184A020801" })
+        foreach (string suffix in new[] { "0A08071202200122020818", "0A0807220208184A020801" })
         {
             LiveMessage line = Decode(suffix);
             Assert.True(line.IsAnonymous);

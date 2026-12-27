@@ -45,7 +45,7 @@ public sealed class FfmpegLocatorTests : IDisposable
     [Fact]
     public void RejectsScriptsOtherExecutablesAndDirectoriesNamedLikeTheBinary()
     {
-        foreach (string? name in new[] { "ffmpeg.cmd", "ffmpeg.bat", "ffprobe.exe", "ffmpeg.exe.ps1" })
+        foreach (string name in new[] { "ffmpeg.cmd", "ffmpeg.bat", "ffprobe.exe", "ffmpeg.exe.ps1" })
         {
             Assert.Null(FfmpegLocator.Find(AddFile("tools", name), [], []));
         }

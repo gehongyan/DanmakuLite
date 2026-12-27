@@ -86,7 +86,7 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
         }
         // 禁止把数字或逗号分隔的组合当成枚举值解析。
         return name.Length != 0 && char.IsAsciiLetter(name[0]) && !name.Contains(',') &&
-            Enum.TryParse<Key>(name, true, out Key key) && TryCreate(key, modifiers, out gesture);
+            Enum.TryParse(name, true, out Key key) && TryCreate(key, modifiers, out gesture);
     }
 
     public override string ToString()

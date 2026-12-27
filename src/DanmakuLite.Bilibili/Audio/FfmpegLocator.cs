@@ -21,7 +21,7 @@ public static class FfmpegLocator
         }
 
         HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string? directory in locations.Concat(PathDirectories(paths)))
+        foreach (string directory in locations.Concat(PathDirectories(paths)))
         {
             if (!IsLocalPath(directory) || !visited.Add(directory))
             {

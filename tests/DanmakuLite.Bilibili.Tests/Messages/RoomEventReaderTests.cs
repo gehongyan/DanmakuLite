@@ -77,7 +77,7 @@ public sealed class RoomEventReaderTests
         Assert.Equal(15, effect.UserId);
         Assert.Equal(24, effect.WealthLevel);
         Assert.Equal("小春", effect.Nickname);
-        foreach (string? command in new[] { "POPULARITY_RED_POCKET_START", "POPULARITY_RED_POCKET_V2_START" })
+        foreach (string command in new[] { "POPULARITY_RED_POCKET_START", "POPULARITY_RED_POCKET_V2_START" })
         {
             LiveMessage start = Assert.Single(Read(command,
                 new { data = new { lot_id = 9, sender_uid = "15", sender_name = "小春", uid = 19 } }));

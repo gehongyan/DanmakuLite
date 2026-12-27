@@ -334,7 +334,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
         view.Jump.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(["关注了主播", "早上好"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Text));
-        foreach (MessageTab? tab in new[]
+        foreach (MessageTab tab in new[]
         {
             view.Tabs[FeedGroup.Chat],
             view.Tabs[FeedGroup.Gift],

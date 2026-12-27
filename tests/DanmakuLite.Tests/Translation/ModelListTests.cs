@@ -82,7 +82,7 @@ public sealed class ModelListTests
     {
         using HttpClient http = ModelClient(_ => throw new NotSupportedException());
         CaptionTranslator client = new(http);
-        foreach (TranslationOptions? options in new[]
+        foreach (TranslationOptions options in new[]
         {
             Cloud with { Mode = TranslationMode.Off }, Cloud with { Mode = TranslationMode.Google },
             Cloud with { Mode = TranslationMode.Baidu }, Cloud with { Endpoint = "http://example.invalid" },

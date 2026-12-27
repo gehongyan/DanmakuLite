@@ -72,7 +72,7 @@ internal sealed class CaptionTranslator(HttpClient http)
             throw new InvalidOperationException("请先选择字幕翻译服务。");
         }
 
-        if (!TranslationValidation.HasLanguagePair(options))
+        if (!TranslationValidation.HasLanguagePair(options.Source, options.Target))
         {
             throw new InvalidOperationException("请选择不同的原文语言和目标语言。");
         }

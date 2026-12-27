@@ -93,7 +93,7 @@ public sealed class CaptionTranslatorTests
     {
         TranslationHandler handler = new("");
         using HttpClient http = new(handler);
-        foreach (TranslationOptions? options in new[]
+        foreach (TranslationOptions options in new[]
         {
             Cloud with { Mode = TranslationMode.Off }, Cloud with { Target = Cloud.Source },
             Cloud with { Target = "自动检测" }, Cloud with { Model = "" },

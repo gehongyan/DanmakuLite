@@ -59,7 +59,7 @@ internal static class EmoticonPackages
         {
             if (names.TryGetValue(group.Key, out string? name))
             {
-                foreach (LiveEmoticon? item in group)
+                foreach (LiveEmoticon item in group)
                 {
                     item.Package = name;
                 }
