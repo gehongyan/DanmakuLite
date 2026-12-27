@@ -46,17 +46,16 @@ public partial class MainWindow
     private Screen _loginFrom;
     private bool _compact;
     private bool _inputOnly;
-    private SettingsWindowPlacement? _settingsOrigin;
+    private readonly WindowSizing _sizing;
     internal Screen Page => _page;
     internal bool InputOnly => _inputOnly;
     internal RoomSession? Session => RoomConnection.Session;
     internal CancellationToken Lifetime => _lifetime.Token;
     internal bool ClosingDown => _exiting;
     internal bool BusyForUpdate => Chat.Sending || Speech.Installing || _captions.Preparing;
-    internal bool SettingsFromStrip => _settingsOrigin?.StripWidth != null;
+    internal bool SettingsFromStrip => _sizing.FromStrip;
     private bool _loginFromStrip;
     private bool _hotKeyActive;
-    private bool _arranging;
     private bool _exiting;
 
     /// <summary>从本地存储加载设置并创建主窗口。</summary>
@@ -68,6 +67,7 @@ public partial class MainWindow
     {
         _store = store;
         _settings = _store.ReadSettings();
+        _sizing = new WindowSizing(this, _settings);
         _accounts = new AccountSession(_store, _client);
         _backdrop = new BackdropMonitor(this);
         _backdrop.Changed += ApplyAppearance;
@@ -400,7 +400,7 @@ public partial class MainWindow
         Captions.Prepare(Speech, visible);
         if (_page == Screen.Chat && !_inputOnly)
         {
-            ResizeForCaptions(layout.MinimumHeight(Captions.Expanded));
+            _sizing.ResizeForCaptions(layout.MinimumHeight(Captions.Expanded));
         }
 
         bool google = Captions.ShowGoogleCredit(_translations.Profile.Captions.Mode);
@@ -415,46 +415,10 @@ public partial class MainWindow
             : 0;
         if (_inputOnly)
         {
-            ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
+            _sizing.ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
         }
 
         Captions.Display(layout, _translations.Profile.Captions, Width, listHeight);
-    }
-
-    private void ResizeForCaptions(double minimum)
-    {
-        if (MinHeight.Equals(minimum))
-        {
-            return;
-        }
-
-        _arranging = true;
-        try
-        {
-            if (minimum < MinHeight)
-            {
-                MinHeight = minimum;
-            }
-
-            Height = Math.Max(minimum, _settings.Height);
-            MinHeight = minimum;
-        }
-        finally
-        {
-            _arranging = false;
-        }
-    }
-
-    private void ResizeStrip(double height)
-    {
-        if (Height.Equals(height) && MaxHeight.Equals(height))
-        {
-            return;
-        }
-        // 先解除高度限制，避免系统在缩小时把高度钳制到普通窗口的最小值。
-        MinHeight = 0;
-        MaxHeight = height;
-        MinHeight = Height = height;
     }
 
     internal void ConfirmSend(bool emoticon)
@@ -501,13 +465,9 @@ public partial class MainWindow
         }
 
         bool pageChanged = _page != destination;
-        bool enteringSettings = destination == Screen.Settings && _settingsOrigin == null;
-        if (enteringSettings)
-        {
-            _settingsOrigin = SettingsWindowPlacement.Capture(this, _inputOnly);
-        }
+        bool enteringSettings = destination == Screen.Settings && _sizing.CaptureForSettings(_inputOnly);
         // 从设置进入扫码页再返回时，继续使用第一次进入设置前的小窗位置和迷你模式。
-        bool temporary = _settingsOrigin != null && destination is Screen.Settings or Screen.Login;
+        bool temporary = _sizing.IsTemporary(destination);
         Dismiss();
         _page = destination;
         ApplyAppearance();
@@ -520,17 +480,16 @@ public partial class MainWindow
         _inputOnly = chat && inputOnly;
         if (pageChanged || !temporary)
         {
-            SizeForPage(temporary);
+            _sizing.SizeForPage(_page, _inputOnly);
         }
 
         UpdatePageVisibility(chat);
         UpdateLayoutMode();
-        if (!temporary && _settingsOrigin != null)
+        if (!temporary && _sizing.HasOrigin)
         {
-            // 等字幕和迷你模式确定实际高度后再还原，避免靠近下边缘时先按普通窗口高度收回。
-            _settingsOrigin.Restore(this);
-            _settingsOrigin = null;
+            _sizing.RestoreOrigin();
         }
+
         OpenPage(enteringSettings);
         Dispatcher.InvokeAsync(() => _desktop?.KeepOnScreen(), DispatcherPriority.Loaded);
     }
@@ -592,37 +551,6 @@ public partial class MainWindow
                 }
 
                 break;
-        }
-    }
-
-    private void SizeForPage(bool temporary)
-    {
-        _arranging = true;
-        try
-        {
-            MinWidth = _page == Screen.Settings ? 320 : 240;
-            if (_inputOnly)
-            {
-                Width = _settingsOrigin?.StripWidth ?? _settings.Width;
-                return;
-            }
-            MaxHeight = double.PositiveInfinity;
-            if (temporary)
-            {
-                // 先解除迷你模式、展开字幕的高度约束，再一次性移动并调整大小。
-                MinHeight = 0;
-                SettingsWindowPlacement.Center(this, _page == Screen.Settings
-                    ? SettingsWindowPlacement.Preferred : SettingsWindowPlacement.Default);
-                MinHeight = 160;
-                return;
-            }
-            MinHeight = 160;
-            Width = _page == Screen.Chat ? _settings.Width : SettingsWindowPlacement.Default.Width;
-            Height = _page == Screen.Chat ? _settings.Height : SettingsWindowPlacement.Default.Height;
-        }
-        finally
-        {
-            _arranging = false;
         }
     }
 
@@ -745,7 +673,7 @@ public partial class MainWindow
 
     private void WindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_arranging || !IsLoaded || WindowState != WindowState.Normal)
+        if (_sizing.Adjusting || !IsLoaded || WindowState != WindowState.Normal)
         {
             return;
         }
@@ -755,7 +683,7 @@ public partial class MainWindow
             _shortcuts.Arrange();
         }
 
-        if (_page != Screen.Chat || _settingsOrigin != null)
+        if (_page != Screen.Chat || _sizing.HasOrigin)
         {
             return;
         }
@@ -773,16 +701,11 @@ public partial class MainWindow
         bool resizing = _desktop?.IsSizing == true;
         if (resizing)
         {
-            if (e.WidthChanged)
-            {
-                _settings.Width = e.NewSize.Width;
-            }
-
-            if (e.HeightChanged && (e.NewSize.Height > MinHeight || _settings.Height >= MinHeight))
-            {
-                _settings.Height = e.NewSize.Height;
-            }
+            _sizing.RememberResize(
+                e.WidthChanged ? e.NewSize.Width : null,
+                e.HeightChanged ? e.NewSize.Height : null);
         }
+
         UpdateLayoutMode();
         if (resizing)
         {
@@ -793,7 +716,7 @@ public partial class MainWindow
     private void WindowMoved(object? sender, EventArgs e)
     {
         if (_desktop == null || !IsVisible || WindowState != WindowState.Normal || _exiting
-            || _arranging || _settingsOrigin != null)
+            || _sizing.Adjusting || _sizing.HasOrigin)
         {
             return;
         }
@@ -805,9 +728,7 @@ public partial class MainWindow
 
     private void ResetBounds()
     {
-        _settingsOrigin = null;
-        _settings.Width = SettingsWindowPlacement.Default.Width;
-        _settings.Height = SettingsWindowPlacement.Default.Height;
+        _sizing.Reset();
         Navigate(Session == null ? Screen.Rooms : Screen.Chat);
         SettingsWindowPlacement.Center(this, new Size(Width, Height));
         _settings.Left = Left;
