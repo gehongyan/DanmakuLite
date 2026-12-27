@@ -14,8 +14,12 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
     private const FeedGroup Support = FeedGroup.Gift | FeedGroup.SuperChat | FeedGroup.Guard;
     private const FeedGroup Activity = FeedGroup.Entrance | FeedGroup.Interaction | FeedGroup.Activity | FeedGroup.Room;
 
-    private static MessageWorkspace Create(Grid grid) =>
-        new(grid, new ChatViewModel(), new ChatView().PaneHost.Templates, () => { });
+    private static MessageWorkspace Create(Grid grid)
+    {
+        MessageWorkspace workspace = new(grid, new ChatViewModel(), new ChatView().PaneHost.Templates, () => { });
+        grid.SizeChanged += (_, e) => workspace.SetViewportSize(e.NewSize);
+        return workspace;
+    }
 
     private static void Arrange(Grid grid, int width = 920)
     {

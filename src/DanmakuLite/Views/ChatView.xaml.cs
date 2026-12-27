@@ -85,6 +85,9 @@ public partial class ChatView
 
     private void InitializeWorkspace()
     {
+        MessageViewport.ResizeCompleted += Workspace.SetViewportSize;
+        PaneHost.Loaded += SyncViewport;
+        PaneHost.SizeChanged += SyncViewport;
         Workspace.Actions.Attach(EntryBar, Model);
         Tabs.Attach(Workspace.Commands);
         Tabs.Selected += SelectFilter;
@@ -110,6 +113,14 @@ public partial class ChatView
         Workspace.MarkReadRequested += MarkGroupRead;
         Workspace.UnpinRequested += line => SetPin(line, false);
         Workspace.ReadRequested += ToggleRead;
+    }
+
+    private void SyncViewport(object sender, RoutedEventArgs e)
+    {
+        if (!MessageViewport.IsResizing)
+        {
+            Workspace.SetViewportSize(PaneHost.RenderSize);
+        }
     }
 
     private void OnTick(object? sender, EventArgs e)

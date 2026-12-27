@@ -32,7 +32,8 @@ internal sealed class MessageWorkspace
     private WorkspaceMode? _mode;
     private WorkspaceLayout? _projected;
 
-    private WorkspaceViewport Viewport => new(_host.ActualWidth, _host.ActualHeight, _available);
+    private Size _viewportSize;
+    private WorkspaceViewport Viewport => new(_viewportSize.Width, _viewportSize.Height, _available);
     private bool IsFallback => _settings.Workspace != null && _mode != WorkspaceMode.Saved;
     private WorkspaceLayout Displayed =>
         _mode == WorkspaceMode.Saved && _projected is { } projected ? projected : _layout;
@@ -64,8 +65,18 @@ internal sealed class MessageWorkspace
         _model = model;
         _templates = templates;
         _refresh = refresh;
-        _host.SizeChanged += (_, _) => Reflow();
         Reflow(notify: false);
+    }
+
+    internal void SetViewportSize(Size size)
+    {
+        if (_viewportSize == size)
+        {
+            return;
+        }
+
+        _viewportSize = size;
+        Reflow();
     }
 
     private FeedGroup VisibleTools(WorkspaceLayout? layout)

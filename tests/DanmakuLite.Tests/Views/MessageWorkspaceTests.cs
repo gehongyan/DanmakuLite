@@ -100,6 +100,74 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task DraggingAcrossColumnThresholdsOnlyRebuildsAtTheFinalWidth() => host.RunTaskAsync(async () =>
+    {
+        AppSettings settings = new();
+        settings.SwitchPreset("主播");
+        settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
+        settings.ChatLayout = new() { Columns = 3 };
+        MessageTimeline timeline = new();
+        ChatView view = Create(settings, timeline);
+        view.Width = 540;
+        view.Height = 470;
+        using HwndSource source = new(new HwndSourceParameters("Workspace resize") { WindowStyle = 0 });
+        source.RootVisual = view;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MessageWorkspace workspace = view.Workspace;
+        MessagePane single = Assert.Single(workspace.Panes);
+        int changes = 0;
+        workspace.PanelsChanged += () => changes++;
+
+        async Task PreviewAsync(int width)
+        {
+            TaskCompletionSource preview = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            void CheckSize(object sender, SizeChangedEventArgs e)
+            {
+                if (e.NewSize.Width == width)
+                {
+                    preview.TrySetResult();
+                }
+            }
+
+            view.PaneHost.SizeChanged += CheckSize;
+            try
+            {
+                view.MessageViewport.BeginResize();
+                view.Width = width;
+                await preview.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            finally
+            {
+                view.PaneHost.SizeChanged -= CheckSize;
+            }
+        }
+
+        foreach (int width in new[] { 565, 559, 850, 540 })
+        {
+            await PreviewAsync(width);
+            Assert.Same(single, Assert.Single(workspace.Panes));
+        }
+        view.MessageViewport.FinishResize();
+        Assert.Equal(0, changes);
+
+        await PreviewAsync(920);
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "小星", "鲜花", DateTimeOffset.UnixEpoch));
+        view.Refresh();
+        Assert.Equal(5, single.Feed.Items.Count);
+        view.MessageViewport.FinishResize();
+        view.MessageViewport.FinishResize();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(1, changes);
+        Assert.Equal(3, workspace.Panes.Count);
+        Assert.Equal(5, workspace.Panes.Sum(pane => pane.Feed.Items.Count));
+
+        view.Width = 640;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(2, workspace.Panes.Count);
+        Assert.Equal(2, changes);
+    });
+
+    [Fact]
     public Task ReturningToATabReusesRowsAndOnlyDisplaysIncomingEventsOnSelection() => host.RunAsync(() =>
     {
         MessageTimeline timeline = new();

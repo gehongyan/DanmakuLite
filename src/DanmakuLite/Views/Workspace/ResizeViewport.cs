@@ -11,11 +11,19 @@ internal sealed class ResizeViewport : Decorator
     };
     private Size? _heldSize;
 
+    internal bool IsResizing { get; private set; }
+    internal event Action<Size>? ResizeCompleted;
+
     public ResizeViewport()
     {
         ClipToBounds = true;
-        _layoutTimer.Tick += (_, _) => FinishResize();
-        Unloaded += (_, _) => FinishResize();
+        _layoutTimer.Tick += (_, _) => ReleasePreview();
+        Unloaded += (_, _) =>
+        {
+            // 关闭窗口时只取消预览，避免在卸载过程中重新创建分栏和浮窗。
+            IsResizing = false;
+            ReleasePreview();
+        };
     }
 
     internal void BeginResize()
@@ -26,11 +34,25 @@ internal sealed class ResizeViewport : Decorator
         }
 
         // 从本轮第一次变更起计时，长时间拖动也能看到中间的布局。
+        IsResizing = true;
         _heldSize = RenderSize;
         _layoutTimer.Start();
     }
 
     internal void FinishResize()
+    {
+        if (!IsResizing)
+        {
+            return;
+        }
+
+        // 预览期间只更新文字排版。松手后再按最终可用空间切换栏数，避免在临界宽度反复拆建面板。
+        IsResizing = false;
+        ReleasePreview();
+        ResizeCompleted?.Invoke(RenderSize);
+    }
+
+    private void ReleasePreview()
     {
         if (_heldSize == null)
         {
