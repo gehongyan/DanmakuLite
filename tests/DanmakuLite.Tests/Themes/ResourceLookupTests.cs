@@ -1,3 +1,4 @@
+using DanmakuLite.Views.Messages;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;

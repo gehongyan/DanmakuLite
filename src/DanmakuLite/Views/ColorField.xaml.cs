@@ -1,8 +1,9 @@
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
-public partial class ColorField : UserControl
+public partial class ColorField
 {
     public ColorField() => InitializeComponent();
 

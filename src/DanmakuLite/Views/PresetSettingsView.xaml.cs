@@ -1,8 +1,9 @@
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
-public partial class PresetSettingsView : UserControl
+public partial class PresetSettingsView
 {
     private AppSettings? _settings;
 

@@ -1,3 +1,5 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DanmakuLite.Models;
 

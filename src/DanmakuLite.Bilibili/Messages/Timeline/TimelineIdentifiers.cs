@@ -1,4 +1,4 @@
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Timeline;
 
 // 回看与撤回分别限长，避免大量普通弹幕挤掉刚到达的撤回通知。
 internal sealed class TimelineIdentifiers(int historyCapacity)

@@ -1,3 +1,5 @@
+using DanmakuLite.Speech.Installation;
+using DanmakuLite.Speech.Recognition;
 namespace DanmakuLite.Speech;
 
 /// <summary>管理一个语种的本地语音模型。构造对象不会创建目录或启动下载。</summary>

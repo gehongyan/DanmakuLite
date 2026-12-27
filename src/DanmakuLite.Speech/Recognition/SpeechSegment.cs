@@ -1,4 +1,4 @@
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Recognition;
 
 // SenseVoice 按段识别。每 1.2 秒刷新当前句，遇到停顿或连续 8 秒时定稿。
 internal sealed class SpeechSegment(Func<float[], string> decode, Action<string, bool> report)

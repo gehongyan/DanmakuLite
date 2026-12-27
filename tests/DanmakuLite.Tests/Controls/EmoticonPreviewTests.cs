@@ -1,3 +1,4 @@
+using DanmakuLite.ViewModels.Messages;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;

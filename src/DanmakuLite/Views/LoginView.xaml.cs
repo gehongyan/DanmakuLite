@@ -4,7 +4,7 @@ using QRCoder;
 
 namespace DanmakuLite.Views;
 
-public partial class LoginView : UserControl
+public partial class LoginView
 {
     private CancellationTokenSource? _polling;
 

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Settings;
 
 // 未覆盖的颜色继续取主题资源。透明度单独设置，不接受带 Alpha 的色值。
 internal sealed record ThemeColors(string? Background = null, string? Foreground = null,

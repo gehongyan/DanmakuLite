@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Installation;
 
 internal sealed record SpeechFile(string Name, int Size, string Sha256)
 {

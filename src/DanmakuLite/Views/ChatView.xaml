@@ -4,11 +4,12 @@
     xmlns:msg="clr-namespace:DanmakuLite.Bilibili.Messages;assembly=DanmakuLite.Bilibili"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     xmlns:effects="clr-namespace:DanmakuLite.Effects"
+    xmlns:messages="clr-namespace:DanmakuLite.Views.Messages"
     xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:vm="clr-namespace:DanmakuLite.ViewModels">
     <UserControl.DataContext><vm:ChatViewModel/></UserControl.DataContext>
     <UserControl.Resources>
-        <views:NarrowCardConverter x:Key="NarrowCard"/>
+        <messages:NarrowCardConverter x:Key="NarrowCard"/>
         <Style x:Key="PinnableRow" TargetType="ListBoxItem">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -192,7 +193,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <views:MessageTabs x:Name="Tabs"/>
+        <messages:MessageTabs x:Name="Tabs"/>
         <StackPanel Grid.Row="1">
             <Button x:Name="ClearUnreadFilter" Style="{StaticResource Link}" Height="24" FontSize="12"
                     Content="仅看未读 · 退出筛选" Visibility="Collapsed" Click="UnreadFilterClick"/>
@@ -201,7 +202,7 @@
                               Focusable="False" PreviewMouseWheel="StatisticsWheel" CanContentScroll="False">
                     <ScrollViewer.MaxHeight>
                         <Binding Path="ActualHeight" RelativeSource="{RelativeSource AncestorType=views:ChatView}">
-                            <Binding.Converter><views:StatisticsHeightConverter/></Binding.Converter>
+                            <Binding.Converter><messages:StatisticsHeightConverter/></Binding.Converter>
                         </Binding>
                     </ScrollViewer.MaxHeight>
                     <controls:StatisticsPanel x:Name="StatisticsText" TextElement.Foreground="{DynamicResource Muted}"
@@ -234,6 +235,6 @@
             <TextBlock x:Name="EntryName" Foreground="{DynamicResource Mint}" FontWeight="SemiBold"
                        VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
-        <views:ChatComposer x:Name="Composer" Grid.Row="4" Margin="13,8,14,12"/>
+        <messages:ChatComposer x:Name="Composer" Grid.Row="4" Margin="13,8,14,12"/>
     </Grid>
 </UserControl>

@@ -1,3 +1,4 @@
+using DanmakuLite.Bilibili.Messages.Senders;
 using ProtoBuf;
 
 namespace DanmakuLite.Bilibili.Messages.Interactions;

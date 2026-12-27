@@ -1,4 +1,4 @@
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Settings;
 
 internal enum ReadMode
 {

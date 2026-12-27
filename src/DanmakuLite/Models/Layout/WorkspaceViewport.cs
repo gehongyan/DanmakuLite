@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Layout;
 
 // 只根据可用空间和订阅做布局决策，不在窗口连续缩放时构造临时面板树。
 internal readonly record struct WorkspaceViewport(double Width, double Height, FeedGroup Available)

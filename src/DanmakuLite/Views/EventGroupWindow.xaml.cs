@@ -1,3 +1,5 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using System.Windows.Automation;
 using System.Windows.Interop;
 using DanmakuLite.Models;
@@ -5,7 +7,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
-public partial class EventGroupWindow : Window
+public partial class EventGroupWindow
 {
     private readonly HashSet<string> _reserved;
     private readonly Dictionary<LiveEventKind, CheckBox> _options = [];

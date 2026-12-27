@@ -1,3 +1,4 @@
+using DanmakuLite.Speech.Installation;
 using System.IO;
 using System.Security.Cryptography;
 using DanmakuLite.Speech;

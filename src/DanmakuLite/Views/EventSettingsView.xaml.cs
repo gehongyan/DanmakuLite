@@ -1,9 +1,10 @@
+using DanmakuLite.Models.Settings;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
-public partial class EventSettingsView : UserControl
+public partial class EventSettingsView
 {
     private readonly Dictionary<LiveEventKind, CheckBox> _options = [];
     private readonly Dictionary<LiveEventKind, EventSettingRow> _rows = [];

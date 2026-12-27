@@ -1,4 +1,4 @@
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Installation;
 
 // 一次安装共用进度与临时目录，下载请求与直播间账号隔离。
 internal sealed class SpeechDownload(string staging, long total, IProgress<int> progress)

@@ -1,3 +1,5 @@
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Ffmpeg;
 using DanmakuLite.Models;
 using DanmakuLite.Speech;
 using DanmakuLite.Views;

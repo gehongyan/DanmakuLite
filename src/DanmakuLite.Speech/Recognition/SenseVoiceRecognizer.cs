@@ -1,6 +1,7 @@
+using DanmakuLite.Speech.Installation;
 using SherpaOnnx;
 
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Recognition;
 
 internal static class SenseVoiceRecognizer
 {

@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Captions;
 using System.IO;
 using DanmakuLite.Services;
 

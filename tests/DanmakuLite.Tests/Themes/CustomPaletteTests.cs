@@ -1,3 +1,5 @@
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Persistence;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;

@@ -1,3 +1,5 @@
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Views.Captions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;

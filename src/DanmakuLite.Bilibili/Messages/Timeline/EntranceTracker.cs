@@ -1,4 +1,4 @@
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Timeline;
 
 internal sealed class EntranceTracker(TimeProvider clock)
 {

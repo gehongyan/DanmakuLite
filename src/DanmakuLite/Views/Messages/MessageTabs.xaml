@@ -1,0 +1,61 @@
+<UserControl x:Class="DanmakuLite.Views.Messages.MessageTabs" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:DanmakuLite.Controls"
+    xmlns:effects="clr-namespace:DanmakuLite.Effects"
+    Height="35" Focusable="False" TextOptions.TextFormattingMode="Display" TextOptions.TextHintingMode="Fixed">
+    <UserControl.Resources>
+        <Style x:Key="Tab" TargetType="controls:MessageTab">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="7,0,2,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:MessageTab">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Border x:Name="Under" Background="{DynamicResource Mint}" Height="2"
+                                    VerticalAlignment="Bottom" Visibility="Hidden" IsHitTestVisible="False"
+                                    RenderTransformOrigin=".5,.5" effects:Motion.Reveal="Underline"/>
+                            <Border x:Name="Badge" Grid.Column="1" MinWidth="14" Height="14" CornerRadius="7" Padding="3,0"
+                                    Background="#C82B50" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,7,0">
+                                <TextBlock x:Name="Number" Text="{Binding Unread, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Foreground="White" FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Unread" Value="0">
+                                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
+                                <Setter Property="Padding" Value="7,0"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="Under" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Padding="6,0">
+        <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      PreviewMouseWheel="TabWheel" Focusable="False" PanningMode="HorizontalOnly">
+            <StackPanel x:Name="Strip" Height="34" Orientation="Horizontal" RadioButton.Checked="FilterChanged">
+                <controls:MessageTab x:Name="All" Style="{StaticResource Tab}" IsChecked="True" Content="全部"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

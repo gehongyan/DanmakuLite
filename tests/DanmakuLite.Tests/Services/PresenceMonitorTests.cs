@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Models;
 using DanmakuLite.Services;

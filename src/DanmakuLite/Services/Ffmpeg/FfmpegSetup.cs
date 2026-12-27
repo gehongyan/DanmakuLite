@@ -1,7 +1,7 @@
 using System.IO;
 using DanmakuLite.Bilibili.Audio;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Ffmpeg;
 
 internal sealed class FfmpegSetup(Func<string?, string?> find, Func<FfmpegSource, bool> available,
     Func<FfmpegSource, CancellationToken, Task> install)

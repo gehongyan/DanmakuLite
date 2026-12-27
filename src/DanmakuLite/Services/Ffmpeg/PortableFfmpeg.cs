@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Downloads;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -5,7 +6,7 @@ using System.Net.Http;
 using System.Security;
 using System.Security.Cryptography;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Ffmpeg;
 
 internal static class PortableFfmpeg
 {

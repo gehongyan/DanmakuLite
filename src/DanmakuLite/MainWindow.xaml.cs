@@ -1,3 +1,9 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Persistence;
+using DanmakuLite.Services.Rooms;
+using DanmakuLite.Views.Captions;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +21,7 @@ using DanmakuLite.Views;
 
 namespace DanmakuLite;
 
-public partial class MainWindow : Window
+public partial class MainWindow
 {
     private readonly LocalStore _store;
     private readonly AppSettings _settings;

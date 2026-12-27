@@ -1,0 +1,140 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.ViewModels.Messages;
+using DanmakuLite.Views.Messages;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using DanmakuLite.Models;
+using DanmakuLite.ViewModels;
+
+namespace DanmakuLite.Views.Workspace;
+
+// 将单栏的数据变化应用到虚拟化列表。每栏保留独立的滚动位置。
+internal sealed class MessagePane
+{
+    private readonly Action _pauseChanged;
+    private ScrollViewer? _scroll;
+    private bool _scrollPending;
+    private readonly ChatViewModel _model;
+    private readonly Style _pinnableRow;
+    private PinnedStrip? _strip;
+    private bool _showPins;
+
+    internal DockPanel Content { get; } = new();
+    internal PaneFeed Messages { get; }
+    internal List<ChatLine> Pinned => Messages.Pinned;
+    internal event Action<ChatLine>? UnpinRequested;
+    internal event Action<ChatLine>? ReadRequested;
+    public ListBox Feed { get; } = new();
+    public int UnreadCount { get => Messages.UnreadCount; set => Messages.UnreadCount = value; }
+    public bool Paused { get => Messages.Paused; set => Messages.Paused = value; }
+    public FeedGroup Groups => Messages.Groups;
+
+    public MessagePane(FeedGroup groups, ChatViewModel model, ChatTemplateSelector templates, Action pauseChanged)
+    {
+        Messages = new PaneFeed(groups);
+        _pauseChanged = pauseChanged;
+        _model = model;
+        _pinnableRow = templates.PinnableRow;
+        Content.Children.Add(Feed);
+        Feed.DataContext = model;
+        Feed.SetBinding(Control.FontSizeProperty, nameof(ChatViewModel.TextSize));
+        Feed.ItemTemplateSelector = templates;
+        Feed.ItemsSource = Messages.Items;
+        // 混排短弹幕和长 SC 时，小窗中预排屏外行可能反复重测。只复用视口内的行。
+        VirtualizingPanel.SetCacheLength(Feed, new VirtualizationCacheLength(0));
+        Feed.PreviewMouseWheel += FeedWheel;
+        Feed.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(FeedScrolled));
+        Feed.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
+    }
+
+    public void Clear()
+    {
+        Messages.Clear();
+        _strip?.Update(Pinned, _model);
+    }
+
+    private void UpdatePins()
+    {
+        if (_showPins != _model.ShowMessagePins)
+        {
+            _showPins = _model.ShowMessagePins;
+            if (_showPins) Feed.ItemContainerStyle = _pinnableRow;
+            else Feed.ClearValue(ItemsControl.ItemContainerStyleProperty);
+        }
+        if (_strip == null)
+        {
+            if (Pinned.Count == 0) return;
+            _strip = new PinnedStrip();
+            _strip.UnpinRequested += line => UnpinRequested?.Invoke(line);
+            _strip.ReadRequested += line => ReadRequested?.Invoke(line);
+            DockPanel.SetDock(_strip, Dock.Top);
+            Content.Children.Insert(0, _strip);
+            Content.SizeChanged += (_, e) => _strip.SetAvailableHeight(e.NewSize.Height);
+            _strip.SetAvailableHeight(Content.ActualHeight);
+        }
+        Pinned.Sort(static (a, b) => b.Entry.PinOrder.CompareTo(a.Entry.PinOrder));
+        _strip.Update(Pinned, _model);
+    }
+
+    public bool IsReading(ChatLine line)
+    {
+        if (Paused || !Feed.IsVisible || Feed.ActualHeight <= 0 ||
+            Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row) return false;
+        double top = row.TranslatePoint(default, Feed).Y;
+        return top < Feed.ActualHeight && top + row.ActualHeight > 0;
+    }
+
+    public void Update(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread)
+    {
+        UpdatePins();
+        if (!Messages.Synchronize(recalled, translate, onlyUnread)) return;
+
+        if (!ReferenceEquals(Feed.ItemsSource, Messages.Items)) Feed.ItemsSource = Messages.Items;
+        QueueScroll();
+    }
+
+    private void Pause(bool paused)
+    {
+        if (Paused == paused || !Feed.IsVisible) return;
+        Paused = paused;
+        _pauseChanged();
+    }
+
+    private void FeedWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_scroll is not { } scroll) return;
+        if (e.Delta > 0 && scroll.ScrollableHeight > 0) Pause(true);
+        else if (e.Delta < 0 && scroll.ScrollableHeight - scroll.VerticalOffset < 1) Pause(false);
+    }
+
+    private void FeedScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is not ScrollViewer scroller) return;
+        _scroll = scroller;
+        if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
+        {
+            if (!Paused) QueueScroll();
+            return;
+        }
+        if (e.VerticalChange > 0 && scroller.ScrollableHeight - scroller.VerticalOffset < 1) Pause(false);
+    }
+
+    private void ScrollBarMoved(object sender, ScrollEventArgs e)
+    {
+        if (e.OriginalSource is ScrollBar { Orientation: Orientation.Vertical } bar)
+            Pause(e.NewValue < bar.Maximum - 1);
+    }
+
+    private void QueueScroll()
+    {
+        if (_scrollPending || !Feed.IsVisible || Messages.Items.Count == 0) return;
+        _scrollPending = true;
+        Feed.Dispatcher.InvokeAsync(() =>
+        {
+            _scrollPending = false;
+            if (Paused || !Feed.IsVisible || Messages.Items.Count == 0) return;
+            if (_scroll is null) Feed.ScrollIntoView(Messages.Items[^1]);
+            else _scroll.ScrollToEnd();
+        }, DispatcherPriority.Loaded);
+    }
+}

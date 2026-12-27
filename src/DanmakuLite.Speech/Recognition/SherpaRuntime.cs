@@ -1,8 +1,9 @@
+using DanmakuLite.Speech.Installation;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using SherpaOnnx;
 
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Recognition;
 
 // 两个模型使用同一版本的运行库。仅在文件校验通过后注册一次原生库解析器。
 internal static class SherpaRuntime

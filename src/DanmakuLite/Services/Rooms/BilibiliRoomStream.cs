@@ -1,6 +1,6 @@
 using DanmakuLite.Bilibili.Protocol;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Rooms;
 
 internal sealed class BilibiliRoomStream(BilibiliClient client) : IRoomStream
 {

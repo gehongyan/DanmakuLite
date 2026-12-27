@@ -1,4 +1,4 @@
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Layout;
 
 // 叶节点显示一组消息。分支按 Ratio 分配给第一块，Vertical 表示上下排列。
 internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNode? Second = null,

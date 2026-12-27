@@ -1,4 +1,4 @@
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Captions;
 
 // 只排队定稿的句子。串行翻译与收音独立，网络慢时保留最新几句，切房或切换服务后丢弃旧回复。
 internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>? milliseconds = null)

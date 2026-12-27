@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Captions;
 
 internal sealed class CaptionHistory
 {

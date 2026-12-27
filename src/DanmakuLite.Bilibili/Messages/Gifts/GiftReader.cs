@@ -1,3 +1,4 @@
+using DanmakuLite.Bilibili.Messages.Senders;
 using System.Text.Json;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 using static DanmakuLite.Bilibili.Messages.MessageFields;

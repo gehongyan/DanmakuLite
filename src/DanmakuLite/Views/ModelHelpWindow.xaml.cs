@@ -7,7 +7,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
-public partial class ModelHelpWindow : Window
+public partial class ModelHelpWindow
 {
     private readonly SpeechModelInstallInfo _info;
 

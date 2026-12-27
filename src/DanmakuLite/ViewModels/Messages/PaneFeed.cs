@@ -1,7 +1,8 @@
+using DanmakuLite.Models.Layout;
 using System.Collections.ObjectModel;
 using DanmakuLite.Models;
 
-namespace DanmakuLite.ViewModels;
+namespace DanmakuLite.ViewModels.Messages;
 
 // 一栏保留一份实际显示的记录和一份本轮快照。暂停时只删失效行，恢复后一次追到最新。
 internal sealed class PaneFeed(FeedGroup groups)

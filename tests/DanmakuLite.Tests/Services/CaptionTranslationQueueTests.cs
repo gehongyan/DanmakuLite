@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Captions;
 using DanmakuLite.Services;
 
 namespace DanmakuLite.Tests.Services;

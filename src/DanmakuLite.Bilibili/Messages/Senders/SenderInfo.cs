@@ -1,7 +1,7 @@
 using System.Text.Json;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Senders;
 
 // 只认发送者的荣耀等级。用户经验、粉丝牌、大航海和礼物金额都不能推算此值。
 internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)

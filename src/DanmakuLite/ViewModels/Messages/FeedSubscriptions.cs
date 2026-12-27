@@ -1,6 +1,8 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
 
-namespace DanmakuLite.ViewModels;
+namespace DanmakuLite.ViewModels.Messages;
 
 // 设置页原地编辑 AppSettings。把生效值独立保存，避免展示每一条消息时再次解析用户配置。
 internal sealed class FeedSubscriptions

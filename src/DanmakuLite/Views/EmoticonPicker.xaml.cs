@@ -1,3 +1,5 @@
+using DanmakuLite.Models.Settings;
+using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Effects;
 using DanmakuLite.Models;
 using DanmakuLite.Themes;
@@ -5,7 +7,7 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 
-public partial class EmoticonPicker : UserControl
+public partial class EmoticonPicker
 {
     private CancellationTokenSource? _loading;
     private long _room;

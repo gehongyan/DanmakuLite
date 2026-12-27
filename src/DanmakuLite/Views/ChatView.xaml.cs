@@ -1,3 +1,8 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.ViewModels.Messages;
+using DanmakuLite.Views.Messages;
+using DanmakuLite.Views.Workspace;
 using System.Windows.Threading;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
@@ -6,7 +11,7 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 
-public partial class ChatView : UserControl
+public partial class ChatView
 {
     internal MessageWorkspace Workspace { get; }
     internal ListBox Feed => Workspace.Panes[0].Feed;

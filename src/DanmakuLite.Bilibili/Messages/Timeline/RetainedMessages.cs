@@ -1,4 +1,4 @@
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Timeline;
 
 // 与最近消息共用 TimelineEntry。由 MessageTimeline 在同一把锁内操作。
 internal sealed class RetainedMessages

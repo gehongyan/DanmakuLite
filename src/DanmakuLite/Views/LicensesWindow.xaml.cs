@@ -3,7 +3,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
-public partial class LicensesWindow : Window
+public partial class LicensesWindow
 {
     public LicensesWindow()
     {

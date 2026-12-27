@@ -1,0 +1,49 @@
+<UserControl x:Class="DanmakuLite.Views.Toolbar.ToolbarSettingsView" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Grip" TargetType="Thumb">
+            <Setter Property="Cursor" Value="SizeNS"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Area" Background="Transparent" CornerRadius="5">
+                            <Path Fill="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="M0,0 h2 v2 h-2 z M5,0 h2 v2 h-2 z M0,5 h2 v2 h-2 z M5,5 h2 v2 h-2 z M0,10 h2 v2 h-2 z M5,10 h2 v2 h-2 z"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource Input}"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MoveButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="25"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+    </UserControl.Resources>
+    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+        <StackPanel>
+            <ToggleButton x:Name="ShortcutsToggle" Style="{DynamicResource SettingsSection}" Content="快捷按钮"/>
+            <StackPanel x:Name="ShortcutOptions" Margin="0,0,0,5" TextElement.FontSize="12"
+                        Visibility="{Binding IsChecked, ElementName=ShortcutsToggle, Converter={StaticResource Visibility}}">
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,5"
+                           Text="拖动左侧手柄或点箭头调整顺序。"/>
+                <StackPanel x:Name="ShortcutRows" SizeChanged="RowsSizeChanged"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,5,0,1"
+                           Text="「悬停」随鼠标移入显示。收纳后仍可用快捷菜单。"/>
+                <WrapPanel HorizontalAlignment="Right">
+                    <Button x:Name="OpenActions" Style="{StaticResource Link}" Content="快捷菜单"/>
+                    <Button x:Name="ResetShortcuts" Style="{StaticResource Link}"
+                            Click="ResetClick" ToolTip="只恢复快捷按钮的顺序和显示方式"/>
+                </WrapPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

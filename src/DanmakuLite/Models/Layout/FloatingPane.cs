@@ -1,4 +1,4 @@
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Layout;
 
 internal sealed record FloatingPane(FeedGroup Groups, double Left, double Top, double Width = 336, double Height = 400,
     FeedGroup ReturnTo = FeedGroup.None)

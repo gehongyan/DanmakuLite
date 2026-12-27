@@ -1,10 +1,11 @@
+using DanmakuLite.ViewModels.Rooms;
 using DanmakuLite.Bilibili.Rooms;
 using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 
-public partial class RoomsView : UserControl
+public partial class RoomsView
 {
     private RoomListing _following = new();
     private RoomListing? _listing;

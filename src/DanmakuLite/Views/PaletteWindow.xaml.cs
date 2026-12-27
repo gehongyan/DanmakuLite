@@ -1,10 +1,11 @@
+using DanmakuLite.Models.Settings;
 using System.Windows.Automation;
 using DanmakuLite.Models;
 using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
-public partial class PaletteWindow : Window
+public partial class PaletteWindow
 {
     private bool _light;
     private bool _loading;

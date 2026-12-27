@@ -1,3 +1,4 @@
+using DanmakuLite.Views.Captions;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;

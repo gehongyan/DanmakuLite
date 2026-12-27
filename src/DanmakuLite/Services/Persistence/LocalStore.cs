@@ -3,10 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using DanmakuLite.Models;
-using DanmakuLite.Services.Persistence;
 using DanmakuLite.Translation;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Persistence;
 
 internal sealed class LocalStore
 {

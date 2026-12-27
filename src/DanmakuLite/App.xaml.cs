@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace DanmakuLite;
 
-public partial class App : Application
+public partial class App
 {
     private SingleInstance? _instance;
 

@@ -1,4 +1,4 @@
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Layout;
 
 internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Events, bool KeepOriginal = true)
 {

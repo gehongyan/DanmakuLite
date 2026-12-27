@@ -1,6 +1,8 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using System.Text.Json.Serialization;
 using DanmakuLite.Speech;
-using static DanmakuLite.Models.DisplayPreset;
+using static DanmakuLite.Models.Settings.DisplayPreset;
 
 namespace DanmakuLite.Models;
 

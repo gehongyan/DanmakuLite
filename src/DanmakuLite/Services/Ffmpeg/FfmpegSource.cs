@@ -1,4 +1,4 @@
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Ffmpeg;
 
 internal enum FfmpegSource
 {

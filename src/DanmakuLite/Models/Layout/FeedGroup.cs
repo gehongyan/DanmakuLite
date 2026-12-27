@@ -1,4 +1,4 @@
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Layout;
 
 [Flags]
 internal enum FeedGroup

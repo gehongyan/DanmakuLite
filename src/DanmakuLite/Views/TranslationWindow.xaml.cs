@@ -3,7 +3,7 @@ using DanmakuLite.Translation;
 
 namespace DanmakuLite.Views;
 
-public partial class TranslationWindow : Window
+public partial class TranslationWindow
 {
     internal const string BaiduCaptionNotice = "百度翻译服务协议不允许客户端缓存译文。仅当前句显示译文，回看只显示原文。";
     private readonly TranslationProfile _profile;

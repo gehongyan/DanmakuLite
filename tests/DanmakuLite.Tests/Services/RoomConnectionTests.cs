@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Rooms;
 using System.IO;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;

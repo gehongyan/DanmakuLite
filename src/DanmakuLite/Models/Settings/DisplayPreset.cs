@@ -1,4 +1,5 @@
-namespace DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+namespace DanmakuLite.Models.Settings;
 
 // 模式包含布局、快捷按钮、订阅、消息显示和未读设置。
 internal sealed record DisplayPreset

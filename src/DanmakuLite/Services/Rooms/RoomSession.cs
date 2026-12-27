@@ -2,7 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Net.WebSockets;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Rooms;
 
 internal sealed class RoomSession
 {

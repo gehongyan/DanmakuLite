@@ -1,4 +1,4 @@
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Timeline;
 
 // 由 MessageTimeline 在同一把锁下更新。只有统计发生变化时才让界面重画统计栏。
 internal sealed class TimelineStatistics

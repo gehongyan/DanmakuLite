@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Recognition;
 
 /// <summary>将 FFmpeg 的单声道有符号 16 位 PCM 按 100 毫秒分帧，末帧不足时补静音。</summary>
 internal static class PcmFrameReader

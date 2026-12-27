@@ -1,7 +1,7 @@
 using DanmakuLite.Bilibili.Messages.Gifts;
 using ProtoBuf;
 
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Senders;
 
 // SEND_GIFT_V2.sender_uinfo 和 INTERACT_WORD_V2.uinfo 共用相同的用户结构。
 [ProtoContract]

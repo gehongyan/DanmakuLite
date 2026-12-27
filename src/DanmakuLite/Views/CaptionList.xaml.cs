@@ -1,10 +1,11 @@
+using DanmakuLite.Services.Captions;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Views;
 
-public partial class CaptionList : UserControl
+public partial class CaptionList
 {
     private ScrollViewer? _scroll;
     private bool _scrollPending;

@@ -1,4 +1,4 @@
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Settings;
 
 // 数值用于保存和读取设置。标题栏排列由 ToolbarItem 决定。
 internal enum ToolbarAction

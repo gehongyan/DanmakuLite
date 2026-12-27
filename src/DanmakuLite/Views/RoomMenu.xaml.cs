@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace DanmakuLite.Views;
 
-public partial class RoomMenu : ContextMenu
+public partial class RoomMenu
 {
     private readonly Func<long?> _currentRoom;
     private readonly Action<string> _open;

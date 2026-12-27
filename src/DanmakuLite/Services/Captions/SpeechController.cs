@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Captions;
 
 // UI 线程管理安装和收音会话。切房后，旧任务延迟到达的进度不得修改新会话。
 internal sealed class SpeechController

@@ -1,4 +1,4 @@
-namespace DanmakuLite.ViewModels;
+namespace DanmakuLite.ViewModels.Messages;
 
 // 草稿只在当前会话中按房间保存，不落盘。切换账号或离开会话时清空。
 internal sealed class RoomDrafts

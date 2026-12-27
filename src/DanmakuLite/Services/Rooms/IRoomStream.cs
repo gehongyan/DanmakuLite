@@ -1,4 +1,4 @@
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Rooms;
 
 internal interface IRoomStream
 {

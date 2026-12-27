@@ -1,4 +1,5 @@
-namespace DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+namespace DanmakuLite.Models.Layout;
 
 internal sealed record ChatLayout
 {

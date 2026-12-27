@@ -1,7 +1,7 @@
 using System.IO;
 using System.Net.Http;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Rooms;
 
 // 由窗口线程管理。一次连接内每种可主动查询的统计项最多请求一次。
 internal sealed class InitialRoomStatistics(MessageTimeline timeline)

@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Downloads;
 using System.IO;
 using System.Net;
 using System.Net.Http;

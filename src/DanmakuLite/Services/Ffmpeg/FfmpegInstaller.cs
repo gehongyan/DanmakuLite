@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Security;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Ffmpeg;
 
 internal static class FfmpegInstaller
 {

@@ -1,8 +1,10 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using DanmakuLite.Models;
 
-namespace DanmakuLite.ViewModels;
+namespace DanmakuLite.ViewModels.Messages;
 
 // 仅在界面线程使用。每次刷新从时间线取一份快照，各面板和角标共享同一组 ChatLine。
 internal sealed class FeedProjection

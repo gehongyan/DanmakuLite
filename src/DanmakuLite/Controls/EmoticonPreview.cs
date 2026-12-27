@@ -1,3 +1,4 @@
+using DanmakuLite.ViewModels.Messages;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Effects;
 using DanmakuLite.ViewModels;

@@ -1,3 +1,6 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Views.Messages;
+using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;

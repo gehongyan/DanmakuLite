@@ -1,3 +1,7 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Ffmpeg;
 using DanmakuLite.Bilibili.Audio;
 using DanmakuLite.Effects;
 using DanmakuLite.Interop;
@@ -8,7 +12,7 @@ using DanmakuLite.Updates;
 
 namespace DanmakuLite.Views;
 
-public partial class SettingsView : UserControl
+public partial class SettingsView
 {
     private AppSettings? _settings;
     private bool _keyReady;

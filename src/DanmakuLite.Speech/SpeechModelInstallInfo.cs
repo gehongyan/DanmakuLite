@@ -1,3 +1,4 @@
+using DanmakuLite.Speech.Installation;
 using System.Text;
 
 namespace DanmakuLite.Speech;

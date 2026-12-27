@@ -1,4 +1,5 @@
-namespace DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+namespace DanmakuLite.Models.Settings;
 
 internal static class LiveEventOptions
 {

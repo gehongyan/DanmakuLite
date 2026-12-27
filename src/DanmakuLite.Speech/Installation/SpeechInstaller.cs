@@ -1,6 +1,6 @@
 using System.IO.Compression;
 
-namespace DanmakuLite.Speech;
+namespace DanmakuLite.Speech.Installation;
 
 internal static class SpeechInstaller
 {

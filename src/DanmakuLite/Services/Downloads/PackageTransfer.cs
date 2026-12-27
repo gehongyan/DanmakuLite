@@ -2,7 +2,7 @@ using System.Buffers;
 using System.IO;
 using System.Security.Cryptography;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Downloads;
 
 // 目标流由调用方独占，复制期间不关闭句柄。缺少 Content-Length 时仍以可信的预期长度为限。
 internal static class PackageTransfer

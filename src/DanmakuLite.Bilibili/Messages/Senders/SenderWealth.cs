@@ -1,6 +1,6 @@
 using ProtoBuf;
 
-namespace DanmakuLite.Bilibili.Messages;
+namespace DanmakuLite.Bilibili.Messages.Senders;
 
 [ProtoContract]
 internal sealed class SenderWealth

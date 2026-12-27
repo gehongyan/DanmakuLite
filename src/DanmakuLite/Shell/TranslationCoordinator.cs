@@ -1,3 +1,5 @@
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Persistence;
 using System.IO;
 using System.Security.Cryptography;
 using DanmakuLite.Translation;

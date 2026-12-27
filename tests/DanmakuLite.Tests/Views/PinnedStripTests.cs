@@ -1,3 +1,5 @@
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Views.Messages;
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;

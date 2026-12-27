@@ -1,3 +1,7 @@
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Views.Messages;
+using DanmakuLite.Views.Toolbar;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;

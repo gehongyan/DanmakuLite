@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace DanmakuLite.Models;
+namespace DanmakuLite.Models.Settings;
 
 internal sealed record ToolbarItem(ToolbarAction Action, ToolbarVisibility Visibility)
 {

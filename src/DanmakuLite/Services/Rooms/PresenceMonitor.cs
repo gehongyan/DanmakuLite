@@ -1,6 +1,7 @@
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
 
-namespace DanmakuLite.Services;
+namespace DanmakuLite.Services.Rooms;
 
 /// <summary>由窗口线程管理。每次登录和直播连接至多启动一次进房上报。</summary>
 internal sealed class PresenceMonitor(

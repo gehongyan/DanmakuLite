@@ -1,8 +1,9 @@
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 
-public partial class EventSettingRow : UserControl
+public partial class EventSettingRow
 {
     internal LiveEventKind Kind { get; }
     internal event Action<LiveEventKind, ReadMode?>? ModeSelected;

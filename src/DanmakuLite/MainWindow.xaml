@@ -1,5 +1,7 @@
 <Window x:Class="DanmakuLite.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:captions="clr-namespace:DanmakuLite.Views.Captions"
+    xmlns:toolbar="clr-namespace:DanmakuLite.Views.Toolbar"
     xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:effects="clr-namespace:DanmakuLite.Effects"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
@@ -22,7 +24,7 @@
             <Border x:Name="Header" Height="49" Background="Transparent"
                     Padding="9,2,8,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                 <DockPanel>
-                    <views:ShortcutBar x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    <toolbar:ShortcutBar x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center"/>
                     <Button x:Name="BackButton" Style="{StaticResource IconButton}" Content="&#xE72B;" Click="BackClick" ToolTip="返回 (Esc)" Visibility="Collapsed"/>
                     <Grid>
                         <StackPanel x:Name="SectionTitle" Orientation="Horizontal" Margin="4,0,0,0">
@@ -79,7 +81,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition/>
                 </Grid.RowDefinitions>
-                <views:CaptionStrip x:Name="Captions" Visibility="Collapsed"/>
+                <captions:CaptionStrip x:Name="Captions" Visibility="Collapsed"/>
                 <Border x:Name="GoogleBadge" Grid.Row="1" HorizontalAlignment="Right" Background="White" CornerRadius="2"
                         Padding="2,0" Margin="0,0,9,0" Visibility="Collapsed" ToolTip="Google Translate 自动翻译">
                     <Image Source="Assets/GoogleTranslateShort.png" Height="12" RenderOptions.BitmapScalingMode="HighQuality"

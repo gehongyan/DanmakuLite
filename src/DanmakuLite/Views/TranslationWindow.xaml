@@ -175,7 +175,7 @@
                         <TextBlock x:Name="Sample" Style="{StaticResource Note}"/>
                         <TextBlock x:Name="TestResult" Margin="0,4,0,0" TextWrapping="Wrap" MaxHeight="68"
                                    TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
-                        <Image x:Name="GoogleCredit" Visibility="Collapsed" Source="../Assets/GoogleTranslateShort.png" Height="12"
+                        <Image x:Name="GoogleCredit" Visibility="Collapsed" Source="/DanmakuLite;component/Assets/GoogleTranslateShort.png" Height="12"
                                HorizontalAlignment="Left" Margin="0,6,0,0" AutomationProperties.Name="Powered by Google Translate"/>
                     </StackPanel>
                 </Border>
