@@ -1,3 +1,4 @@
+using Avalonia.Controls.Templates;
 using DanmakuLite.Desktop.Shell;
 
 namespace DanmakuLite.Desktop.Views.Settings;
@@ -18,11 +19,18 @@ internal sealed class AboutSection(DesktopShell shell)
 
     private async Task ShowLicenses()
     {
-        IReadOnlyList<LicenseNotice> items = LicenseNotice.Load();
-        TextBlock text = Ui.Text("", null, true);
+        IReadOnlyList<LicenseNotice> items = LicenseNotice.Load(typeof(AboutSection).Assembly);
         TextBlock scope = Ui.Text("", "subtle", true);
-        ScrollViewer content = Ui.Scroll(text);
-        content.Height = 290;
+        // 依赖声明可能有数千行。按段落虚拟化，避免一次为整个文档排版。
+        ListBox content = new()
+        {
+            Height = 290,
+            ItemTemplate = new FuncDataTemplate<string>((paragraph, _) => new SelectableTextBlock
+            {
+                Text = paragraph,
+                TextWrapping = TextWrapping.Wrap
+            })
+        };
         ComboBox names = Fields.Choose(items.Select(x => x.Name).ToArray(), 0, Select);
         Select(0);
         Sheet sheet = new("开源许可", Ui.Stack(8, names, scope, content), "完成", 532);
@@ -32,8 +40,8 @@ internal sealed class AboutSection(DesktopShell shell)
         {
             LicenseNotice entry = items[index];
             scope.Text = $"{entry.License} · {entry.Scope}";
-            text.Text = entry.Text;
-            content.ScrollToHome();
+            content.ItemsSource = entry.Text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+            content.ScrollIntoView(0);
         }
     }
 }

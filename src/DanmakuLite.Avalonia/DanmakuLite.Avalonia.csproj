@@ -21,7 +21,16 @@
     <ProjectReference Include="../DanmakuLite.Core/DanmakuLite.Core.csproj" />
     <InternalsVisibleTo Include="DanmakuLite.Avalonia.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Client" />
+    <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt" LogicalName="DanmakuLite.Client.THIRD-PARTY-NOTICES.txt" />
     <AvaloniaResource Include="../DanmakuLite/Assets/Floating.ico" Link="Assets/Floating.ico" />
     <AvaloniaResource Include="../DanmakuLite/Assets/GoogleTranslate*.png" Link="Assets/%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- Win32 图形包把原生 PDB 作为运行时资源。无调试符号发布时一并排除。 -->
+  <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(DebugSymbols)' == 'false'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>
