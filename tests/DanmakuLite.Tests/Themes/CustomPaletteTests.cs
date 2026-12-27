@@ -40,14 +40,14 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     public Task ChangingOneColorDoesNotReplaceTheDraftOrTheOtherTheme() => host.RunAsync(() =>
     {
         var view = new ChatView();
-        view.Input.Text = "保留草稿";
+        view.Composer.Input.Text = "保留草稿";
         var colors = new ThemeColors(Foreground: "#AFE0FA", Accent: "#FFFF00");
         ThemePalette.Apply(view, false, colors);
-        var brush = view.Input.Foreground;
+        var brush = view.Composer.Input.Foreground;
         Assert.Equal(ThemeColors.Parse(colors.Foreground), Assert.IsType<SolidColorBrush>(brush).Color);
         Assert.Equal(Colors.Black, BrushColor(view, "OnMint"));
         ThemePalette.Apply(view, false, colors with { });
-        Assert.Same(brush, view.Input.Foreground);
+        Assert.Same(brush, view.Composer.Input.Foreground);
         ThemePalette.Apply(view, true, new ThemeColors(Accent: "#101010"));
         Assert.Equal(Colors.White, BrushColor(view, "OnMint"));
         Assert.Equal(ThemeColors.Parse(ThemePalette.Defaults(true).Foreground), BrushColor(view, "Ink"));

@@ -312,7 +312,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         var model = Assert.IsType<ChatViewModel>(view.DataContext);
         Assert.True(model.ShowTime);
         Assert.Equal(17, model.TextSize);
-        view.Input.Text = "稍后发送";
+        view.Composer.Input.Text = "稍后发送";
         Assert.Equal("观众", settings.CurrentPreset);
         Assert.False(view.Workspace.IsSplit);
         var options = new SettingsView();
@@ -408,7 +408,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         var settings = new AppSettings();
         settings.SwitchPreset("主播");
         var view = Open(settings, new());
-        view.Input.Text = "稍后发送";
+        view.Composer.Input.Text = "稍后发送";
         Assert.Equal(Visibility.Visible, view.Composer.Visibility);
         view.ToggleComposer();
         Assert.Equal(Visibility.Collapsed, view.Composer.Visibility);

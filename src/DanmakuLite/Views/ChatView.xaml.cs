@@ -24,7 +24,6 @@ public partial class ChatView : UserControl
     private readonly IncomingChatTranslation _incoming = new();
     private readonly HashSet<ChatLine> _queuedTranslations = [];
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private readonly Dictionary<long, string> _drafts = [];
     private readonly Dictionary<FeedGroup, MessageTab> _tabs = [];
     private ChatViewModel Model => (ChatViewModel)DataContext;
     private MessageTimeline Timeline => _feed.Timeline;
@@ -44,13 +43,7 @@ public partial class ChatView : UserControl
     private bool _compact;
     private bool _inputOnly;
     private bool _showComposer = true;
-    private bool _canSend;
-    private bool _loggedIn;
     private bool _live;
-    private string? _pendingDraft;
-    private Func<string, CancellationToken, Task<string>>? _translateDraft;
-    private CancellationTokenSource? _draftRequest;
-    private bool _draftUsesGoogle;
 
     public event Action<LiveEmoticon?>? SendRequested;
     public event Action? RetryRequested;
@@ -70,10 +63,12 @@ public partial class ChatView : UserControl
         InitializeComponent();
         Workspace = new MessageWorkspace(PaneHost, Model, new ChatTemplateSelector(Resources), RefreshPanes);
         InitializeWorkspace();
-        InitializeComposer();
+        Composer.SendRequested += item => SendRequested?.Invoke(item);
+        Composer.LoginRequested += () => LoginRequested?.Invoke();
         _incoming.Failed += message => IncomingTranslationFailed?.Invoke(message);
         _clock.Tick += OnTick;
         IsVisibleChanged += OnVisibilityChanged;
+        Unloaded += (_, _) => Composer.ClosePicker();
         Configure(new AppSettings(), compact: false);
     }
 
@@ -107,20 +102,6 @@ public partial class ChatView : UserControl
         Workspace.ReadRequested += ToggleRead;
     }
 
-    private void InitializeComposer()
-    {
-        EmojiPanel.Selected += SelectEmoticon;
-        // 输入法开始组词时，TextChanged 可能还没触发。此后不能用上条发送失败的草稿覆盖输入。
-        TextCompositionManager.AddPreviewTextInputStartHandler(Input, (_, _) => _pendingDraft = null);
-        Input.TextChanged += (_, _) =>
-        {
-            _pendingDraft = null;
-            CloseDraftPreview();
-            UpdateComposerActions();
-        };
-        Unloaded += (_, _) => CloseDraftPreview();
-    }
-
     private void OnTick(object? sender, EventArgs e)
     {
         // 等上一轮追加的弹幕完成布局和滚动，再判断该行是否仍然可见。
@@ -140,7 +121,7 @@ public partial class ChatView : UserControl
 
         _incoming.Cancel();
         _feed.ClearTranslations();
-        ClosePicker();
+        Composer.ClosePicker();
     }
 
     internal void ConfigureIncomingTranslation(
@@ -205,15 +186,16 @@ public partial class ChatView : UserControl
         RefreshStatistics();
         RefreshEntrance();
         UpdateTabVisibility();
-        Messages.Visibility = EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
+        Composer.SetInputOnly(inputOnly);
+        Messages.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
         Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8) :
             compact ? new Thickness(9, 4, 10, 8) : new Thickness(13, 8, 14, 12);
         EntryBar.Margin = compact ? new Thickness(9, 1, 10, 0) : new Thickness(13, 2, 14, 0);
         UpdateAlert();
         _clock.IsEnabled = IsVisible && !inputOnly;
         Workspace.SetVisible(_clock.IsEnabled);
-        if (inputOnly) ClosePicker();
-        else if (compact && AllTab.IsChecked != true) AllTab.IsChecked = true;
+        if (inputOnly) return;
+        if (compact && AllTab.IsChecked != true) AllTab.IsChecked = true;
         else if (returning)
         {
             _feed.Invalidate();
@@ -221,35 +203,20 @@ public partial class ChatView : UserControl
         }
     }
 
-    internal void ShowSendConfirmation(bool show)
-    {
-        SendIcon.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-        SentIcon.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     public void Attach(long room, MessageTimeline timeline, long anchorId = 0)
     {
         Workspace.Actions.Dismiss();
         _incoming.Cancel();
-        if (_room != 0 && Model.Draft.Length > 0) _drafts[_room] = Model.Draft;
-        else _drafts.Remove(_room);
-        if (room == 0) _drafts.Clear();
-        while (_drafts.Count > 50) _drafts.Remove(_drafts.Keys.First());
+        Composer.Attach(room);
         _room = room;
         _feed.Attach(timeline, anchorId);
         _live = false;
-        EmojiPanel.ForgetSelection();
         _statisticsRevision = -1;
         StatisticsBar.Visibility = Visibility.Collapsed;
         StatisticsText.SetFields([]);
         StatisticsScroll.ScrollToTop();
-        _pendingDraft = null;
-        Model.Draft = _drafts.GetValueOrDefault(room, "");
-        Model.Sending = false;
         _feed.Invalidate();
         ClearPanes();
-        ClosePicker();
-        ShowSendConfirmation(false);
         AllTab.IsChecked = true;
         Refresh();
     }
@@ -258,19 +225,12 @@ public partial class ChatView : UserControl
     {
         _live = live && string.IsNullOrEmpty(problem);
         RefreshEntrance();
-        if (!loggedIn) ClosePicker();
-        if (!loggedIn) EmojiPanel.ForgetSelection();
-        _loggedIn = loggedIn;
-        Composer.IsEnabled = _canSend = loggedIn;
-        TextEntry.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
-        LoginPrompt.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
-        Model.Placeholder = "发条弹幕…";
+        Composer.SetLoggedIn(loggedIn);
         UpdateEmptyHint();
         AlertText.Text = problem;
         UpdateAlert();
         Retry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
         Retry.Content = loggedIn ? "重试" : "登录";
-        UpdateComposerActions();
     }
 
     private void UpdateAlert() =>
@@ -278,202 +238,23 @@ public partial class ChatView : UserControl
 
     public void BeginSend(bool emoticon = false)
     {
-        // 在按钮禁用前归还焦点。切换只读会让 WPF 结束输入法组合，只锁发送操作。
+        // 在按钮禁用前归还焦点。切换只读会结束输入法组合，只锁发送操作。
         if (IsVisible) Compose();
-        Model.Sending = true;
-        ShowSendConfirmation(false);
-        CloseDraftPreview();
-        if (!emoticon)
-        {
-            var draft = Model.Draft;
-            Model.Draft = "";
-            _drafts.Remove(_room);
-            _pendingDraft = draft;
-        }
-        UpdateComposerActions();
+        Composer.BeginSend(emoticon);
     }
 
-    public void EndSend(bool success)
-    {
-        if (!success && _pendingDraft is { } draft)
-        {
-            Model.Draft = draft;
-            Input.CaretIndex = draft.Length;
-        }
-        _pendingDraft = null;
-        Model.Sending = false;
-        UpdateComposerActions();
-    }
-
-    internal void ConfigureDraftTranslation(Func<string, CancellationToken, Task<string>>? translate, bool google)
-    {
-        CloseDraftPreview();
-        _translateDraft = translate;
-        _draftUsesGoogle = google;
-        UpdateComposerActions();
-    }
-
-    private void UpdateComposerActions()
-    {
-        bool canAct = _canSend && !Sending && DraftPreview.Visibility != Visibility.Visible;
-        EmojiButton.IsEnabled = Send.IsEnabled = canAct;
-        TranslateDraft.Visibility = _loggedIn && _translateDraft != null ? Visibility.Visible : Visibility.Collapsed;
-        TranslateDraft.IsEnabled = canAct && _translateDraft != null && !string.IsNullOrWhiteSpace(Input.Text);
-    }
-
-    private async void TranslateDraftClick(object sender, RoutedEventArgs e) => await PreviewDraftAsync();
-
-    internal async Task PreviewDraftAsync()
-    {
-        if (!TranslateDraft.IsEnabled || _room == 0 || _translateDraft is not { } translate) return;
-        ClosePicker();
-        using var request = _draftRequest = new CancellationTokenSource();
-        DraftOriginal.Text = Input.Text;
-        DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        DraftResult.Text = "正在翻译…";
-        DraftPreview.Visibility = Visibility.Visible;
-        DraftPopup.IsOpen = IsVisible;
-        OriginalScroll.ScrollToHome();
-        TranslationScroll.ScrollToHome();
-        UpdateComposerActions();
-        try
-        {
-            var translated = await translate(DraftOriginal.Text.Trim(), request.Token);
-            // 网络请求即使在取消后才返回，也不得覆盖新的草稿或预览。
-            if (_draftRequest != request) return;
-            if (string.IsNullOrWhiteSpace(translated)) throw new InvalidOperationException("未返回译文，请重试。");
-            DraftResult.Text = translated.Trim().ReplaceLineEndings(" ");
-            DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
-            DraftGoogleBadge.Visibility = _draftUsesGoogle ? Visibility.Visible : Visibility.Collapsed;
-            AdoptTranslation.IsEnabled = true;
-        }
-        catch (Exception error)
-        {
-            if (_draftRequest != request) return;
-            DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Gold");
-            DraftResult.Text = error is InvalidOperationException ? error.Message : "翻译失败，请检查翻译设置或稍后重试。";
-        }
-        finally
-        {
-            if (_draftRequest == request) _draftRequest = null;
-        }
-    }
-
-    private void AdoptTranslationClick(object sender, RoutedEventArgs e)
-    {
-        if (!AdoptTranslation.IsEnabled || !_canSend || Sending || Input.Text != DraftOriginal.Text) return;
-        var translated = DraftResult.Text;
-        CloseDraftPreview();
-        Model.Draft = translated;
-        if (IsVisible) Input.Focus();
-        Input.CaretIndex = translated.Length;
-    }
-
-    private void CancelTranslationClick(object sender, RoutedEventArgs e)
-    {
-        CloseDraftPreview();
-        if (_canSend && IsVisible) Input.Focus();
-    }
-
-    private void DraftPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape) return;
-        e.Handled = true;
-        CancelTranslationClick(sender, e);
-    }
-
-    private void DraftPopupClosed(object? sender, EventArgs e)
-    {
-        if (!DraftPopup.IsOpen) CloseDraftPreview();
-    }
-
-    private void CloseDraftPreview()
-    {
-        if (DraftPreview.Visibility != Visibility.Visible) return;
-        var pending = _draftRequest;
-        _draftRequest = null;
-        DraftPreview.Visibility = Visibility.Collapsed;
-        DraftPopup.IsOpen = false;
-        AdoptTranslation.IsEnabled = false;
-        DraftGoogleBadge.Visibility = Visibility.Collapsed;
-        DraftOriginal.Text = DraftResult.Text = "";
-        UpdateComposerActions();
-        pending?.Cancel();
-    }
+    public void EndSend(bool success) => Composer.EndSend(success);
 
     public void Compose()
     {
-        if (!_canSend || Input.IsKeyboardFocused) return;
+        if (!Composer.CanCompose) return;
         if (!_inputOnly && !_showComposer) SetComposer(true);
-        Input.Focus();
-        Input.CaretIndex = Model.Draft.Length;
+        Composer.Compose();
     }
 
-    public bool CloseComposer()
-    {
-        if (EmojiPanel.Visibility != Visibility.Visible && DraftPreview.Visibility != Visibility.Visible) return false;
-        ClosePicker();
-        return true;
-    }
-
-    internal void ClosePicker()
-    {
-        CloseDraftPreview();
-        if (EmojiPanel.Visibility != Visibility.Visible) return;
-        EmojiPanel.Visibility = Visibility.Collapsed;
-        EmojiPopup.IsOpen = false;
-        EmojiPanel.Reset();
-    }
-
-    private void SelectEmoticon(LiveEmoticon item)
-    {
-        if (EmojiPanel.Visibility != Visibility.Visible || !_canSend || !_loggedIn || Sending) return;
-        ClosePicker();
-        SendRequested?.Invoke(item);
-    }
-
-    private void PickerClosed(object? sender, EventArgs e)
-    {
-        if (EmojiPanel.Visibility == Visibility.Visible && !EmojiPopup.IsOpen) ClosePicker();
-    }
-
-    private void PickerKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape) return;
-        e.Handled = true;
-        ClosePicker();
-        Compose();
-    }
-
-    private void InputKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        if (!e.IsRepeat) SendClick(sender, e);
-    }
-
-    private void SendClick(object sender, RoutedEventArgs e)
-    {
-        if (DraftPreview.Visibility == Visibility.Visible) return;
-        ClosePicker();
-        if (!Sending && _canSend) SendRequested?.Invoke(null);
-    }
+    public bool CloseComposer() => Composer.CloseComposer();
 
     private void RetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
-
-    private void LoginClick(object sender, RoutedEventArgs e)
-    {
-        if (!_loggedIn && !Sending) LoginRequested?.Invoke();
-    }
-
-    private async void EmojiClick(object sender, RoutedEventArgs e)
-    {
-        if (_inputOnly || !_canSend || Sending || _room == 0 || DraftPreview.Visibility == Visibility.Visible) return;
-        if (EmojiPanel.Visibility == Visibility.Visible) { ClosePicker(); return; }
-        EmojiPanel.Visibility = Visibility.Visible;
-        EmojiPopup.IsOpen = IsVisible;
-        await EmojiPanel.LoadAsync(_room);
-    }
 
     private void RegisterTab(FeedGroup group, MessageTab tab)
     {
@@ -557,7 +338,7 @@ public partial class ChatView : UserControl
     private void UpdateComposerVisibility(bool inputOnly)
     {
         bool visible = inputOnly || _showComposer;
-        if (!visible) ClosePicker();
+        if (!visible) Composer.ClosePicker();
         Composer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         ExpandComposer.Visibility = !visible ? Visibility.Visible : Visibility.Collapsed;
     }

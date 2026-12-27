@@ -133,8 +133,8 @@ public partial class MainWindow : Window
         Chat.LoginRequested += OpenLogin;
         Chat.IncomingTranslationFailed += Toast;
         Chat.PinFailed += Toast;
-        Chat.EmojiPanel.LoadItems = _client.GetEmoticonsAsync;
-        Chat.EmojiPanel.SessionExpired += SessionExpired;
+        Chat.Composer.EmojiPanel.LoadItems = _client.GetEmoticonsAsync;
+        Chat.Composer.EmojiPanel.SessionExpired += SessionExpired;
         Login.Confirmed += SignedIn;
         Settings.AccountRequested += AccountAction;
         Settings.Changed += ApplySettings;
@@ -253,7 +253,7 @@ public partial class MainWindow : Window
         _restoring?.Cancel();
         _restoring = null;
         _client.ImportSession(session);
-        Chat.ClosePicker();
+        Chat.Composer.ClosePicker();
         if (_settings.Owner != 0 && _settings.Owner != account.UserId) ForgetRoom();
         _account = account;
         _settings.SwitchAccount(account.UserId);
@@ -602,7 +602,7 @@ public partial class MainWindow : Window
                     Chat.ConfigureIncomingTranslation(translate, options.ShowOriginal);
                     break;
                 case TranslationArea.Draft:
-                    Chat.ConfigureDraftTranslation(translate, options.Mode == TranslationMode.Google);
+                    Chat.Composer.ConfigureDraftTranslation(translate, options.Mode == TranslationMode.Google);
                     break;
             }
         }
@@ -820,7 +820,7 @@ public partial class MainWindow : Window
         if (_inputOnly && IsVisible)
         {
             Dismiss();
-            Chat.ShowSendConfirmation(true);
+            Chat.Composer.ShowSendConfirmation(true);
             _noticeTimer.Start();
         }
         else Toast(emoticon == null ? "弹幕已提交" : "表情已提交");
@@ -858,7 +858,7 @@ public partial class MainWindow : Window
         if (pageChanged || !temporary) SizeForPage(temporary);
         Header.Visibility = VisibleWhen(!_inputOnly);
         StripHandle.Visibility = VisibleWhen(_inputOnly);
-        Chat.Input.ToolTip = _inputOnly ? $"发送到 {_session?.Room.Name} · Esc 还原窗口" : null;
+        Chat.Composer.Input.ToolTip = _inputOnly ? $"发送到 {_session?.Room.Name} · Esc 还原窗口" : null;
         Notice.Margin = _inputOnly ? new Thickness(6, 0, 6, 0) : new Thickness(12, 0, 12, 57);
         Notice.VerticalAlignment = _inputOnly ? VerticalAlignment.Center : VerticalAlignment.Bottom;
         Chat.Visibility = VisibleWhen(chat);
@@ -989,7 +989,7 @@ public partial class MainWindow : Window
         double foregroundOpacity = content ? _settings.ForegroundOpacity / 100d : 1;
         bool highContrast = content && _settings.HighContrast;
         TextContrastEffect.Apply(ForegroundLayer, highContrast, foregroundOpacity, light);
-        Chat.EmojiPanel.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
+        Chat.Composer.EmojiPanel.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
         Chat.Workspace.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
         if (Captions.IsVisible) UpdateSpeech();
     }
@@ -1363,7 +1363,7 @@ public partial class MainWindow : Window
     private void Dismiss()
     {
         _noticeTimer.Stop();
-        Chat.ShowSendConfirmation(false);
+        Chat.Composer.ShowSendConfirmation(false);
         Notice.Visibility = Visibility.Collapsed;
     }
 
@@ -1401,7 +1401,7 @@ public partial class MainWindow : Window
         _hoverTimer.Stop();
         _backdrop.SetActive(false);
         Chat.Workspace.CloseWindows();
-        Chat.ClosePicker();
+        Chat.Composer.ClosePicker();
         _lifetime.Cancel();
         _updateTimer.Stop();
         _updates.Dispose();

@@ -34,45 +34,45 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         host.RunAsync(() =>
         {
             var view = Create(strip, width);
-            Assert.Equal(Visibility.Collapsed, view.TranslateDraft.Visibility);
+            Assert.Equal(Visibility.Collapsed, view.Composer.TranslateDraft.Visibility);
             var translated = new List<string>();
             var sent = new List<string>();
             view.SendRequested += _ => sent.Add(view.Draft);
-            view.ConfigureDraftTranslation((text, _) =>
+            view.Composer.ConfigureDraftTranslation((text, _) =>
             {
                 translated.Add(text);
                 return Task.FromResult("Hello");
             }, google: true);
-            Assert.False(view.TranslateDraft.IsEnabled);
-            view.Input.Text = "晚上好";
+            Assert.False(view.Composer.TranslateDraft.IsEnabled);
+            view.Composer.Input.Text = "晚上好";
             Assert.Empty(translated);
             var size = new Size(width - 2, strip ? 52 : 120);
             view.Measure(size);
             view.Arrange(new Rect(size));
             view.UpdateLayout();
-            Assert.True(view.Input.ActualWidth >= 94);
-            Assert.Equal(26, view.TranslateDraft.ActualWidth);
-            Assert.Equal(42, view.Send.ActualWidth);
+            Assert.True(view.Composer.Input.ActualWidth >= 94);
+            Assert.Equal(26, view.Composer.TranslateDraft.ActualWidth);
+            Assert.Equal(42, view.Composer.Send.ActualWidth);
             Assert.Equal(36, view.Composer.ActualHeight);
-            Click(view.TranslateDraft);
+            Click(view.Composer.TranslateDraft);
             Assert.Equal(["晚上好"], translated);
             Assert.Equal("晚上好", view.Draft);
-            Assert.Equal("晚上好", view.DraftOriginal.Text);
-            Assert.Equal("Hello", view.DraftResult.Text);
-            Assert.Equal(Visibility.Visible, view.DraftGoogleBadge.Visibility);
-            Assert.False(view.Send.IsEnabled);
-            Click(view.Send);
+            Assert.Equal("晚上好", view.Composer.DraftOriginal.Text);
+            Assert.Equal("Hello", view.Composer.DraftResult.Text);
+            Assert.Equal(Visibility.Visible, view.Composer.DraftGoogleBadge.Visibility);
+            Assert.False(view.Composer.Send.IsEnabled);
+            Click(view.Composer.Send);
             using var hwnd = new HwndSource(new HwndSourceParameters("DraftPreview") { WindowStyle = 0 });
             var enter = new KeyEventArgs(Keyboard.PrimaryDevice, hwnd, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
-            view.Input.RaiseEvent(enter);
+            view.Composer.Input.RaiseEvent(enter);
             Assert.True(enter.Handled);
             Assert.Empty(sent);
-            Click(view.AdoptTranslation);
+            Click(view.Composer.AdoptTranslation);
             Assert.Empty(sent);
-            Assert.Equal(Visibility.Collapsed, view.DraftPreview.Visibility);
+            Assert.Equal(Visibility.Collapsed, view.Composer.DraftPreview.Visibility);
             Assert.Equal("Hello", view.Draft);
-            Assert.True(view.Send.IsEnabled);
-            Click(view.Send);
+            Assert.True(view.Composer.Send.IsEnabled);
+            Click(view.Composer.Send);
             Assert.Equal(["Hello"], sent);
         });
 
@@ -81,27 +81,27 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     {
         var view = Create();
         int calls = 0;
-        view.ConfigureDraftTranslation((_, _) =>
+        view.Composer.ConfigureDraftTranslation((_, _) =>
         {
             calls++;
             return Task.FromResult("Hello");
         }, google: false);
-        view.Input.Text = "  ";
-        Click(view.TranslateDraft);
-        view.Input.Text = "晚上好";
+        view.Composer.Input.Text = "  ";
+        Click(view.Composer.TranslateDraft);
+        view.Composer.Input.Text = "晚上好";
         view.Status(true, false);
-        Assert.Equal(Visibility.Collapsed, view.TranslateDraft.Visibility);
-        Click(view.TranslateDraft);
+        Assert.Equal(Visibility.Collapsed, view.Composer.TranslateDraft.Visibility);
+        Click(view.Composer.TranslateDraft);
         view.Status(true, true);
         view.BeginSend();
-        view.Input.Text = "新的草稿";
-        Assert.False(view.TranslateDraft.IsEnabled);
-        Click(view.TranslateDraft);
+        view.Composer.Input.Text = "新的草稿";
+        Assert.False(view.Composer.TranslateDraft.IsEnabled);
+        Click(view.Composer.TranslateDraft);
         view.EndSend(success: false);
-        Assert.True(view.TranslateDraft.IsEnabled);
-        view.ConfigureDraftTranslation(null, false);
-        Assert.Equal(Visibility.Collapsed, view.TranslateDraft.Visibility);
-        Click(view.TranslateDraft);
+        Assert.True(view.Composer.TranslateDraft.IsEnabled);
+        view.Composer.ConfigureDraftTranslation(null, false);
+        Assert.Equal(Visibility.Collapsed, view.Composer.TranslateDraft.Visibility);
+        Click(view.Composer.TranslateDraft);
         Assert.Equal(0, calls);
     });
 
@@ -111,13 +111,13 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         var view = Create();
         var sent = new List<string>();
         view.SendRequested += _ => sent.Add(view.Draft);
-        view.ConfigureDraftTranslation((_, _) => Task.FromResult("Hello"), google: false);
+        view.Composer.ConfigureDraftTranslation((_, _) => Task.FromResult("Hello"), google: false);
         view.Status(live: false, loggedIn: true);
-        view.Input.Text = "晚上好";
-        Click(view.TranslateDraft);
+        view.Composer.Input.Text = "晚上好";
+        Click(view.Composer.TranslateDraft);
         view.Status(live: false, loggedIn: true);
-        Click(view.AdoptTranslation);
-        Click(view.Send);
+        Click(view.Composer.AdoptTranslation);
+        Click(view.Composer.Send);
         Assert.Equal(["Hello"], sent);
     });
 
@@ -140,40 +140,40 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         {
             view = Create();
             var token = CancellationToken.None;
-            view.ConfigureDraftTranslation((_, ct) => { token = ct; return answer.Task; }, google: true);
-            view.Input.Text = "第一条";
-            pending = view.PreviewDraftAsync();
-            Assert.False(view.AdoptTranslation.IsEnabled);
+            view.Composer.ConfigureDraftTranslation((_, ct) => { token = ct; return answer.Task; }, google: true);
+            view.Composer.Input.Text = "第一条";
+            pending = view.Composer.PreviewDraftAsync();
+            Assert.False(view.Composer.AdoptTranslation.IsEnabled);
             switch (action)
             {
-                case "edit": view.Input.Text = "修改"; break;
+                case "edit": view.Composer.Input.Text = "修改"; break;
                 case "room": view.Attach(102, new MessageTimeline()); break;
-                case "config": view.ConfigureDraftTranslation(null, false); break;
+                case "config": view.Composer.ConfigureDraftTranslation(null, false); break;
                 case "logout": view.Status(true, false); break;
                 case "sending": view.BeginSend(); break;
-                case "cancel": Click(view.CancelTranslation); break;
+                case "cancel": Click(view.Composer.CancelTranslation); break;
                 case "escape": Assert.True(view.CloseComposer()); break;
-                case "exit": view.ClosePicker(); break;
+                case "exit": view.Composer.ClosePicker(); break;
                 case "unload": view.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent)); break;
             }
             Assert.True(token.IsCancellationRequested);
-            Assert.Equal(Visibility.Collapsed, view.DraftPreview.Visibility);
-            Assert.Empty(view.DraftOriginal.Text);
+            Assert.Equal(Visibility.Collapsed, view.Composer.DraftPreview.Visibility);
+            Assert.Empty(view.Composer.DraftOriginal.Text);
             view.Status(true, true);
             if (view.Sending) view.EndSend(success: false);
-            view.ConfigureDraftTranslation((_, _) => Task.FromResult("新的译文"), google: false);
-            view.Input.Text = "第二条";
-            Click(view.TranslateDraft);
-            Assert.Equal("新的译文", view.DraftResult.Text);
+            view.Composer.ConfigureDraftTranslation((_, _) => Task.FromResult("新的译文"), google: false);
+            view.Composer.Input.Text = "第二条";
+            Click(view.Composer.TranslateDraft);
+            Assert.Equal("新的译文", view.Composer.DraftResult.Text);
         });
         answer.SetResult("已过期的译文");
         await pending.WaitAsync(TimeSpan.FromSeconds(5));
         await host.RunAsync(() =>
         {
             Assert.Equal("第二条", view.Draft);
-            Assert.Equal("新的译文", view.DraftResult.Text);
-            Assert.Equal(Visibility.Collapsed, view.DraftGoogleBadge.Visibility);
-            Click(view.CancelTranslation);
+            Assert.Equal("新的译文", view.Composer.DraftResult.Text);
+            Assert.Equal(Visibility.Collapsed, view.Composer.DraftGoogleBadge.Visibility);
+            Click(view.Composer.CancelTranslation);
             Assert.Equal("第二条", view.Draft);
         });
     }
@@ -182,15 +182,15 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     public Task FailedTranslationPreservesTheDraftAndCannotBeAdopted() => host.RunAsync(() =>
     {
         var view = Create();
-        view.Input.Text = "原文";
-        view.ConfigureDraftTranslation((_, _) => Task.FromException<string>(new Exception("raw response")), google: true);
-        Click(view.TranslateDraft);
-        Assert.False(view.AdoptTranslation.IsEnabled);
-        Assert.Equal(Visibility.Collapsed, view.DraftGoogleBadge.Visibility);
-        Assert.DoesNotContain("raw response", view.DraftResult.Text);
-        Click(view.AdoptTranslation);
-        Click(view.CancelTranslation);
+        view.Composer.Input.Text = "原文";
+        view.Composer.ConfigureDraftTranslation((_, _) => Task.FromException<string>(new Exception("raw response")), google: true);
+        Click(view.Composer.TranslateDraft);
+        Assert.False(view.Composer.AdoptTranslation.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, view.Composer.DraftGoogleBadge.Visibility);
+        Assert.DoesNotContain("raw response", view.Composer.DraftResult.Text);
+        Click(view.Composer.AdoptTranslation);
+        Click(view.Composer.CancelTranslation);
         Assert.Equal("原文", view.Draft);
-        Assert.True(view.Send.IsEnabled);
+        Assert.True(view.Composer.Send.IsEnabled);
     });
 }

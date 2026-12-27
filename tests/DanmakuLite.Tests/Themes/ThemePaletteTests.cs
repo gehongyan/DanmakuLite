@@ -22,8 +22,8 @@ public sealed class ThemePaletteTests(WpfTestHost host)
         host.RunAsync(() =>
         {
             var chat = new ChatView();
-            Assert.True(chat.EmojiPopup.AllowsTransparency);
-            var picker = chat.EmojiPanel;
+            Assert.True(chat.Composer.EmojiPopup.AllowsTransparency);
+            var picker = chat.Composer.EmojiPanel;
             picker.Visibility = Visibility.Visible;
             var color = ThemePalette.Background(light);
             color.A = (byte)(fill * 255 / 100);
@@ -72,21 +72,21 @@ public sealed class ThemePaletteTests(WpfTestHost host)
         var root = new Grid { Children = { chat } };
         root.Measure(new Size(336, 388));
         root.Arrange(new Rect(0, 0, 336, 388));
-        chat.Input.Text = "待发送";
-        var original = chat.Input.Foreground;
+        chat.Composer.Input.Text = "待发送";
+        var original = chat.Composer.Input.Foreground;
         Assert.Equal(Colors.White, Assert.IsType<SolidColorBrush>(original).Color);
 
         ThemePalette.Apply(root, light: true);
-        Assert.Equal(Color.FromRgb(16, 27, 39), Assert.IsType<SolidColorBrush>(chat.Input.Foreground).Color);
+        Assert.Equal(Color.FromRgb(16, 27, 39), Assert.IsType<SolidColorBrush>(chat.Composer.Input.Foreground).Color);
         Assert.Same(root.FindResource("Ink"), chat.Feed.Foreground);
         Assert.Same(root.FindResource("Muted"), chat.EmptyHint.Foreground);
-        Assert.Same(root.FindResource("Mint"), chat.Send.Background);
-        Assert.Equal(Colors.White, Assert.IsType<SolidColorBrush>(chat.SendIcon.Fill).Color);
-        Assert.Equal(chat.SendIcon.Fill, chat.SentIcon.Stroke);
+        Assert.Same(root.FindResource("Mint"), chat.Composer.Send.Background);
+        Assert.Equal(Colors.White, Assert.IsType<SolidColorBrush>(chat.Composer.SendIcon.Fill).Color);
+        Assert.Equal(chat.Composer.SendIcon.Fill, chat.Composer.SentIcon.Stroke);
 
         ThemePalette.Apply(root, light: false);
-        Assert.Same(original, chat.Input.Foreground);
-        Assert.Same(root.FindResource("OnMint"), chat.SendIcon.Fill);
+        Assert.Same(original, chat.Composer.Input.Foreground);
+        Assert.Same(root.FindResource("OnMint"), chat.Composer.SendIcon.Fill);
         Assert.Equal("待发送", chat.Draft);
     });
 

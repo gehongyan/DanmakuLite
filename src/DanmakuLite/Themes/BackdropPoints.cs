@@ -5,7 +5,7 @@ internal static class BackdropPoints
     // 只在 UI 线程计算坐标。PointToScreen 把每个显示器的 DIP 换算为物理像素。
     internal static Point[] ForWindow(MainWindow window)
     {
-        if (!window.IsLoaded || window.Notice.IsVisible || window.Chat.EmojiPanel.IsVisible) return [];
+        if (!window.IsLoaded || window.Notice.IsVisible || window.Chat.Composer.EmojiPanel.IsVisible) return [];
         var chat = window.Chat;
         var list = chat.IsVisible ? chat.Feed : window.Rooms.Matches;
         if (list.IsVisible && list.IsArrangeValid)
