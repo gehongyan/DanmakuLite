@@ -2,8 +2,13 @@ using DanmakuLite.Bilibili.Api;
 
 namespace DanmakuLite.Bilibili.Rooms;
 
+/// <summary>处理选房页的输入和关注列表排序。</summary>
 public static class RoomSearch
 {
+    /// <summary>解析房间号或直播间链接。</summary>
+    /// <param name="text">输入的编号或地址。</param>
+    /// <param name="id">解析出的正整数房间号。</param>
+    /// <returns>输入合法时返回真。</returns>
     public static bool TryParseRoom(string text, out long id)
     {
         id = 0;
@@ -20,6 +25,13 @@ public static class RoomSearch
         return value.All(char.IsAsciiDigit) && long.TryParse(value, out id) && id > 0;
     }
 
+    /// <summary>按昵称、标题或编号筛选并排序直播间。</summary>
+    /// <param name="rooms">可用的直播间。</param>
+    /// <param name="query">搜索内容。</param>
+    /// <param name="stars">已收藏的房间号。</param>
+    /// <param name="recent">从新到旧的访问记录。</param>
+    /// <param name="visits">访问次数。</param>
+    /// <returns>优先在播、收藏和最近常看的房间序列。</returns>
     public static IEnumerable<Room> Filter(IEnumerable<Room> rooms, string query, IReadOnlySet<long> stars, List<long> recent,
         IReadOnlyDictionary<long, int>? visits = null)
     {

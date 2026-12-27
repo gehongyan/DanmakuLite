@@ -1,0 +1,130 @@
+using System.IO;
+using DanmakuLite.Bilibili.Api;
+using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Services;
+using DanmakuLite.Tests.Views;
+
+namespace DanmakuLite.Tests.Services;
+
+[Collection(nameof(WpfCollection))]
+public sealed class RoomConnectionTests(WpfTestHost host)
+{
+    private static readonly Room Live = new(101, 7, "模拟主播", "直播中", true, null);
+
+    [Fact]
+    public async Task RepeatedFailuresBackOffUntilTheNextHandshake()
+    {
+        using CancellationTokenSource stop = new();
+        TestRoomStream stream = new(Live)
+        {
+            Listen = (attempt, joined, _, _) =>
+            {
+                if (attempt == 8) joined();
+                return Task.FromException(new IOException("模拟断线"));
+            }
+        };
+        List<int> delays = [];
+        RoomSession session = new(stream, Live, (duration, _) =>
+        {
+            delays.Add((int)duration.TotalSeconds);
+            if (delays.Count == 9) stop.Cancel();
+            return Task.CompletedTask;
+        });
+
+        await session.RunAsync(_ => { }, stop.Token);
+
+        Assert.Equal([3, 6, 12, 24, 48, 90, 90, 3, 6], delays);
+        Assert.Equal(9, stream.ListenCount);
+        Assert.Equal(8, stream.RefreshCount);
+        Assert.False(session.IsConnected);
+    }
+
+    [Fact]
+    public async Task OfflineRoomsWaitAMinuteBeforeRefreshingAndOnlyListenAfterGoingLive()
+    {
+        using CancellationTokenSource stop = new();
+        TestRoomStream stream = new(Live);
+        List<TimeSpan> delays = [];
+        RoomSession session = new(stream, Live with { IsLive = false }, (duration, _) =>
+        {
+            delays.Add(duration);
+            if (delays.Count == 2) stop.Cancel();
+            return Task.CompletedTask;
+        });
+
+        await session.RunAsync(_ => { }, stop.Token);
+
+        Assert.Equal([TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(3)], delays);
+        Assert.Equal(1, stream.RefreshCount);
+        Assert.Equal(1, stream.ListenCount);
+        Assert.Equal(0, stream.SnapshotCount);
+        Assert.Equal(LiveEventKind.LiveStart, Assert.Single(session.Timeline.Read()).Message.Event);
+        Assert.False(session.Room.IsLive);
+    }
+
+    [Fact]
+    public async Task PlatformRejectionsGoToTheWindowWithoutRetrying()
+    {
+        TestRoomStream stream = new(Live)
+        {
+            Listen = (_, _, _, _) => Task.FromException(new BilibiliException(-352, "访问受限"))
+        };
+        RoomSession session = new(stream, Live, (_, _) => throw new InvalidOperationException("不应重试"));
+
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            session.RunAsync(_ => { }, CancellationToken.None));
+
+        Assert.Equal(-352, error.Code);
+        Assert.Equal(1, stream.ListenCount);
+        Assert.Equal(0, stream.RefreshCount);
+    }
+
+    [Fact]
+    public async Task JoinedConnectionSharesItsSnapshotAndIgnoresMessagesAfterCancellation()
+    {
+        using CancellationTokenSource stop = new();
+        Action<LiveMessage>? send = null;
+        TestRoomStream stream = new(Live)
+        {
+            Listen = (_, connected, receive, token) =>
+            {
+                send = receive;
+                connected();
+                connected();
+                return Task.Delay(Timeout.Infinite, token);
+            }
+        };
+        RoomSession session = new(stream, Live, Task.Delay);
+        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Chat]);
+        List<RoomConnectionState> states = [];
+        List<Room> changes = [];
+        Task? listening = null;
+        await host.RunAsync(() =>
+        {
+            listening = session.RunAsync(status => states.Add(status.State), stop.Token, changes.Add);
+        });
+
+        await host.RunAsync(() =>
+        {
+            Assert.True(session.IsConnected);
+            session.SeedMissingStatistics();
+            Assert.Equal(1, stream.SnapshotCount);
+            send!(new LiveMessage(MessageKind.Interaction, "", "", DateTimeOffset.UnixEpoch)
+            {
+                Event = LiveEventKind.RoomChange,
+                RoomTitle = "新标题"
+            });
+        });
+        await host.RunAsync(() =>
+        {
+            Assert.Equal("新标题", Assert.Single(changes).Title);
+            stop.Cancel();
+            send!(new LiveMessage(MessageKind.Chat, "观众", "过期消息", DateTimeOffset.UnixEpoch));
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listening!.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.Empty(session.Timeline.Read());
+        Assert.Equal([RoomConnectionState.Connecting, RoomConnectionState.Connected], states);
+        Assert.False(session.IsConnected);
+    }
+}

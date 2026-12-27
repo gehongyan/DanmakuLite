@@ -59,12 +59,12 @@ public sealed class RoomSessionTests
         var previous = new RoomSession(client, first);
         previous.Timeline.Accept(new LiveMessage(MessageKind.Chat, "观众", "你好", DateTimeOffset.Now));
         var current = new RoomSession(client, first with { IsLive = false }, previous.Timeline);
-        var states = new List<string>();
+        List<RoomConnectionStatus> states = [];
 
-        var waiting = current.RunAsync((status, _, _) => states.Add(status), cancellation.Token);
+        Task waiting = current.RunAsync(states.Add, cancellation.Token);
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(TimeSpan.FromSeconds(2)));
-        Assert.Equal("未开播", Assert.Single(states));
+        Assert.Equal(RoomConnectionState.Offline, Assert.Single(states).State);
         Assert.Equal("你好", Assert.Single(current.Timeline.Read()).Message.Text);
     }
 
@@ -76,104 +76,4 @@ public sealed class RoomSessionTests
     [InlineData(429, false)]
     public void OnlyExpiredCredentialsTriggerSignIn(int code, bool expected) =>
         Assert.Equal(expected, Feedback.NeedsLogin(new BilibiliException(code, "平台提示")));
-
-    [Fact]
-    public async Task SwitchingVisibleStatisticsOnlyRequestsNewMissingCountersOncePerConnection()
-    {
-        using var client = new BilibiliClient();
-        using var first = new CancellationTokenSource();
-        using var next = new CancellationTokenSource();
-        var session = new RoomSession(client, new Room(123, 10, "主播", "直播", true, null));
-        var requests = new List<LiveEventKind[]>();
-        Task<IReadOnlyDictionary<LiveEventKind, string>> Fetch(long room, IReadOnlyCollection<LiveEventKind> missing,
-            CancellationToken token)
-        {
-            Assert.Equal(123, room);
-            requests.Add(missing.ToArray());
-            return Task.FromResult<IReadOnlyDictionary<LiveEventKind, string>>(missing.ToDictionary(kind => kind, _ => "0"));
-        }
-
-        session.Timeline.SetVisibleEvents([LiveEventKind.Online, LiveEventKind.HighEnergy, LiveEventKind.Rank]);
-        await session.SeedStatisticsAsync(first.Token, Fetch);
-        Assert.Empty(requests);
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Online]);
-        await session.SeedStatisticsAsync(first.Token, Fetch);
-        Assert.Equal(LiveEventKind.LikeCount, Assert.Single(Assert.Single(requests)));
-        session.Timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "31", DateTimeOffset.Now)
-            { Event = LiveEventKind.Watched });
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Watched, LiveEventKind.Followers]);
-        await session.SeedStatisticsAsync(first.Token, Fetch);
-        Assert.Equal(LiveEventKind.Followers, Assert.Single(requests[1]));
-        Assert.Equal("31", session.Timeline.ReadStatistics()[LiveEventKind.Watched]);
-        session.Timeline.SetVisibleEvents([]);
-        await session.SeedStatisticsAsync(first.Token, Fetch);
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
-        await session.SeedStatisticsAsync(first.Token, Fetch);
-        Assert.Equal(2, requests.Count);
-
-        first.Cancel();
-        session.Timeline.ClearStatistics();
-        await session.SeedStatisticsAsync(first.Token, Fetch);
-        Assert.Empty(session.Timeline.ReadStatistics());
-        await session.SeedStatisticsAsync(next.Token, Fetch);
-        Assert.Equal(3, requests.Count);
-        Assert.Equal("0", session.Timeline.ReadStatistics()[LiveEventKind.LikeCount]);
-    }
-
-    [Fact]
-    public async Task InFlightSnapshotIsSharedAndCannotOverwriteSocketDataOrReenableHiddenItems()
-    {
-        using var client = new BilibiliClient();
-        using var source = new CancellationTokenSource();
-        var session = new RoomSession(client, new Room(123, 10, "主播", "直播", true, null));
-        var pending = new TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var calls = 0;
-        Task Seed() => session.SeedStatisticsAsync(source.Token, (_, _, _) =>
-        {
-            calls++;
-            return pending.Task;
-        });
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.FanClub]);
-        var loading = Seed();
-        await Seed().WaitAsync(TimeSpan.FromSeconds(2));
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
-        session.Timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "12", DateTimeOffset.Now)
-            { Event = LiveEventKind.LikeCount });
-        pending.SetResult(new Dictionary<LiveEventKind, string>
-            { [LiveEventKind.LikeCount] = "5", [LiveEventKind.FanClub] = "0" });
-        await loading;
-        Assert.Equal("12", Assert.Single(session.Timeline.ReadStatistics()).Value);
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.FanClub]);
-        await Seed();
-        Assert.Equal(1, calls);
-        Assert.Equal("12", session.Timeline.ReadStatistics()[LiveEventKind.LikeCount]);
-        Assert.Equal("0", session.Timeline.ReadStatistics()[LiveEventKind.FanClub]);
-    }
-
-    [Fact]
-    public async Task FailedAndCancelledSnapshotsRemainIsolatedAcrossReconnects()
-    {
-        using var client = new BilibiliClient();
-        using var first = new CancellationTokenSource();
-        using var second = new CancellationTokenSource();
-        var session = new RoomSession(client, new Room(123, 10, "主播", "直播", true, null));
-        var pending = new TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        session.Timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
-        var stale = session.SeedStatisticsAsync(first.Token, (_, _, _) => pending.Task);
-        first.Cancel();
-        var calls = 0;
-        Task Seed() => session.SeedStatisticsAsync(second.Token, (_, _, _) =>
-        {
-            calls++;
-            throw new BilibiliException(-352, "平台限制");
-        });
-        await Seed();
-        pending.SetResult(new Dictionary<LiveEventKind, string> { [LiveEventKind.LikeCount] = "99" });
-        await stale;
-        await Seed();
-        Assert.Equal(1, calls);
-        Assert.Empty(session.Timeline.ReadStatistics());
-    }
 }

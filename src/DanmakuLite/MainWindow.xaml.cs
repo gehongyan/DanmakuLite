@@ -409,7 +409,19 @@ public partial class MainWindow : Window
         }
         try
         {
-            await session.RunAsync(UpdateState, connection.Token, UpdateRoomHeader);
+            await session.RunAsync(status =>
+            {
+                string label = status.State switch
+                {
+                    RoomConnectionState.Offline => "未开播",
+                    RoomConnectionState.Connecting => "连接中",
+                    RoomConnectionState.Connected => "直播中",
+                    RoomConnectionState.Disconnected => "已断开",
+                    _ => throw new ArgumentOutOfRangeException(nameof(status))
+                };
+                string? detail = status.RetrySeconds > 0 ? $"连接中断，{status.RetrySeconds} 秒后重连" : null;
+                UpdateState(label, detail, false);
+            }, connection.Token, UpdateRoomHeader);
         }
         catch (Exception error)
         {

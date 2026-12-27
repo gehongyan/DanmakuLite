@@ -3,12 +3,19 @@ using DanmakuLite.Bilibili.Messages;
 
 namespace DanmakuLite.Bilibili.Protocol;
 
+/// <summary>管理一次弹幕连接的握手、心跳和接收循环。</summary>
 public sealed class DanmakuSocket
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(45);
 
+    /// <summary>连接候选服务器并按接收顺序交付消息。</summary>
+    /// <param name="connection">此次连接使用的房间、票据和服务器。</param>
+    /// <param name="connected">连接认证成功后的回调。</param>
+    /// <param name="receive">在接收线程执行的单条消息回调。</param>
+    /// <param name="cancellationToken">取消本次连接的令牌。</param>
+    /// <returns>收到下播或切断事件并交付整批消息后完成的任务。</returns>
     public async Task RunAsync(DanmakuConnection connection, Action connected, Action<LiveMessage> receive,
         CancellationToken cancellationToken)
     {

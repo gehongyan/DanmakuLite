@@ -2,10 +2,14 @@ using System.Security;
 
 namespace DanmakuLite.Bilibili.Audio;
 
+/// <summary>定位本机可执行的 FFmpeg。</summary>
 public static class FfmpegLocator
 {
     private const string Executable = "ffmpeg.exe";
 
+    /// <summary>优先使用手动路径。未指定时检查安装目录和搜索路径。</summary>
+    /// <param name="preferred">用户明确选择的本地路径。</param>
+    /// <returns>找到的完整路径，指定文件失效或找不到时为空。</returns>
     public static string? Find(string? preferred = null) => Find(preferred, InstallDirectories(), SearchPaths());
 
     internal static string? Find(string? preferred, IEnumerable<string> locations, IEnumerable<string?> paths)

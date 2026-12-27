@@ -1,0 +1,13 @@
+namespace DanmakuLite.Services;
+
+internal interface IRoomStream
+{
+    Task<Room> GetRoomAsync(long roomId, CancellationToken token);
+
+    Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token);
+
+    Task<IReadOnlyDictionary<LiveEventKind, string>> GetStatisticsAsync(
+        long roomId,
+        IReadOnlyCollection<LiveEventKind> missing,
+        CancellationToken token);
+}
