@@ -21,6 +21,7 @@
     <ProjectReference Include="../DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
     <ProjectReference Include="../DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
     <InternalsVisibleTo Include="DanmakuLite.Tests" />
+    <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
     <Resource Include="Assets/Floating.ico" />
     <Resource Include="Assets/GoogleTranslate.png" />
     <Resource Include="Assets/GoogleTranslateShort.png" />
