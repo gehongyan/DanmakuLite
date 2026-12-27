@@ -11,6 +11,11 @@
 命名空间与目录保持一致。可命名的局部变量使用显式类型，声明已给出类型时可使用 `new()`。
 使用大括号组织分支，C# 和 XAML 以 120 字符为行宽上限。生产项目启用了可空引用和 XML 文档检查。
 
+[根目录配置](../Directory.Build.props)为五个项目启用可空检查、全部 .NET 安全分析规则和构建时样式检查。
+MSBuild 从项目向上寻找最近的 `Directory.Build.props`。
+[生产配置](../src/Directory.Build.props)与[测试配置](../tests/Directory.Build.props)都先导入根配置，
+再分别补充版本与文档选项、测试依赖。项目文件保留具体的目标框架和平台选项。
+
 在工作区没有其他未完成的编辑时，可以一次格式化整个解决方案，再检查差异。
 
 ```powershell
@@ -51,6 +56,13 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
    新增显示模板时检查虚拟化复用、窄窗、重置和主题切换。避免为每条消息创建独立计时器或动效。
 
 ## 数据和测试边界
+
+桌面程序集的直接系统调用限定在 System32。语音识别运行库由语音模块单独校验并按绝对路径加载。
+[WBI](../src/DanmakuLite.Bilibili/Authentication/Wbi.cs) 和
+[百度通用翻译](../src/DanmakuLite/Translation/BaiduSignature.cs) 的协议字段仍使用 MD5。
+分段输入和清零临时字节只用于减少敏感数据副本，不会增强算法本身。
+这些实现仅供对应接口使用。修改时核对固定请求样例，避免把该算法用于新的数据保护或更新校验。
+参见 [Microsoft CA5351](https://learn.microsoft.com/zh-cn/dotnet/fundamentals/code-analysis/quality-rules/ca5351)。
 
 [本地存储](../src/DanmakuLite/Services/Persistence/LocalStore.cs) 使用 `%LOCALAPPDATA%\DanmakuLite`。
 `settings.json` 保存设置和房间偏好。`session.dat` 和 `translation.dat` 分别保存登录和翻译配置，
