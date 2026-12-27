@@ -20,6 +20,7 @@ internal sealed class WindowHeader : UserControl
     private bool _hover;
     private bool? _connected;
     private int _pending = -1;
+    private (bool Small, bool Avatar, int Slots)? _capacity;
 
     internal WindowHeader(DesktopShell shell)
     {
@@ -52,6 +53,8 @@ internal sealed class WindowHeader : UserControl
         PointerEntered += (_, _) => Hover(true);
         PointerExited += (_, _) => Hover(false);
         SizeChanged += (_, _) => Fit();
+        _detail.SizeChanged += (_, _) => FitSubtitle();
+        _state.SizeChanged += (_, _) => FitSubtitle();
         foreach (ToolbarItem item in shell.Settings.DefaultToolbar)
         {
             Button button = Ui.Icon(WindowCommands.Icon(item.Action), item.Label, () => Invoke(item.Action));
@@ -81,8 +84,7 @@ internal sealed class WindowHeader : UserControl
             _ => _shell.Context.Demo ? "浮幕 · 离线演示" : "浮幕"
         };
         _pending = -1;
-        Refresh();
-        Fit();
+        RefreshAvailability();
     }
 
     internal void SetRoom(Room? room)
@@ -112,19 +114,37 @@ internal sealed class WindowHeader : UserControl
     private void Hover(bool hover)
     {
         _hover = hover;
-        Fit();
+        Fit(force: true);
     }
 
-    private void Fit()
+    internal void RefreshAvailability()
+    {
+        Refresh();
+        Fit(force: true);
+    }
+
+    private void FitSubtitle()
+    {
+        // 留不下分区和一小段标题时，只保留连接状态。完整信息可悬停查看。
+        _subtitle.IsVisible = _detail.Bounds.Width - _state.Bounds.Width >= 90;
+    }
+
+    private void Fit(bool force = false)
     {
         double width = Bounds.Width;
         bool small = Chat && width < 280;
+        bool avatar = Chat && width >= 307;
+        double reserved = avatar ? 179 : 145;
+        int space = (int)Math.Max(0, (width - reserved) / 29);
+        if (!force && _capacity == (small, avatar, space))
+        {
+            return;
+        }
+        _capacity = (small, avatar, space);
         Height = small ? 40 : Chat ? 52 : 46;
         _title.FontSize = small ? 13 : 15;
         _detail.IsVisible = Chat && !small;
-        _avatar.IsVisible = Chat && width >= 307;
-        double reserved = _avatar.IsVisible ? 179 : 145;
-        int space = (int)Math.Max(0, (width - reserved) / 29);
+        _avatar.IsVisible = avatar;
         foreach (ToolbarItem item in _shell.Settings.Toolbar)
         {
             bool visible = Chat

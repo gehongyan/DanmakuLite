@@ -139,7 +139,8 @@ internal sealed class ChatWorkspace : UserControl
     private void QueueLayout()
     {
         // 合并连续的尺寸通知。仅当工作台的结构跨过阈值时更新控件树。
-        if (_pending || !_visible)
+        if (_pending || !_visible || _config == null
+            || _mode == Viewport.Select(_config.Columns, _saved, _compact, _owner.IsVisible))
         {
             return;
         }

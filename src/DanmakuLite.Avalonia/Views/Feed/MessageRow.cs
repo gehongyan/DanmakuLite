@@ -18,6 +18,9 @@ internal sealed class MessageRow : ListBoxItem
     private bool _attached;
     private bool _below;
     private bool _hover;
+    private bool _keyboardRead;
+    private bool? _marked;
+    private bool? _pinned;
 
     internal MessageRow(RowHost host)
     {
@@ -33,7 +36,7 @@ internal sealed class MessageRow : ListBoxItem
         };
         DetachedFromVisualTree += (_, _) =>
         {
-            _attached = _hover = false;
+            _attached = _hover = _keyboardRead = false;
             _host.Changed -= Renew;
             AttachLine(null);
         };
@@ -127,16 +130,31 @@ internal sealed class MessageRow : ListBoxItem
             _read.Width = 46;
             _read.Height = 28;
             _read.Padding = new Thickness(0);
+            _read.GotFocus += (_, e) => _keyboardRead = e.NavigationMethod is
+                NavigationMethod.Tab or NavigationMethod.Directional;
+            _read.LostFocus += (_, _) =>
+            {
+                if (_keyboardRead)
+                {
+                    _keyboardRead = false;
+                    ShowActions();
+                }
+            };
             LogicalChildren.Add(_read);
             VisualChildren.Add(_read);
         }
         if (_read != null)
         {
-            _read.Content = _line.IsMarkedRead ? "未读" : "已读";
-            _read.Classes.Set("primary", !_line.IsMarkedRead);
-            _read.Classes.Set("soft", _line.IsMarkedRead);
-            _read.IsVisible = Manual && (!_line.IsMarkedRead || _hover || _read.IsKeyboardFocusWithin);
-            Ui.Hint(_read, _line.IsMarkedRead ? "标为未读" : "标为已读");
+            bool marked = _line.IsMarkedRead;
+            if (Manual && _marked != marked)
+            {
+                _marked = marked;
+                _read.Content = marked ? "未读" : "已读";
+                _read.Classes.Set("primary", !marked);
+                _read.Classes.Set("soft", marked);
+                Ui.Hint(_read, marked ? "标为未读" : "标为已读");
+            }
+            _read.IsVisible = Manual && (!marked || _hover || _keyboardRead);
         }
         bool showPin = Pins && (_line.IsPinned || _hover);
         if (showPin && _pin == null)
@@ -158,8 +176,12 @@ internal sealed class MessageRow : ListBoxItem
         if (_pin != null)
         {
             _pin.IsVisible = showPin;
-            _pin.Classes.Set("active", _line.IsPinned);
-            Ui.Hint(_pin, _line.IsPinned ? "取消置顶" : "置顶消息");
+            if (showPin && _pinned != _line.IsPinned)
+            {
+                _pinned = _line.IsPinned;
+                _pin.Classes.Set("active", _line.IsPinned);
+                Ui.Hint(_pin, _line.IsPinned ? "取消置顶" : "置顶消息");
+            }
         }
     }
 

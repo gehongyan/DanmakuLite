@@ -44,8 +44,10 @@ internal sealed class MessageParagraph(TextRunProperties normal) : ITextSource, 
     internal void Measure(double width)
     {
         width = Math.Max(1, width);
+        // 左对齐的段落缩窄后，原有各行仍能放下时，断行不会变化。单行还可直接放宽。
         if (Empty || _layout?.MaxWidth == width
-            || _layout is { TextLines.Count: 1 } && _layout.WidthIncludingTrailingWhitespace <= width)
+            || _layout != null && _layout.WidthIncludingTrailingWhitespace <= width
+                && (_layout.TextLines.Count == 1 || width < _layout.MaxWidth))
         {
             return;
         }

@@ -39,6 +39,9 @@ public sealed class MessageInteractionTests(UiHost ui)
             Assert.Contains(feed.Panes, pane => pane.Feed.Items.Contains(first));
 
             window.MouseMove(new Point(32, 26));
+            await Flush();
+            Assert.DoesNotContain(row.GetVisualDescendants().OfType<Button>(),
+                button => button.IsVisible && AutomationProperties.GetName(button) == "标为未读");
             for (int i = 96; i < 240; i++)
             {
                 feed.Timeline.Accept(SampleMessages.At(i));
@@ -115,6 +118,16 @@ public sealed class MessageInteractionTests(UiHost ui)
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             var timeline = window.Shell.Timeline;
             Assert.False(timeline.Workspace.Split);
+            for (int i = 96; i < 696; i++)
+            {
+                timeline.Feed.Timeline.Accept(SampleMessages.At(i));
+            }
+            timeline.Feed.Tick();
+            window.UpdateLayout();
+            var previous = Assert.Single(timeline.Feed.Panes).Feed.Items;
+            Assert.True(previous.Count > 100);
+            int notifications = 0;
+            previous.CollectionChanged += (_, _) => notifications++;
             foreach (FeedGroup group in new[] { FeedGroup.Gift, FeedGroup.SuperChat, FeedGroup.Chat, FeedGroup.None })
             {
                 timeline.Workspace.Select(group);
@@ -126,6 +139,7 @@ public sealed class MessageInteractionTests(UiHost ui)
                 Assert.True(last.IsEffectivelyVisible);
                 Assert.Equal(list.Items[^1], last.DataContext);
             }
+            Assert.Equal(1, notifications);
         }
         finally
         {

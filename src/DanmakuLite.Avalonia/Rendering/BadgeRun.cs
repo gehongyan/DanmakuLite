@@ -7,22 +7,24 @@ namespace DanmakuLite.Desktop.Rendering;
 
 internal sealed class BadgeRun : DrawableTextRun, IDisposable
 {
-    private readonly TextLayout _label;
+    private readonly BadgeLabel _label;
+    private bool _released;
     private readonly IBrush _fill;
     private readonly Pen? _outline;
     private readonly double _radius;
     private readonly double _height;
     private readonly double _width;
     private readonly ImageHandle? _guard;
-    private readonly TextLayout? _role;
-    private readonly TextLayout? _level;
+    private readonly BadgeLabel? _role;
+    private readonly BadgeLabel? _level;
     private readonly IBrush? _levelBrush;
     private readonly double _iconWidth;
 
-    internal BadgeRun(string label, double size, IBrush text, IBrush fill, IBrush? border = null)
+    internal BadgeRun(FeedTypography font, string label, double size, ISolidColorBrush text, IBrush fill,
+        IBrush? border = null)
     {
         Properties = FeedTypography.Style(FeedTypography.Strong, size, text);
-        _label = Label(label, size, text);
+        _label = font.Label(label, size, text);
         _fill = fill;
         _outline = border == null ? null : new Pen(border, 1);
         _radius = 4;
@@ -36,8 +38,8 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
         Palette palette = font.Colors;
         double size = Math.Max(10, font.Size - 2.5);
         Color? start = Read(medal.ColorStart);
-        IBrush text = ColorBrush(medal.ColorText) ?? (start != null ? Brushes.White : palette.MedalInk);
-        _label = Label(medal.Name, size, text, 92);
+        ISolidColorBrush text = ColorBrush(medal.ColorText) ?? (start != null ? Brushes.White : palette.MedalInk);
+        _label = font.Label(medal.Name, size, text, 92);
         _height = Math.Ceiling(Math.Max(_label.Height + 1, size + 6));
         _radius = _height / 2;
         _fill = start is { } first ? Gradient(first, Read(medal.ColorEnd) ?? first) : palette.Medal;
@@ -50,12 +52,12 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
         {
             _guard = images.Acquire(medal.GuardIcon, repaint);
             string role = medal.GuardLevel switch { 1 => "总", 2 => "提", _ => "舰" };
-            _role = Label(role, size - 1, text);
+            _role = font.Label(role, size - 1, text);
             _iconWidth = _height + 1;
         }
         if (font.Display.ShowMedalLevel)
         {
-            _level = Label($"{medal.Level}", size, text);
+            _level = font.Label($"{medal.Level}", size, text);
             _levelBrush = ColorBrush(medal.ColorLevel) ?? new ImmutableSolidColorBrush(0x3DFFFFFF);
         }
         _width = Math.Ceiling(_label.Width) + (_iconWidth > 0 ? _iconWidth + 2 : 7)
@@ -67,13 +69,9 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
     public override Size Size => new(_width + 5, _height + 2);
     public override double Baseline => 1 + _height / 2 + _label.Baseline - _label.Height / 2;
 
-    private static TextLayout Label(string value, double size, IBrush text, double limit = 110) =>
-        new(value, FeedTypography.Strong, size, text, maxLines: 1, maxWidth: limit,
-            textTrimming: TextTrimming.CharacterEllipsis);
-
     private static Color? Read(string? color) => MedalColor.Parse(color) is uint argb ? Color.FromUInt32(argb) : null;
 
-    private static IBrush? ColorBrush(string? color) =>
+    private static ISolidColorBrush? ColorBrush(string? color) =>
         Read(color) is { } value ? new ImmutableSolidColorBrush(value) : null;
 
     private static IBrush Gradient(Color start, Color end)
@@ -118,9 +116,14 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
 
     public void Dispose()
     {
-        _label.Dispose();
+        if (_released)
+        {
+            return;
+        }
+        _released = true;
+        _label.Release();
         _guard?.Dispose();
-        _role?.Dispose();
-        _level?.Dispose();
+        _role?.Release();
+        _level?.Release();
     }
 }

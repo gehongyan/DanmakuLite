@@ -32,6 +32,26 @@ public sealed class MessageLayoutCacheTests(UiHost ui)
     });
 
     [Fact]
+    public Task SharedMedalsRetireWithTheFinalDocument() => ui.Run(() =>
+    {
+        using ImageCache images = new(true);
+        FeedTypography font = new(new ChatViewModel { ShowMedals = true, ShowMedalLevel = true }, Palette.Current);
+        MessageLayoutCache recent = new();
+        ChatLine first = new(new TimelineEntry(1, SampleMessages.At(2)));
+        ChatLine second = new(new TimelineEntry(2, SampleMessages.At(14)));
+        MessageDocument a = new(first, font, images, () => { });
+        MessageDocument b = new(second, font, images, () => { });
+        a.Measure(155);
+        b.Measure(295);
+        Assert.Equal(2, font.LabelCount);
+        recent.Return(a);
+        b.Dispose();
+        Assert.Equal(2, font.LabelCount);
+        recent.Clear();
+        Assert.Equal(0, font.LabelCount);
+    });
+
+    [Fact]
     public Task LongTextImagesAndTranslationsCannotBeReused() => ui.Run(() =>
     {
         using ImageCache images = new(true);

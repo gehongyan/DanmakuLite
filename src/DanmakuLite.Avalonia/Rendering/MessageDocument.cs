@@ -43,7 +43,7 @@ internal sealed class MessageDocument : IDisposable
             if (show.ShowSuperChatLabel)
             {
                 _tag = new MessageParagraph(font.Body);
-                _tag.Add(new BadgeRun("SC", font.Size - 2, _colors.OnGold, _colors.Gold));
+                _tag.Add(new BadgeRun(font, "SC", font.Size - 2, _colors.OnGold, _colors.Gold));
             }
             if (show.ShowSuperChatPrice)
             {
@@ -58,16 +58,16 @@ internal sealed class MessageDocument : IDisposable
         }
         if (line.IsAnchor)
         {
-            _main.Add(new BadgeRun("主播", font.Size - 2, _colors.OnMint, _colors.Mint));
+            _main.Add(new BadgeRun(font, "主播", font.Size - 2, _colors.OnMint, _colors.Mint));
         }
         if (_kind is not (MessageKind.Chat or MessageKind.Gift or MessageKind.SuperChat)
             || line.Event == LiveEventKind.Mirror)
         {
-            _main.Add(new BadgeRun(line.EventLabel, font.Size - 2, _colors.Mint, _colors.AccentPanel));
+            _main.Add(new BadgeRun(font, line.EventLabel, font.Size - 2, _colors.Mint, _colors.AccentPanel));
         }
         if (show.ShowWealthLevel && line.WealthLevel > 0)
         {
-            _main.Add(new BadgeRun($"Lv.{line.WealthLevel}", font.Size - 3,
+            _main.Add(new BadgeRun(font, $"Lv.{line.WealthLevel}", font.Size - 3,
                 _colors.Gold, _colors.GoldPanel, _colors.GoldLine));
         }
         if (show.ShowMedals && line.Medal != null)
@@ -106,7 +106,7 @@ internal sealed class MessageDocument : IDisposable
                 }
                 else
                 {
-                    _main.Add(new BadgeRun("礼", font.Size - 2, _colors.OnMint, _colors.Mint));
+                    _main.Add(new BadgeRun(font, "礼", font.Size - 2, _colors.OnMint, _colors.Mint));
                 }
             }
             _main.Add(text, font.Nick);

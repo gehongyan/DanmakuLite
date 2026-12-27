@@ -70,6 +70,18 @@ internal sealed class FeedController
 
     internal void Show(MessagePane[] panes, bool split, FeedGroup? selected)
     {
+        if (!split && _projection.Filter != selected)
+        {
+            // 单栏复用同一个列表。切换分类用一次重置，避免跨分类逐条删除和插入几百条历史。
+            _incoming.OnFilterChanged();
+            foreach (MessagePane pane in panes)
+            {
+                if (pane.Feed.Items.Count != 0)
+                {
+                    pane.Feed.Clear();
+                }
+            }
+        }
         _panes = panes;
         _feeds = Array.ConvertAll(panes, pane => pane.Feed);
         _split = split;

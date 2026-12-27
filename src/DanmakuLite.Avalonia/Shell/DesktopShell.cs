@@ -42,7 +42,7 @@ internal sealed class DesktopShell : IRoomHost
         Timeline.Composer.Expired += SessionExpired;
         Timeline.Workspace.LayoutSaved += ScheduleSave;
         Timeline.Workspace.SettingsEdited += ApplySettings;
-        Timeline.Workspace.Rebuilt += Header.Refresh;
+        Timeline.Workspace.Rebuilt += Header.RefreshAvailability;
         Timeline.Feed.Updated += Header.Refresh;
         Captions.Changed += UpdateSpeech;
         Translations.Apply();
@@ -211,7 +211,7 @@ internal sealed class DesktopShell : IRoomHost
     {
         _compact = UseCompact;
         Timeline.Configure(_compact, Mini);
-        Header.Refresh();
+        Header.RefreshAvailability();
     }
 
     internal void UpdateVisibility()
