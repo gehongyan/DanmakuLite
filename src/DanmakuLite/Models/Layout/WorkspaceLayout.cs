@@ -22,7 +22,9 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         return new WorkspaceLayout(root, []);
     }
 
-    public bool IsValid()
+    public bool IsValid() => IsValid(null);
+
+    internal bool IsValid(FeedGroup? expectedCustom)
     {
         var seen = FeedGroup.None;
         bool Add(FeedGroup groups)
@@ -43,10 +45,12 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
             return Visit(node.First, depth + 1) && Visit(node.Second, depth + 1);
         }
 
-        if (Floating == null || !Visit(Root, 0)) return false;
+        if (Floating == null || !Visit(Root, 0) || (seen & FeedGroup.All) == 0) return false;
         foreach (var pane in Floating)
             if (pane == null || !pane.HasValidBounds() || !Add(pane.Groups)) return false;
-        return (seen & FeedGroup.All) == FeedGroup.All && Root.Visible(FeedGroup.All) != null;
+        // 持久化的自定义组与面板必须一一对应，停靠和浮动的组都参与检查。
+        if (expectedCustom != null && (seen & FeedGroup.Custom) != expectedCustom) return false;
+        return (seen & FeedGroup.All) == FeedGroup.All;
     }
 
     internal bool Contains(FeedGroup group) =>
@@ -57,7 +61,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         if ((id & FeedGroup.Custom) == 0 || Contains(id)) return this;
         var leaf = Root;
         while (leaf.First != null)
-            leaf = leaf.Second!.Visible(FeedGroup.All) != null ? leaf.Second : leaf.First;
+            leaf = leaf.Second!.HasAny(FeedGroup.All) ? leaf.Second : leaf.First;
         return this with { Root = Root.Replace(leaf, new PaneNode(leaf.Groups | id))! };
     }
 
@@ -77,7 +81,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     // 不将临时停靠写入设置，除非用户在此布局上继续拖放。
     internal WorkspaceLayout WithVisibleRoot(FeedGroup available)
     {
-        if (Floating.Length == 0 || Root.Visible(available) != null) return this;
+        if (Floating.Length == 0 || Root.HasAny(available)) return this;
         var window = Floating.FirstOrDefault(pane => (pane.Groups & available) != 0);
         if (window == null) return this;
         var leaf = Root;
@@ -98,7 +102,8 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         {
             // 浮窗只合并，不再创建嵌套分割。
             var pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(target));
-            if (pane == null || pane.Groups.HasFlag(source) || Detach(source) is not { } remaining) return this;
+            if (pane == null || pane.Groups.HasFlag(source) || DetachForFloating(source) is not { } remaining)
+                return this;
             return remaining with
             {
                 Floating = remaining.Floating.Select(p => ReferenceEquals(p, pane)
@@ -132,8 +137,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         if (pane == existing || !pane.HasValidBounds()) return this;
         if (existing != null)
             return this with { Floating = Floating.Select(p => ReferenceEquals(p, existing) ? pane : p).ToArray() };
-        if (Detach(source) is not { } remaining) return this;
-        if (remaining.Root.Visible(FeedGroup.All) == null) return this;
+        if (DetachForFloating(source) is not { } remaining) return this;
         if (Root.Find(source) is { } leaf) pane = pane with { ReturnTo = leaf.Groups & ~source };
         return remaining with { Floating = [.. remaining.Floating, pane] };
     }
@@ -145,6 +149,13 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         if (branch.Ratio == ratio) return this;
         var root = Root.Replace(branch, branch with { Ratio = ratio });
         return ReferenceEquals(root, Root) ? this : this with { Root = root! };
+    }
+
+    private WorkspaceLayout? DetachForFloating(FeedGroup source)
+    {
+        // 新建浮窗和拖入已有浮窗都必须在主窗口保留至少一个内置消息分类。
+        WorkspaceLayout? remaining = Detach(source);
+        return remaining?.Root.HasAny(FeedGroup.All) == true ? remaining : null;
     }
 
     private WorkspaceLayout? Detach(FeedGroup source)

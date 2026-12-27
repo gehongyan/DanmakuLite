@@ -94,6 +94,20 @@ public sealed class WorkspaceLayoutTests
     }
 
     [Fact]
+    public void DockingIntoAFloatingWindowCannotLeaveOnlyToolsInTheMainWindow()
+    {
+        WorkspaceLayout layout = WorkspaceLayout.Create(Settings, 3)
+            .Float(Support, -480, 100)
+            .Float(Activity, 240, -320)
+            .AddTool(FeedGroup.Captions, below: true);
+
+        WorkspaceLayout changed = layout.Dock(FeedGroup.Chat, Activity, DockPosition.Center);
+
+        Assert.True(changed.IsValid());
+        Assert.Same(layout, changed);
+    }
+
+    [Fact]
     public void MovingAWindowPreservesItsSizeAndTheWholeLayoutRoundTrips()
     {
         var layout = new WorkspaceLayout(new PaneNode(FeedGroup.None, new(FeedGroup.Chat), new(Support), true, 0.7),

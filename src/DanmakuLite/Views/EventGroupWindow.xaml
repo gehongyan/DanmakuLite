@@ -58,7 +58,7 @@
                     <DockPanel>
                         <TextBlock x:Name="NameCount" DockPanel.Dock="Right" Margin="6,0" FontSize="12"
                                    VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
-                        <TextBox x:Name="NameInput" MaxLength="12" AutomationProperties.Name="分组名称"/>
+                        <TextBox x:Name="NameInput" AutomationProperties.Name="分组名称"/>
                     </DockPanel>
                 </Border>
             </DockPanel>

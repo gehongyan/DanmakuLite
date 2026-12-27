@@ -4,6 +4,9 @@ namespace DanmakuLite.Models;
 internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNode? Second = null,
     bool Vertical = false, double Ratio = 0.5)
 {
+    internal bool HasAny(FeedGroup groups) =>
+        (Groups & groups) != 0 || First?.HasAny(groups) == true || Second?.HasAny(groups) == true;
+
     // 投影只用于计算实际需要的空间。保留完整树，以便重新开启分类后恢复原位置。
     internal PaneNode? Visible(FeedGroup available)
     {

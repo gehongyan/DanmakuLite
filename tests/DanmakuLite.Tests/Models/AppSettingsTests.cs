@@ -7,6 +7,20 @@ namespace DanmakuLite.Tests.Models;
 public class AppSettingsTests
 {
     [Fact]
+    public void EveryLiveEventHasAConsistentLabelFeedAndReadPolicy()
+    {
+        foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(LiveEventOptions.Label(kind)));
+            Assert.False(string.IsNullOrWhiteSpace(LiveEventOptions.Group(kind)));
+            bool inFeed = LiveEventOptions.Feed(kind) != FeedGroup.None;
+            Assert.Equal(LiveEventOptions.HasReadMode(kind), inFeed);
+            if (!inFeed)
+                Assert.Equal(ReadMode.Silent, LiveEventOptions.DefaultReadMode(kind, DisplayPreset.Streamer));
+        }
+    }
+
+    [Fact]
     public void ExistingSettingsUseSilentViewerDefaultsAndKeepOnlyExplicitChoices()
     {
         var settings = JsonSerializer.Deserialize<AppSettings>("""{"EventVisibility":{"Enter":true}}""")!;

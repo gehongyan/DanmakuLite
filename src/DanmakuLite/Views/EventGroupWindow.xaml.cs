@@ -23,6 +23,7 @@ public partial class EventGroupWindow : Window
         IReadOnlyCollection<string> reservedNames, Func<LiveEventKind, string?> describe)
     {
         InitializeComponent();
+        NameInput.MaxLength = EventGroup.MaxNameLength;
         name = name.Trim();
         _reserved = reservedNames.Select(item => item.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _reserved.Remove(name);
@@ -125,7 +126,7 @@ public partial class EventGroupWindow : Window
         SelectAll.IsEnabled = _options.Values.Any(box => box.Visibility == Visibility.Visible && box.IsChecked != true);
         ClearSelection.IsEnabled = _options.Values.Any(box => box.Visibility == Visibility.Visible && box.IsChecked == true);
         Hint.Text = name.Length == 0 ? "请输入分组名称" :
-            name.Length > NameInput.MaxLength || name.Any(char.IsControl) ? "请输入有效的分组名称" :
+            !EventGroup.IsValidName(name) ? "请输入有效的分组名称" :
             _reserved.Contains(name) ? "分组名称已存在" :
             count == 0 ? "请至少选择一项事件" : "";
         Save.IsEnabled = Hint.Text.Length == 0;

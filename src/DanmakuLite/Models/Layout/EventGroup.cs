@@ -2,6 +2,11 @@ namespace DanmakuLite.Models;
 
 internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Events, bool KeepOriginal = true)
 {
+    internal const int MaxNameLength = 12;
+
+    internal static bool IsValidName(string name) =>
+        name.Length is > 0 and <= MaxNameLength && !name.Any(char.IsControl);
+
     internal static readonly (FeedGroup Group, string Name)[] BuiltIn =
     [
         (FeedGroup.Chat, "弹幕"), (FeedGroup.Gift, "礼物"), (FeedGroup.SuperChat, "SC"),

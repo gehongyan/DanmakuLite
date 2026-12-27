@@ -126,18 +126,7 @@ internal sealed class AppSettings
         EventReadModes.TryGetValue(kind, out var selected) && LiveEventOptions.HasReadMode(kind)
             ? selected : DefaultReadMode(kind);
 
-    public ReadMode DefaultReadMode(LiveEventKind kind)
-    {
-        if (CurrentPreset == Viewer || !LiveEventOptions.HasReadMode(kind)) return ReadMode.Silent;
-        return kind switch
-        {
-            LiveEventKind.Gift or LiveEventKind.SuperChat or LiveEventKind.Guard or LiveEventKind.GuardRenew or
-                LiveEventKind.GuardChat or LiveEventKind.GuardEmoticonChat or LiveEventKind.GuardEntry => ReadMode.Manual,
-            LiveEventKind.Mirror or LiveEventKind.Recall or LiveEventKind.Mvp or LiveEventKind.Battle or
-                LiveEventKind.Notice or LiveEventKind.Effect or LiveEventKind.Activity => ReadMode.Silent,
-            _ => ReadMode.OnDisplay
-        };
-    }
+    public ReadMode DefaultReadMode(LiveEventKind kind) => LiveEventOptions.DefaultReadMode(kind, CurrentPreset);
 
     public void SetReadMode(LiveEventKind kind, ReadMode? mode)
     {

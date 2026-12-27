@@ -581,6 +581,36 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public void InvalidEscapedCharactersDoNotDiscardIndependentFields()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"),
+            """{"HotKey":"\uD800","MaintainPresence":false,"FontSize":18,"Owner":4,"Stars":[5]}""");
+
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
+
+        Assert.Empty(settings.HotKey);
+        Assert.False(settings.MaintainPresence);
+        Assert.Equal(18, settings.FontSize);
+        Assert.Equal(4, settings.Owner);
+        Assert.Equal(5, Assert.Single(settings.Stars));
+    }
+
+    [Theory]
+    [InlineData("""{"Owner":5,"Owner":9,"MaintainPresence":true,"Stars":[15]}""")]
+    [InlineData("""{"\uD800":5,"MaintainPresence":true,"Stars":[15]}""")]
+    public void AmbiguousOrUnreadableKeysDoNotEnablePresence(string json)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), json);
+
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
+
+        Assert.False(settings.MaintainPresence);
+        Assert.Empty(settings.Stars);
+    }
+
+    [Fact]
     public void InvalidSettingsDoNotPreventStartupOrTheNextSave()
     {
         var store = new LocalStore(_folder);
