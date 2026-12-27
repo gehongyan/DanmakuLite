@@ -33,12 +33,14 @@ public sealed class DesktopIntegration : IDisposable
             ?? throw new InvalidOperationException("无法取得主窗口句柄。");
 
         _icon = LoadIcon();
-        _menu = new Forms.ContextMenuStrip();
-        _menu.Items.Add("显示窗口", null, (_, _) => Dispatch(show));
-        _menu.Items.Add("切换直播间", null, (_, _) => Dispatch(rooms));
-        _menu.Items.Add("设置", null, (_, _) => Dispatch(settings));
+        var renderer = new TrayMenuRenderer();
+        _menu = new Forms.ContextMenuStrip { Renderer = renderer };
+        _menu.Opening += (_, _) => renderer.Apply(_menu, _window);
+        _menu.Items.Add("显示窗口", null, (_, _) => Dispatch(show)).Tag = "\uE923";
+        _menu.Items.Add("切换直播间", null, (_, _) => Dispatch(rooms)).Tag = "\uE8A9";
+        _menu.Items.Add("设置", null, (_, _) => Dispatch(settings)).Tag = "\uE713";
         _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add("退出", null, (_, _) => Dispatch(exit));
+        _menu.Items.Add("退出", null, (_, _) => Dispatch(exit)).Tag = "\uE7E8";
         _tray = new Forms.NotifyIcon
         {
             Icon = _icon,
@@ -53,6 +55,7 @@ public sealed class DesktopIntegration : IDisposable
     }
 
     public bool ResizeEnabled { get; set; } = true;
+    internal bool IsSizing { get; private set; }
     internal bool HorizontalResizeOnly { get; set; }
     internal event Action? SystemSettingsChanged;
     internal event Action? ResizeEdgeHovered;
@@ -152,7 +155,11 @@ public sealed class DesktopIntegration : IDisposable
             case WmEnterSizeMove:
                 _moving = true;
                 break;
+            case WmSizing:
+                IsSizing = true;
+                break;
             case WmExitSizeMove:
+                IsSizing = false;
                 _moving = false;
                 QueueClamp();
                 break;

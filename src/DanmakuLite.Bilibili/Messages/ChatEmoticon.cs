@@ -28,6 +28,22 @@ public sealed record ChatEmoticon(string Label, string Url)
         }
     }
 
+    // 正文可能包含多个重复短码。只有所有非空白内容都能匹配到平台表情时才算纯表情。
+    internal static bool CoversBody(string body, IReadOnlyList<ChatEmoticon>? emoticons)
+    {
+        if (emoticons is not { Count: > 0 }) return false;
+        var remaining = body.AsSpan();
+        while (!remaining.IsEmpty)
+        {
+            int index = 0;
+            while (index < emoticons.Count && !remaining.StartsWith(emoticons[index].Label, StringComparison.Ordinal))
+                index++;
+            if (index == emoticons.Count) return false;
+            remaining = remaining[emoticons[index].Label.Length..].TrimStart();
+        }
+        return true;
+    }
+
     private static IReadOnlyList<ChatEmoticon>? ReadInline(string body, JsonElement extra)
     {
         var entries = Field(extra, "emots");

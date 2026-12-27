@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO;
+using System.Windows.Media.Imaging;
 
 namespace DanmakuLite.Controls;
 
@@ -11,12 +13,73 @@ public sealed class Avatar : CdnThumbnail
     private static readonly Typeface Font = new(new FontFamily("Microsoft YaHei UI"),
         FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
+    private static readonly Dictionary<string, TaskCompletionSource<BitmapSource?>> Fetching = [];
+
     public Avatar() : base(Stretch.UniformToFill) { }
 
     public string? NameText
     {
         get => (string?)GetValue(NameTextProperty);
         set => SetValue(NameTextProperty, value);
+    }
+
+    private protected override Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
+        LoadAvatarAsync(uri, token, base.GetImageAsync);
+
+    internal static Uri? CroppedSource(Uri original)
+    {
+        const string prefix = "/bfs/face/";
+        var path = original.AbsolutePath;
+        if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.AsSpan(prefix.Length).ContainsAny('/', '@', '%')
+            || original.Query.Length != 0 || original.Fragment.Length != 0) return null;
+        var format = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "jpg",
+            ".png" or ".webp" or ".gif" => "png",
+            _ => null
+        };
+        return format == null ? null : ParseUrl($"{original.AbsoluteUri}@{ThumbnailSize}w_{ThumbnailSize}h_1c.{format}");
+    }
+
+    internal static async Task<BitmapSource?> LoadAvatarAsync(Uri original, CancellationToken token,
+        Func<Uri, CancellationToken, Task<BitmapSource?>> load)
+    {
+        if (CroppedSource(original) is not { } cropped) return await load(original, token).ConfigureAwait(false);
+        // 同一头像可同时出现在房间列表和标题栏。复用已成功的任一路径，避免重复试探失败的缩略地址。
+        TaskCompletionSource<BitmapSource?> owner;
+        while (true)
+        {
+            if (token.IsCancellationRequested) return null;
+            Task<BitmapSource?> pending;
+            lock (Fetching)
+            {
+                if ((CachedThumbnail(cropped) ?? CachedThumbnail(original)) is { } cached) return cached;
+                if (!Fetching.TryGetValue(original.AbsoluteUri, out var current))
+                {
+                    owner = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    Fetching.Add(original.AbsoluteUri, owner);
+                    break;
+                }
+                pending = current.Task;
+            }
+            try { return await pending.WaitAsync(token).ConfigureAwait(false); }
+            // 最先请求的控件被回收，仍在显示头像的控件可接手。
+            catch (OperationCanceledException) { }
+        }
+        BitmapSource? image = null;
+        try
+        {
+            image = await load(cropped, token).ConfigureAwait(false);
+            if (image == null && !token.IsCancellationRequested)
+                image = await load(original, token).ConfigureAwait(false);
+            return image;
+        }
+        finally
+        {
+            lock (Fetching) Fetching.Remove(original.AbsoluteUri);
+            if (token.IsCancellationRequested) owner.SetCanceled(token);
+            else owner.SetResult(image);
+        }
     }
 
     protected override void OnRender(DrawingContext context)

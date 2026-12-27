@@ -291,12 +291,6 @@ public class ChatViewTests(WpfTestHost host)
 
     private static ChatLine[] Lines(ChatView view) => view.Feed.Items.Cast<ChatLine>().ToArray();
 
-    private static void SelectTab(ChatView view, MessageKind kind)
-    {
-        var tabs = Assert.IsType<StackPanel>(view.AllTab.Parent).Children.OfType<RadioButton>();
-        tabs.Single(tab => Equals(tab.Tag, kind.ToString())).IsChecked = true;
-    }
-
     private static MessageTimeline MixedFeed()
     {
         var timeline = new MessageTimeline();
@@ -322,28 +316,38 @@ public class ChatViewTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "开播了", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.LiveStart });
         var view = CreateView(timeline);
-        var tabs = Assert.IsType<StackPanel>(view.AllTab.Parent).Children.OfType<RadioButton>().ToArray();
-        Assert.Equal(5, tabs.Length);
-        Assert.Equal("互动", tabs[^1].Content);
-        Assert.Equal(5, Lines(view).Length);
-        SelectTab(view, MessageKind.Interaction);
-        Assert.Equal(["关注", "直播"], Lines(view).Select(line => line.EventLabel));
-        Assert.Empty(Lines(view)[1].Nickname);
-
         var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Follow, true);
+        view.Configure(settings, compact: false);
+        Assert.Equal(Visibility.Visible, view.InteractionTab.Visibility);
+        Assert.Equal(Visibility.Visible, view.RoomTab.Visibility);
+        Assert.Equal(5, Lines(view).Length);
+        view.InteractionTab.IsChecked = true;
+        Assert.Equal("关注", Assert.Single(Lines(view)).EventLabel);
+
         settings.SetEventVisible(LiveEventKind.Follow, false);
         view.Configure(settings, compact: false);
-        Assert.True(tabs[^1].IsChecked);
-        Assert.Equal(LiveEventKind.LiveStart, Assert.Single(Lines(view)).Event);
-        SelectTab(view, MessageKind.Gift);
+        Assert.True(view.AllTab.IsChecked);
+        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        view.RoomTab.IsChecked = true;
+        var room = Assert.Single(Lines(view));
+        Assert.Equal(LiveEventKind.LiveStart, room.Event);
+        Assert.Equal("直播", room.EventLabel);
+        Assert.Empty(room.Nickname);
+        view.GiftTab.IsChecked = true;
         settings.SetEventVisible(LiveEventKind.Gift, false);
         view.Configure(settings, compact: false);
-        Assert.Empty(Lines(view));
+        Assert.True(view.AllTab.IsChecked);
+        Assert.Equal(Visibility.Collapsed, view.GiftTab.Visibility);
+        Assert.Equal([MessageKind.Chat, MessageKind.SuperChat, MessageKind.Interaction], Lines(view).Select(line => line.Kind));
         settings.ResetEventVisibility();
         view.Configure(settings, compact: false);
+        Assert.Equal(Visibility.Visible, view.GiftTab.Visibility);
+        view.GiftTab.IsChecked = true;
         Assert.Equal("鲜花", Assert.Single(Lines(view)).Text);
         view.AllTab.IsChecked = true;
-        Assert.Equal(5, Lines(view).Length);
+        Assert.Equal(4, Lines(view).Length);
+        Assert.DoesNotContain(Lines(view), line => line.Event == LiveEventKind.Follow);
     });
 
     [Fact]
@@ -356,7 +360,7 @@ public class ChatViewTests(WpfTestHost host)
         Set(LiveEventKind.Online, "129");
         Set(LiveEventKind.Watched, "1.2万");
         Set(LiveEventKind.LikeCount, "301");
-        Click(view.Pause);
+        view.TogglePause();
         Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
         Assert.Empty(view.StatisticsText.Text);
 
@@ -371,12 +375,12 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Empty(Lines(view));
 
         Set(LiveEventKind.Online, "131");
-        Click(view.Pause);
+        view.TogglePause();
         Assert.DoesNotContain("129", view.StatisticsText.Text);
         Assert.Contains("在线 131", view.StatisticsText.Text);
         Assert.Empty(Lines(view));
         timeline.ClearStatistics();
-        Click(view.Pause);
+        view.TogglePause();
         Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
         Assert.Empty(view.StatisticsText.Text);
 
@@ -403,16 +407,12 @@ public class ChatViewTests(WpfTestHost host)
         view.Attach(101, timeline, 18);
         view.UpdateLayout();
         Assert.Equal([true, false], Lines(view).Select(line => line.IsAnchor));
-        Assert.DoesNotContain(Texts(view.Feed), item => item.Text == "Lv.32");
-        var settings = new AppSettings { ShowWealthLevel = true };
-        view.Configure(settings, compact: false);
-        view.UpdateLayout();
         Assert.Equal(2, Texts(view.Feed).Count(item => item.Text == "Lv.32"));
         Assert.Single(Texts(view.Feed), item => item.Text == "主播");
-        SelectTab(view, MessageKind.Interaction);
-        SelectTab(view, MessageKind.Chat);
+        view.RoomTab.IsChecked = true;
+        view.ChatTab.IsChecked = true;
         Assert.Equal([true, false], Lines(view).Select(line => line.IsAnchor));
-        settings.ShowWealthLevel = false;
+        var settings = new AppSettings { ShowWealthLevel = false };
         view.Configure(settings, compact: false);
         view.Attach(202, timeline, 101);
         view.UpdateLayout();
@@ -431,6 +431,7 @@ public class ChatViewTests(WpfTestHost host)
         var view = CreateView(timeline);
         var settings = new AppSettings();
         settings.SetEventVisible(LiveEventKind.Rank, true);
+        settings.SetEventVisible(LiveEventKind.Follow, true);
         view.Configure(settings, compact: false);
         view.Measure(new Size(336, 388));
         view.Arrange(new Rect(0, 0, 336, 388));
@@ -485,7 +486,7 @@ public class ChatViewTests(WpfTestHost host)
         view.UpdateLayout();
         Assert.Equal(Visibility.Visible, total.Visibility);
         Assert.Equal(Visibility.Collapsed, source.Visibility);
-        SelectTab(view, MessageKind.Gift);
+        view.GiftTab.IsChecked = true;
         view.UpdateLayout();
         var filtered = Texts(view.Feed).ToArray();
         Assert.Equal(Visibility.Visible, filtered.Single(item => item.Text == "¥ 19.8").Visibility);
@@ -503,7 +504,7 @@ public class ChatViewTests(WpfTestHost host)
         var count = texts.Single(item => item.Text == "× 3");
         var price = texts.Single(item => item.Text == "¥ 30");
         var label = Assert.IsType<Border>(texts.Single(item => item.Text == "SC").Parent);
-        var header = Assert.IsType<DockPanel>(label.Parent);
+        var header = Assert.IsType<SuperChatHeader>(label.Parent);
         var messages = texts.OfType<MessageText>().ToArray();
         Assert.Equal(3, messages.Length);
         Assert.All(time, item => Assert.Equal(Visibility.Collapsed, item.Visibility));
@@ -624,11 +625,11 @@ public class ChatViewTests(WpfTestHost host)
         var view = CreateView(MixedFeed());
         var settings = new AppSettings { FontSize = 16, ShowTime = true };
         view.Input.Text = "未发送";
-        SelectTab(view, MessageKind.Gift);
+        view.GiftTab.IsChecked = true;
         var gift = Assert.Single(Lines(view));
         Assert.Equal("鲜花", gift.Text);
         Assert.Equal("× 3", gift.Count);
-        SelectTab(view, MessageKind.SuperChat);
+        view.SuperChatTab.IsChecked = true;
         Assert.Equal("¥ 30", Assert.Single(Lines(view)).Price);
 
         view.Configure(settings, compact: true);
@@ -726,7 +727,7 @@ public class ChatViewTests(WpfTestHost host)
         var timeline = MixedFeed();
         var view = CreateView(timeline);
         var settings = new AppSettings();
-        SelectTab(view, MessageKind.Gift);
+        view.GiftTab.IsChecked = true;
         view.Input.Text = "草稿";
         view.Configure(settings, compact: true, inputOnly: true);
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "略过", DateTimeOffset.UnixEpoch));
@@ -753,7 +754,7 @@ public class ChatViewTests(WpfTestHost host)
         Add("2");
         var view = CreateView(timeline);
         var settings = new AppSettings();
-        Click(view.Pause);
+        view.TogglePause();
         view.Configure(settings, compact: false, inputOnly: true);
         Add("3");
         Add("4");
@@ -780,22 +781,24 @@ public class ChatViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task ReturningFromInputOnlyPreservesPauseAndAppliesScRecall() => host.RunAsync(() =>
+    public Task ReturningFromInputOnlyPreservesPauseAndTheOriginalSuperChat() => host.RunAsync(() =>
     {
         var timeline = MixedFeed();
         var view = CreateView(timeline);
         var settings = new AppSettings();
-        Click(view.Pause);
+        settings.SetEventVisible(LiveEventKind.SuperChatRecall, false);
+        view.Configure(settings, compact: false);
+        view.TogglePause();
         view.Configure(settings, compact: false, inputOnly: true);
         timeline.Accept(new LiveMessage(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc1"));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "补充消息", DateTimeOffset.UnixEpoch));
 
         view.Configure(settings, compact: false);
-        Assert.Equal(["晚上好", "鲜花"], Lines(view).Select(line => line.Text));
+        Assert.Equal(["晚上好", "鲜花", "加油"], Lines(view).Select(line => line.Text));
         Assert.Equal(Visibility.Visible, view.Jump.Visibility);
         Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
         Click(view.Jump);
-        Assert.Equal(["晚上好", "鲜花", "补充消息"], Lines(view).Select(line => line.Text));
+        Assert.Equal(["晚上好", "鲜花", "加油", "补充消息"], Lines(view).Select(line => line.Text));
     });
 
     [Fact]
@@ -828,12 +831,12 @@ public class ChatViewTests(WpfTestHost host)
         var first = Lines(view)[0];
         var last = Lines(view)[^1];
         first.SetTranslation("Good evening", showOriginal: true);
-        SelectTab(view, MessageKind.Chat);
+        view.ChatTab.IsChecked = true;
         Assert.Equal(["Good evening", null], Lines(view).Select(line => line.Translation));
-        SelectTab(view, MessageKind.Gift);
+        view.GiftTab.IsChecked = true;
         Assert.Equal(MessageKind.Gift, Assert.Single(Lines(view)).Kind);
         last.SetTranslation("Evening!");
-        SelectTab(view, MessageKind.SuperChat);
+        view.SuperChatTab.IsChecked = true;
         Assert.Equal(MessageKind.SuperChat, Assert.Single(Lines(view)).Kind);
         view.AllTab.IsChecked = true;
         Assert.Equal(["Good evening", null, null, "Evening!"], Lines(view).Select(line => line.Translation));
@@ -850,15 +853,15 @@ public class ChatViewTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "第一句", DateTimeOffset.UnixEpoch));
         var view = CreateView(timeline);
         Assert.Single(Lines(view)).SetTranslation("first");
-        SelectTab(view, MessageKind.Gift);
+        view.GiftTab.IsChecked = true;
         view.ConfigureIncomingTranslation(null, false);
-        SelectTab(view, MessageKind.Chat);
+        view.ChatTab.IsChecked = true;
         Assert.Null(Assert.Single(Lines(view)).Translation);
         Assert.Single(Lines(view)).SetTranslation("first");
-        SelectTab(view, MessageKind.SuperChat);
+        view.SuperChatTab.IsChecked = true;
         timeline.Accept(new LiveMessage(MessageKind.Gift, "小冬", "鲜花", DateTimeOffset.UnixEpoch));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "下一句", DateTimeOffset.UnixEpoch));
-        SelectTab(view, MessageKind.Chat);
+        view.ChatTab.IsChecked = true;
         var current = Assert.Single(Lines(view));
         Assert.Equal("下一句", current.Text);
         Assert.Null(current.Translation);
@@ -868,7 +871,7 @@ public class ChatViewTests(WpfTestHost host)
     public Task ChangingRoomWithAFilterSelectedShowsTheNewRoomsExistingMessagesImmediately() => host.RunAsync(() =>
     {
         var view = CreateView(MixedFeed());
-        SelectTab(view, MessageKind.Gift);
+        view.GiftTab.IsChecked = true;
         Assert.Equal("鲜花", Assert.Single(Lines(view)).Text);
         var next = new MessageTimeline();
         next.Accept(new LiveMessage(MessageKind.Chat, "小秋", "房间二", DateTimeOffset.UnixEpoch));
@@ -881,22 +884,27 @@ public class ChatViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task PauseHoldsNewMessagesButRemovesRecalledScThenJumpCatchesUp() => host.RunAsync(() =>
+    public Task PauseHoldsNewMessagesAndLeavesRecalledScInItsOriginalPosition() => host.RunAsync(() =>
     {
         var timeline = MixedFeed();
         var view = CreateView(timeline);
         // 模拟下一次界面刷新前到达的消息，避免真实窗口和定时等待。
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小冬", "第一条", DateTimeOffset.UnixEpoch));
         timeline.Accept(new LiveMessage(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc1"));
-        Click(view.Pause);
+        view.TogglePause();
 
-        Assert.Equal(["晚上好", "鲜花"], Lines(view).Select(line => line.Text));
+        Assert.Equal(["晚上好", "鲜花", "加油"], Lines(view).Select(line => line.Text));
         Assert.Equal(Visibility.Visible, view.Jump.Visibility);
-        Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
+        Assert.Contains("2 条新消息", Assert.IsType<string>(view.Jump.Content));
 
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小秋", "第二条", DateTimeOffset.UnixEpoch));
         Click(view.Jump);
-        Assert.Equal(["晚上好", "鲜花", "第一条", "第二条"], Lines(view).Select(line => line.Text));
+        var lines = Lines(view);
+        var notice = Assert.Single(lines, line => line.Event == LiveEventKind.SuperChatRecall);
+        Assert.Equal("小秋", notice.Nickname);
+        Assert.Contains("加油", notice.Text);
+        Assert.Equal(["晚上好", "鲜花", "加油", "第一条", "第二条"],
+            lines.Where(line => line != notice).Select(line => line.Text));
         Assert.Equal(Visibility.Collapsed, view.Jump.Visibility);
     });
 

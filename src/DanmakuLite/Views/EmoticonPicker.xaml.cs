@@ -1,4 +1,5 @@
 using DanmakuLite.Effects;
+using DanmakuLite.Models;
 using DanmakuLite.Themes;
 using DanmakuLite.ViewModels;
 
@@ -30,9 +31,9 @@ public partial class EmoticonPicker : UserControl
         return new SolidColorBrush(color);
     }
 
-    internal void ApplyAppearance(bool light, SolidColorBrush background, double foregroundOpacity, bool highContrast)
+    internal void ApplyAppearance(bool light, SolidColorBrush background, double foregroundOpacity, bool highContrast, ThemeColors? colors = null)
     {
-        ThemePalette.Apply(this, light);
+        ThemePalette.Apply(this, light, colors);
         Frame.Background = ReadableBackground(background);
         TextContrastEffect.Apply(ForegroundLayer, highContrast, Math.Max(MinimumForeground, foregroundOpacity), light);
     }

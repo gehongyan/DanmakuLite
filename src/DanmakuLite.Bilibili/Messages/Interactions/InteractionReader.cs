@@ -53,8 +53,14 @@ internal static class InteractionReader
             IsAnonymous = sender.IsAnonymous,
             WealthLevel = sender.WealthLevel,
             Medal = sender.IsAnonymous ? null : word == null
-                ? FanMedal.Read(Field(data, "fans_medal"), user, uid) : word.Medal?.Read()
+                ? FanMedal.Read(Field(data, "fans_medal"), user, uid) : ReadMedal(word)
         };
+    }
+
+    private static FanMedal? ReadMedal(InteractionWord word)
+    {
+        var worn = word.Sender is { } sender && sender.BelongsTo(word.UserId) ? sender.Medal : null;
+        return word.Medal is { } medal ? medal.Read(worn) : worn?.Read();
     }
 
     private static InteractionWord? Decode(string encoded)
@@ -154,9 +160,13 @@ internal static class InteractionReader
         var legacy = Field(data, "wealthy_info");
         var level = Number(legacy, "uid") is > 0 and var owner && owner != uid ? null : Number(legacy, "level");
         var sender = SenderInfo.Read(data, user, uid, level);
+        int guardLevel = kind == LiveEventKind.EntryEffect
+            ? sender.ReadGuardLevel(user, uid, Number(data, "guard_level") ?? Number(data, "privilege_type")) : 0;
+        if (guardLevel > 0) kind = LiveEventKind.GuardEntry;
         return new(MessageKind.Interaction, name, text, SentAt(stamp, now), id, (int)count, UserId: uid)
         {
             Event = kind,
+            GuardLevel = guardLevel,
             IsAnonymous = sender.IsAnonymous,
             WealthLevel = sender.WealthLevel,
             Medal = sender.IsAnonymous ? null : FanMedal.Read(Field(data, "fans_medal"), user, uid)

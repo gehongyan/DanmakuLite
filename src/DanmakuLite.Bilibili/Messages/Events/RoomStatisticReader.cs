@@ -14,6 +14,13 @@ internal static class RoomStatisticReader
             if (text != null) publish(new LiveMessage(MessageKind.Statistic, "", text, now) { Event = kind });
         }
 
+        void EmitRank(IReadOnlyList<RankEntry>? ranking)
+        {
+            if (ranking == null) return;
+            string first = ranking.Count == 0 ? "暂无" : ranking[0].Name;
+            publish(new LiveMessage(MessageKind.Statistic, "", first, now) { Event = LiveEventKind.Rank, Ranking = ranking });
+        }
+
         switch (command)
         {
             case "WATCHED_CHANGE":
@@ -29,10 +36,10 @@ internal static class RoomStatisticReader
                 break;
             case "ONLINE_RANK_V2":
                 var users = Field(data, "online_list");
-                Emit(LiveEventKind.Rank, FirstPlace(users.ValueKind == JsonValueKind.Array ? users : Field(data, "list")));
+                EmitRank(Ranking(users.ValueKind == JsonValueKind.Array ? users : Field(data, "list")));
                 break;
             case "ONLINE_RANK_V3":
-                Emit(LiveEventKind.Rank, FirstPlace(Text(data, "pb")));
+                EmitRank(Ranking(Text(data, "pb")));
                 break;
             case "ROOM_REAL_TIME_MESSAGE_UPDATE":
             case "ROOM_REAL_TIME_MESSAGE_UPDATE_V2":
@@ -50,34 +57,47 @@ internal static class RoomStatisticReader
         return Number(data, field) is >= 0 and long count ? count.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static string? FirstPlace(JsonElement users)
+    private static IReadOnlyList<RankEntry>? Ranking(JsonElement users)
     {
         if (users.ValueKind != JsonValueKind.Array) return null;
-        if (users.GetArrayLength() == 0) return "暂无";
-        foreach (var user in users.EnumerateArray())
-        {
-            if (Number(user, "rank") != 1) continue;
-            return Field(user, "is_mystery").ValueKind == JsonValueKind.True || Number(user, "is_mystery") == 1
-                ? "神秘人" : DisplayName(Text(user, "uname"));
-        }
-        return null;
+        if (users.GetArrayLength() == 0) return [];
+        return Snapshot(users.EnumerateArray().Select(user =>
+            (Number(user, "rank") ?? 0, (string?)Text(user, "uname"), SenderInfo.IsHidden(user))));
     }
 
-    private static string? FirstPlace(string encoded)
+    private static IReadOnlyList<RankEntry>? Ranking(string encoded)
     {
         if (encoded.Length is 0 or > 131072) return null;
         try
         {
             var rank = Serializer.Deserialize<OnlineRankBroadcast>(Convert.FromBase64String(encoded).AsSpan());
-            var user = rank.Users.FirstOrDefault(u => u.Rank == 1);
-            if (user == null) return rank.Users.Count == 0 && rank.Type == "online_rank" ? "暂无" : null;
-            return user.IsMystery ? "神秘人" : DisplayName(user.Name);
+            if (rank.Users.Count == 0) return rank.Type == "online_rank" ? [] : null;
+            return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
         }
         catch (Exception error) when (error is FormatException or IOException or ProtoException or OverflowException
             or ArgumentException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    private static IReadOnlyList<RankEntry>? Snapshot(IEnumerable<(long Rank, string? Name, bool Hidden)> users)
+    {
+        // 名次可能乱序或有缺口。重复项优先保留匿名标识，不能用其他条目补全昵称。
+        var names = new string?[RankEntry.MaxRank];
+        foreach (var (rank, name, hidden) in users)
+        {
+            if (rank is < 1 or > RankEntry.MaxRank) continue;
+            int index = (int)rank - 1;
+            if (hidden) names[index] = "神秘人";
+            else names[index] ??= DisplayName(name);
+        }
+        // 非空推送缺失有效榜首时忽略本次数据，避免损坏的推送清空旧榜单。
+        if (names[0] == null) return null;
+        List<RankEntry> ranking = [];
+        for (int i = 0; i < names.Length; i++)
+            if (names[i] is { } name) ranking.Add(new(i + 1, name));
+        return ranking.AsReadOnly();
     }
 
     private static string? DisplayName(string? name) =>

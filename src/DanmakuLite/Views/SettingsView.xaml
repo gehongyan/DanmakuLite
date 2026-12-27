@@ -35,7 +35,8 @@
         <Style TargetType="Slider">
             <Setter Property="IsSnapToTickEnabled" Value="True"/>
             <Setter Property="IsMoveToPointEnabled" Value="True"/>
-            <Setter Property="Margin" Value="0,1,0,6"/>
+            <Setter Property="Margin" Value="12,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
@@ -92,210 +93,271 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="SettingsTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="0,12,0,7"/>
+        </Style>
     </UserControl.Resources>
-    <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="18,9,18,9">
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,1,0,7" Margin="0,0,0,10">
-                <StackPanel>
+    <Grid SizeChanged="SettingsSizeChanged">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition x:Name="DetailsColumn"/>
+        </Grid.ColumnDefinitions>
+        <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Primary" Margin="18,12,18,14">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
                     <DockPanel>
-                        <controls:Avatar x:Name="Face" Width="35" Height="35" Margin="0,0,10,0"/>
+                        <controls:Avatar x:Name="Face" Width="40" Height="40" Margin="0,0,10,0"/>
                         <Button x:Name="AccountAction" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="AccountClick"/>
                         <StackPanel>
                             <TextBlock x:Name="DisplayName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="哔哩哔哩" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
                         </StackPanel>
                     </DockPanel>
-                    <CheckBox x:Name="MaintainPresence" Content="以账号进入并保持在线" Margin="0,9,0,3" Click="CheckChanged">
-                        <CheckBox.ToolTip>
-                            <TextBlock TextWrapping="Wrap" MaxWidth="280"
-                                       Text="登录后用当前账号进房。请求成功后，是否向其他观众展示进场提示由 B 站决定。最小化或老板键隐藏后仍保持，切房、下播、退出登录或关闭开关时停止。"/>
-                        </CheckBox.ToolTip>
-                    </CheckBox>
-                    <TextBlock x:Name="PresenceStatus" Text="登录后进入直播间生效" TextWrapping="Wrap" FontSize="12"
-                               Foreground="{DynamicResource Muted}" Margin="0,1,0,2"
-                               Visibility="{Binding IsChecked, ElementName=MaintainPresence, Converter={StaticResource Visibility}}"/>
-                </StackPanel>
-            </Border>
-            <DockPanel Margin="0,0,0,8">
-                <TextBlock Text="外观" VerticalAlignment="Center"/>
-                <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" HorizontalAlignment="Right">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="DarkMode" Width="48" Style="{StaticResource SegmentChoice}" Content="深色" Click="CheckChanged"/>
-                        <RadioButton x:Name="LightMode" Width="48" Style="{StaticResource SegmentChoice}" Content="浅色" Click="CheckChanged"/>
-                        <RadioButton x:Name="SystemMode" Width="74" Style="{StaticResource SegmentChoice}" Content="跟随系统" Click="CheckChanged"
-                                     ToolTip="跟随 Windows 的应用深浅色设置，不读取屏幕颜色。"/>
-                        <RadioButton x:Name="BackgroundMode" Width="74" Style="{StaticResource SegmentChoice}" Content="跟随背景" Click="CheckChanged"
-                                     ToolTip="根据弹幕行间或输入框周围的背景亮度切换深浅色。无法判断时参考窗口外沿，仅在本机取样。"/>
-                    </StackPanel>
                 </Border>
-            </DockPanel>
-            <Grid>
-                <TextBlock Text="背景不透明度"/>
-                <TextBlock Text="{Binding ElementName=OpacitySlider, Path=Value, StringFormat={}{0:0}%}" Foreground="{DynamicResource Mint}" HorizontalAlignment="Right"/>
-            </Grid>
-            <Slider x:Name="OpacitySlider" Minimum="0" Maximum="100" ValueChanged="SliderChanged" AutomationProperties.Name="背景不透明度"/>
-            <Grid>
-                <TextBlock Text="前景不透明度"/>
-                <TextBlock Text="{Binding ElementName=ForegroundSlider, Path=Value, StringFormat={}{0:0}%}" Foreground="{DynamicResource Mint}" HorizontalAlignment="Right"/>
-            </Grid>
-            <Slider x:Name="ForegroundSlider" Minimum="5" Maximum="100" ValueChanged="SliderChanged"
-                    AutomationProperties.Name="前景不透明度" ToolTip="调节弹幕、头像和图标的显示，不影响设置和扫码登录"/>
-            <Grid Height="36" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
-                <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
-                <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="9,3">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#192739" Offset="0.5"/>
-                            <GradientStop Color="#EFF3F8" Offset="0.5"/>
-                        </LinearGradientBrush>
-                    </Border.Background>
-                    <TextBlock x:Name="ForegroundPreview" FontSize="13" Foreground="{DynamicResource Mint}"
-                               Text="弹幕　弹幕" AutomationProperties.Name="深浅背景弹幕预览"/>
-                </Border>
-                <CheckBox x:Name="HighContrast" AutomationProperties.Name="高对比文字" HorizontalAlignment="Right" Click="CheckChanged"/>
-            </Grid>
-            <Grid>
-                <TextBlock Text="弹幕字号"/>
-                <TextBlock Text="{Binding ElementName=FontSlider, Path=Value, StringFormat={}{0:0} px}" Foreground="{DynamicResource Mint}" HorizontalAlignment="Right"/>
-            </Grid>
-            <Slider x:Name="FontSlider" Minimum="12" Maximum="19" ValueChanged="SliderChanged" AutomationProperties.Name="弹幕字号"/>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Height="37">
-                <Grid>
-                    <TextBlock Text="窗口置顶" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="OnTop" AutomationProperties.Name="窗口置顶" HorizontalAlignment="Right" Click="CheckChanged"/>
-                </Grid>
-            </Border>
-            <views:EventSettingsView x:Name="EventsPanel"/>
-            <ToggleButton x:Name="MessageDisplayToggle" Style="{StaticResource SettingsSection}" Content="消息显示"
-                          Tag="时间戳、昵称、粉丝牌等" AutomationProperties.Name="消息显示"/>
-            <UniformGrid x:Name="MessageDisplayOptions" Columns="2" Margin="-12,0,-12,6" ButtonBase.Click="CheckChanged"
-                         Visibility="{Binding IsChecked, ElementName=MessageDisplayToggle, Converter={StaticResource Visibility}}">
-                <UniformGrid.Resources>
-                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-                        <Setter Property="Margin" Value="12,0"/>
-                        <Setter Property="Height" Value="32"/>
-                    </Style>
-                </UniformGrid.Resources>
-                <CheckBox x:Name="ShowTime" Content="时间戳"/>
-                <CheckBox x:Name="ShowNickname" Content="用户昵称"/>
-                <CheckBox x:Name="ShowWealthLevel" Content="消费等级" ToolTip="仅在 B 站提供消费等级时显示。隐藏昵称或粉丝团牌子不影响此项。"/>
-                <CheckBox x:Name="ShowMedals" Content="粉丝团牌子" ToolTip="关闭后同时隐藏牌子里的等级和大航海图标，保留各自设置。"/>
-                <CheckBox x:Name="ShowMedalLevel" Content="牌子等级" IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"/>
-                <CheckBox x:Name="ShowGuardIcon" Content="大航海图标" IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"
-                          ToolTip="在粉丝团牌子内显示舰长、提督或总督标识"/>
-                <CheckBox x:Name="ShowGiftIcon" Content="礼物图标"/>
-                <CheckBox x:Name="ShowGiftCount" Content="礼物数量"/>
-                <CheckBox x:Name="ShowGiftPrice" Content="礼物金额" ToolTip="显示礼物标价合计，开启盲盒来源时也显示每盒标价"/>
-                <CheckBox x:Name="ShowBlindBox" Content="盲盒来源" ToolTip="显示开出这件礼物的盲盒名称，关闭后仍保留礼物本身"/>
-                <CheckBox x:Name="ShowSuperChatLabel" Content="SC 标识"/>
-                <CheckBox x:Name="ShowSuperChatPrice" Content="SC 金额"/>
-                <CheckBox x:Name="ShowEmoticons" Content="图片表情" ToolTip="关闭后在弹幕中显示表情的文字短码"/>
-            </UniformGrid>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Height="43">
-                <DockPanel>
-                    <TextBlock Text="老板键" VerticalAlignment="Center"/>
-                    <Button x:Name="ClearKey" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Link}"
-                            VerticalAlignment="Center" Margin="5,0,0,0" Content="清除" Click="ClearKeyClick"
-                            ToolTip="停用全局老板键" AutomationProperties.Name="清除老板键"/>
-                    <Button x:Name="KeyChoice" HorizontalAlignment="Right" Background="{DynamicResource Input}" VerticalAlignment="Center"
-                            Click="ChangeKey" PreviewKeyDown="CaptureKey" LostKeyboardFocus="StopRecording"
-                            InputMethod.IsInputMethodEnabled="False" ToolTip="点击后按下你想使用的全局快捷键" AutomationProperties.Name="录制老板键"/>
+                <DockPanel Margin="0,10,0,6">
+                    <TextBlock Text="外观" Style="{StaticResource SettingsTitle}" Margin="0" VerticalAlignment="Center"/>
+                    <Button x:Name="EditColors" Style="{StaticResource Link}" Margin="9,0,0,0" Content="自定义配色"
+                            FontSize="12" Click="EditColorsClick" ToolTip="分别编辑深色和浅色。跟随系统或背景时自动切换两套配色。"/>
+                    <CheckBox x:Name="OnTop" Content="窗口置顶" Width="100" Height="28"
+                              FontSize="12" HorizontalAlignment="Right" Click="CheckChanged"/>
                 </DockPanel>
-            </Border>
-            <TextBlock x:Name="KeyHint" Visibility="Collapsed" Margin="0,4,0,0" Foreground="{DynamicResource Gold}" TextWrapping="Wrap" FontSize="12"/>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,8">
-                <StackPanel>
-                    <StackPanel x:Name="SpeechChoices" Margin="0,0,0,6">
-                        <DockPanel>
-                            <TextBlock Text="字幕语言" VerticalAlignment="Center"/>
-                            <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" HorizontalAlignment="Right">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton x:Name="SimpleChinese" Width="82" Style="{StaticResource SegmentChoice}" Content="轻量中文"
-                                                 Tag="{x:Static speech:SpeechLanguage.LightweightChinese}" Click="LanguageClick"/>
-                                    <RadioButton x:Name="Multilingual" Width="82" Style="{StaticResource SegmentChoice}" Content="多语言"
-                                                 Tag="{x:Static speech:SpeechLanguage.Auto}" Click="LanguageClick"/>
-                                </StackPanel>
+                <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" Margin="0,0,0,6">
+                    <UniformGrid x:Name="ThemeChoices" Columns="4">
+                        <RadioButton x:Name="DarkMode" Height="28" Style="{StaticResource SegmentChoice}" Content="深色" Click="CheckChanged"/>
+                        <RadioButton x:Name="LightMode" Height="28" Style="{StaticResource SegmentChoice}" Content="浅色" Click="CheckChanged"/>
+                        <RadioButton x:Name="SystemMode" Height="28" Style="{StaticResource SegmentChoice}" Content="跟随系统" Click="CheckChanged"
+                                     ToolTip="跟随 Windows 的应用深浅色设置，不读取屏幕颜色。"/>
+                        <RadioButton x:Name="BackgroundMode" Height="28" Style="{StaticResource SegmentChoice}" Content="跟随背景" Click="CheckChanged"
+                                     ToolTip="根据弹幕行间或输入框周围的背景亮度切换深浅色。无法判断时参考窗口外沿，仅在本机取样。"/>
+                    </UniformGrid>
+                </Border>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="50"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="31"/>
+                        <RowDefinition Height="31"/>
+                        <RowDefinition Height="31"/>
+                    </Grid.RowDefinitions>
+                    <Grid.Resources>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                        </Style>
+                    </Grid.Resources>
+                    <TextBlock Text="背景不透明度"/>
+                    <Slider Grid.Column="1" x:Name="OpacitySlider" Minimum="0" Maximum="100" ValueChanged="SliderChanged" AutomationProperties.Name="背景不透明度"/>
+                    <TextBlock Grid.Column="2" Text="{Binding ElementName=OpacitySlider, Path=Value, StringFormat={}{0:0}%}" Foreground="{DynamicResource Mint}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="1" Text="前景不透明度"/>
+                    <Slider Grid.Row="1" Grid.Column="1" x:Name="ForegroundSlider" Minimum="5" Maximum="100" ValueChanged="SliderChanged"
+                            AutomationProperties.Name="前景不透明度" ToolTip="调节弹幕、头像和图标的显示，不影响设置和扫码登录"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ElementName=ForegroundSlider, Path=Value, StringFormat={}{0:0}%}" Foreground="{DynamicResource Mint}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="2" Text="弹幕字号"/>
+                    <Slider Grid.Row="2" Grid.Column="1" x:Name="FontSlider" Minimum="12" Maximum="19" ValueChanged="SliderChanged" AutomationProperties.Name="弹幕字号"/>
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding ElementName=FontSlider, Path=Value, StringFormat={}{0:0} px}" Foreground="{DynamicResource Mint}" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid Height="32" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
+                    <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
+                    <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="9,3">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#192739" Offset="0.5"/>
+                                <GradientStop Color="#EFF3F8" Offset="0.5"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock x:Name="ForegroundPreview" FontSize="13" Foreground="{DynamicResource Mint}"
+                                   Text="弹幕　弹幕" AutomationProperties.Name="深浅背景弹幕预览"/>
+                    </Border>
+                    <CheckBox x:Name="HighContrast" AutomationProperties.Name="高对比文字" HorizontalAlignment="Right" Click="CheckChanged"/>
+                </Grid>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/>
+                <Border x:Name="BossKeyRow" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="38">
+                    <DockPanel>
+                        <TextBlock Text="老板键" VerticalAlignment="Center"/>
+                        <Button x:Name="ClearKey" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Link}"
+                                VerticalAlignment="Center" Margin="5,0,0,0" Content="清除" Click="ClearKeyClick"
+                                ToolTip="停用全局老板键" AutomationProperties.Name="清除老板键"/>
+                        <Button x:Name="KeyChoice" HorizontalAlignment="Right" Background="{DynamicResource Input}" VerticalAlignment="Center"
+                                Click="ChangeKey" PreviewKeyDown="CaptureKey" LostKeyboardFocus="StopRecording"
+                                InputMethod.IsInputMethodEnabled="False" ToolTip="点击后按下你想使用的全局快捷键" AutomationProperties.Name="录制老板键"/>
+                    </DockPanel>
+                </Border>
+                <TextBlock x:Name="KeyHint" Visibility="Collapsed" Margin="0,4,0,0" Foreground="{DynamicResource Gold}" TextWrapping="Wrap" FontSize="12"/>
+                <TextBlock Text="字幕" Style="{StaticResource SettingsTitle}"/>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,8">
+                    <StackPanel>
+                        <StackPanel x:Name="SpeechChoices" Margin="0,0,0,6">
+                            <DockPanel>
+                                <TextBlock Text="字幕语言" VerticalAlignment="Center"/>
+                                <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="SimpleChinese" Width="82" Style="{StaticResource SegmentChoice}" Content="轻量中文"
+                                                     Tag="{x:Static speech:SpeechLanguage.LightweightChinese}" Click="LanguageClick"/>
+                                        <RadioButton x:Name="Multilingual" Width="82" Style="{StaticResource SegmentChoice}" Content="多语言"
+                                                     Tag="{x:Static speech:SpeechLanguage.Auto}" Click="LanguageClick"/>
+                                    </StackPanel>
+                                </Border>
+                            </DockPanel>
+                            <Border x:Name="LanguagePanel" Visibility="Collapsed" Margin="0,5,0,0" Background="{DynamicResource Input}" CornerRadius="8" Padding="2">
+                                <UniformGrid x:Name="Languages" Rows="1" Columns="6" Button.Click="LanguageClick" TextElement.FontSize="12">
+                                    <RadioButton Style="{StaticResource SegmentChoice}" Content="自动" Tag="{x:Static speech:SpeechLanguage.Auto}"/>
+                                    <RadioButton Style="{StaticResource SegmentChoice}" Content="普通话" Tag="{x:Static speech:SpeechLanguage.Mandarin}"/>
+                                    <RadioButton Style="{StaticResource SegmentChoice}" Content="粤语" Tag="{x:Static speech:SpeechLanguage.Cantonese}"/>
+                                    <RadioButton Style="{StaticResource SegmentChoice}" Content="英语" Tag="{x:Static speech:SpeechLanguage.English}"/>
+                                    <RadioButton Style="{StaticResource SegmentChoice}" Content="日语" Tag="{x:Static speech:SpeechLanguage.Japanese}"/>
+                                    <RadioButton Style="{StaticResource SegmentChoice}" Content="韩语" Tag="{x:Static speech:SpeechLanguage.Korean}"/>
+                                </UniformGrid>
                             </Border>
-                        </DockPanel>
-                        <Border x:Name="LanguagePanel" Visibility="Collapsed" Margin="0,5,0,0" Background="{DynamicResource Input}" CornerRadius="8" Padding="2">
-                            <UniformGrid x:Name="Languages" Rows="1" Columns="6" Button.Click="LanguageClick" TextElement.FontSize="12">
-                                <RadioButton Style="{StaticResource SegmentChoice}" Content="自动" Tag="{x:Static speech:SpeechLanguage.Auto}"/>
-                                <RadioButton Style="{StaticResource SegmentChoice}" Content="普通话" Tag="{x:Static speech:SpeechLanguage.Mandarin}"/>
-                                <RadioButton Style="{StaticResource SegmentChoice}" Content="粤语" Tag="{x:Static speech:SpeechLanguage.Cantonese}"/>
-                                <RadioButton Style="{StaticResource SegmentChoice}" Content="英语" Tag="{x:Static speech:SpeechLanguage.English}"/>
-                                <RadioButton Style="{StaticResource SegmentChoice}" Content="日语" Tag="{x:Static speech:SpeechLanguage.Japanese}"/>
-                                <RadioButton Style="{StaticResource SegmentChoice}" Content="韩语" Tag="{x:Static speech:SpeechLanguage.Korean}"/>
-                            </UniformGrid>
-                        </Border>
-                    </StackPanel>
-                    <DockPanel>
-                        <Button x:Name="SpeechAction" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                Style="{StaticResource Link}" Click="SpeechClick" Content="下载安装"/>
-                        <Button x:Name="ManualModel" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="ManualModelClick" Content="手动安装"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="实时语音转文字"/>
-                            <TextBlock x:Name="SpeechStatus" Text="本机中文模型 · 约 34 MB" FontSize="11"
-                                       Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
+                        <DockPanel>
+                            <Button x:Name="SpeechAction" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                    Style="{StaticResource Link}" Click="SpeechClick" Content="下载安装"/>
+                            <Button x:Name="ManualModel" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="ManualModelClick" Content="手动安装"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="实时语音转文字"/>
+                                <TextBlock x:Name="SpeechStatus" Text="本机中文模型 · 约 34 MB" FontSize="11"
+                                           Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ProgressBar x:Name="SpeechProgress" Height="3" Margin="0,6,0,0" BorderThickness="0"
+                                     Background="{DynamicResource Line}" Foreground="{DynamicResource Mint}" Visibility="Collapsed"/>
+                        <TextBlock x:Name="SpeechError" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource Gold}" Visibility="Collapsed"/>
+                        <DockPanel Margin="0,5,0,0">
+                            <Button DockPanel.Dock="Right" x:Name="ChooseFfmpeg" Style="{StaticResource Link}" Content="选择文件"
+                                    ToolTip="指定本机的 ffmpeg.exe" Click="ChooseFfmpegClick"/>
+                            <Button DockPanel.Dock="Right" x:Name="AutoFfmpeg" Style="{StaticResource Link}" Content="自动检测"
+                                    ToolTip="清除手动路径，重新检测已安装的 FFmpeg" Click="AutoFfmpegClick"/>
+                            <Button DockPanel.Dock="Right" x:Name="InstallFfmpeg" Style="{StaticResource Link}" Content="安装"
+                                    Visibility="Collapsed" ToolTip="确认来源后安装 FFmpeg" Click="InstallFfmpegClick"/>
+                            <TextBlock Text="FFmpeg" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="FfmpegStatus" FontSize="11" Foreground="{DynamicResource Muted}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    </StackPanel>
+                </Border>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7,0,5">
+                    <StackPanel>
+                        <TextBlock Text="翻译" Style="{StaticResource SettingsTitle}" Margin="0,4,0,5"/>
+                        <DockPanel Height="28">
+                            <TextBlock Text="主播字幕" VerticalAlignment="Center"/>
+                            <Button x:Name="TranslationAction" HorizontalAlignment="Right" Style="{StaticResource Link}"
+                                    Content="关闭 · 设置" Click="TranslationClick" AutomationProperties.Name="设置主播字幕翻译"/>
+                        </DockPanel>
+                        <DockPanel Height="28">
+                            <TextBlock Text="接收弹幕" VerticalAlignment="Center"/>
+                            <Button x:Name="IncomingAction" HorizontalAlignment="Right" Style="{StaticResource Link}"
+                                    Content="关闭 · 设置" Click="TranslationClick" AutomationProperties.Name="设置接收弹幕翻译"/>
+                        </DockPanel>
+                        <DockPanel Height="28">
+                            <TextBlock Text="待发弹幕" VerticalAlignment="Center"/>
+                            <Button x:Name="DraftAction" HorizontalAlignment="Right" Style="{StaticResource Link}"
+                                    Content="关闭 · 设置" Click="TranslationClick" AutomationProperties.Name="设置待发弹幕翻译"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="About">
+                    <DockPanel Margin="0,12,0,4">
+                        <TextBlock Text="更新与关于" Style="{StaticResource SettingsTitle}" Margin="0"/>
+                        <TextBlock x:Name="VersionLabel" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                     </DockPanel>
-                    <ProgressBar x:Name="SpeechProgress" Height="3" Margin="0,6,0,0" BorderThickness="0"
-                                 Background="{DynamicResource Line}" Foreground="{DynamicResource Mint}" Visibility="Collapsed"/>
-                    <TextBlock x:Name="SpeechError" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
-                               Foreground="{DynamicResource Gold}" Visibility="Collapsed"/>
-                    <DockPanel Margin="0,5,0,0">
-                        <Button DockPanel.Dock="Right" x:Name="ChooseFfmpeg" Style="{StaticResource Link}" Content="选择文件"
-                                ToolTip="指定本机的 ffmpeg.exe" Click="ChooseFfmpegClick"/>
-                        <Button DockPanel.Dock="Right" x:Name="AutoFfmpeg" Style="{StaticResource Link}" Content="自动检测"
-                                ToolTip="清除手动路径，重新检测已安装的 FFmpeg" Click="AutoFfmpegClick"/>
-                        <Button DockPanel.Dock="Right" x:Name="InstallFfmpeg" Style="{StaticResource Link}" Content="安装"
-                                Visibility="Collapsed" ToolTip="确认来源后安装 FFmpeg" Click="InstallFfmpegClick"/>
-                        <TextBlock Text="FFmpeg" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <TextBlock x:Name="FfmpegStatus" FontSize="11" Foreground="{DynamicResource Muted}"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                </StackPanel>
-            </Border>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7,0,5">
-                <StackPanel>
-                    <TextBlock Text="翻译" Foreground="{DynamicResource Muted}" FontSize="11"/>
-                    <DockPanel Height="28">
-                        <TextBlock Text="主播字幕" VerticalAlignment="Center"/>
-                        <Button x:Name="TranslationAction" HorizontalAlignment="Right" Style="{StaticResource Link}"
-                                Content="关闭 · 设置" Click="TranslationClick" AutomationProperties.Name="设置主播字幕翻译"/>
-                    </DockPanel>
-                    <DockPanel Height="28">
-                        <TextBlock Text="收到的弹幕" VerticalAlignment="Center"/>
-                        <Button x:Name="IncomingAction" HorizontalAlignment="Right" Style="{StaticResource Link}"
-                                Content="关闭 · 设置" Click="TranslationClick" AutomationProperties.Name="设置收到的弹幕翻译"/>
-                    </DockPanel>
-                    <DockPanel Height="28">
-                        <TextBlock Text="待发弹幕" VerticalAlignment="Center"/>
-                        <Button x:Name="DraftAction" HorizontalAlignment="Right" Style="{StaticResource Link}"
-                                Content="关闭 · 设置" Click="TranslationClick" AutomationProperties.Name="设置待发弹幕翻译"/>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-            <DockPanel Margin="0,7,0,0">
-                <Button Style="{StaticResource Link}" Content="恢复默认尺寸和位置" Click="ResetClick" HorizontalAlignment="Left"/>
-                <Button Content="退出浮幕" Click="ExitClick" HorizontalAlignment="Right"/>
-            </DockPanel>
-            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,5,0,0">
-                <StackPanel>
-                    <DockPanel Height="30">
-                        <CheckBox x:Name="AutoUpdate" DockPanel.Dock="Right" Click="CheckChanged" AutomationProperties.Name="自动检查更新"/>
-                        <TextBlock VerticalAlignment="Center" Text="自动检查更新" ToolTip="启动后及每 6 小时检查，安装前会询问"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <Button x:Name="Licenses" DockPanel.Dock="Right" Click="LicensesClick" Style="{StaticResource Link}" Content="开源许可"/>
-                        <Button x:Name="RepositoryButton" DockPanel.Dock="Right" Click="RepositoryClick" Style="{StaticResource Link}"
+                    <CheckBox x:Name="AutoUpdate" Height="30" Click="CheckChanged" Content="自动检查更新"
+                              ToolTip="启动后及每 6 小时检查，安装前会询问"/>
+                    <WrapPanel Margin="-7,0,-7,0">
+                        <Button x:Name="UpdateAction" Click="UpdateClick" Style="{StaticResource Link}" Content="检查更新"/>
+                        <Button x:Name="RepositoryButton" Click="RepositoryClick" Style="{StaticResource Link}"
                                 Content="代码仓库" AutomationProperties.Name="在默认浏览器中打开浮幕的 GitHub 代码仓库"/>
-                        <Button x:Name="UpdateAction" DockPanel.Dock="Right" Click="UpdateClick" Style="{StaticResource Link}" Content="检查更新"/>
-                        <TextBlock x:Name="VersionLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource Muted}"/>
-                    </DockPanel>
-                    <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" FontSize="12" Visibility="Collapsed" Foreground="{DynamicResource Muted}"/>
+                        <Button x:Name="Licenses" Click="LicensesClick" Style="{StaticResource Link}" Content="开源许可"/>
+                        <TextBlock x:Name="UpdateStatus" Margin="7,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="12" Visibility="Collapsed" Foreground="{DynamicResource Muted}"/>
+                    </WrapPanel>
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,5,0,0">
+                        <DockPanel>
+                            <Button Style="{StaticResource Link}" Margin="-7,0,0,0" Content="恢复默认尺寸和位置" Click="ResetClick"/>
+                            <Button Content="退出浮幕" Click="ExitClick" HorizontalAlignment="Right"/>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+            </StackPanel>
+        </ScrollViewer>
+        <Border x:Name="Divider" Grid.Column="1" Width="1" Background="{DynamicResource Line}" Margin="0,10,0,14"/>
+        <ScrollViewer x:Name="DetailsScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Details" Margin="18,12,18,14">
+                <views:PresetSettingsView x:Name="PresetPanel"/>
+                <DockPanel Margin="0,6,0,3">
+                    <TextBlock Text="消息布局" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" HorizontalAlignment="Right">
+                        <UniformGrid Columns="2" Width="136" Height="28">
+                            <RadioButton x:Name="SingleColumn" Style="{StaticResource SegmentChoice}" Content="单栏"
+                                         Click="LayoutChanged" ToolTip="临时收起分栏，保留已有的拆分和浮窗布局"/>
+                            <RadioButton x:Name="SplitColumns" Style="{StaticResource SegmentChoice}" Content="分栏"
+                                         Click="LayoutChanged" ToolTip="在「全部」页拉宽窗口后显示分栏，拖动分类可拆分和浮动"/>
+                        </UniformGrid>
+                    </Border>
+                </DockPanel>
+                <UniformGrid Columns="2" TextElement.FontSize="12">
+                    <CheckBox x:Name="ShowComposer" Content="发送框" Height="32" Margin="0,0,6,0" Click="PresetOptionChanged"/>
+                    <CheckBox x:Name="ShowMessagePins" Content="消息置顶" Height="32" Margin="6,0,0,0" Click="PresetOptionChanged"
+                              ToolTip="点击消息旁的图钉置顶。隐藏置顶区会保留当前房间的置顶记录。"/>
+                </UniformGrid>
+                <CheckBox x:Name="MaintainPresence" Content="以账号进入并保持在线" Height="32" Click="CheckChanged">
+                    <CheckBox.ToolTip>
+                        <TextBlock TextWrapping="Wrap" MaxWidth="280"
+                                   Text="观众默认开启，主播默认关闭。登录后向正在直播的房间上报，隐藏窗口仍保持。切房、下播、退出登录或关闭开关时停止。其他人是否看到进场取决于 B 站。"/>
+                    </CheckBox.ToolTip>
+                </CheckBox>
+                <StackPanel x:Name="PresenceDetails" Margin="0,0,0,4" Visibility="{Binding IsChecked, ElementName=MaintainPresence, Converter={StaticResource Visibility}}">
+                    <TextBlock x:Name="PresenceStatus" Text="登录后进入直播间生效" TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource Muted}" Margin="0,1,0,2"/>
+                </StackPanel>
+                <views:ToolbarSettingsView x:Name="Shortcuts"/>
+                <TextBlock Text="消息与提醒" Style="{StaticResource SettingsTitle}" Margin="0,12,0,4"/>
+                <views:EventSettingsView x:Name="EventsPanel"/>
+                <ToggleButton x:Name="MessageDisplayToggle" Style="{StaticResource SettingsSection}" Content="消息显示"
+                              Tag="时间戳、昵称、粉丝牌等" AutomationProperties.Name="消息显示"/>
+                <UniformGrid x:Name="MessageDisplayOptions" Columns="2" Margin="-12,0,-12,6" ButtonBase.Click="CheckChanged"
+                             Visibility="{Binding IsChecked, ElementName=MessageDisplayToggle, Converter={StaticResource Visibility}}">
+                    <UniformGrid.Resources>
+                        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                            <Setter Property="Margin" Value="12,0"/>
+                            <Setter Property="Height" Value="32"/>
+                        </Style>
+                    </UniformGrid.Resources>
+                    <CheckBox x:Name="ShowTime" Content="时间戳"/>
+                    <CheckBox x:Name="ShowNickname" Content="用户昵称"/>
+                    <CheckBox x:Name="ShowWealthLevel" Content="消费等级" ToolTip="仅在 B 站提供消费等级时显示。隐藏昵称或粉丝团牌子不影响此项。"/>
+                    <CheckBox x:Name="ShowMedals" Content="粉丝团牌子" ToolTip="关闭后同时隐藏牌子里的等级和大航海图标，保留各自设置。"/>
+                    <CheckBox x:Name="ShowMedalLevel" Content="牌子等级" IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"/>
+                    <CheckBox x:Name="ShowGuardIcon" Content="大航海图标" IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"
+                              ToolTip="在粉丝团牌子内显示舰长、提督或总督标识"/>
+                    <CheckBox x:Name="ShowGiftIcon" Content="礼物图标"/>
+                    <CheckBox x:Name="ShowGiftCount" Content="礼物数量"/>
+                    <CheckBox x:Name="ShowGiftPrice" Content="礼物金额" ToolTip="显示礼物标价合计，开启盲盒来源时也显示每盒标价"/>
+                    <CheckBox x:Name="ShowBlindBox" Content="盲盒来源" ToolTip="显示开出这件礼物的盲盒名称，关闭后仍保留礼物本身"/>
+                    <CheckBox x:Name="ShowSuperChatLabel" Content="SC 标识"/>
+                    <CheckBox x:Name="ShowSuperChatPrice" Content="SC 金额"/>
+                    <CheckBox x:Name="ShowEmoticons" Content="图片表情" ToolTip="关闭后在弹幕中显示表情的文字短码"/>
+                </UniformGrid>
+                <Border x:Name="UnreadOptions" BorderBrush="{DynamicResource Line}" BorderThickness="0,1" Padding="0,4">
+                    <StackPanel TextElement.FontSize="12" CheckBox.Click="CheckChanged">
+                        <CheckBox x:Name="OnlyUnread" Content="仅看未读" Height="32">
+                            <CheckBox.ToolTip>
+                                <TextBlock TextWrapping="Wrap" MaxWidth="270"
+                                           Text="隐藏静默和已读消息。「显示即已读」的消息也会保留，直到点「已读」或一键已读。关闭筛选后恢复原来的已读方式。"/>
+                            </CheckBox.ToolTip>
+                        </CheckBox>
+                        <CheckBox x:Name="KeepImportantUnread" Content="保留未读礼物、SC 和大航海" Height="32"
+                                  ToolTip="仅对手动已读的礼物、醒目留言、大航海开通和续费生效。最多额外保留 1000 条未读记录。"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

@@ -1,26 +1,80 @@
 <UserControl x:Class="DanmakuLite.Views.ChatView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:msg="clr-namespace:DanmakuLite.Bilibili.Messages;assembly=DanmakuLite.Bilibili"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
+    xmlns:effects="clr-namespace:DanmakuLite.Effects"
     xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:vm="clr-namespace:DanmakuLite.ViewModels">
     <UserControl.DataContext><vm:ChatViewModel/></UserControl.DataContext>
     <UserControl.Resources>
-        <Style x:Key="Tab" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,10,0"/>
+        <views:NarrowCardConverter x:Key="NarrowCard"/>
+        <Style x:Key="PinnableRow" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Under" Background="Transparent" Padding="3,0" BorderThickness="0,0,0,2">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <DockPanel Background="Transparent">
+                            <!-- 保留按钮的位置，鼠标移入时正文不会因此重新换行。 -->
+                            <Button x:Name="PinMessage" Style="{StaticResource IconButton}" DockPanel.Dock="Right" Visibility="Hidden"
+                                    FontSize="12" Width="24" Height="26" MinHeight="0" VerticalAlignment="Center"
+                                    ToolTip="置顶这条消息" AutomationProperties.Name="置顶这条消息"
+                                    Content="&#xE718;" Click="PinMessageClick" Focusable="False"/>
+                            <ContentPresenter/>
+                        </DockPanel>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PinMessage" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="PinMessage" Property="Foreground" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                <Setter TargetName="PinMessage" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="PinMessage" Property="Background" Value="{DynamicResource GoldPanel}"/>
+                                <Setter TargetName="PinMessage" Property="Foreground" Value="{DynamicResource Gold}"/>
+                                <Setter TargetName="PinMessage" Property="ToolTip" Value="已置顶，点击取消"/>
+                                <Setter TargetName="PinMessage" Property="AutomationProperties.Name" Value="取消置顶"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Tab" TargetType="controls:MessageTab">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="7,0,2,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:MessageTab">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Border x:Name="Under" Background="{DynamicResource Mint}" Height="2"
+                                    VerticalAlignment="Bottom" Visibility="Hidden" IsHitTestVisible="False"
+                                    RenderTransformOrigin=".5,.5" effects:Motion.Reveal="Underline"/>
+                            <Border x:Name="Badge" Grid.Column="1" MinWidth="14" Height="14" CornerRadius="7" Padding="3,0"
+                                    Background="#C82B50" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,7,0">
+                                <TextBlock x:Name="Number" Text="{Binding Unread, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Foreground="White" FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Unread" Value="0">
+                                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
+                                <Setter Property="Padding" Value="7,0"/>
+                            </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter TargetName="Under" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                                <Setter TargetName="Under" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -58,74 +112,6 @@
                 <controls:MessageText Style="{StaticResource Message}"/>
             </DockPanel>
         </DataTemplate>
-        <DataTemplate x:Key="EntranceGroup">
-            <StackPanel Margin="0,2,3,2">
-                <ToggleButton x:Name="EntryToggle" IsChecked="{Binding IsExpanded, Mode=TwoWay}"
-                              Click="EntryToggleClick" Cursor="Hand" Focusable="False"
-                              Foreground="{DynamicResource Ink}" HorizontalContentAlignment="Stretch">
-                    <ToggleButton.Template>
-                        <ControlTemplate TargetType="ToggleButton">
-                            <Border x:Name="Surface" Background="Transparent" Padding="2,4,5,4" CornerRadius="6">
-                                <ContentPresenter/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Input}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </ToggleButton.Template>
-                    <DockPanel LastChildFill="True">
-                        <TextBlock Style="{StaticResource When}"/>
-                        <Border Background="{DynamicResource AccentPanel}" CornerRadius="5" Padding="5,1"
-                                VerticalAlignment="Center" Margin="0,0,7,0">
-                            <TextBlock Text="{Binding EventLabel}" Foreground="{DynamicResource Mint}"
-                                       FontSize="11" FontWeight="SemiBold"/>
-                        </Border>
-                        <Path x:Name="EntryChevron" DockPanel.Dock="Right" Stroke="{DynamicResource Muted}"
-                              StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              VerticalAlignment="Center" Margin="9,0,2,0" Data="M1 1 L5 5 L9 1"/>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding EntranceCount}" Margin="6,0,0,0"
-                                   Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="NameSummary" Text="{Binding EntranceNames}" TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap" VerticalAlignment="Center"/>
-                    </DockPanel>
-                </ToggleButton>
-                <Border x:Name="EntryList" Margin="8,1,2,4" Padding="9,1,2,1" Visibility="Collapsed"
-                        BorderBrush="{DynamicResource Mint}" BorderThickness="2,0,0,0">
-                    <StackPanel>
-                        <TextBlock x:Name="LimitHint" Text="{Binding EntranceLimit}" FontSize="11"
-                                   Foreground="{DynamicResource Muted}" Margin="0,2"/>
-                        <ItemsControl x:Name="EntryDetails">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,3">
-                                        <TextBlock Style="{StaticResource When}"/>
-                                        <controls:MessageText Style="{StaticResource Message}"/>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                    <Setter TargetName="EntryList" Property="Visibility" Value="Visible"/>
-                    <Setter TargetName="EntryChevron" Property="Data" Value="M1 5 L5 1 L9 5"/>
-                    <Setter TargetName="EntryDetails" Property="ItemsSource" Value="{Binding Entrances}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding EntranceLimit}" Value="">
-                    <Setter TargetName="LimitHint" Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding DataContext.ShowNickname, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False">
-                    <Setter TargetName="NameSummary" Property="Text" Value="观众进场"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding EntranceNames}" Value="">
-                    <Setter TargetName="NameSummary" Property="Text" Value="观众进场"/>
-                </DataTrigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
         <Style x:Key="GiftAmount" TargetType="TextBlock">
             <Setter Property="Margin" Value="7,0,0,0"/>
             <Setter Property="MaxWidth" Value="106"/>
@@ -142,9 +128,9 @@
         <DataTemplate x:Key="Gift">
             <Border Background="{DynamicResource AccentPanel}" CornerRadius="8" Margin="0,3,3,3" Padding="8,6">
                 <StackPanel>
-                    <DockPanel TextElement.Foreground="{DynamicResource Mint}">
-                        <TextBlock Style="{StaticResource When}"/>
-                        <WrapPanel DockPanel.Dock="Right" MaxWidth="112" VerticalAlignment="Top" TextElement.FontWeight="SemiBold">
+                    <DockPanel x:Name="GiftHeader" TextElement.Foreground="{DynamicResource Mint}">
+                        <TextBlock x:Name="GiftTime" Style="{StaticResource When}"/>
+                        <WrapPanel x:Name="GiftValues" DockPanel.Dock="Right" MaxWidth="112" VerticalAlignment="Top" TextElement.FontWeight="SemiBold">
                             <TextBlock Margin="6,0,0,0" Text="{Binding Count}"
                                        Visibility="{Binding DataContext.ShowGiftCount, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Visibility}}"/>
                             <TextBlock Style="{StaticResource GiftAmount}" Text="{Binding GiftPrice}" Foreground="{DynamicResource Ink}">
@@ -156,13 +142,21 @@
                         <controls:MessageText Style="{StaticResource Message}"/>
                     </DockPanel>
                     <DockPanel x:Name="Box" Margin="0,3,0,0" TextElement.Foreground="{DynamicResource Muted}" TextElement.FontSize="12">
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource GiftAmount}" Text="{Binding BoxPrice}"
+                        <TextBlock x:Name="UnitPrice" DockPanel.Dock="Right" Style="{StaticResource GiftAmount}" Text="{Binding BoxPrice}"
                                    ToolTip="盲盒单价"/>
                         <TextBlock Text="{Binding BoxSource}" TextWrapping="Wrap"/>
                     </DockPanel>
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=GiftHeader, Converter={StaticResource NarrowCard}}" Value="True">
+                    <Setter TargetName="GiftTime" Property="DockPanel.Dock" Value="Top"/>
+                    <Setter TargetName="GiftValues" Property="DockPanel.Dock" Value="Bottom"/>
+                    <Setter TargetName="GiftValues" Property="MaxWidth" Value="222"/>
+                    <Setter TargetName="GiftValues" Property="HorizontalAlignment" Value="Right"/>
+                    <Setter TargetName="UnitPrice" Property="DockPanel.Dock" Value="Bottom"/>
+                    <Setter TargetName="UnitPrice" Property="HorizontalAlignment" Value="Right"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding BoxSource}" Value="{x:Null}">
                     <Setter TargetName="Box" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
@@ -174,19 +168,64 @@
         <DataTemplate x:Key="SuperChat">
             <Border Background="{DynamicResource GoldPanel}" CornerRadius="9" BorderBrush="{DynamicResource GoldLine}" BorderThickness="1" Padding="10,7" Margin="0,3,3,3">
                 <StackPanel>
-                    <DockPanel TextElement.Foreground="{DynamicResource Gold}" TextElement.FontWeight="SemiBold">
-                        <Border Background="{DynamicResource Gold}" CornerRadius="4" VerticalAlignment="Top" Padding="5,1" Margin="0,0,7,4"
+                    <controls:SuperChatHeader TextElement.Foreground="{DynamicResource Gold}" TextElement.FontWeight="SemiBold">
+                        <Border Background="{DynamicResource Gold}" CornerRadius="4" VerticalAlignment="Center" Padding="5,1"
                                 Visibility="{Binding DataContext.ShowSuperChatLabel, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Visibility}}">
                             <TextBlock Text="SC" Foreground="{DynamicResource OnGold}" FontSize="11" FontWeight="Bold"/>
                         </Border>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Price}" Margin="5,0,0,4"
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource When}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                            <controls:MessageText Style="{StaticResource Message}" VerticalAlignment="Center"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Price}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Visibility="{Binding DataContext.ShowSuperChatPrice, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Visibility}}"/>
-                        <TextBlock Style="{StaticResource When}" Margin="0,3,3,4"/>
-                        <controls:MessageText Style="{StaticResource Message}" Margin="0,0,0,4"/>
-                    </DockPanel>
+                    </controls:SuperChatHeader>
                     <TextBlock TextWrapping="Wrap" Text="{Binding Text}" Foreground="{DynamicResource Ink}"/>
                 </StackPanel>
             </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="ManualReadRow">
+            <Border x:Name="Row" CornerRadius="7" Margin="0,1">
+                <DockPanel>
+                    <Border x:Name="PendingBar" DockPanel.Dock="Left" Width="3" Margin="0,4,4,4" CornerRadius="1.5"
+                            Background="{DynamicResource Gold}"/>
+                    <Button x:Name="MarkRead" DockPanel.Dock="Right" Click="MarkReadClick" Focusable="False"
+                            Width="54" Height="34" Margin="4,3,3,3" Padding="0" VerticalAlignment="Center"
+                            Content="已读" FontSize="13" FontWeight="SemiBold" ToolTip="标记为已读"
+                            Foreground="{DynamicResource OnMint}" Background="{DynamicResource Mint}"/>
+                    <ContentPresenter x:Name="MessageBody" Content="{Binding}" VerticalAlignment="Center"
+                                      ContentTemplate="{StaticResource Interaction}"/>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.Chat}">
+                    <Setter TargetName="MessageBody" Property="ContentTemplate" Value="{StaticResource Chat}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.Gift}">
+                    <Setter TargetName="MessageBody" Property="ContentTemplate" Value="{StaticResource Gift}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.SuperChat}">
+                    <Setter TargetName="MessageBody" Property="ContentTemplate" Value="{StaticResource SuperChat}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMarkedRead}" Value="False">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource PendingPanel}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMarkedRead}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="Transparent"/>
+                    <Setter TargetName="PendingBar" Property="Visibility" Value="Hidden"/>
+                    <Setter TargetName="MarkRead" Property="Content" Value="✓ 已读"/>
+                    <Setter TargetName="MarkRead" Property="ToolTip" Value="点击标为未读"/>
+                    <Setter TargetName="MarkRead" Property="Background" Value="{DynamicResource Input}"/>
+                    <Setter TargetName="MarkRead" Property="Foreground" Value="{DynamicResource Muted}"/>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMarkedRead}" Value="True"/>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="False"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="MarkRead" Property="Visibility" Value="Hidden"/>
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
     <Grid>
@@ -197,24 +236,38 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border x:Name="Tabs" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Padding="14,0,9,0" Height="35">
-            <DockPanel>
-                <Button x:Name="Pause" Style="{StaticResource IconButton}" DockPanel.Dock="Right" FontSize="12"
-                        ToolTip="暂停滚动" Content="&#xE769;" Click="PauseClick"/>
-                <StackPanel Orientation="Horizontal" RadioButton.Checked="FilterChanged">
-                    <RadioButton x:Name="AllTab" Style="{StaticResource Tab}" IsChecked="True" Content="全部"/>
-                    <RadioButton Style="{StaticResource Tab}" Content="弹幕" Tag="Chat"/>
-                    <RadioButton Style="{StaticResource Tab}" Content="礼物" Tag="Gift"/>
-                    <RadioButton Style="{StaticResource Tab}" Content="SC" Tag="SuperChat"/>
-                    <RadioButton Style="{StaticResource Tab}" Content="互动" Tag="Interaction"/>
+        <Border x:Name="Tabs" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Padding="6,0" Height="35"
+                TextOptions.TextFormattingMode="Display" TextOptions.TextHintingMode="Fixed">
+            <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                          PreviewMouseWheel="TabWheel" Focusable="False" PanningMode="HorizontalOnly">
+                <StackPanel x:Name="TabStrip" Height="34" Orientation="Horizontal" RadioButton.Checked="FilterChanged">
+                    <controls:MessageTab x:Name="AllTab" Style="{StaticResource Tab}" IsChecked="True" Content="全部"/>
+                    <controls:MessageTab x:Name="ChatTab" Style="{StaticResource Tab}" Content="弹幕"/>
+                    <controls:MessageTab x:Name="GiftTab" Style="{StaticResource Tab}" Content="礼物"/>
+                    <controls:MessageTab x:Name="SuperChatTab" Style="{StaticResource Tab}" Content="SC"/>
+                    <controls:MessageTab x:Name="GuardTab" Style="{StaticResource Tab}" Content="大航海"/>
+                    <controls:MessageTab x:Name="EntranceTab" Style="{StaticResource Tab}" Content="进场"/>
+                    <controls:MessageTab x:Name="InteractionTab" Style="{StaticResource Tab}" Content="互动"/>
+                    <controls:MessageTab x:Name="ActivityTab" Style="{StaticResource Tab}" Content="活动"/>
+                    <controls:MessageTab x:Name="RoomTab" Style="{StaticResource Tab}" Content="房间动态"/>
+                    <controls:MessageTab x:Name="CaptionsTab" Style="{StaticResource Tab}" Content="字幕"/>
+                    <controls:MessageTab x:Name="RankTab" Style="{StaticResource Tab}" Content="高能榜"/>
                 </StackPanel>
-            </DockPanel>
+            </ScrollViewer>
         </Border>
         <StackPanel Grid.Row="1">
+            <Button x:Name="ClearUnreadFilter" Style="{StaticResource Link}" Height="24" FontSize="12"
+                    Content="仅看未读 · 退出筛选" Visibility="Collapsed" Click="UnreadFilterClick"/>
             <Border x:Name="StatisticsBar" Visibility="Collapsed" Padding="12,4" Background="{DynamicResource AccentPanel}">
-                <ScrollViewer x:Name="StatisticsScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden"
-                              Focusable="False" PreviewMouseWheel="StatisticsWheel" ToolTip="{Binding Text, ElementName=StatisticsText}">
-                    <TextBlock x:Name="StatisticsText" Foreground="{DynamicResource Muted}" FontSize="12" AutomationProperties.Name="直播间统计"/>
+                <ScrollViewer x:Name="StatisticsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False" PreviewMouseWheel="StatisticsWheel" CanContentScroll="False">
+                    <ScrollViewer.MaxHeight>
+                        <Binding Path="ActualHeight" RelativeSource="{RelativeSource AncestorType=views:ChatView}">
+                            <Binding.Converter><views:StatisticsHeightConverter/></Binding.Converter>
+                        </Binding>
+                    </ScrollViewer.MaxHeight>
+                    <controls:StatisticsPanel x:Name="StatisticsText" TextElement.Foreground="{DynamicResource Muted}"
+                                              TextElement.FontSize="12"/>
                 </ScrollViewer>
             </Border>
             <Border x:Name="Alert" Visibility="Collapsed" Background="{DynamicResource GoldPanel}" Padding="10,1,6,1">
@@ -226,15 +279,15 @@
             </Border>
         </StackPanel>
         <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
-            <!-- 混排短弹幕和长 SC 时，小窗中预排屏外行可能反复重测。只复用视口内的行。 -->
-            <ListBox x:Name="Feed" FontSize="{Binding TextSize}" Margin="12,4,8,0" VirtualizingPanel.CacheLength="0"
-                     PreviewMouseWheel="FeedWheel" ScrollViewer.ScrollChanged="FeedScrolled"/>
+            <Grid x:Name="PaneHost"/>
             <TextBlock x:Name="EmptyHint" Text="等待新消息" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
             <Button x:Name="Jump" Visibility="Collapsed" Click="ResumeClick" VerticalAlignment="Bottom" Margin="0,0,0,6"
                 Background="{DynamicResource Panel}" Foreground="{DynamicResource Mint}" FontSize="12" Padding="12,2" HorizontalAlignment="Center"/>
         </Grid>
+        <Button x:Name="ExpandComposer" Grid.Row="4" Style="{StaticResource Link}" FontSize="12" Height="24"
+                Content="展开发送框" Visibility="Collapsed" Click="ToggleComposerClick"/>
         <DockPanel x:Name="EntryBar" Grid.Row="3" Margin="13,2,14,0" Visibility="Collapsed"
-                   TextElement.FontSize="{Binding TextSize}" HorizontalAlignment="Left" IsHitTestVisible="False">
+                   TextElement.FontSize="{Binding TextSize}" HorizontalAlignment="Left" Background="Transparent">
             <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
                   Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
             <StackPanel x:Name="EntryBadges" Orientation="Horizontal" VerticalAlignment="Center"/>
@@ -289,11 +342,12 @@
         </Grid>
         <Popup x:Name="EmojiPopup" PlacementTarget="{Binding ElementName=Composer}" Placement="Top"
                AllowsTransparency="True" StaysOpen="False" VerticalOffset="-4" Closed="PickerClosed">
-            <views:EmoticonPicker x:Name="EmojiPanel" Visibility="Collapsed" PreviewKeyDown="PickerKeyDown"/>
+            <views:EmoticonPicker x:Name="EmojiPanel" Visibility="Collapsed" effects:Motion.Reveal="Fade"
+                                  PreviewKeyDown="PickerKeyDown"/>
         </Popup>
         <Popup x:Name="DraftPopup" PlacementTarget="{Binding ElementName=Composer}" Placement="Top"
                AllowsTransparency="True" StaysOpen="False" VerticalOffset="-4" Closed="DraftPopupClosed">
-            <Border x:Name="DraftPreview" Width="282" Visibility="Collapsed" Padding="12,10"
+            <Border x:Name="DraftPreview" Width="282" Visibility="Collapsed" Padding="12,10" effects:Motion.Reveal="Fade"
                     BorderBrush="{DynamicResource FrameLine}" BorderThickness="1" Background="{DynamicResource Panel}"
                     CornerRadius="12" TextElement.Foreground="{DynamicResource Ink}" PreviewKeyDown="DraftPreviewKeyDown">
                 <StackPanel>

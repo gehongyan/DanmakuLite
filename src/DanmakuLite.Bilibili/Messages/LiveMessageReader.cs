@@ -45,6 +45,7 @@ internal static class LiveMessageReader
                     UnitPrice = Number(Property(blind, "original_gift_price"))
                 } : null;
                 var unitPrice = Number(Property(data, "price"));
+                var images = Property(data, "gift_info");
                 var item = new GiftItem
                 {
                     Name = Text(Property(data, "giftName")) ?? Text(Property(data, "gift_name")),
@@ -52,7 +53,12 @@ internal static class LiveMessageReader
                     Timestamp = Number(Property(data, "timestamp")),
                     CoinType = Text(Property(data, "coin_type")),
                     UnitPrice = unitPrice > 0 ? unitPrice : Number(Property(blind, "gift_tip_price")),
-                    Transaction = Text(Property(data, "tid"))
+                    Transaction = Text(Property(data, "tid")),
+                    Images = images.ValueKind == JsonValueKind.Object ? new GiftImages
+                    {
+                        Basic = Text(Property(images, "img_basic")),
+                        Gif = Text(Property(images, "gif"))
+                    } : null
                 };
                 var giftUid = Number(Property(data, "uid"));
                 var payer = Property(data, "sender_uinfo");
@@ -137,14 +143,25 @@ internal static class LiveMessageReader
         }
 
         var emote = At(metadata, 13);
-        if (Property(emote, "emoticon_unique").ValueKind == JsonValueKind.String &&
-            !(body.StartsWith('[') && body.EndsWith(']')))
+        bool standalone = Text(Property(emote, "emoticon_unique")) is { Length: > 0 };
+        if (standalone && !(body.StartsWith('[') && body.EndsWith(']')))
             body = $"[{body}]";
 
         var id = ChatId(Property(packet, "msg_id")) ?? ChatId(Property(details, "id_str"));
+        int guardLevel = identity.ReadGuardLevel(user, uid, Number(At(info, 7)));
+        var emoticons = ChatEmoticon.Read(body, emote, details);
+        bool emoticonOnly = standalone || ChatEmoticon.CoversBody(body, emoticons);
         return new(MessageKind.Chat, Name(nickname), body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
         {
-            Emoticons = ChatEmoticon.Read(body, emote, details),
+            Event = (guardLevel > 0, emoticonOnly) switch
+            {
+                (true, true) => LiveEventKind.GuardEmoticonChat,
+                (true, false) => LiveEventKind.GuardChat,
+                (false, true) => LiveEventKind.EmoticonChat,
+                _ => null
+            },
+            GuardLevel = guardLevel,
+            Emoticons = emoticons,
             IsAnonymous = identity.IsAnonymous,
             WealthLevel = identity.WealthLevel,
             Medal = identity.IsAnonymous ? null : FanMedal.Read(At(info, 3), user, uid)
@@ -177,6 +194,7 @@ internal static class LiveMessageReader
             IsAnonymous = sender.IsAnonymous,
             WealthLevel = sender.WealthLevel,
             Medal = sender.IsAnonymous ? null : medal,
+            GiftIconUrl = item.Images?.Read(),
             BoxName = boxName,
             BoxUnitPrice = gold && boxName != null && box is { UnitPrice: > 0 } ? box.UnitPrice / 1000m : null
         };

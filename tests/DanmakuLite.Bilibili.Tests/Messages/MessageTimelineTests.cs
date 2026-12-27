@@ -8,34 +8,72 @@ public class MessageTimelineTests
         new(kind, "昵称", "内容", DateTimeOffset.UnixEpoch, id);
 
     [Fact]
-    public void CombinedActivityDoesNotInheritTheFirstPersonsLevel()
+    public void IndividualActivitiesKeepEachPersonsLevel()
     {
-        foreach (var kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect })
+        foreach (var kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardEntry })
         {
             var history = new MessageTimeline();
             var first = new LiveMessage(MessageKind.Interaction, "小夏", "互动", DateTimeOffset.UnixEpoch, UserId: 21)
                 { Event = kind, WealthLevel = 28 };
+            var second = first with { UserId = 22, Nickname = "小秋", WealthLevel = 11 };
             history.Accept(first);
-            history.Accept(first with { UserId = 22, Nickname = "小秋", WealthLevel = 11 });
-            var row = Assert.Single(history.Read());
-            Assert.Equal(0, row.Message.UserId);
-            Assert.Equal(0, row.Message.WealthLevel);
-            if (kind != LiveEventKind.Like)
-                Assert.Equal([28, 11], row.Entrances!.Select(message => message.WealthLevel));
+            history.Accept(second);
+            Assert.Equal([first, second], history.Read().Select(row => row.Message));
         }
     }
 
     [Fact]
-    public void RecallWorksBeforeAndAfterDelivery()
+    public void DisabledSuperChatNoticesDoNotAffectDeliveryOrReadState()
     {
         var history = new MessageTimeline();
+        history.SetVisibleEvents([LiveEventKind.SuperChat]);
         history.Accept(Event(MessageKind.SuperChatDelete, "sc1"));
         history.Accept(Event(MessageKind.SuperChat, "sc1"));
         history.Accept(Event(MessageKind.SuperChat, "sc2"));
-        Assert.Equal("sc2", Assert.Single(history.Read(MessageKind.SuperChat)).Message.Id);
+        var rows = history.Read();
+        Assert.Equal(["sc1", "sc2"], rows.Select(row => row.Message.Id));
+        history.SetRead(rows[1], true);
+        long revision = history.Revision;
         history.Accept(Event(MessageKind.SuperChatDelete, "sc2"));
         history.Accept(Event(MessageKind.SuperChat, "sc2"));
-        Assert.Empty(history.Read());
+        Assert.Equal(revision, history.Revision);
+        Assert.Equal(rows, history.Read());
+        Assert.True(rows[1].IsMarkedRead);
+        Assert.Empty(history.ReadRecalledIds());
+    }
+
+    [Fact]
+    public void EachSuperChatRecallHasAnIndependentNoticeAndMissingOriginalsUseTheId()
+    {
+        var history = new MessageTimeline();
+        history.SetVisibleEvents([LiveEventKind.SuperChat, LiveEventKind.SuperChatRecall]);
+        var original = Event(MessageKind.SuperChat, "sc-7") with { UserId = 48 };
+        history.Accept(original);
+        var sc = Assert.Single(history.Read());
+        history.SetRead(sc, true);
+        for (int i = 0; i < 2; i++)
+        {
+            history.Accept(Event(MessageKind.SuperChatDelete, "sc-7"));
+            history.Accept(Event(MessageKind.SuperChatDelete, "sc-12"));
+        }
+        history.Accept(Event(MessageKind.SuperChat, "sc-12"));
+        var notices = history.Read(MessageKind.Interaction);
+        Assert.Equal(2, notices.Length);
+        Assert.All(notices, row =>
+        {
+            Assert.Equal(LiveEventKind.SuperChatRecall, row.Message.Event);
+            Assert.False(row.IsMarkedRead);
+        });
+        Assert.Equal(original.Nickname, notices[0].Message.Nickname);
+        Assert.Equal(original.UserId, notices[0].Message.UserId);
+        Assert.Contains(original.Text, notices[0].Message.Text);
+        Assert.Contains("12", notices[1].Message.Text);
+        Assert.Empty(notices[1].Message.Nickname);
+        Assert.Same(sc, history.Read()[0]);
+        Assert.True(sc.IsMarkedRead);
+        Assert.False(sc.IsInvalidated);
+        Assert.Equal(2, history.Read(MessageKind.SuperChat).Length);
+        Assert.Empty(history.ReadRecalledIds());
     }
 
     [Fact]

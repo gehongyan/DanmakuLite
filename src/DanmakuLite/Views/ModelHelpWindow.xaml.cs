@@ -26,9 +26,7 @@ public partial class ModelHelpWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        bool light = Owner?.TryFindResource("Ink") is SolidColorBrush { Color.R: < 128 };
-        ThemePalette.Apply(this, light);
-        Background = new SolidColorBrush(ThemePalette.Background(light));
+        ThemePalette.ApplyFromOwner(this);
     }
 
     private void OpenFolderClick(object sender, RoutedEventArgs e)

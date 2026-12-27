@@ -36,6 +36,6 @@ internal sealed class MessageBadge : Border
     }
 
     internal static MessageBadge Event(string label, LiveEventKind? kind) =>
-        kind is LiveEventKind.Guard or LiveEventKind.GuardRenew
+        kind is LiveEventKind.Guard or LiveEventKind.GuardRenew or LiveEventKind.GuardEntry
             ? new(label, "Gold", "GoldPanel") : new(label, "Mint", "AccentPanel");
 }

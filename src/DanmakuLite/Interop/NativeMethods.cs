@@ -10,6 +10,7 @@ internal static partial class NativeMethods
     public const int WmNcHitTest = 0x0084;
     public const int WmNcMouseMove = 0x00A0;
     public const int WmSysCommand = 0x0112;
+    public const int WmSizing = 0x0214;
     public const int WmEnterSizeMove = 0x0231;
     public const int WmExitSizeMove = 0x0232;
     public const int WmDpiChanged = 0x02E0;

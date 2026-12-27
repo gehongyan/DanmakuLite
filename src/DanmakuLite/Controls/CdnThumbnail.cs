@@ -14,7 +14,7 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private const int MaxBytes = 2 * 1024 * 1024;
     private const int MaxEntries = 64;
-    private const int ThumbnailSize = 96;
+    private protected const int ThumbnailSize = 96;
     private const int PreviewSize = 320;
     private static readonly SemaphoreSlim Slots = new(3, 3);
     private static readonly HttpClient Client = new(new SocketsHttpHandler
@@ -42,7 +42,7 @@ public abstract class CdnThumbnail : FrameworkElement
         {
             if (Thumbnail != null) return Thumbnail.ImageSource;
             if (SourceUri is not { } uri) return null;
-            lock (Images) return Images.GetValueOrDefault((uri.AbsoluteUri, ThumbnailSize));
+            return CachedThumbnail(uri);
         }
     }
 
@@ -122,7 +122,12 @@ public abstract class CdnThumbnail : FrameworkElement
         return null;
     }
 
-    private static Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
+    private protected static BitmapSource? CachedThumbnail(Uri uri)
+    {
+        lock (Images) return Images.GetValueOrDefault((uri.AbsoluteUri, ThumbnailSize));
+    }
+
+    private protected virtual Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
         LoadAsync(uri, ThumbnailSize, token);
 
     internal static Task<BitmapSource?> GetPreviewAsync(string? url, CancellationToken token) =>

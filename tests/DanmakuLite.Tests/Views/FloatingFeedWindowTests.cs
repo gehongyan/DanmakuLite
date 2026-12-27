@@ -1,0 +1,92 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using DanmakuLite.Effects;
+using DanmakuLite.Models;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public sealed class FloatingFeedWindowTests(WpfTestHost host)
+{
+    private static Window CreateOwner() => new() { ShowInTaskbar = false, ShowActivated = false };
+
+    [Fact]
+    public Task AppearanceAffectsTheForegroundOnlyAndDismissingReleasesTheFeed() => host.RunAsync(() =>
+    {
+        var owner = CreateOwner();
+        var feed = new Grid();
+        var window = new FloatingFeedWindow(owner, new FloatingPane(FeedGroup.Chat, 40, 60), feed, "弹幕");
+        try
+        {
+            Assert.False(window.IsVisible);
+            Assert.False(window.ShowInTaskbar);
+            Assert.True(window.AllowsTransparency);
+            Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
+            Assert.Same(owner, window.Owner);
+            owner.Topmost = true;
+            Assert.True(window.Topmost);
+            var background = new SolidColorBrush(Color.FromArgb(100, 80, 90, 100));
+            window.ApplyAppearance(true, background, 0.45, true);
+            var frame = Assert.IsType<Border>(window.Content);
+            Assert.Same(background, frame.Background);
+            var foreground = Assert.IsType<DockPanel>(frame.Child);
+            Assert.Equal(1, foreground.Opacity);
+            Assert.Equal(0.45, Assert.IsType<TextContrastEffect>(foreground.Effect).ForegroundOpacity);
+            window.ApplyAppearance(false, Brushes.Transparent, 0.6, false);
+            Assert.Null(foreground.Effect);
+            Assert.Equal(0.6, foreground.Opacity);
+            Assert.Equal(1, feed.Opacity);
+            window.Dismiss();
+            Assert.Null(feed.Parent);
+        }
+        finally
+        {
+            window.Dismiss();
+            owner.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CloseRequestsDockingAfterClosingReturnsUnlessAlreadyDismissed(bool dismissFirst)
+    {
+        Window? owner = null;
+        FloatingFeedWindow? window = null;
+        int requests = 0, closed = 0, moved = 0;
+        try
+        {
+            await host.RunAsync(() =>
+            {
+                owner = CreateOwner();
+                window = new FloatingFeedWindow(owner, new FloatingPane(FeedGroup.Gift, 20, 40), new Grid(), "礼物");
+                new WindowInteropHelper(window).EnsureHandle();
+                window.DockRequested += () => { requests++; window.Dismiss(); };
+                window.Closed += (_, _) => closed++;
+                window.BoundsChanged += _ => moved++;
+                window.Left += 5;
+                window.Close();
+                Assert.Equal(0, requests);
+                Assert.Equal(0, closed);
+                if (dismissFirst) window.Dismiss();
+            });
+            await host.RunAsync(() =>
+            {
+                Assert.Equal(dismissFirst ? 0 : 1, requests);
+                Assert.Equal(1, closed);
+                Assert.Equal(0, moved);
+            });
+        }
+        finally
+        {
+            await host.RunAsync(() =>
+            {
+                window?.Dismiss();
+                owner?.Close();
+            });
+        }
+    }
+}

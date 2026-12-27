@@ -6,6 +6,13 @@ namespace DanmakuLite.Views;
 public partial class EventSettingsView : UserControl
 {
     private readonly Dictionary<LiveEventKind, CheckBox> _options = [];
+    private readonly Dictionary<LiveEventKind, EventSettingRow> _rows = [];
+    internal CheckBox CaptainOnly { get; } = new()
+    {
+        Content = "仅舰长（不含提督和总督）", FontSize = 12,
+        Margin = new Thickness(16, 0, 0, 3), Height = 29, Visibility = Visibility.Collapsed,
+        ToolTip = "只筛选大航海进场。要仅看舰长进场，请同时关闭普通进场和特殊进场。"
+    };
     private AppSettings? _settings;
 
     internal event Action? Changed;
@@ -13,71 +20,121 @@ public partial class EventSettingsView : UserControl
     public EventSettingsView()
     {
         InitializeComponent();
-        foreach (var group in Enum.GetValues<LiveEventKind>().GroupBy(LiveEventOptions.Group))
+        foreach (var group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.IsConfigurable).GroupBy(LiveEventOptions.Group))
         {
-            var grid = LiveEventOptions.IsStatistic(group.First()) ? StatisticsGrid : AddGroup(group.Key);
+            var section = LiveEventOptions.IsStatistic(group.First()) ? null : AddGroup(group.Key);
             foreach (var kind in group)
             {
+                if (section != null)
+                {
+                    var row = new EventSettingRow(kind, OptionHint(kind));
+                    if (kind == LiveEventKind.GuardEntry)
+                    {
+                        row.Row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(CaptainOnly, 2);
+                        Grid.SetColumnSpan(CaptainOnly, 2);
+                        row.Row.Children.Add(CaptainOnly);
+                    }
+                    row.ModeSelected += SelectReadMode;
+                    section.Children.Add(row);
+                    _rows.Add(kind, row);
+                    _options.Add(kind, row.VisibilityToggle);
+                    continue;
+                }
                 var box = new CheckBox
                 {
                     Content = LiveEventOptions.Label(kind), Tag = kind, ToolTip = OptionHint(kind),
                     Margin = new Thickness(7, 0, 7, 0), Height = 32, FontSize = 12
                 };
-                grid.Children.Add(box);
+                StatisticsGrid.Children.Add(box);
                 _options.Add(kind, box);
             }
         }
     }
 
-    private static string OptionHint(LiveEventKind kind)
+    private string OptionHint(LiveEventKind kind)
     {
-        string recommendation = LiveEventOptions.DefaultVisible(kind) ? "推荐开启" : "推荐关闭";
+        var mode = _settings?.CurrentPreset ?? DisplayPreset.Viewer;
+        bool recommended = LiveEventOptions.DefaultVisible(kind, mode);
+        string recommendation = recommended ? "推荐开启" : "推荐关闭";
+        if (LiveEventOptions.DependsOnMode(kind))
+            recommendation = _settings?.EventVisibility.ContainsKey(kind.ToString()) == true
+                ? "已手动设置" : $"{mode}模式{recommendation}";
         return kind switch
         {
-            LiveEventKind.Recall or LiveEventKind.SuperChatRecall => $"{recommendation}。关闭提示后仍会移除匹配的消息。",
-            LiveEventKind.Enter or LiveEventKind.EntryEffect =>
-                $"{recommendation}。「全部」在输入框上方短暂显示最新进场，「互动」中可展开查看名单。",
-            LiveEventKind.Like => $"{recommendation}。短时间内的点赞会合并为一条。",
+            LiveEventKind.Recall => $"{recommendation}。关闭提示后仍会移除匹配的弹幕。",
+            LiveEventKind.SuperChatRecall => $"{recommendation}。提示撤回的 SC，保留原始留言。",
+            LiveEventKind.Chat => $"{recommendation}。普通观众的文字弹幕，包括夹有表情的文字。",
+            LiveEventKind.EmoticonChat => $"{recommendation}。普通观众单独发送的表情包或纯表情组合。",
+            LiveEventKind.GuardChat => $"{recommendation}。舰长、提督和总督的文字弹幕，包括夹有表情的文字。",
+            LiveEventKind.GuardEmoticonChat => $"{recommendation}。舰长、提督和总督单独发送的表情包或纯表情组合。",
+            LiveEventKind.Share => $"{recommendation}。显示观众分享直播间的消息。",
+            LiveEventKind.Enter => $"{recommendation}。观众进房的普通通知，在「进场」中逐条显示。",
+            LiveEventKind.GuardEntry => $"{recommendation}。大航海成员的特效进场，包括舰长、提督和总督。",
+            LiveEventKind.EntryEffect => $"{recommendation}。除大航海进场以外的特效进场，显示为「欢迎」。",
+            LiveEventKind.Like => $"{recommendation}。「互动」中逐条显示点赞，点赞总数可在「直播间统计」中开启。",
             LiveEventKind.Online => $"{recommendation}。显示平台推送的在线榜人数，可能有上限。",
             LiveEventKind.Watched => $"{recommendation}。显示直播间累计看过人数。",
             LiveEventKind.HighEnergy => $"{recommendation}。显示高能用户人数。",
-            LiveEventKind.Rank => $"{recommendation}。显示高能榜第一名。",
+            LiveEventKind.Rank => $"{recommendation}。统计栏显示榜首，分栏时可从加号添加高能榜名单。",
             _ => recommendation
         };
     }
 
-    private UniformGrid AddGroup(string title)
+    private StackPanel AddGroup(string title)
     {
         var selector = new RadioButton { Content = title };
-        var grid = new UniformGrid { Columns = 2, Visibility = Visibility.Collapsed };
-        EventSections.Children.Add(grid);
+        var section = new StackPanel { Visibility = Visibility.Collapsed };
+        EventSections.Children.Add(section);
         EventGroups.Children.Add(selector);
-        selector.Checked += (_, _) => grid.Visibility = Visibility.Visible;
-        selector.Unchecked += (_, _) => grid.Visibility = Visibility.Collapsed;
+        selector.Checked += (_, _) => section.Visibility = Visibility.Visible;
+        selector.Unchecked += (_, _) => section.Visibility = Visibility.Collapsed;
         selector.IsChecked = EventGroups.Children.Count == 1;
-        return grid;
+        return section;
     }
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
-        var narrow = e.NewSize.Width < 270;
+        var narrow = e.NewSize.Width < 280;
         EventGroups.Columns = narrow ? 2 : 4;
         StatisticsGrid.Columns = narrow ? 1 : 2;
-        foreach (UniformGrid grid in EventSections.Children) grid.Columns = StatisticsGrid.Columns;
+        foreach (var row in _rows.Values) row.SetNarrow(narrow);
     }
 
     internal void Open(AppSettings settings)
     {
         _settings = settings;
-        foreach (var (kind, box) in _options) box.IsChecked = settings.IsEventVisible(kind);
+        CaptainOnly.IsChecked = settings.CaptainEntriesOnly;
+        foreach (var (kind, box) in _options)
+        {
+            box.IsChecked = settings.IsEventVisible(kind);
+            box.ToolTip = OptionHint(kind);
+        }
+        ResetEvents.Content = "恢复推荐";
+        ResetEvents.ToolTip = "恢复事件与统计显示，保留已读方式。";
+        foreach (var row in _rows.Values) row.ShowReadMode(settings);
         UpdateSummary();
+    }
+
+    private void SelectReadMode(LiveEventKind kind, ReadMode? mode)
+    {
+        if (_settings == null) return;
+        _settings.SetReadMode(kind, mode);
+        _rows[kind].ShowReadMode(_settings);
+        Changed?.Invoke();
     }
 
     private void OptionClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null || e.OriginalSource is not CheckBox { Tag: LiveEventKind kind } box) return;
-        _settings.SetEventVisible(kind, box.IsChecked == true);
+        if (_settings == null || e.OriginalSource is not CheckBox box) return;
+        if (box == CaptainOnly) _settings.CaptainEntriesOnly = box.IsChecked == true;
+        else if (box.Tag is LiveEventKind kind)
+        {
+            _settings.SetEventVisible(kind, box.IsChecked == true);
+            box.ToolTip = OptionHint(kind);
+        }
+        else return;
         UpdateSummary();
         Changed?.Invoke();
     }
@@ -96,6 +153,7 @@ public partial class EventSettingsView : UserControl
         var events = _options.Values.Count(box => box.IsChecked == true) - stats;
         EventDisplayToggle.Tag = $"已开启 {events} / {_options.Count - StatisticsGrid.Children.Count} 项";
         StatisticsToggle.Tag = stats == 0 ? "关闭" : $"已开启 {stats} / {StatisticsGrid.Children.Count} 项";
-        ResetEvents.IsEnabled = _options.Any(pair => pair.Value.IsChecked != LiveEventOptions.DefaultVisible(pair.Key));
+        CaptainOnly.Visibility = _options[LiveEventKind.GuardEntry].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ResetEvents.IsEnabled = _settings?.EventVisibility.Count > 0 || _settings?.CaptainEntriesOnly == true;
     }
 }

@@ -3,12 +3,14 @@
     <SolidColorBrush x:Key="Mint" Color="#006B59"/>
     <SolidColorBrush x:Key="OnMint" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Muted" Color="#35495B"/>
+    <SolidColorBrush x:Key="InactiveRead" Color="#5E7381"/>
     <SolidColorBrush x:Key="MedalFill" Color="#D2E4FF"/>
     <SolidColorBrush x:Key="MedalInk" Color="#264B81"/>
     <SolidColorBrush x:Key="Line" Color="#29132E45"/>
     <SolidColorBrush x:Key="Ink" Color="#101B27"/>
     <SolidColorBrush x:Key="Input" Color="#100E3350"/>
     <SolidColorBrush x:Key="Gold" Color="#804900"/>
+    <SolidColorBrush x:Key="PendingPanel" Color="#52FFC246"/>
     <SolidColorBrush x:Key="OnGold" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="GoldPanel" Color="#35FFC95D"/>
     <SolidColorBrush x:Key="GoldLine" Color="#76935900"/>

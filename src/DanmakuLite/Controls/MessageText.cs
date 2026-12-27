@@ -87,12 +87,24 @@ public sealed class MessageText : TextBlock
             ? Visibility.Collapsed : Visibility.Visible;
         if (Visibility == Visibility.Collapsed) return;
         if (anchor) AddBadge(MessageBadge.Anchor());
-        if (line.Kind == MessageKind.Interaction && !line.IsEntranceDetail)
+        if (line.Kind == MessageKind.Interaction)
             AddBadge(MessageBadge.Event(line.EventLabel, line.Event));
         if (wealth) AddBadge(MessageBadge.Wealth(line.WealthLevel));
         if (medal != null) AddBadge(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
-            Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
+        {
+            if (line.GiftIconUrl is { } url)
+            {
+                var icon = new EmoticonImage
+                {
+                    Url = url, Label = "🎁", Width = 20, Height = 20,
+                    Margin = new Thickness(0, 0, 4, 0), FallbackFontSize = 14
+                };
+                System.Windows.Automation.AutomationProperties.SetName(icon, line.Text);
+                AddBadge(icon);
+            }
+            else Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
+        }
         if (line.Event == LiveEventKind.Mirror)
         {
             var source = new Run("跨房  ") { FontWeight = FontWeights.SemiBold };
@@ -104,7 +116,6 @@ public sealed class MessageText : TextBlock
             var nickname = new Run(line.Nickname) { FontWeight = FontWeights.SemiBold };
             if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
             Inlines.Add(nickname);
-            if (line.IsEntranceDetail) return;
             if (line.Kind == MessageKind.Gift)
             {
                 var verb = new Run(" 送出 ");
@@ -113,7 +124,7 @@ public sealed class MessageText : TextBlock
             }
             else if (line.Kind is MessageKind.Chat or MessageKind.Interaction) Inlines.Add(new Run("  "));
         }
-        if (line.IsEntranceDetail)
+        if (line.IsEntrance && (!ShowNickname || line.Nickname.Length == 0))
         {
             Inlines.Add(new Run(anchor ? "进入了直播间" : "有观众进入了直播间"));
             return;

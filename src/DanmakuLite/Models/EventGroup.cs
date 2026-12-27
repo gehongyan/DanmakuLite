@@ -1,0 +1,18 @@
+namespace DanmakuLite.Models;
+
+internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Events, bool KeepOriginal = true)
+{
+    internal static readonly (FeedGroup Group, string Name)[] BuiltIn =
+    [
+        (FeedGroup.Chat, "弹幕"), (FeedGroup.Gift, "礼物"), (FeedGroup.SuperChat, "SC"),
+        (FeedGroup.Guard, "大航海"), (FeedGroup.Entrance, "进场"), (FeedGroup.Interaction, "互动"),
+        (FeedGroup.Activity, "活动"), (FeedGroup.Room, "房间动态"),
+        (FeedGroup.Captions, "字幕"), (FeedGroup.Rank, "高能榜")
+    ];
+
+    internal static FeedGroup NextId(IEnumerable<EventGroup> groups)
+    {
+        var free = groups.Aggregate(FeedGroup.Custom, (mask, item) => mask & ~item.Id);
+        return free & (FeedGroup)(-(int)free);
+    }
+}

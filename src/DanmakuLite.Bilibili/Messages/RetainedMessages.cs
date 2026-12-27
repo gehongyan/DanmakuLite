@@ -1,0 +1,67 @@
+namespace DanmakuLite.Bilibili.Messages;
+
+// 与最近消息共用 TimelineEntry。由 MessageTimeline 在同一把锁内操作。
+internal sealed class RetainedMessages
+{
+    private const int Capacity = 1_000;
+    private readonly SortedDictionary<long, TimelineEntry> _pending = [];
+    private readonly Dictionary<string, TimelineEntry> _byId = new(StringComparer.Ordinal);
+    private HashSet<LiveEventKind> _events = [];
+
+    internal bool Configure(IEnumerable<LiveEventKind> events, IEnumerable<TimelineEntry> recent)
+    {
+        var enabled = events.Where(kind => kind is LiveEventKind.Gift or LiveEventKind.SuperChat
+            or LiveEventKind.Guard or LiveEventKind.GuardRenew).ToHashSet();
+        if (_events.SetEquals(enabled)) return false;
+        _events = enabled;
+        foreach (var entry in recent)
+            if (Enabled(entry.Message)) Add(entry);
+        return true;
+    }
+
+    internal bool Enabled(LiveMessage message) =>
+        _events.Count != 0 && message.Category is { } kind && _events.Contains(kind);
+
+    internal TimelineEntry? Find(string id) => _byId.Count == 0 ? null : _byId.GetValueOrDefault(id);
+
+    internal IEnumerable<TimelineEntry> WithRecent(LinkedList<TimelineEntry> recent) =>
+        _events.Count == 0 || _pending.Count == 0
+            ? recent : Before(recent.First?.Value.Sequence).Concat(recent);
+
+    private IEnumerable<TimelineEntry> Before(long? firstRecent)
+    {
+        // 最近窗口中的记录保留原有位置，只在前面补已经离开窗口的未读项。
+        foreach (var (sequence, entry) in _pending)
+        {
+            if (sequence >= firstRecent) yield break;
+            if (Enabled(entry.Message)) yield return entry;
+        }
+    }
+
+    internal void Add(TimelineEntry entry)
+    {
+        entry.WasRetained = true;
+        // 购买通知可能在切换预设后才被订正为续费。保留曾经对该订单生效的续费保护。
+        if (entry.Message.Event == LiveEventKind.Guard && _events.Contains(LiveEventKind.GuardRenew))
+            entry.RetainIfRenewed = true;
+        if (entry.IsMarkedRead) return;
+        if (entry.Message.Id is { Length: > 0 } key && _byId.ContainsKey(key)) return;
+        if (!_pending.TryAdd(entry.Sequence, entry)) return;
+        if (entry.Message.Id is { Length: > 0 } id) _byId.Add(id, entry);
+        if (_pending.Count > Capacity)
+        {
+            var oldest = _pending.First().Value;
+            Remove(oldest);
+            oldest.WasRetained = false;
+            oldest.RetainIfRenewed = false;
+        }
+    }
+
+    internal bool Remove(TimelineEntry entry)
+    {
+        if (!_pending.TryGetValue(entry.Sequence, out var found) || !ReferenceEquals(entry, found)) return false;
+        _pending.Remove(entry.Sequence);
+        if (entry.Message.Id is { Length: > 0 } id) _byId.Remove(id);
+        return true;
+    }
+}

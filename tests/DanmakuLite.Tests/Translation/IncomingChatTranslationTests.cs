@@ -7,10 +7,10 @@ namespace DanmakuLite.Tests.Translation;
 public sealed class IncomingChatTranslationTests
 {
     private static ChatLine Line(long sequence, string text, MessageKind kind = MessageKind.Chat,
-        IReadOnlyList<ChatEmoticon>? emotes = null) =>
+        IReadOnlyList<ChatEmoticon>? emotes = null, LiveEventKind? category = null) =>
         new(new TimelineEntry(sequence, new LiveMessage(kind, "只在本地显示的昵称", text, DateTimeOffset.UnixEpoch)
         {
-            Medal = new FanMedal("灯牌", 12), Emoticons = emotes
+            Medal = new FanMedal("灯牌", 12), Emoticons = emotes, Event = category
         }));
 
     [Fact]
@@ -30,7 +30,9 @@ public sealed class IncomingChatTranslationTests
         queue.Enqueue(Line(4, "礼物", MessageKind.Gift));
         queue.Enqueue(Line(5, "[花][花]", emotes: [emote]));
         queue.Enqueue(Line(6, "😄🎉"));
-        var visible = Line(7, "[花] hello", emotes: [emote]);
+        queue.Enqueue(Line(7, "[鼓掌]", category: LiveEventKind.EmoticonChat));
+        queue.Enqueue(Line(8, "[赞]", category: LiveEventKind.GuardEmoticonChat));
+        var visible = Line(9, "[花] hello", emotes: [emote], category: LiveEventKind.GuardChat);
         queue.Enqueue(visible);
         await queue.TickAsync(line => line.Sequence != 2);
         Assert.Equal(["hello"], sent);

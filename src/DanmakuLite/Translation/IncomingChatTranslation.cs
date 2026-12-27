@@ -35,7 +35,8 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
 
     internal void Enqueue(ChatLine line)
     {
-        if (_translate == null || line.Kind != MessageKind.Chat || line.Translation != null || Now < _retryAfter) return;
+        if (_translate == null || line.Kind != MessageKind.Chat || line.Translation != null || Now < _retryAfter ||
+            line.Event is LiveEventKind.EmoticonChat or LiveEventKind.GuardEmoticonChat) return;
         string text = line.Text;
         if (line.Emoticons != null)
             foreach (var item in line.Emoticons)

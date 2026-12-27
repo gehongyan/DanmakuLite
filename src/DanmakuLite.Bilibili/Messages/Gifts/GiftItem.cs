@@ -22,4 +22,7 @@ internal sealed class GiftItem
 
     [ProtoMember(10)]
     public long Timestamp { get; set; }
+
+    [ProtoMember(35)]
+    public GiftImages? Images { get; set; }
 }

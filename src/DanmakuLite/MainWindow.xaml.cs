@@ -49,7 +49,8 @@ public partial class MainWindow : Window
     private Screen _loginFrom;
     private bool _compact;
     private bool _inputOnly;
-    private bool _settingsFromStrip;
+    private SettingsWindowPlacement? _settingsOrigin;
+    private bool SettingsFromStrip => _settingsOrigin?.StripWidth != null;
     private bool _loginFromStrip;
     private bool _hotKeyActive;
     private bool _arranging;
@@ -69,12 +70,41 @@ public partial class MainWindow : Window
             (room, report, ct) => _client.StreamVoiceAsync(room,
                 (pcm, token) => _model.RecognizeAsync(pcm, report, token), ct, _decoderPath));
         InitializeComponent();
-        _presence = new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence);
+        _presence = new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance);
         long? CurrentRoom() => _page == Screen.Chat && !_exiting ? _session?.Room.RoomId : null;
-        var roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyRoomInfo);
+        var roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText);
+        Chat.Workspace.Actions.OpenRequested += OpenUrl;
+        Chat.Workspace.Actions.CopyRequested += CopyText;
         RoomButton.ContextMenu = roomMenu;
         AvatarButton.Click += (_, _) => roomMenu.OpenRoom();
-        StripHandle.ContextMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyRoomInfo, () => Navigate(Screen.Chat));
+        StripHandle.ContextMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText, () => Navigate(Screen.Chat));
+        Header.ContextMenu = HeaderActions.Menu;
+        HeaderActions.ActionRequested += ExecuteShortcut;
+        Chat.SplitChanged += UpdateShortcuts;
+        Chat.ReadActionChanged += UpdateReadShortcut;
+        Chat.SubscriptionsEdited += SavePresetChange;
+        Chat.Workspace.Commands.Notice += Toast;
+        Captions.ContextMenu = new ContextMenu();
+        Captions.ContextMenuOpening += (_, _) => Chat.Workspace.Commands.PopulateTool(FeedGroup.Captions, Captions.ContextMenu);
+        Chat.Workspace.ToggleCaptions += ToggleCaptions;
+        Chat.Workspace.PanelsChanged += () =>
+        {
+            // 等待分栏的 SizeChanged 返回，再切换字幕条与独立字幕面板。
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_exiting || _page != Screen.Chat) return;
+                ArrangeShortcuts();
+                UpdateSpeech();
+            }, DispatcherPriority.Loaded);
+        };
+        Settings.Shortcuts.OpenActions.Click += (_, _) => HeaderActions.OpenMenu(Settings.Shortcuts.OpenActions);
+        Chat.PauseChanged += UpdatePauseShortcut;
+        foreach (var menu in new[] { roomMenu, StripHandle.ContextMenu })
+        {
+            var item = new MenuItem { Header = "设置", Icon = "\uE713" };
+            item.Click += (_, _) => Navigate(Screen.Settings);
+            menu.Items.Add(item);
+        }
         IsVisibleChanged += (_, _) => { UpdateSampling(); UpdateHoverFrame(); };
         MouseEnter += (_, _) => UpdateHoverFrame();
         MouseLeave += (_, _) => UpdateHoverFrame();
@@ -102,11 +132,30 @@ public partial class MainWindow : Window
         Chat.RetryRequested += Reconnect;
         Chat.LoginRequested += OpenLogin;
         Chat.IncomingTranslationFailed += Toast;
+        Chat.PinFailed += Toast;
         Chat.EmojiPanel.LoadItems = _client.GetEmoticonsAsync;
         Chat.EmojiPanel.SessionExpired += SessionExpired;
         Login.Confirmed += SignedIn;
         Settings.AccountRequested += AccountAction;
         Settings.Changed += ApplySettings;
+        // 分类页总是单栏，换模式或重置后直接展示工作台。
+        Settings.WorkspaceRequested += () => Chat.AllTab.IsChecked = true;
+        Chat.LayoutEdited += layout =>
+        {
+            _settings.ChatLayout = layout;
+            SavePresetChange();
+        };
+        Chat.ShowComposerChanged += show =>
+        {
+            _settings.ShowComposer = show;
+            SavePresetChange();
+        };
+        Chat.OnlyUnreadChanged += onlyUnread =>
+        {
+            _settings.OnlyUnread = onlyUnread;
+            UpdateShortcuts();
+            ScheduleSave();
+        };
         _speech.Changed += UpdateSpeech;
         CaptionRows.ReviewChanged += CaptionReviewChanged;
         Settings.SpeechRequested += SpeechRequested;
@@ -313,9 +362,19 @@ public partial class MainWindow : Window
         _session = null;
         UpdatePresence();
         Chat.Attach(0, new MessageTimeline());
-        Avatar.Url = null;
-        Avatar.NameText = null;
-        RoomName.Text = "";
+        UpdateRoomHeader(null);
+    }
+
+    private void UpdateRoomHeader(Room? room)
+    {
+        Avatar.Url = room?.Avatar;
+        Avatar.NameText = room?.Name;
+        RoomName.Text = room?.Name ?? "";
+        Number.Text = room?.RoomId.ToString() ?? "";
+        RoomDetails.SetRoom(room);
+        RoomButton.ToolTip = RoomDetails.Hint("点击切换直播间，右键查看更多操作");
+        AvatarButton.ToolTip = RoomDetails.Hint("点击打开直播间");
+        StripHandle.ToolTip = RoomDetails.Hint("拖动移动，右键打开菜单，双击或 Esc 还原");
     }
 
     private void Reconnect()
@@ -340,10 +399,7 @@ public partial class MainWindow : Window
         {
             if (connection.IsCancellationRequested || session != _session || _exiting) return;
             var room = session.Room;
-            Avatar.Url = room.Avatar;
-            Avatar.NameText = RoomName.Text = room.Name;
-            RoomButton.ToolTip = $"{room.Name} · {room.RoomId} · 点击切换直播间，右键查看更多操作";
-            Number.Text = room.RoomId.ToString();
+            UpdateRoomHeader(room);
             StateLabel.Text = label;
             SetLiveColor(session.IsConnected);
             UpdatePresence();
@@ -353,7 +409,7 @@ public partial class MainWindow : Window
         }
         try
         {
-            await session.RunAsync(UpdateState, connection.Token);
+            await session.RunAsync(UpdateState, connection.Token, UpdateRoomHeader);
         }
         catch (Exception error)
         {
@@ -375,7 +431,7 @@ public partial class MainWindow : Window
     {
         var roomId = _connection is { IsCancellationRequested: false } && _session is { IsConnected: true, Room.IsLive: true }
             ? _session.Room.RoomId : 0;
-        _presence.Update(_settings.MaintainPresence && !_exiting, _account?.UserId ?? 0, roomId);
+        _presence.Update(_settings.MaintainPresence && !_exiting, _account?.UserId ?? 0, roomId, _session);
     }
 
     private void SetLiveColor(bool live)
@@ -385,7 +441,7 @@ public partial class MainWindow : Window
         StateLabel.SetResourceReference(TextBlock.ForegroundProperty, key);
     }
 
-    private async void CaptionClick(object sender, RoutedEventArgs e)
+    private async void ToggleCaptions()
     {
         if (_preparingFfmpeg != null) { _preparingFfmpeg.Cancel(); return; }
         if (_session == null || !_speech.Installed)
@@ -466,7 +522,7 @@ public partial class MainWindow : Window
         if (_decoderPath == null || !Current() || pending.IsCancellationRequested) return;
         if (installing) Dismiss();
         if (!startCaptions) { Toast("FFmpeg 已就绪"); return; }
-        if (page == Screen.Settings) Navigate(Screen.Chat, _settingsFromStrip);
+        if (page == Screen.Settings) Navigate(Screen.Chat, SettingsFromStrip);
         await _speech.ListenAsync(session!.Room.RoomId);
     }
 
@@ -496,7 +552,7 @@ public partial class MainWindow : Window
                 {
                     TranslationArea.Captions => "主播字幕",
                     TranslationArea.Draft => "待发弹幕",
-                    _ => "收到的弹幕"
+                    _ => "接收弹幕"
                 }).ToArray();
             if (affected.Length != 0 && MessageBox.Show(this,
                 $"「{string.Join("、", affected)}」也在使用此服务。保存会同步修改这些区域的服务设置，清除必需的密钥会关闭相应翻译。\n\n确认保存？",
@@ -571,7 +627,7 @@ public partial class MainWindow : Window
         if (_speech.Listening)
         {
             _speech.Stop();
-            if (_settingsFromStrip) Navigate(Screen.Chat, inputOnly: true);
+            if (SettingsFromStrip) Navigate(Screen.Chat, inputOnly: true);
             return;
         }
         if (_session?.Room.IsLive == true) await PrepareFfmpegAsync(startCaptions: true);
@@ -624,8 +680,11 @@ public partial class MainWindow : Window
         string label = _preparingFfmpeg != null ? "取消安装 FFmpeg" :
             _session == null ? "字幕设置" : _speech.Listening ? "关闭字幕" :
             !_speech.Installed ? "安装字幕模型" : "开启字幕";
-        if (!Equals(CaptionButton.ToolTip, label)) SetActionState(CaptionButton, _speech.Listening, label);
-        var layout = new CaptionLayout(_inputOnly, _compact, _speech.Listening, _speech.StreamError, Chat.ExtraRowsHeight);
+        SetShortcut(ToolbarAction.Captions, label, _speech.Listening);
+        var pane = _page == Screen.Chat && !_inputOnly ? Chat.Workspace.Captions : null;
+        pane?.Display(_speech, label, _translation.Captions.Mode);
+        var layout = new CaptionLayout(_inputOnly, _compact, pane == null && _speech.Listening,
+            pane == null && _speech.StreamError, Chat.ExtraRowsHeight);
         bool visible = _page == Screen.Chat && layout.Visible;
         if (_inputOnly && Captions.Visibility == Visibility.Visible && !visible && _speech.StreamError)
             Toast(_speech.Error ?? "语音转写已停止");
@@ -773,26 +832,20 @@ public partial class MainWindow : Window
             _selecting = null;
         }
         if (destination == Screen.Chat && _session == null) destination = Screen.Rooms;
-        if (destination == Screen.Settings && _page != Screen.Settings) _settingsFromStrip = _inputOnly;
+        bool pageChanged = _page != destination;
+        bool enteringSettings = destination == Screen.Settings && _settingsOrigin == null;
+        if (enteringSettings) _settingsOrigin = SettingsWindowPlacement.Capture(this, _inputOnly);
+        // 从设置进入扫码页再返回时，继续使用第一次进入设置前的小窗位置和迷你模式。
+        bool temporary = _settingsOrigin != null && destination is Screen.Settings or Screen.Login;
         Dismiss();
         _page = destination;
         ApplyAppearance();
         bool chat = _page == Screen.Chat;
         if (_inputOnly != (chat && inputOnly)) _captionsExpanded = false;
         _inputOnly = chat && inputOnly;
-        _arranging = true;
-        Width = chat ? _settings.Width : 336;
-        if (!_inputOnly)
-        {
-            MaxHeight = double.PositiveInfinity;
-            MinHeight = 160;
-            Height = chat ? _settings.Height : destination == Screen.Settings
-                ? Math.Min(864, SystemParameters.WorkArea.Height) : 448;
-        }
-        _arranging = false;
+        if (pageChanged || !temporary) SizeForPage(temporary);
         Header.Visibility = VisibleWhen(!_inputOnly);
         StripHandle.Visibility = VisibleWhen(_inputOnly);
-        StripHandle.ToolTip = $"{_session?.Room.Name} · 拖动移动，右键打开菜单，双击或 Esc 还原";
         Chat.Input.ToolTip = _inputOnly ? $"发送到 {_session?.Room.Name} · Esc 还原窗口" : null;
         Notice.Margin = _inputOnly ? new Thickness(6, 0, 6, 0) : new Thickness(12, 0, 12, 57);
         Notice.VerticalAlignment = _inputOnly ? VerticalAlignment.Center : VerticalAlignment.Bottom;
@@ -803,22 +856,29 @@ public partial class MainWindow : Window
         PageTitle.Text = _page switch
         {
             Screen.Login => "扫码登录",
-            Screen.Settings => "窗口设置",
+            Screen.Settings => "设置",
             Screen.Rooms when _session == null => "浮幕 · 选择直播间",
             _ => "选择直播间"
         };
         if (_desktop != null)
         {
-            _desktop.ResizeEnabled = chat;
+            _desktop.ResizeEnabled = chat || _page == Screen.Settings;
             _desktop.HorizontalResizeOnly = _inputOnly;
         }
         UpdateLayoutMode();
+        if (!temporary && _settingsOrigin != null)
+        {
+            // 等字幕和迷你模式确定实际高度后再还原，避免靠近下边缘时先按普通窗口高度收回。
+            _settingsOrigin.Restore(this);
+            _settingsOrigin = null;
+        }
         switch (_page)
         {
             case Screen.Rooms: Rooms.Open(_client, _settings, _account, _session?.Room.RoomId ?? 0, _restoring != null); break;
             case Screen.Login: if (IsVisible) Login.Start(); break;
             case Screen.Settings:
                 Settings.Open(_settings, _account, _hotKeyActive);
+                if (enteringSettings) Settings.ScrollToTop();
                 UpdatePresence();
                 Settings.ShowSpeech(_speech, _session?.Room.IsLive == true);
                 break;
@@ -828,6 +888,34 @@ public partial class MainWindow : Window
                 break;
         }
         Dispatcher.InvokeAsync(() => _desktop?.KeepOnScreen(), DispatcherPriority.Loaded);
+    }
+
+    private void SizeForPage(bool temporary)
+    {
+        _arranging = true;
+        try
+        {
+            MinWidth = _page == Screen.Settings ? 320 : 240;
+            if (_inputOnly)
+            {
+                Width = _settingsOrigin?.StripWidth ?? _settings.Width;
+                return;
+            }
+            MaxHeight = double.PositiveInfinity;
+            if (temporary)
+            {
+                // 先解除迷你模式、展开字幕的高度约束，再一次性移动并调整大小。
+                MinHeight = 0;
+                SettingsWindowPlacement.Center(this, _page == Screen.Settings
+                    ? SettingsWindowPlacement.Preferred : SettingsWindowPlacement.Default);
+                MinHeight = 160;
+                return;
+            }
+            MinHeight = 160;
+            Width = _page == Screen.Chat ? _settings.Width : SettingsWindowPlacement.Default.Width;
+            Height = _page == Screen.Chat ? _settings.Height : SettingsWindowPlacement.Default.Height;
+        }
+        finally { _arranging = false; }
     }
 
     private static Visibility VisibleWhen(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
@@ -845,12 +933,7 @@ public partial class MainWindow : Window
         BackButton.Visibility = VisibleWhen(!chat && back);
         RoomButton.Visibility = Grip.Visibility = VisibleWhen(chat && !_inputOnly);
         RoomStatus.Visibility = VisibleWhen(chat && !_compact);
-        PinButton.Visibility = MiniButton.Visibility = CaptionButton.Visibility = SettingsButton.Visibility =
-            VisibleWhen(!_inputOnly && _page is Screen.Rooms or Screen.Chat);
-        PinButton.Width = MiniButton.Width = CaptionButton.Width = SettingsButton.Width = HideButton.Width =
-            Width < 300 ? 26 : Width < 360 ? 28 : 30;
-        MiniButton.IsEnabled = _session != null;
-        MiniButton.ToolTip = _session == null ? "进入直播间后可使用迷你模式" : "迷你模式 · 只保留输入条和字幕，按 Esc 还原";
+        UpdateShortcuts();
         Header.Height = _compact ? 38 : chat ? 55 : 49;
         Header.BorderThickness = new Thickness(0, 0, 0, chat && !_compact ? 0 : 1);
         AvatarButton.Visibility = VisibleWhen(chat && !_inputOnly && Width >= (_compact ? 260 : 290));
@@ -876,14 +959,16 @@ public partial class MainWindow : Window
             WindowTheme.FollowBackground => _backdrop.IsLight,
             _ => false
         };
-        ThemePalette.Apply(this, light);
-        ThemePalette.Apply(RoomButton.ContextMenu, light);
-        ThemePalette.Apply(StripHandle.ContextMenu, light);
+        var colors = light ? _settings.LightColors : _settings.DarkColors;
+        ThemePalette.Apply(this, light, colors);
+        ThemePalette.Apply(RoomButton.ContextMenu, light, colors);
+        ThemePalette.Apply(StripHandle.ContextMenu, light, colors);
+        ThemePalette.Apply(HeaderActions.Menu, light, colors);
         Settings.SetLightTheme(light);
         bool content = _page is Screen.Rooms or Screen.Chat;
         // 设置与登录保留独立衬底，确保全透明状态下能看清开关和扫码提示。
         int opacity = content ? _settings.Opacity : Math.Max(85, _settings.Opacity);
-        var color = ThemePalette.Background(light);
+        var color = ThemePalette.Background(light, colors);
         color.A = (byte)(opacity * 255 / 100);
         var background = new SolidColorBrush(color);
         Frame.Background = background;
@@ -892,7 +977,8 @@ public partial class MainWindow : Window
         double foregroundOpacity = content ? _settings.ForegroundOpacity / 100d : 1;
         bool highContrast = content && _settings.HighContrast;
         TextContrastEffect.Apply(ForegroundLayer, highContrast, foregroundOpacity, light);
-        Chat.EmojiPanel.ApplyAppearance(light, background, foregroundOpacity, highContrast);
+        Chat.EmojiPanel.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
+        Chat.Workspace.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
         if (Captions.IsVisible) UpdateSpeech();
     }
 
@@ -903,6 +989,106 @@ public partial class MainWindow : Window
         bool overGap = visible && !IsMouseOver && _desktop?.IsPointerInside() == true;
         _hoverTimer.IsEnabled = overGap;
         HoverFrame.Visibility = VisibleWhen(visible && (IsMouseOver || overGap));
+        ArrangeShortcuts();
+    }
+
+    private void ArrangeShortcuts() =>
+        HeaderActions.Configure(_settings.Toolbar, _page, Width, HoverFrame.Visibility == Visibility.Visible, Chat.Workspace.IsSplit);
+
+    private void SetShortcut(ToolbarAction action, string label, bool active = false, bool enabled = true) =>
+        HeaderActions.UpdateAction(action, enabled, label, active);
+
+    private void UpdatePauseShortcut() =>
+        SetShortcut(ToolbarAction.Pause, Chat.Paused ? "继续滚动" : "暂停滚动", Chat.Paused, _session != null);
+
+    private void UpdateReadShortcut() =>
+        SetShortcut(ToolbarAction.MarkCurrentRead, "当前标签全部已读",
+            enabled: _session != null && !Chat.Workspace.IsSplit && Chat.CanMarkCurrentRead);
+
+    private void UpdateShortcuts()
+    {
+        bool room = _session != null;
+        SetShortcut(ToolbarAction.Pin, _settings.OnTop ? "取消置顶" : "窗口置顶", _settings.OnTop);
+        SetShortcut(ToolbarAction.Mini, room ? "迷你模式 · 按 Esc 还原" : "进入直播间后可使用迷你模式", enabled: room);
+        SetShortcut(ToolbarAction.Composer, _settings.ShowComposer ? "收起发送框" : "展开发送框", _settings.ShowComposer);
+        UpdatePauseShortcut();
+        bool canFilter = _settings.CanFilterUnread;
+        bool filtering = canFilter && _settings.OnlyUnread;
+        SetShortcut(ToolbarAction.OnlyUnread, filtering ? "退出仅看未读" : "仅看未读", filtering, canFilter);
+        SetShortcut(ToolbarAction.MarkRead, "全部已读 · 所有分类和浮窗", enabled: room && canFilter);
+        UpdateReadShortcut();
+        SetShortcut(ToolbarAction.AddPanel, Chat.Workspace.IsSplit ? "添加面板" : "添加标签", enabled: room);
+        SetShortcut(ToolbarAction.Presets, $"切换到{_settings.AlternatePreset}模式");
+        SetShortcut(ToolbarAction.Settings, _available == null ? "设置" : $"设置 · 可更新至 v{_available.Version}");
+        SetShortcut(ToolbarAction.Hide, "隐藏到托盘");
+        SetShortcut(ToolbarAction.Exit, "退出浮幕");
+        ArrangeShortcuts();
+    }
+
+    private void ExecuteShortcut(ToolbarAction action)
+    {
+        switch (action)
+        {
+            case ToolbarAction.Pin:
+                _settings.OnTop = !_settings.OnTop;
+                if (_page == Screen.Settings) Settings.OnTop.IsChecked = _settings.OnTop;
+                ApplySettings();
+                break;
+            case ToolbarAction.Mini:
+                if (_session != null) Navigate(Screen.Chat, inputOnly: true);
+                break;
+            case ToolbarAction.Captions:
+                ToggleCaptions();
+                break;
+            case ToolbarAction.Composer:
+                _settings.ShowComposer = !_settings.ShowComposer;
+                SavePresetChange();
+                Chat.Configure(_settings, _compact, _inputOnly);
+                if (_settings.ShowComposer && _page == Screen.Chat) Chat.Compose();
+                break;
+            case ToolbarAction.Pause:
+                if (_session != null) Chat.TogglePause();
+                break;
+            case ToolbarAction.OnlyUnread:
+                if (!_settings.CanFilterUnread) break;
+                _settings.OnlyUnread = !_settings.OnlyUnread;
+                if (_page == Screen.Settings) Settings.OnlyUnread.IsChecked = _settings.OnlyUnread;
+                ApplySettings();
+                break;
+            case ToolbarAction.MarkRead:
+                if (_session != null) Chat.MarkAllRead();
+                break;
+            case ToolbarAction.MarkCurrentRead:
+                if (_session != null && !Chat.Workspace.IsSplit) Chat.MarkCurrentRead();
+                break;
+            case ToolbarAction.AddPanel:
+                if (_session == null) break;
+                if (_page != Screen.Chat || _inputOnly) Navigate(Screen.Chat);
+                // 设置页的快捷菜单也能打开此入口，等聊天窗口恢复尺寸后再计算可拆分的分类。
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (_exiting || _page != Screen.Chat || _session == null || !IsVisible) return;
+                    HeaderActions.OpenPanelMenu(Chat.Workspace);
+                }, DispatcherPriority.Loaded);
+                break;
+            case ToolbarAction.Presets:
+                _settings.SwitchPreset(_settings.AlternatePreset);
+                if (_page == Screen.Settings) Settings.LoadPreset(_settings);
+                ApplySettings();
+                Chat.AllTab.IsChecked = true;
+                Toast($"已切换到{_settings.CurrentPreset}模式");
+                break;
+            case ToolbarAction.Settings:
+                if (_page == Screen.Settings) Settings.ScrollToTop();
+                else Navigate(Screen.Settings);
+                break;
+            case ToolbarAction.Hide:
+                ToggleWindow();
+                break;
+            case ToolbarAction.Exit:
+                Exit();
+                break;
+        }
     }
 
     private static void SetActionState(Button button, bool active, string label)
@@ -916,13 +1102,21 @@ public partial class MainWindow : Window
 
     private void ApplySettings()
     {
-        UpdatePresence();
         Topmost = _settings.OnTop;
-        SetActionState(PinButton, Topmost, Topmost ? "取消固定" : "固定窗口（置顶）");
+        UpdateShortcuts();
         UpdateSampling();
         ApplyAppearance();
         Chat.Configure(_settings, _compact, _inputOnly);
+        UpdatePresence();
+        _session?.SeedMissingStatistics();
         if (IsLoaded) ScheduleSave();
+    }
+
+    private void SavePresetChange()
+    {
+        if (_page == Screen.Settings) Settings.LoadPreset(_settings);
+        UpdateShortcuts();
+        ScheduleSave();
     }
 
     protected override void OnStateChanged(EventArgs e)
@@ -933,23 +1127,30 @@ public partial class MainWindow : Window
 
     private void WindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_arranging || !IsLoaded || _page != Screen.Chat || WindowState != WindowState.Normal) return;
+        if (_arranging || !IsLoaded || WindowState != WindowState.Normal) return;
+        if (_page == Screen.Settings && e.WidthChanged) ArrangeShortcuts();
+        if (_page != Screen.Chat || _settingsOrigin != null) return;
         if (_inputOnly)
         {
             if (e.WidthChanged) UpdateSpeech();
             return;
         }
-        _settings.Width = e.NewSize.Width;
-        // 展开列表时为小窗临时增加高度，收起后仍使用用户自己拖出的尺寸。
-        if (e.NewSize.Height > MinHeight || _settings.Height >= MinHeight)
-            _settings.Height = e.NewSize.Height;
+        // 系统工作区限制、切换 DPI 和展开字幕也会触发 SizeChanged，只有手动缩放才保存窗口大小。
+        bool resizing = _desktop?.IsSizing == true;
+        if (resizing)
+        {
+            if (e.WidthChanged) _settings.Width = e.NewSize.Width;
+            if (e.HeightChanged && (e.NewSize.Height > MinHeight || _settings.Height >= MinHeight))
+                _settings.Height = e.NewSize.Height;
+        }
         UpdateLayoutMode();
-        ScheduleSave();
+        if (resizing) ScheduleSave();
     }
 
     private void WindowMoved(object? sender, EventArgs e)
     {
-        if (_desktop == null || !IsVisible || WindowState != WindowState.Normal || _exiting) return;
+        if (_desktop == null || !IsVisible || WindowState != WindowState.Normal || _exiting ||
+            _arranging || _settingsOrigin != null) return;
         _settings.Left = Left;
         _settings.Top = Top;
         ScheduleSave();
@@ -957,11 +1158,13 @@ public partial class MainWindow : Window
 
     private void ResetBounds()
     {
-        _settings.Width = 336;
-        _settings.Height = 448;
-        Left = SystemParameters.WorkArea.Left + (SystemParameters.WorkArea.Width - Width) / 2;
-        Top = SystemParameters.WorkArea.Top + (SystemParameters.WorkArea.Height - Height) / 2;
+        _settingsOrigin = null;
+        _settings.Width = SettingsWindowPlacement.Default.Width;
+        _settings.Height = SettingsWindowPlacement.Default.Height;
         Navigate(_session == null ? Screen.Rooms : Screen.Chat);
+        SettingsWindowPlacement.Center(this, new Size(Width, Height));
+        _settings.Left = Left;
+        _settings.Top = Top;
         ScheduleSave();
     }
 
@@ -989,13 +1192,18 @@ public partial class MainWindow : Window
             return;
         }
         if (_page == Screen.Login) Navigate(_loginFrom, _loginFromStrip);
-        else if (_session != null) Navigate(Screen.Chat, _page == Screen.Settings && _settingsFromStrip);
+        else if (_session != null) Navigate(Screen.Chat, _page == Screen.Settings && SettingsFromStrip);
         else Navigate(Screen.Rooms);
     }
 
     private void OnWindowKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { Back(); e.Handled = true; }
+        if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control && !Settings.Recording)
+        {
+            e.Handled = true;
+            ExecuteShortcut(ToolbarAction.Settings);
+        }
+        else if (e.Key == Key.Escape) { Back(); e.Handled = true; }
         else if (e.Key == Key.Enter && _page == Screen.Chat && e.OriginalSource is not (ButtonBase or TextBox))
         {
             Chat.Compose();
@@ -1003,12 +1211,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PinClick(object sender, RoutedEventArgs e) { _settings.OnTop = !_settings.OnTop; ApplySettings(); }
-    private void SettingsClick(object sender, RoutedEventArgs e) => Navigate(Screen.Settings);
     private void BackClick(object sender, RoutedEventArgs e) => Back();
     private void RoomsClick(object sender, RoutedEventArgs e) => Navigate(Screen.Rooms);
-    private void MiniClick(object sender, RoutedEventArgs e) => Navigate(Screen.Chat, inputOnly: true);
-    private void HideClick(object sender, RoutedEventArgs e) => ToggleWindow();
 
     private void ToggleFromDesktop()
     {
@@ -1022,6 +1226,7 @@ public partial class MainWindow : Window
         if (IsVisible)
         {
             RoomButton.ContextMenu.IsOpen = StripHandle.ContextMenu.IsOpen = false;
+            HeaderActions.PanelMenu.IsOpen = HeaderActions.Menu.IsOpen = false;
             foreach (var dialog in OwnedWindows.OfType<Window>().ToArray()) dialog.Close();
             Dismiss();
             Login.Stop();
@@ -1044,7 +1249,7 @@ public partial class MainWindow : Window
         if (hidden && _page == Screen.Login) Login.Start();
     }
 
-    private void CopyRoomInfo(string text, string confirmation)
+    private void CopyText(string text, string confirmation)
     {
         try
         {
@@ -1129,8 +1334,8 @@ public partial class MainWindow : Window
     {
         var version = _available?.Version;
         Rooms.ShowUpdate(version);
-        UpdateDot.Visibility = VisibleWhen(version != null);
-        SettingsButton.ToolTip = version == null ? "设置" : $"设置 · 可更新至 v{version}";
+        HeaderActions.SetUpdate(version != null);
+        UpdateShortcuts();
         Settings.ShowUpdate(version == null ? "检查更新" : $"更新至 {version}", status);
     }
 
@@ -1183,6 +1388,7 @@ public partial class MainWindow : Window
         _exiting = true;
         _hoverTimer.Stop();
         _backdrop.SetActive(false);
+        Chat.Workspace.CloseWindows();
         Chat.ClosePicker();
         _lifetime.Cancel();
         _updateTimer.Stop();

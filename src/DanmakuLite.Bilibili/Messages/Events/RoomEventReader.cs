@@ -108,7 +108,10 @@ internal static class RoomEventReader
                 var title = Value(data, "title", 256);
                 var area = Value(data, "area_name", 64) ?? Value(data, "parent_area_name", 64);
                 if (title != null || area != null)
-                    Emit(LiveEventKind.RoomChange, Join("直播间更新", title, area));
+                    publish(new LiveMessage(MessageKind.Interaction, "", "", now)
+                    {
+                        Event = LiveEventKind.RoomChange, RoomTitle = title, RoomArea = area
+                    });
                 break;
             case "LIVE":
                 Emit(LiveEventKind.LiveStart, "主播开播了");

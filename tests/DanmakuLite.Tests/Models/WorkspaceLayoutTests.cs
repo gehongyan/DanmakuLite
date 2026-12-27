@@ -1,0 +1,177 @@
+using System.Text.Json;
+using DanmakuLite.Models;
+
+namespace DanmakuLite.Tests.Models;
+
+public sealed class WorkspaceLayoutTests
+{
+    private const FeedGroup Support = FeedGroup.Gift | FeedGroup.SuperChat | FeedGroup.Guard;
+    private const FeedGroup Activity = FeedGroup.Entrance | FeedGroup.Interaction | FeedGroup.Activity | FeedGroup.Room;
+    private static readonly ChatLayout Settings = new()
+    {
+        Chat = 1, Gift = 2, SuperChat = 2, Guard = 2, Entrance = 3, Interaction = 3
+    };
+
+    [Fact]
+    public void PresetColumnsAreEquallyWideAndSkipUnusedSlots()
+    {
+        var one = WorkspaceLayout.Create(Settings, 1);
+        var two = WorkspaceLayout.Create(Settings, 2);
+        var three = WorkspaceLayout.Create(Settings, 3);
+        Assert.Equal(new PaneNode(FeedGroup.All), one.Root);
+        Assert.Equal(new PaneNode(FeedGroup.None, new(FeedGroup.Chat), new(Support | Activity)), two.Root);
+        Assert.Equal(new PaneNode(FeedGroup.None, new(FeedGroup.Chat),
+            new(FeedGroup.None, new(Support), new(Activity)), Ratio: 1d / 3), three.Root);
+        var gap = Settings with { Chat = 0, Gift = 3, SuperChat = 4, Guard = 3 };
+        Assert.Equal(two.Root, WorkspaceLayout.Create(gap, 3).Root);
+        Assert.Equal(one.Root, WorkspaceLayout.Create(Settings, -1).Root);
+        Assert.Equal(three.Root, WorkspaceLayout.Create(Settings, 4).Root);
+        Assert.All(new[] { one, two, three }, layout =>
+        {
+            Assert.True(layout.IsValid());
+            Assert.Empty(layout.Floating);
+        });
+    }
+
+    [Fact]
+    public void DraggingInsideOnePaneSplitsInEachDirectionAndMergingRestoresIt()
+    {
+        var layout = WorkspaceLayout.Create(Settings, 1);
+        foreach (var position in new[] { DockPosition.Left, DockPosition.Right, DockPosition.Top, DockPosition.Bottom })
+        {
+            var split = layout.Dock(FeedGroup.Gift, FeedGroup.All, position);
+            Assert.True(split.IsValid());
+            Assert.Equal(position is DockPosition.Top or DockPosition.Bottom, split.Root.Vertical);
+            bool before = position is DockPosition.Left or DockPosition.Top;
+            Assert.Equal(FeedGroup.Gift, (before ? split.Root.First : split.Root.Second)!.Groups);
+            Assert.Equal(FeedGroup.All & ~FeedGroup.Gift, (before ? split.Root.Second : split.Root.First)!.Groups);
+            var merged = split.Dock(FeedGroup.Gift, FeedGroup.Chat, DockPosition.Center);
+            Assert.Equal(layout.Root, merged.Root);
+        }
+        Assert.Equal(FeedGroup.All, layout.Root.Groups);
+    }
+
+    [Fact]
+    public void MovingAPaneCollapsesItsOldBranchAndLeavesOtherNodesIntact()
+    {
+        var layout = WorkspaceLayout.Create(Settings, 3);
+        var moved = layout.Dock(Support, FeedGroup.Chat, DockPosition.Bottom);
+        Assert.True(moved.IsValid());
+        Assert.Equal(layout.Root.Ratio, moved.Root.Ratio);
+        Assert.Same(layout.Root.Second!.Second, moved.Root.Second);
+        Assert.Equal(new PaneNode(FeedGroup.None, new(FeedGroup.Chat), new(Support), Vertical: true), moved.Root.First);
+        var partial = moved.Dock(FeedGroup.Gift, FeedGroup.Entrance, DockPosition.Center);
+        Assert.True(partial.IsValid());
+        Assert.Equal(FeedGroup.Guard | FeedGroup.SuperChat, partial.Root.First!.Second!.Groups);
+        Assert.Equal(Activity | FeedGroup.Gift, partial.Root.Second!.Groups);
+        Assert.Equal(Support, moved.Root.First!.Second!.Groups);
+    }
+
+    [Fact]
+    public void FloatingPanesCanSplitMergeAndDockWithoutEmptyingTheMainArea()
+    {
+        var layout = WorkspaceLayout.Create(Settings, 3).Float(Support, -480, 100).Float(Activity, 240, -320);
+        Assert.True(layout.IsValid());
+        Assert.Equal(new PaneNode(FeedGroup.Chat), layout.Root);
+        Assert.Equal([Support, Activity], layout.Floating.Select(pane => pane.Groups));
+        Assert.Same(layout, layout.Float(FeedGroup.Chat, 10, 20));
+        Assert.Same(layout, layout.Dock(FeedGroup.Chat, Activity, DockPosition.Center));
+        var separate = layout.Float(FeedGroup.Gift, -100, -200);
+        Assert.True(separate.IsValid());
+        Assert.Equal([FeedGroup.SuperChat | FeedGroup.Guard, Activity, FeedGroup.Gift],
+            separate.Floating.Select(pane => pane.Groups));
+        var merged = separate.Dock(FeedGroup.Gift, FeedGroup.Entrance, DockPosition.Right);
+        Assert.True(merged.IsValid());
+        Assert.Equal(new FloatingPane(Activity | FeedGroup.Gift, 240, -320), merged.Floating[1]);
+        var docked = merged.Dock(FeedGroup.Entrance, FeedGroup.Chat, DockPosition.Top);
+        Assert.True(docked.IsValid());
+        Assert.Equal((Activity & ~FeedGroup.Entrance) | FeedGroup.Gift, docked.Floating[1].Groups);
+        Assert.Equal(new PaneNode(FeedGroup.None, new(FeedGroup.Entrance), new(FeedGroup.Chat), Vertical: true), docked.Root);
+        var back = docked.Dock(FeedGroup.Chat, FeedGroup.Guard, DockPosition.Left);
+        Assert.True(back.IsValid());
+        Assert.Equal(FeedGroup.Entrance, back.Root.Groups);
+        Assert.Equal(FeedGroup.SuperChat | FeedGroup.Guard | FeedGroup.Chat, back.Floating[0].Groups);
+    }
+
+    [Fact]
+    public void MovingAWindowPreservesItsSizeAndTheWholeLayoutRoundTrips()
+    {
+        var layout = new WorkspaceLayout(new PaneNode(FeedGroup.None, new(FeedGroup.Chat), new(Support), true, 0.7),
+            [new FloatingPane(Activity, 10, 20, 500, 350)]);
+        var moved = layout.Float(Activity, -125, -275);
+        Assert.Equal(new FloatingPane(Activity, -125, -275, 500, 350), Assert.Single(moved.Floating));
+        Assert.Equal(10, layout.Floating[0].Left);
+        var json = JsonSerializer.Serialize(Settings with { Workspace = moved });
+        var restored = JsonSerializer.Deserialize<ChatLayout>(json)!.Workspace!;
+        Assert.True(restored.IsValid());
+        Assert.Equal(moved.Root, restored.Root);
+        Assert.Equal(moved.Floating, restored.Floating);
+    }
+
+    [Fact]
+    public void ResizeOnlyTouchesTheReferencedBranchAndRejectsStaleNodes()
+    {
+        var layout = WorkspaceLayout.Create(Settings, 3);
+        var branch = layout.Root.Second!;
+        var resized = layout.Resize(branch, 0.65);
+        Assert.True(resized.IsValid());
+        Assert.Equal(0.65, resized.Root.Second!.Ratio);
+        Assert.Same(layout.Root.First, resized.Root.First);
+        Assert.Equal(layout.Root.Ratio, resized.Root.Ratio);
+        Assert.Same(resized, resized.Resize(branch, 0.6));
+        Assert.Same(layout, layout.Resize(branch with { }, 0.3));
+        Assert.Same(layout, layout.Resize(layout.Root.First!, 0.3));
+        Assert.Same(layout, layout.Resize(branch, double.NaN));
+        Assert.Equal(0.1, layout.Resize(branch, -1).Root.Second!.Ratio);
+        Assert.Equal(0.9, layout.Resize(branch, 2).Root.Second!.Ratio);
+    }
+
+    [Fact]
+    public void InvalidOrAmbiguousMovesLeaveTheWorkspaceUnchanged()
+    {
+        var layout = WorkspaceLayout.Create(Settings, 3);
+        Assert.Same(layout, layout.Float(FeedGroup.None, 10, 20));
+        Assert.Same(layout, layout.Float(Support, double.NaN, 20));
+        Assert.Same(layout, layout.Float(Support | Activity, 10, 20));
+        Assert.Same(layout, layout.Dock(FeedGroup.None, Support, DockPosition.Right));
+        Assert.Same(layout, layout.Dock(Support, (FeedGroup)(1 << 30), DockPosition.Center));
+        Assert.Same(layout, layout.Dock(Support, Activity, (DockPosition)99));
+        Assert.Same(layout, layout.Dock(Support | Activity, FeedGroup.Chat, DockPosition.Left));
+        Assert.Same(layout, layout.Dock(FeedGroup.Chat, Support | Activity, DockPosition.Bottom));
+        Assert.Same(layout, layout.Dock(Support, Support, DockPosition.Bottom));
+        Assert.Same(layout, layout.Dock(FeedGroup.Gift, Support, DockPosition.Center));
+    }
+
+    [Fact]
+    public void MalformedSavedLayoutsAreRejectedBeforeChangingThem()
+    {
+        var layout = WorkspaceLayout.Create(Settings, 2);
+        var window = new FloatingPane(FeedGroup.Chat, 10, 10);
+        var floating = new WorkspaceLayout(new PaneNode(Support | Activity), [window]);
+        WorkspaceLayout[] invalid =
+        [
+            layout with { Root = null! },
+            layout with { Floating = null! },
+            layout with { Root = new PaneNode(FeedGroup.None) },
+            layout with { Root = new PaneNode(FeedGroup.Chat) },
+            layout with { Root = new PaneNode((FeedGroup)127) },
+            layout with { Root = layout.Root with { Groups = FeedGroup.Chat } },
+            layout with { Root = layout.Root with { First = null } },
+            layout with { Root = layout.Root with { First = new(FeedGroup.All) } },
+            layout with { Root = layout.Root with { Ratio = double.NaN } },
+            layout with { Root = layout.Root with { Ratio = 1 } },
+            layout with { Floating = [window] },
+            floating with { Floating = [null!] },
+            floating with { Floating = [window, window] },
+            floating with { Floating = [window with { Top = double.NegativeInfinity }] },
+            floating with { Floating = [window with { Width = 0 }] },
+            floating with { Floating = [window with { Height = double.NaN }] }
+        ];
+        Assert.All(invalid, item =>
+        {
+            Assert.False(item.IsValid());
+            Assert.Same(item, item.Float(FeedGroup.Gift, 10, 10));
+            Assert.Same(item, item.Dock(FeedGroup.Gift, FeedGroup.Chat, DockPosition.Top));
+        });
+    }
+}

@@ -465,7 +465,7 @@ https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
 
 ### Ollama | MIT | 外部程序
 
-主播字幕、收到的弹幕和待发弹幕可分别选择用户自行安装并启动的本机 Ollama 服务。
+主播字幕、接收弹幕和待发弹幕可分别选择用户自行安装并启动的本机 Ollama 服务。
 浮幕的安装包不包含 Ollama。
 https://ollama.com/download/windows
 https://github.com/ollama/ollama/blob/main/LICENSE
@@ -480,7 +480,7 @@ https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE
 ### OpenAI 兼容接口 | 提供商条款 | 在线服务
 
 用户自行选择接口、模型并取得访问权限，浮幕不附带服务额度或密钥。
-启用后，所选服务会收到对应区域的文本和翻译指令。主播字幕、收到的弹幕和待发弹幕可分别配置。
+启用后，所选服务会收到对应区域的文本和翻译指令。主播字幕、接收弹幕和待发弹幕可分别配置。
 使用兼容接口时，服务协议、隐私及费用由实际提供商确定。直接使用 OpenAI API 时可查阅以下页面。
 https://openai.com/policies/services-agreement/
 https://openai.com/api/pricing/
@@ -488,14 +488,14 @@ https://openai.com/api/pricing/
 ### 百度通用翻译 | 提供商条款 | 在线服务
 
 用户需自行开通百度翻译开放平台的通用文本翻译服务并提供对应凭据。
-该接口可用于主播字幕、收到的弹幕和待发弹幕。主播字幕仅展示当前句的百度译文。
+该接口可用于主播字幕、接收弹幕和待发弹幕。主播字幕仅展示当前句的百度译文。
 服务协议及计费方式见以下页面。
 https://api.fanyi.baidu.com/doc/6
 https://fanyi-api.baidu.com/product/112
 
 ### Google Cloud Translation Basic v2 | 提供商条款 | 在线服务
 
-主播字幕、收到的弹幕和待发弹幕均可通过用户自行开通的 Cloud Translation API 使用 Google Translate 提供的机器翻译。
+主播字幕、接收弹幕和待发弹幕均可通过用户自行开通的 Cloud Translation API 使用 Google Translate 提供的机器翻译。
 服务、密钥及配额由用户自行取得。产品信息、服务条款与计费方式见以下页面。
 https://cloud.google.com/translate
 https://cloud.google.com/terms

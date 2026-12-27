@@ -1,0 +1,32 @@
+<UserControl x:Class="DanmakuLite.Views.EventSettingRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontSize="12">
+    <Grid x:Name="Row">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition/>
+            <ColumnDefinition x:Name="ModeColumn" Width="146"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <CheckBox x:Name="VisibilityToggle" Height="35"/>
+        <DockPanel x:Name="ModeChoices" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                   Visibility="{Binding IsChecked, ElementName=VisibilityToggle, Converter={StaticResource Visibility}}"
+                   ButtonBase.Click="ModeClick">
+            <Button x:Name="FollowPreset" DockPanel.Dock="Right" Width="30" Padding="0" Margin="2,0,0,0"
+                    Style="{StaticResource Link}" Content="还原" AutomationProperties.Name="还原为当前模式的已读方式"/>
+            <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2">
+                <UniformGrid Columns="3">
+                    <RadioButton x:Name="Silent" Style="{StaticResource SegmentChoice}" Content="静默"
+                                 ToolTip="正常显示，不计入未读。"/>
+                    <RadioButton x:Name="OnDisplay" Style="{StaticResource SegmentChoice}" Content="即读"
+                                 ToolTip="显示即已读，在「全部」和对应分类同步标为已读。" AutomationProperties.Name="显示即已读"/>
+                    <RadioButton x:Name="Manual" Style="{StaticResource SegmentChoice}" Content="手动"
+                                 ToolTip="未读时高亮，点「已读」恢复普通显示，可撤销。" AutomationProperties.Name="手动已读"/>
+                </UniformGrid>
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>

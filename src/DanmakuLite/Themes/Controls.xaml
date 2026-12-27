@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Menus.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
     <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarWidthKey}">5</sys:Double>
     <DrawingImage x:Key="Logo">
         <DrawingImage.Drawing>
@@ -15,12 +18,14 @@
     <SolidColorBrush x:Key="Mint" Color="#7CEACB"/>
     <SolidColorBrush x:Key="OnMint" Color="#10363A"/>
     <SolidColorBrush x:Key="Muted" Color="#E0EAF4"/>
+    <SolidColorBrush x:Key="InactiveRead" Color="#9FB7C2"/>
     <SolidColorBrush x:Key="MedalFill" Color="#27466E"/>
     <SolidColorBrush x:Key="MedalInk" Color="#D2E7FF"/>
     <SolidColorBrush x:Key="Line" Color="#20DEEFFF"/>
     <SolidColorBrush x:Key="Ink" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Input" Color="#16D5E8FF"/>
     <SolidColorBrush x:Key="Gold" Color="#FFDA93"/>
+    <SolidColorBrush x:Key="PendingPanel" Color="#4DF7B745"/>
     <SolidColorBrush x:Key="OnGold" Color="#563607"/>
     <SolidColorBrush x:Key="GoldPanel" Color="#624F351D"/>
     <SolidColorBrush x:Key="GoldLine" Color="#69F2BC6C"/>
@@ -103,6 +108,24 @@
     </Style>
     <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+    </Style>
+    <Style x:Key="ReadAction" TargetType="Button" BasedOn="{StaticResource Link}">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <!-- 透明窗口上用单独的前景色区分禁用态，保留文本和图标的边缘。 -->
+                <Setter Property="Foreground" Value="{DynamicResource InactiveRead}"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border BorderThickness="1" Padding="{TemplateBinding Padding}" Background="Transparent">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="TextBox">
         <Setter Property="Padding" Value="2,0"/>
@@ -245,7 +268,7 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
-                                <ContentPresenter/>
+                                <Border Background="Transparent"><ContentPresenter/></Border>
                             </ControlTemplate>
                         </Setter.Value>
                     </Setter>

@@ -18,6 +18,7 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty] private bool _showBlindBox = true;
     [ObservableProperty] private bool _showSuperChatLabel = true;
     [ObservableProperty] private bool _showSuperChatPrice = true;
+    [ObservableProperty] private bool _showMessagePins;
     [ObservableProperty] private bool _sending;
     [ObservableProperty] private double _textSize = 14;
     [ObservableProperty] private string _placeholder = "发条弹幕…";

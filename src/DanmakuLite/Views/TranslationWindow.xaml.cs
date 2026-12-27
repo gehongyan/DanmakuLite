@@ -28,7 +28,7 @@ public partial class TranslationWindow : Window
         InitializeComponent();
         var (title, purpose, data) = area switch
         {
-            TranslationArea.Incoming => ("收到的弹幕", "只翻译正在浏览的新文字弹幕。消息较多时会跳过部分翻译。", "收到的弹幕正文"),
+            TranslationArea.Incoming => ("接收弹幕", "只翻译正在浏览的新文字弹幕。消息较多时会跳过部分翻译。", "接收的弹幕正文"),
             TranslationArea.Draft => ("待发弹幕", "点击输入框旁的「文A」预览。采用译文只会替换草稿，仍需手动发送。", "你点「文A」时的草稿"),
             _ => ("主播字幕", "翻译主播语音转写结果。译文仅在你的字幕栏显示，不会发到直播间。", "识别完成的字幕原文")
         };
@@ -77,9 +77,7 @@ public partial class TranslationWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        bool light = Owner?.TryFindResource("Ink") is SolidColorBrush { Color.R: < 128 };
-        ThemePalette.Apply(this, light);
-        Background = new SolidColorBrush(ThemePalette.Background(light));
+        ThemePalette.ApplyFromOwner(this);
     }
 
     private void AddLanguages(Panel panel, string[] choices, string selected)

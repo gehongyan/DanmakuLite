@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
 using DanmakuLite.Services;
@@ -105,7 +106,89 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
-    public void NewAndLegacySettingsUseConservativeEventAndPresenceDefaults()
+    public void EventReadModesAreSavedIndependentlyOfVisibilityAndRestoredPerEvent()
+    {
+        var store = new LocalStore(_folder);
+        var settings = new AppSettings();
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Silent);
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
+        settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
+        store.SaveSettings(settings);
+        var restored = store.ReadSettings();
+        Assert.Equal(3, restored.EventReadModes.Count);
+        Assert.Equal(ReadMode.Silent, restored.GetReadMode(LiveEventKind.Gift));
+        Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Chat));
+        Assert.Equal(ReadMode.Manual, restored.GetReadMode(LiveEventKind.Enter));
+        Assert.False(restored.IsEventVisible(LiveEventKind.Enter));
+        restored.SwitchPreset("主播");
+        Assert.Empty(restored.EventReadModes);
+        Assert.Equal(ReadMode.Manual, restored.GetReadMode(LiveEventKind.Gift));
+        restored.SetReadMode(LiveEventKind.Gift, ReadMode.Silent);
+        Assert.Equal(ReadMode.Silent, restored.GetReadMode(LiveEventKind.Gift));
+        restored.SetReadMode(LiveEventKind.Gift, null);
+        store.SaveSettings(restored);
+        var saved = store.ReadSettings();
+        Assert.Equal(ReadMode.Manual, saved.GetReadMode(LiveEventKind.Gift));
+        saved.SwitchPreset("观众");
+        Assert.Equal(3, saved.EventReadModes.Count);
+        Assert.Equal(ReadMode.Silent, saved.EventReadModes[LiveEventKind.Gift]);
+    }
+
+    [Fact]
+    public void InvalidOrUnknownEventOverridesDoNotDiscardOtherChoices()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), """
+            {"CurrentPreset":"主播","Opacity":45,
+             "EventVisibility":{"Chat":false,"RoomChange":true,"Unknown":true,"0":false,"follow":true,"Like":null,"GuardEntry":"bad"},
+             "EventReadModes":{"Chat":2,"Gift":0,"Like":99,"Enter":null,
+              "SuperChat":"bad","LikeCount":1,"Unknown":1,"Guard":{},"0":1}}
+            """);
+        var restored = new LocalStore(_folder).ReadSettings();
+        Assert.Equal(45, restored.Opacity);
+        Assert.Equal(nameof(LiveEventKind.Chat), Assert.Single(restored.EventVisibility).Key);
+        Assert.False(restored.IsEventVisible(LiveEventKind.Chat));
+        Assert.Equal(2, restored.EventReadModes.Count);
+        Assert.Equal(ReadMode.Manual, restored.GetReadMode(LiveEventKind.Chat));
+        Assert.Equal(ReadMode.Silent, restored.GetReadMode(LiveEventKind.Gift));
+        Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Like));
+        Assert.Equal(ReadMode.Manual, restored.GetReadMode(LiveEventKind.SuperChat));
+    }
+
+    [Fact]
+    public void CustomColumnsAndEventReadModeSurviveRestart()
+    {
+        var store = new LocalStore(_folder);
+        var layout = new ChatLayout { Columns = 3, Chat = 2, Gift = 1, SuperChat = 3, Guard = 1, Entrance = 2, Interaction = 1 };
+        var original = new AppSettings { ChatLayout = layout };
+        original.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
+        store.SaveSettings(original);
+        var settings = new LocalStore(_folder).ReadSettings();
+        Assert.Equal(layout, settings.ChatLayout);
+        Assert.Equal(ReadMode.Manual, settings.GetReadMode(LiveEventKind.Gift));
+    }
+
+    [Theory]
+    [InlineData("""{"Opacity":45,"ChatLayout":null}""")]
+    [InlineData("""{"Opacity":45,"EventReadModes":null}""")]
+    [InlineData("""{"Opacity":45,"EventReadModes":[]}""")]
+    [InlineData("""{"Opacity":45,"ChatLayout":{"Workspace":{"Root":"bad"}}}""")]
+    [InlineData("""{"Opacity":45,"ChatLayout":{"Workspace":{"Root":{"Groups":1},"Floating":[]}}}""")]
+    [InlineData("""{"Opacity":45,"ChatLayout":false}""")]
+    [InlineData("""{"Opacity":45,"ChatLayout":{"Columns":0,"Chat":4,"Gift":-1,"SuperChat":null,"Guard":10,"Entrance":"x","Interaction":0}}""")]
+    public void MalformedReadModeAndColumnsFallBackWithoutLosingOtherPreferences(string json)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), json);
+        var settings = new LocalStore(_folder).ReadSettings();
+        Assert.Equal(45, settings.Opacity);
+        Assert.Empty(settings.EventReadModes);
+        Assert.Equal(ReadMode.Silent, settings.GetReadMode(LiveEventKind.Follow));
+        Assert.Equal(new ChatLayout { Columns = 1 }, settings.ChatLayout);
+    }
+
+    [Fact]
+    public void NewAndLegacySettingsWithoutPresenceUseTheModeDefaults()
     {
         var store = new LocalStore(_folder);
         var fresh = store.ReadSettings();
@@ -113,34 +196,315 @@ public sealed class LocalStoreTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowNickname":false,"EventVisibility":null}""");
         var legacy = store.ReadSettings();
         Assert.False(legacy.ShowNickname);
+        Assert.Equal("观众", fresh.CurrentPreset);
+        Assert.Equal(1, fresh.ChatLayout.Columns);
+        Assert.Equal(ReadMode.Silent, fresh.GetReadMode(LiveEventKind.Follow));
+        Assert.Equal("观众", legacy.CurrentPreset);
+        Assert.Equal(fresh.ChatLayout, legacy.ChatLayout);
+        Assert.Equal(ReadMode.Silent, legacy.GetReadMode(LiveEventKind.Follow));
         foreach (var settings in new[] { fresh, legacy })
         {
-            Assert.False(settings.MaintainPresence);
+            Assert.Empty(settings.EventReadModes);
+            Assert.True(settings.MaintainPresence);
             Assert.Empty(settings.EventVisibility);
+            Assert.True(settings.ShowWealthLevel);
             Assert.True(settings.IsEventVisible(LiveEventKind.Chat));
-            Assert.True(settings.IsEventVisible(LiveEventKind.Follow));
+            Assert.False(settings.IsEventVisible(LiveEventKind.Follow));
             Assert.True(settings.IsEventVisible(LiveEventKind.LiveStart));
             Assert.False(settings.IsEventVisible(LiveEventKind.Enter));
             Assert.False(settings.IsEventVisible(LiveEventKind.Like));
             Assert.False(settings.IsEventVisible(LiveEventKind.Online));
             Assert.False(settings.IsEventVisible(LiveEventKind.Rank));
+            settings.SwitchPreset("主播");
+            Assert.False(settings.MaintainPresence);
+            Assert.True(settings.IsEventVisible(LiveEventKind.Follow));
+            Assert.True(settings.ShowNickname && settings.ShowWealthLevel);
         }
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("null", false)]
+    [InlineData("1", false)]
+    public void ExistingPresenceIsTheViewerPreferenceEvenWhenLoadingInStreamerMode(string value, bool expectedViewer)
+    {
+        Directory.CreateDirectory(_folder);
+        var store = new LocalStore(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), $$"""
+            {"CurrentPreset":"主播","MaintainPresence":{{value}},"Owner":7}
+            """);
+        var settings = store.ReadSettings();
+        Assert.Equal("主播", settings.CurrentPreset);
+        Assert.False(settings.MaintainPresence);
+        settings.MaintainPresence = true;
+        store.SaveSettings(settings);
+
+        var restored = store.ReadSettings();
+        restored.SwitchAccount(7);
+        Assert.True(restored.MaintainPresence);
+        restored.SwitchPreset("观众");
+        Assert.Equal(expectedViewer, restored.MaintainPresence);
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("[]")]
+    [InlineData("""{"MaintainPresence":"yes","StreamerMaintainPresence":1}""")]
+    public void DamagedPresencePreferencesDoNotStartReportingAfterLogin(string json)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), json);
+        var settings = new LocalStore(_folder).ReadSettings();
+        settings.SwitchAccount(7);
+        Assert.False(settings.MaintainPresence);
+        settings.SwitchPreset("主播");
+        Assert.False(settings.MaintainPresence);
+    }
+
+    [Fact]
+    public void LegacyAppearanceOnlyEditsUseViewerLayoutDefaults()
+    {
+        Directory.CreateDirectory(_folder);
+        string path = Path.Combine(_folder, "settings.json");
+        var store = new LocalStore(_folder);
+        File.WriteAllText(path, """{"Version":1,"FontSize":15}""");
+        var migrated = store.ReadSettings();
+        Assert.Equal(15, migrated.FontSize);
+        Assert.Equal(1, migrated.ChatLayout.Columns);
+        Assert.Equal(ReadMode.Silent, migrated.GetReadMode(LiveEventKind.Follow));
+        store.SaveSettings(migrated);
+        var restored = store.ReadSettings();
+        Assert.Equal(migrated.CurrentPreset, restored.CurrentPreset);
+        Assert.Equal("观众", restored.CurrentPreset);
+        Assert.Equal(15, restored.FontSize);
+        Assert.Empty(restored.EventReadModes);
+        restored.SwitchPreset("主播");
+        Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Follow));
+    }
+
+    [Fact]
+    public void ExplicitSilentFollowSurvivesRestartEvenWhenItMatchesTheTemplate()
+    {
+        var store = new LocalStore(_folder);
+        var settings = new AppSettings();
+        settings.SetReadMode(LiveEventKind.Follow, ReadMode.Silent);
+        store.SaveSettings(settings);
+        var restored = store.ReadSettings();
+        restored.SwitchPreset("主播");
+        Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Follow));
+        restored.SwitchPreset("观众");
+        Assert.Equal(ReadMode.Silent, Assert.Single(restored.EventReadModes).Value);
+        Assert.Equal(ReadMode.Silent, restored.EventReadModes[LiveEventKind.Follow]);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("-1")]
+    [InlineData("\"42\"")]
+    public void InvalidOwnerDiscardsUnattributedAccountDataAndKeepsLayouts(string owner)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), $$"""
+            {"CurrentPreset":"观众","FontSize":17,"Owner":{{owner}},"MaintainPresence":true,"StreamerMaintainPresence":true,
+             "Stars":[123],"Recent":[456],"Visits":{"456":4},"HotKey":"Ctrl+F9",
+             "AlternateLayout":{"Opacity":55,"ShowComposer":true} }
+            """);
+        var settings = new LocalStore(_folder).ReadSettings();
+        Assert.Equal("观众", settings.CurrentPreset);
+        Assert.Equal(17, settings.FontSize);
+        Assert.Equal(0, settings.Owner);
+        Assert.False(settings.MaintainPresence);
+        Assert.Empty(settings.Stars);
+        Assert.Empty(settings.Recent);
+        Assert.Empty(settings.Visits);
+        settings.SwitchPreset("主播");
+        Assert.False(settings.MaintainPresence);
+        Assert.True(settings.ShowComposer);
+        Assert.Equal(80, settings.Opacity);
+        Assert.Equal(17, settings.FontSize);
+        Assert.Equal("Ctrl+F9", settings.HotKey);
+    }
+
+    [Fact]
+    public void DamagedSharedFieldsDoNotDiscardHealthyRoomIdsOrTheOtherLayout()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), """
+            {"CurrentPreset":"观众","Owner":42,"Stars":null,"Recent":[null,0,-4,"bad",123],
+             "Visits":{"x":2,"0":7,"123":5,"0123":9,"124":-9,"125":{},"126":null},
+             "HotKey":42,"CheckForUpdates":false,"MaintainPresence":"yes","Left":"x","Top":-5,
+             "SpeechLanguage":null,"FfmpegPath":[],"AlternateLayout":{"FontSize":16,"ChatLayout":{"Columns":3}}}
+            """);
+        var store = new LocalStore(_folder);
+        var settings = store.ReadSettings();
+        Assert.Equal(42, settings.Owner);
+        Assert.Empty(settings.Stars);
+        Assert.Equal(123, Assert.Single(settings.Recent));
+        Assert.Equal(5, Assert.Single(settings.Visits).Value);
+        Assert.Empty(settings.HotKey);
+        Assert.False(settings.CheckForUpdates);
+        Assert.False(settings.MaintainPresence);
+        Assert.Null(settings.Left);
+        Assert.Equal(-5, settings.Top!.Value);
+        Assert.Null(settings.FfmpegPath);
+        store.SaveSettings(settings);
+        var restored = store.ReadSettings();
+        restored.SwitchPreset("主播");
+        Assert.Equal(3, restored.ChatLayout.Columns);
+        Assert.Equal(14, restored.FontSize);
+        Assert.Equal(5, restored.Visits[123]);
+    }
+
+    [Fact]
+    public void BothModesSurviveRestartsAndResetOnlyAffectsTheSelectedMode()
+    {
+        var store = new LocalStore(_folder);
+        var settings = new AppSettings
+        {
+            HotKey = "Ctrl+Alt+H", Owner = 42, Stars = [123], MaintainPresence = false,
+            Left = 91, Top = 35, ShowTime = true, ShowWealthLevel = false, OnlyUnread = true,
+            ShowComposer = false, ShowMessagePins = true
+        };
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.Manual);
+        settings.SetEventVisible(LiveEventKind.Online, true);
+        settings.SwitchPreset("主播");
+        settings.ChatLayout = new ChatLayout { Columns = 3 };
+        settings.ShowComposer = true;
+        settings.ShowMessagePins = false;
+        settings.ShowGiftCount = false;
+        settings.MaintainPresence = true;
+        settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
+        settings.SetEventVisible(LiveEventKind.Online, false);
+        store.SaveSettings(settings);
+
+        static void AssertStreamer(AppSettings saved)
+        {
+            Assert.Equal("主播", saved.CurrentPreset);
+            Assert.Equal(3, saved.ChatLayout.Columns);
+            Assert.True(saved.ShowComposer && saved.MaintainPresence && saved.ShowWealthLevel);
+            Assert.False(saved.ShowMessagePins || saved.ShowTime || saved.ShowGiftCount || saved.OnlyUnread);
+            Assert.True(saved.IsEventVisible(LiveEventKind.LikeCount));
+            Assert.False(saved.IsEventVisible(LiveEventKind.Online));
+            Assert.Equal(ReadMode.OnDisplay, saved.GetReadMode(LiveEventKind.Chat));
+            Assert.Equal(ReadMode.Manual, saved.GetReadMode(LiveEventKind.Follow));
+        }
+
+        var saved = store.ReadSettings();
+        AssertStreamer(saved);
+        saved.SwitchPreset("观众");
+        Assert.False(saved.ShowComposer);
+        Assert.True(saved.ShowMessagePins);
+        Assert.Equal(1, saved.ChatLayout.Columns);
+        Assert.True(saved.ShowTime && saved.ShowGiftCount && saved.OnlyUnread);
+        Assert.False(saved.ShowWealthLevel || saved.MaintainPresence);
+        Assert.True(saved.IsEventVisible(LiveEventKind.Online));
+        Assert.False(saved.IsEventVisible(LiveEventKind.LikeCount));
+        Assert.Equal(ReadMode.Manual, saved.GetReadMode(LiveEventKind.Chat));
+        Assert.Equal(ReadMode.Silent, saved.GetReadMode(LiveEventKind.Follow));
+        Assert.Equal(91, saved.Left);
+        Assert.Equal("Ctrl+Alt+H", saved.HotKey);
+        saved.ResetPreset();
+        store.SaveSettings(saved);
+
+        var viewer = store.ReadSettings();
+        Assert.Equal("观众", viewer.CurrentPreset);
+        Assert.True(viewer.ShowComposer && viewer.ShowWealthLevel && viewer.MaintainPresence);
+        Assert.False(viewer.ShowMessagePins || viewer.ShowTime || viewer.OnlyUnread);
+        Assert.Empty(viewer.EventReadModes);
+        Assert.Empty(viewer.EventVisibility);
+        Assert.Equal("Ctrl+Alt+H", viewer.HotKey);
+        Assert.Equal(91, viewer.Left);
+        Assert.Equal(42, viewer.Owner);
+        Assert.Equal(123, Assert.Single(viewer.Stars));
+        viewer.SwitchPreset("主播");
+        AssertStreamer(viewer);
+        using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(_folder, "settings.json")));
+        var other = document.RootElement.GetProperty("AlternateLayout");
+        Assert.False(other.GetProperty(nameof(AppSettings.ShowMessagePins)).GetBoolean());
+        Assert.False(other.GetProperty(nameof(AppSettings.EventVisibility)).GetProperty(nameof(LiveEventKind.Online)).GetBoolean());
+        Assert.False(other.TryGetProperty(nameof(AppSettings.FontSize), out _));
+        Assert.False(other.TryGetProperty(nameof(AppSettings.Width), out _));
+        Assert.False(other.TryGetProperty(nameof(AppSettings.OnTop), out _));
+        Assert.False(other.TryGetProperty(nameof(AppSettings.HotKey), out _));
+    }
+
+    [Fact]
+    public void FloatingWorkspaceAndExplicitReadModesSurviveSwitchingAndRestarting()
+    {
+        var settings = new AppSettings { FontSize = 16 };
+        settings.SetReadMode(LiveEventKind.Follow, ReadMode.Silent);
+        settings.SetReadMode(LiveEventKind.Like, ReadMode.Manual);
+        settings.SetEventVisible(LiveEventKind.Enter, true);
+        var layout = new ChatLayout { Columns = 3 };
+        settings.ChatLayout = layout with
+        {
+            Workspace = WorkspaceLayout.Create(layout, 3).Float(FeedGroup.Gift, -180, 24)
+        };
+        settings.SwitchPreset("主播");
+        var store = new LocalStore(_folder);
+        store.SaveSettings(settings);
+        var restored = store.ReadSettings();
+        Assert.Equal("主播", restored.CurrentPreset);
+        Assert.Null(restored.ChatLayout.Workspace);
+        Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Follow));
+        Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Like));
+        restored.SwitchPreset("观众");
+        Assert.Equal(16, restored.FontSize);
+        Assert.Equal(3, restored.ChatLayout.Columns);
+        Assert.Equal(-180, Assert.Single(restored.ChatLayout.Workspace!.Floating).Left);
+        Assert.True(restored.IsEventVisible(LiveEventKind.Enter));
+        Assert.Equal(ReadMode.Silent, restored.EventReadModes[LiveEventKind.Follow]);
+        Assert.Equal(ReadMode.Manual, restored.GetReadMode(LiveEventKind.Like));
+    }
+
+    [Fact]
+    public void InvalidModeAndDamagedAlternateLayoutPreserveHealthyPreferences()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), """
+            {"CurrentPreset":"bad","FontSize":16,"Stars":[123],"ShowComposer":false,"OnlyUnread":true,
+             "ChatLayout":{"Columns":3},"AlternateLayout":{"FontSize":999,"ShowGiftIcon":false,
+              "EventVisibility":{"Online":true,"RoomChange":true,"Unknown":false},
+              "EventReadModes":{"GuardChat":0,"RoomChange":2,"LikeCount":2},
+              "ChatLayout":{"Columns":1,"Workspace":{"Root":null}}}}
+            """);
+        var settings = new LocalStore(_folder).ReadSettings();
+        Assert.Equal("观众", settings.CurrentPreset);
+        Assert.False(settings.ShowComposer);
+        Assert.True(settings.ShowGiftIcon);
+        Assert.True(settings.OnlyUnread);
+        Assert.Empty(settings.EventVisibility);
+        Assert.Empty(settings.EventReadModes);
+        Assert.Equal(3, settings.ChatLayout.Columns);
+        settings.SwitchPreset("主播");
+        Assert.Equal("主播", settings.CurrentPreset);
+        Assert.Equal(16, settings.FontSize);
+        Assert.False(settings.ShowGiftIcon);
+        Assert.Equal(1, settings.ChatLayout.Columns);
+        Assert.Null(settings.ChatLayout.Workspace);
+        Assert.False(settings.OnlyUnread);
+        Assert.Equal(nameof(LiveEventKind.Online), Assert.Single(settings.EventVisibility).Key);
+        Assert.True(settings.IsEventVisible(LiveEventKind.Online));
+        Assert.Equal(LiveEventKind.GuardChat, Assert.Single(settings.EventReadModes).Key);
+        Assert.Equal(ReadMode.Silent, settings.GetReadMode(LiveEventKind.GuardChat));
+        Assert.Equal(123, Assert.Single(settings.Stars));
     }
 
     [Fact]
     public void OnlyEventOverridesPersistAndResetDoesNotChangeAccountPresence()
     {
         var store = new LocalStore(_folder);
-        var settings = new AppSettings { MaintainPresence = true };
+        var settings = new AppSettings { MaintainPresence = false };
         settings.SetEventVisible(LiveEventKind.Chat, true);
-        settings.SetEventVisible(LiveEventKind.Follow, false);
+        settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SetEventVisible(LiveEventKind.Enter, true);
         settings.SetEventVisible(LiveEventKind.Online, true);
         store.SaveSettings(settings);
         var saved = new LocalStore(_folder).ReadSettings();
         Assert.Equal(3, saved.EventVisibility.Count);
-        Assert.True(saved.MaintainPresence);
-        Assert.False(saved.IsEventVisible(LiveEventKind.Follow));
+        Assert.False(saved.MaintainPresence);
+        Assert.True(saved.IsEventVisible(LiveEventKind.Follow));
         Assert.True(saved.IsEventVisible(LiveEventKind.Enter));
         Assert.True(saved.IsEventVisible(LiveEventKind.Online));
         Assert.False(saved.IsEventVisible(LiveEventKind.HighEnergy));
@@ -151,8 +515,8 @@ public sealed class LocalStoreTests : IDisposable
 
         var reset = new LocalStore(_folder).ReadSettings();
         Assert.Empty(reset.EventVisibility);
-        Assert.True(reset.MaintainPresence);
-        Assert.True(reset.IsEventVisible(LiveEventKind.Follow));
+        Assert.False(reset.MaintainPresence);
+        Assert.False(reset.IsEventVisible(LiveEventKind.Follow));
         Assert.False(reset.IsEventVisible(LiveEventKind.Enter));
     }
 

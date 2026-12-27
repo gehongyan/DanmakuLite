@@ -9,7 +9,7 @@ namespace DanmakuLite.Tests.Services;
 public sealed class PresenceMonitorTests(WpfTestHost host)
 {
     [Fact]
-    public Task RequiresOptInAndAnAccountInAConnectedLiveRoom() => host.RunAsync(() =>
+    public Task RequiresEnabledPresenceAndAnAccountInAConnectedLiveRoom() => host.RunAsync(() =>
     {
         var tokens = new List<CancellationToken>();
         var monitor = new PresenceMonitor((_, _, _, ct) =>
@@ -87,13 +87,19 @@ public sealed class PresenceMonitorTests(WpfTestHost host)
     });
 
     [Theory]
-    [InlineData(7, true)]
-    [InlineData(8, false)]
-    [InlineData(0, false)]
-    public void ExplicitLogoutOrAccountChangeResetsConsent(long nextUser, bool expected)
+    [InlineData(0, 7, false, true)]
+    [InlineData(7, 7, false, true)]
+    [InlineData(7, 8, true, false)]
+    [InlineData(7, 0, true, false)]
+    public void OnlyLogoutOrAccountChangeRestoresBothPresenceDefaults(long owner, long nextUser,
+        bool expectedViewer, bool expectedStreamer)
     {
-        var options = new AppSettings { Owner = 7, MaintainPresence = true };
+        var options = new AppSettings { Owner = owner, MaintainPresence = false };
+        options.SwitchPreset("主播");
+        options.MaintainPresence = true;
         options.SwitchAccount(nextUser);
-        Assert.Equal(expected, options.MaintainPresence);
+        Assert.Equal(expectedStreamer, options.MaintainPresence);
+        options.SwitchPreset("观众");
+        Assert.Equal(expectedViewer, options.MaintainPresence);
     }
 }

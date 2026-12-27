@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
@@ -31,10 +30,9 @@ public sealed class EntranceViewTests(WpfTestHost host)
         view.UpdateLayout();
     }
 
-    private static void SelectTab(ChatView view, MessageKind kind)
+    private static void SelectEntrances(ChatView view)
     {
-        var tabs = Assert.IsType<StackPanel>(view.AllTab.Parent).Children.OfType<RadioButton>();
-        tabs.Single(tab => Equals(tab.Tag, kind.ToString())).IsChecked = true;
+        view.EntranceTab.IsChecked = true;
         Layout(view);
     }
 
@@ -48,25 +46,78 @@ public sealed class EntranceViewTests(WpfTestHost host)
             foreach (var child in Elements<T>(VisualTreeHelper.GetChild(root, i))) yield return child;
     }
 
-    private static void Toggle(ChatView view)
-    {
-        var toggle = Assert.Single(Elements<ToggleButton>(view.Feed), item => item.Name == "EntryToggle");
-        toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, toggle.IsChecked != true);
-        toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Layout(view);
-    }
+    private static IEnumerable<T> Badges<T>(MessageText message) where T : FrameworkElement =>
+        message.Inlines.OfType<InlineUIContainer>().Select(inline => inline.Child).OfType<T>();
 
-    private static Border EntryList(ChatView view) =>
-        Assert.Single(Elements<Border>(view.Feed), item => item.Name == "EntryList");
-
-    private static ItemsControl Details(ChatView view) =>
-        Assert.Single(Elements<ItemsControl>(view.Feed), item => item.Name == "EntryDetails");
+    private static IEnumerable<string> Labels(MessageText message) =>
+        Badges<MessageBadge>(message).Select(badge => Assert.IsType<TextBlock>(badge.Child).Text);
 
     [Fact]
-    public Task SingleEntranceAndExpandedRowsKeepTheirOwnSenderBadges() => host.RunAsync(() =>
+    public Task CaptainFilterAppliesToAttachedAndNewRoomsAndRefreshesTheList() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.GuardEntry, true);
+        var timeline = new MessageTimeline();
+        var view = CreateView(timeline, settings);
+        timeline.Accept(Entrance("甲", LiveEventKind.GuardEntry) with { GuardLevel = 2 });
+        timeline.Accept(Entrance("乙", LiveEventKind.GuardEntry) with { GuardLevel = 3 });
+        SelectEntrances(view);
+        Assert.Equal(2, view.Feed.Items.Count);
+        settings.CaptainEntriesOnly = true;
+        view.Configure(settings, false);
+        view.Refresh();
+        Assert.Equal("乙", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Nickname);
+        var next = new MessageTimeline();
+        view.Attach(102, next);
+        next.Accept(Entrance("甲", LiveEventKind.GuardEntry) with { GuardLevel = 1 });
+        next.Accept(Entrance("乙", LiveEventKind.GuardEntry) with { GuardLevel = 3 });
+        Assert.Equal("乙", Assert.Single(next.Read()).Message.Nickname);
+    });
+
+    [Fact]
+    public Task GuardEntryUsesTheEntrancePreviewAndGuardChatHasItsOwnChatSwitch() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        foreach (var kind in Enum.GetValues<LiveEventKind>())
+            settings.SetEventVisible(kind, kind is LiveEventKind.GuardChat or LiveEventKind.RoomChange);
+        var timeline = new MessageTimeline();
+        var view = CreateView(timeline, settings);
+        timeline.Accept(new LiveMessage(MessageKind.Interaction, "", "分区变化", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.RoomChange });
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "甲", "普通弹幕", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "乙", "晚上好", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.GuardChat });
+        view.Refresh();
+        Assert.Equal(Visibility.Visible, view.ChatTab.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        Assert.Equal("晚上好", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Text);
+        settings.SetEventVisible(LiveEventKind.GuardEntry, true);
+        view.Configure(settings, compact: false);
+        timeline.Accept(Entrance("乙", LiveEventKind.GuardEntry));
+        view.Refresh();
+        Assert.Equal(Visibility.Visible, view.EntranceTab.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
+        Assert.Equal("乙", view.EntryName.Text);
+        Assert.Equal("大航海进场", view.EntryAction.Text);
+        Assert.Equal("晚上好", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Text);
+        SelectEntrances(view);
+        var arrival = Assert.Single(view.Feed.Items.Cast<ChatLine>());
+        Assert.True(arrival.IsEntrance);
+        Assert.Equal(FeedGroup.Entrance, arrival.Group);
+        Assert.Equal("大航海进场", arrival.EventLabel);
+        settings.SetEventVisible(LiveEventKind.GuardEntry, false);
+        view.Configure(settings, compact: false);
+        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
+        Assert.True(view.AllTab.IsChecked);
+    });
+
+    [Fact]
+    public Task EntranceBarAndSeparateRowsKeepSenderBadgesPrivateForAnonymousUsers() => host.RunAsync(() =>
     {
         var timeline = new MessageTimeline();
-        var settings = new AppSettings();
+        var settings = new AppSettings { ShowWealthLevel = false };
         settings.SetEventVisible(LiveEventKind.Enter, true);
         var view = new ChatView();
         view.Configure(settings, compact: false);
@@ -88,14 +139,17 @@ public sealed class EntranceViewTests(WpfTestHost host)
         timeline.Accept(sender with { UserId = 19, WealthLevel = 12 });
         view.Refresh();
         Assert.Equal("消费等级 12 级", Assert.Single(view.EntryBadges.Children.OfType<MessageBadge>()).ToolTip);
-        SelectTab(view, MessageKind.Interaction);
+        timeline.Accept(sender with { Nickname = "神秘人", IsAnonymous = true });
+        view.Refresh();
+        Assert.Equal("神秘人", view.EntryName.Text);
         Assert.Empty(view.EntryBadges.Children.OfType<MessageBadge>());
-        Assert.False(Assert.Single(view.Feed.Items.Cast<ChatLine>()).IsAnchor);
-        Toggle(view);
-        var details = Details(view);
-        Assert.Equal([true, false], details.Items.Cast<ChatLine>().Select(line => line.IsAnchor));
-        Assert.Equal(["主播", "Lv.25", "Lv.12"], Elements<MessageBadge>(details)
-            .Select(badge => Assert.IsType<TextBlock>(badge.Child).Text));
+        SelectEntrances(view);
+        Assert.Empty(view.EntryBadges.Children.OfType<MessageBadge>());
+        Assert.Equal([true, false, false], view.Feed.Items.Cast<ChatLine>().Select(line => line.IsAnchor));
+        Assert.Collection(Elements<MessageText>(view.Feed),
+            first => Assert.Equal(["主播", "进场", "Lv.25"], Labels(first)),
+            second => Assert.Equal(["进场", "Lv.12"], Labels(second)),
+            anonymous => Assert.Equal(["进场"], Labels(anonymous)));
     });
 
     [Theory]
@@ -150,17 +204,17 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
         Assert.Equal("小夏", view.EntryName.Text);
         Assert.Empty(view.Feed.Items);
-        SelectTab(view, MessageKind.Interaction);
-        var group = Assert.Single(view.Feed.Items.Cast<ChatLine>());
-        Assert.True(group.IsEntranceGroup);
-        Assert.Equal(enabled, group.Event);
-        Assert.Equal("小夏", Assert.Single(group.Entrances).Nickname);
+        SelectEntrances(view);
+        var line = Assert.Single(view.Feed.Items.Cast<ChatLine>());
+        Assert.True(line.IsEntrance);
+        Assert.Equal(enabled, line.Event);
+        Assert.Equal("小夏", line.Nickname);
         view.AllTab.IsChecked = true;
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
         settings.SetEventVisible(enabled, false);
         view.Configure(settings, compact: false);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
-        SelectTab(view, MessageKind.Interaction);
+        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
         Assert.Empty(view.Feed.Items);
     });
 
@@ -206,12 +260,12 @@ public sealed class EntranceViewTests(WpfTestHost host)
         view.Status(live: true, loggedIn: true);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
         Assert.Empty(view.EntryName.Text);
-        SelectTab(view, MessageKind.Interaction);
+        SelectEntrances(view);
         Assert.Empty(view.Feed.Items);
     });
 
     [Fact]
-    public Task StoppingOrLosingTheStreamHidesTheBarAndKeepsTheInteractionHistory() => host.RunAsync(() =>
+    public Task StoppingOrLosingTheStreamHidesTheBarAndKeepsTheEntranceHistory() => host.RunAsync(() =>
     {
         var settings = new AppSettings();
         settings.SetEventVisible(LiveEventKind.Enter, true);
@@ -230,22 +284,22 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Equal("小冬", view.EntryName.Text);
         view.Status(live: false, loggedIn: true);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
-        SelectTab(view, MessageKind.Interaction);
-        Assert.Equal(["小夏", "小冬"], view.Feed.Items.Cast<ChatLine>()
-            .SelectMany(line => line.Entrances).Select(line => line.Nickname));
+        SelectEntrances(view);
+        Assert.Equal(["小夏", "小冬"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Nickname));
     });
 
     [Fact]
-    public Task OnlyAllShowsTheBarAndOnlyInteractionCountsNewGroupsAsUnread() => host.RunAsync(() =>
+    public Task PausedAllKeepsTheBarAndPausedEntranceTabCountsEachNewEntrance() => host.RunAsync(() =>
     {
         var settings = new AppSettings();
         settings.SetEventVisible(LiveEventKind.Enter, true);
         settings.SetEventVisible(LiveEventKind.EntryEffect, true);
+        settings.SetEventVisible(LiveEventKind.Follow, true);
         var timeline = new MessageTimeline();
         timeline.Accept(new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.Follow });
         var view = CreateView(timeline, settings);
-        view.Pause.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.TogglePause();
         timeline.Accept(Entrance("小秋"));
         timeline.Accept(Entrance("小冬", LiveEventKind.EntryEffect, 1));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "春", "早上好", DateTimeOffset.UnixEpoch));
@@ -255,33 +309,36 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
         view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(["关注了主播", "早上好"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Text));
-        foreach (var kind in new[] { MessageKind.Chat, MessageKind.Gift, MessageKind.SuperChat, MessageKind.Interaction })
+        foreach (var tab in new[] { view.ChatTab, view.GiftTab, view.SuperChatTab, view.InteractionTab })
         {
-            SelectTab(view, kind);
+            tab.IsChecked = true;
+            Layout(view);
             Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
         }
-        var interactions = view.Feed.Items.Cast<ChatLine>().ToArray();
-        Assert.Equal(LiveEventKind.Follow, Assert.Single(interactions, line => !line.IsEntranceGroup).Event);
+        Assert.Equal(LiveEventKind.Follow, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Event);
+        SelectEntrances(view);
+        Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
         Assert.Equal([LiveEventKind.Enter, LiveEventKind.EntryEffect],
-            interactions.Where(line => line.IsEntranceGroup).Select(line => line.Event!.Value));
+            view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));
 
-        view.Pause.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        timeline.Accept(Entrance("新进场", second: 12));
+        view.TogglePause();
+        timeline.Accept(Entrance("小春", second: 2));
+        timeline.Accept(Entrance("新进场", second: 3));
         view.Refresh();
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
-        Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
+        Assert.Contains("2 条新消息", Assert.IsType<string>(view.Jump.Content));
         view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("新进场", Assert.Single(view.Feed.Items.Cast<ChatLine>().Last().Entrances).Nickname);
+        Assert.Equal(["小春", "新进场"], view.Feed.Items.Cast<ChatLine>().TakeLast(2).Select(line => line.Nickname));
     });
 
     [Fact]
-    public Task RestoringToNarrowModeDoesNotLeaveTheFeedOnAnInvisibleInteractionTab() => host.RunAsync(() =>
+    public Task RestoringToNarrowModeDoesNotLeaveTheFeedOnAnInvisibleEntranceTab() => host.RunAsync(() =>
     {
         var settings = new AppSettings();
         settings.SetEventVisible(LiveEventKind.Enter, true);
         var timeline = new MessageTimeline();
         var view = CreateView(timeline, settings);
-        SelectTab(view, MessageKind.Interaction);
+        SelectEntrances(view);
         view.Configure(settings, compact: false, inputOnly: true);
         timeline.Accept(Entrance("小秋"));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.UnixEpoch));
@@ -292,61 +349,82 @@ public sealed class EntranceViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task LargeGroupShowsTotalAndMakesTheDetailLimitExplicit() => host.RunAsync(() =>
+    public Task RepeatedLikesStaySeparateAroundEntrancesAndARecalledChat() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Enter, true);
+        settings.SetEventVisible(LiveEventKind.Like, true);
+        var timeline = new MessageTimeline();
+        var view = CreateView(timeline, settings);
+        var like = new LiveMessage(MessageKind.Interaction, "小夏", "为主播点赞", DateTimeOffset.UnixEpoch,
+            UserId: 7) { Event = LiveEventKind.Like };
+        timeline.Accept(like);
+        timeline.Accept(new(MessageKind.Chat, "小冬", "早上好", DateTimeOffset.UnixEpoch, "c1"));
+        timeline.Accept(Entrance("小春"));
+        timeline.Accept(like);
+        view.Refresh();
+        Assert.Equal(["为主播点赞", "早上好", "为主播点赞"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Text));
+        Assert.Equal("小春", view.EntryName.Text);
+        view.TogglePause();
+        timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, "c1"));
+        view.Refresh();
+        Assert.Equal(["小夏", "小夏"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Nickname));
+        view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.InteractionTab.IsChecked = true;
+        Layout(view);
+        var lines = view.Feed.Items.Cast<ChatLine>().ToArray();
+        Assert.Equal(["小夏", "小夏"], lines.Select(line => line.Nickname));
+        Assert.Equal(["点赞", "点赞"], lines.Select(line => line.EventLabel));
+        Assert.Equal([1L, 4L], lines.Select(line => line.Sequence));
+        SelectEntrances(view);
+        var arrival = Assert.Single(view.Feed.Items.Cast<ChatLine>());
+        Assert.Equal("小春", arrival.Nickname);
+        Assert.Equal("进场", arrival.EventLabel);
+        Assert.Equal(3L, arrival.Sequence);
+    });
+
+    [Fact]
+    public Task BusyEntranceTabKeepsEveryEntranceAndVirtualizesOffscreenRows() => host.RunAsync(() =>
     {
         var settings = new AppSettings();
         settings.SetEventVisible(LiveEventKind.Enter, true);
         var timeline = new MessageTimeline();
         var view = CreateView(timeline, settings);
         for (int i = 1; i <= 115; i++) timeline.Accept(Entrance($"观众{i}"));
-        SelectTab(view, MessageKind.Interaction);
-        var line = Assert.Single(view.Feed.Items.Cast<ChatLine>());
-        Assert.Equal("115 次", line.EntranceCount);
-        Assert.Equal("观众16、观众17等", line.EntranceNames);
-        Assert.Empty(Details(view).Items);
-        Toggle(view);
-        var hint = Assert.Single(Elements<TextBlock>(view.Feed), item => item.Name == "LimitHint");
-        Assert.Equal(Visibility.Visible, hint.Visibility);
-        Assert.Equal("仅保留最近 100 条", hint.Text);
-        Assert.Equal(100, Details(view).Items.Count);
-        Toggle(view);
-        Assert.Empty(Details(view).Items);
+        SelectEntrances(view);
+        Assert.Equal(Enumerable.Range(1, 115).Select(i => $"观众{i}"),
+            view.Feed.Items.Cast<ChatLine>().Select(line => line.Nickname));
+        Assert.InRange(Elements<MessageText>(view.Feed).Count(), 1, 114);
     });
 
     [Theory]
-    [InlineData(LiveEventKind.Enter)]
-    [InlineData(LiveEventKind.EntryEffect)]
-    public Task GroupDetailsKeepEachViewersTimeAndMedalAndStayExpandedOnArrival(LiveEventKind kind) => host.RunAsync(() =>
+    [InlineData(LiveEventKind.Enter, "进场")]
+    [InlineData(LiveEventKind.EntryEffect, "欢迎")]
+    [InlineData(LiveEventKind.GuardEntry, "大航海进场")]
+    public Task EachEntranceShowsItsOwnLabelTimeMedalAndPrivacySettings(LiveEventKind kind, string label) => host.RunAsync(() =>
     {
         var settings = new AppSettings { ShowTime = true };
         settings.SetEventVisible(kind, true);
         var timeline = new MessageTimeline();
         var view = CreateView(timeline, settings);
         timeline.Accept(Entrance("小夏", kind) with { Medal = new FanMedal("晚风", 12) });
-        SelectTab(view, MessageKind.Interaction);
-        ChatLine Group() => Assert.Single(view.Feed.Items.Cast<ChatLine>());
-        Assert.False(Group().IsExpanded);
-        Assert.Equal(Visibility.Collapsed, EntryList(view).Visibility);
-        Assert.Empty(Details(view).Items);
-        Toggle(view);
-        Assert.True(Group().IsExpanded);
-        Assert.Equal(Visibility.Visible, EntryList(view).Visibility);
-        Assert.Single(Details(view).Items.Cast<ChatLine>());
+        SelectEntrances(view);
+        var original = Assert.Single(view.Feed.Items.Cast<ChatLine>());
 
         timeline.Accept(Entrance("小冬", kind, 1) with { Medal = new FanMedal("朝露", 8) });
         view.Refresh();
         Layout(view);
-        Assert.True(Group().IsExpanded);
-        var details = Details(view);
-        Assert.Equal(Visibility.Visible, EntryList(view).Visibility);
-        Assert.Equal(["小夏", "小冬"], details.Items.Cast<ChatLine>().Select(line => line.Nickname));
-        var summary = Assert.Single(Elements<TextBlock>(view.Feed), item => item.Name == "NameSummary");
-        Assert.Equal("小夏、小冬", summary.Text);
-        var messages = Elements<MessageText>(details).ToArray();
+        Assert.Same(original, view.Feed.Items[0]);
+        var messages = Elements<MessageText>(view.Feed).ToArray();
+        Assert.All(messages, message =>
+        {
+            Assert.Equal(label, Assert.Single(Labels(message)));
+            Assert.Equal("进入了直播间", message.Inlines.OfType<Run>().Last().Text);
+        });
         Assert.Equal(["小夏", "小冬"], messages.Select(message => message.Inlines.OfType<Run>().First().Text));
         Assert.Equal(["晚风 · 12 级", "朝露 · 8 级"], messages.Select(message =>
-            Assert.IsType<MedalBadge>(Assert.Single(message.Inlines.OfType<InlineUIContainer>()).Child).ToolTip));
-        var timestamps = Elements<TextBlock>(details)
+            Assert.Single(Badges<MedalBadge>(message)).ToolTip));
+        var timestamps = Elements<TextBlock>(view.Feed)
             .Where(item => item.DataContext is ChatLine line && item.Text == line.Time).ToArray();
         var expected = Enumerable.Range(0, 2).Select(i => DateTimeOffset.UnixEpoch.AddSeconds(i).ToLocalTime().ToString("HH:mm:ss "));
         Assert.Equal(expected, timestamps.Select(item => item.Text));
@@ -355,21 +433,20 @@ public sealed class EntranceViewTests(WpfTestHost host)
         settings.ShowNickname = false;
         view.Configure(settings, compact: false);
         Layout(view);
-        Assert.Equal("观众进场", summary.Text);
         Assert.All(timestamps, item => Assert.Equal(Visibility.Visible, item.Visibility));
         Assert.All(messages, message =>
         {
-            Assert.Single(message.Inlines.OfType<InlineUIContainer>());
+            Assert.Single(Badges<MedalBadge>(message));
             Assert.Equal("有观众进入了直播间", Assert.Single(message.Inlines.OfType<Run>()).Text);
         });
         settings.ShowMedals = settings.ShowTime = false;
         view.Configure(settings, compact: false);
         Layout(view);
         Assert.All(timestamps, item => Assert.Equal(Visibility.Collapsed, item.Visibility));
-        Assert.All(messages, message => Assert.Empty(message.Inlines.OfType<InlineUIContainer>()));
-        Toggle(view);
-        Assert.False(Group().IsExpanded);
-        Assert.Equal(Visibility.Collapsed, EntryList(view).Visibility);
-        Assert.Empty(Details(view).Items);
+        Assert.All(messages, message =>
+        {
+            Assert.Empty(Badges<MedalBadge>(message));
+            Assert.Equal(label, Assert.Single(Labels(message)));
+        });
     });
 }

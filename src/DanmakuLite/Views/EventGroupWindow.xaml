@@ -1,0 +1,111 @@
+<Window x:Class="DanmakuLite.Views.EventGroupWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="468" Height="620" MinWidth="336" MinHeight="314" ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
+    Foreground="{DynamicResource Ink}" Background="{DynamicResource Panel}"
+    FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI" FontSize="13">
+    <Window.Resources>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="MinHeight" Value="31"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Body" BorderThickness="1" BorderBrush="Transparent"
+                                Background="Transparent" Padding="5,2" CornerRadius="6">
+                            <DockPanel VerticalAlignment="Center">
+                                <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" Margin="0,0,8,0"
+                                        BorderThickness="1" BorderBrush="{DynamicResource Handle}">
+                                    <Path x:Name="Check" Data="M2,7 L5.5,10.5 12,3.5" StrokeThickness="2"
+                                          Stroke="{DynamicResource OnMint}" Visibility="Hidden"/>
+                                </Border>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Foreground="{DynamicResource Muted}" FontSize="12" TextAlignment="Right"
+                                           TextTrimming="CharacterEllipsis" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Mint}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Body" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="15,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <DockPanel>
+                <TextBlock Width="66" Text="分组名称" VerticalAlignment="Center"/>
+                <Border Style="{StaticResource Field}">
+                    <DockPanel>
+                        <TextBlock x:Name="NameCount" DockPanel.Dock="Right" Margin="6,0" FontSize="12"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                        <TextBox x:Name="NameInput" MaxLength="12" AutomationProperties.Name="分组名称"/>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+            <DockPanel Margin="0,7,0,0">
+                <TextBlock Width="66" Text="搜索事件" VerticalAlignment="Center"/>
+                <Border Style="{StaticResource Field}">
+                    <DockPanel>
+                        <Button x:Name="ClearSearch" DockPanel.Dock="Right" Width="30" Content="×"
+                                ToolTip="清除搜索" AutomationProperties.Name="清除搜索" Click="ClearSearchClick"/>
+                        <TextBox x:Name="SearchInput" AutomationProperties.Name="搜索事件" ToolTip="搜索事件、分类或备注（Ctrl+F）"/>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+            <DockPanel Margin="0,5,0,4">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="SelectAll" Style="{StaticResource Link}" Click="SelectClick"/>
+                    <Button x:Name="ClearSelection" Style="{StaticResource Link}" Click="SelectClick"/>
+                </StackPanel>
+                <TextBlock x:Name="SelectedCount" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </DockPanel>
+        </StackPanel>
+        <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
+            <Grid>
+                <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False" Padding="0,0,4,6">
+                    <StackPanel x:Name="Sections"/>
+                </ScrollViewer>
+                <TextBlock x:Name="NoResults" Text="没有匹配的事件" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+            </Grid>
+        </Border>
+        <StackPanel Grid.Row="2" Margin="0,5,0,0">
+            <UniformGrid Columns="2" TextElement.FontSize="12">
+                <CheckBox x:Name="EnableEvents" Content="同时开启所选事件" IsChecked="True"
+                          ToolTip="取消勾选后，保留各事件原有的订阅状态。"/>
+                <CheckBox x:Name="KeepEvents" Content="同时保留在原分类" IsChecked="True"
+                          ToolTip="取消勾选后，所选事件会移出原分类，其他自定义组仍可显示。"/>
+            </UniformGrid>
+            <DockPanel Margin="0,5,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="取消" IsCancel="True" Width="62"/>
+                    <Button x:Name="Save" Style="{StaticResource Primary}" IsDefault="True" Click="SaveClick"
+                            Margin="6,0,0,0" Width="70"/>
+                </StackPanel>
+                <TextBlock x:Name="Hint" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Muted}" Margin="0,0,3,0" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </StackPanel>
+    </Grid>
+</Window>

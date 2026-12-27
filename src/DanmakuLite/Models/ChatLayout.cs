@@ -1,0 +1,43 @@
+namespace DanmakuLite.Models;
+
+internal sealed record ChatLayout
+{
+    public int Columns { get; init; } = 2;
+    public int Chat { get; init; } = 1;
+    public int Gift { get; init; } = 2;
+    public int SuperChat { get; init; } = 2;
+    public int Guard { get; init; } = 2;
+    public int Entrance { get; init; } = 3;
+    public int Interaction { get; init; } = 3;
+    public EventGroup[] Groups { get; init; } = [];
+    public WorkspaceLayout? Workspace { get; init; }
+
+    internal FeedGroup Route(LiveEventKind kind)
+    {
+        var original = LiveEventOptions.Feed(kind);
+        var groups = original;
+        foreach (var item in Groups)
+        {
+            if (!item.Events.Contains(kind)) continue;
+            groups |= item.Id;
+            if (!item.KeepOriginal) groups &= ~original;
+        }
+        return groups;
+    }
+
+    internal ChatLayout SaveGroup(EventGroup group)
+    {
+        int index = Array.FindIndex(Groups, item => item.Id == group.Id);
+        if (index < 0)
+            return this with { Groups = [.. Groups, group], Workspace = Workspace?.WithGroup(group.Id) };
+        var updated = Groups.ToArray();
+        updated[index] = group;
+        return this with { Groups = updated };
+    }
+
+    internal ChatLayout DeleteGroup(FeedGroup id) => this with
+    {
+        Groups = Groups.Where(group => group.Id != id).ToArray(),
+        Workspace = Workspace?.WithoutGroup(id)
+    };
+}

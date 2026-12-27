@@ -28,7 +28,7 @@ public sealed class LiveMessageReaderTests
         meta[15] = new { user = new { uid = profileId, @base = new { name = "显示名", is_mystery = mystery } } };
         var packet = new { cmd = "DANMU_MSG:3:7", msg_id = "345", info = new object[] { meta, "赞", new object[] { 7, name } } };
         Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7)
-            { IsAnonymous = mystery },
+            { IsAnonymous = mystery, Event = LiveEventKind.EmoticonChat },
             Assert.Single(Read(new { msg = packet })));
     }
 
@@ -70,6 +70,39 @@ public sealed class LiveMessageReaderTests
             Assert.Equal(new LiveMessage(MessageKind.Gift, "甲", "星", Now.AddSeconds(-2), second.Id, 3, 0, 7), second);
         });
         Assert.Empty(Read(new { cmd = "COMBO_SEND", data }));
+    }
+
+    [Fact]
+    public void GiftUsesStaticArtFromGiftInfoInsteadOfAvatarOrBlindBox()
+    {
+        var data = new
+        {
+            giftName = "花", num = 1, face = "https://i0.hdslb.com/avatar.jpg",
+            blind_gift = new { original_gift_name = "惊喜盲盒", img_basic = "https://i0.hdslb.com/box.png" },
+            gift_info = new { img_basic = "http://i0.hdslb.com/flower.png?token=test", gif = "//i0.hdslb.com/flower.gif" }
+        };
+        var gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        Assert.Equal("https://i0.hdslb.com/flower.png", gift.GiftIconUrl);
+        Assert.Equal("惊喜盲盒", gift.BoxName);
+
+        var malformed = data with { gift_info = data.gift_info with { img_basic = "https://invalid.test/x", gif = "" } };
+        var fallback = Assert.Single(Read(new { cmd = "SEND_GIFT", data = malformed }));
+        Assert.Equal(gift with { GiftIconUrl = null }, fallback);
+    }
+
+    [Fact]
+    public void EachBatchRewardHasItsOwnValidatedGiftImageOrFallback()
+    {
+        // gift_item[10].gift_info[35] 中的静态图[1]与动图[5]，第二件礼物仅动图地址有效。
+        var bytes = Convert.FromHexString(
+            "52201203E88AB118019A02160A142F2F69302E6864736C622E636F6D2F312E706E67" +
+            "523C1203E6989F18019A02320A1A68747470733A2F2F696E76616C69642E746573742F32" +
+            "2E706E672A142F2F69302E6864736C622E636F6D2F322E676966" +
+            "52201203E69C8818019A02160A142F2F696E76616C69642E746573742F332E706E67");
+        var gifts = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
+        Assert.Equal(["花", "星", "月"], gifts.Select(gift => gift.Text));
+        Assert.Equal(["https://i0.hdslb.com/1.png", "https://i0.hdslb.com/2.gif", null],
+            gifts.Select(gift => gift.GiftIconUrl));
     }
 
     [Fact]

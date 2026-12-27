@@ -166,8 +166,20 @@ public sealed class RoomEventReaderTests
     {
         var change = Assert.Single(Read("ROOM_CHANGE", new { data = new { title = "夜聊", area_name = "聊天" } }));
         Assert.Equal(LiveEventKind.RoomChange, change.Event);
-        Assert.Contains("夜聊", change.Text);
-        Assert.Contains("聊天", change.Text);
+        Assert.Equal("夜聊", change.RoomTitle);
+        Assert.Equal("聊天", change.RoomArea);
+        var area = Assert.Single(Read("ROOM_CHANGE", new { data = new { title = " ", parent_area_name = "音乐" } }));
+        Assert.Null(area.RoomTitle);
+        Assert.Equal("音乐", area.RoomArea);
+        var title = Assert.Single(Read("ROOM_CHANGE", new { data = new { title = "点歌时间" } }));
+        Assert.Equal("点歌时间", title.RoomTitle);
+        Assert.Null(title.RoomArea);
+        var history = new MessageTimeline();
+        history.SetVisibleEvents([LiveEventKind.RoomChange]);
+        long revision = history.Revision;
+        history.Accept(change);
+        Assert.Empty(history.Read());
+        Assert.Equal(revision, history.Revision);
         var block = Assert.Single(Read("ROOM_BLOCK_MSG", new { data = new { uname = "甲", vaild_period = "2小时有效" } }));
         Assert.Equal("甲", block.Nickname);
         Assert.Contains("2小时", block.Text);

@@ -27,6 +27,17 @@ internal sealed class BilibiliTransport : IDisposable
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
+    // 只读取公开页面的首屏数据。沿用 4 MiB 响应上限和禁止重定向的连接池，不收发登录 Cookie。
+    internal async Task<byte[]> ReadPublicRoomAsync(long roomId, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://live.bilibili.com/{roomId}");
+        request.Headers.Accept.ParseAdd("text/html");
+        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+    }
+
     internal async Task<JsonElement> RequestAsync(LoginSession session, string url, CancellationToken ct,
         string referer = LiveHome, HttpContent? content = null, bool allowGuest = false)
     {

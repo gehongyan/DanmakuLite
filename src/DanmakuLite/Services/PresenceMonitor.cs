@@ -1,14 +1,17 @@
+using DanmakuLite.Models;
+
 namespace DanmakuLite.Services;
 
 /// <summary>由窗口线程管理。每次登录和直播连接至多启动一次进房上报。</summary>
 internal sealed class PresenceMonitor(
     Func<long, long, IProgress<string>, CancellationToken, Task> maintain,
-    Action<string> show)
+    Action<string> show, Action<string>? showEntrance = null)
 {
     private CancellationTokenSource? _active;
     private (long Room, long User)? _target;
+    private Action? _detach;
 
-    public void Update(bool enabled, long userId, long connectedRoomId)
+    public void Update(bool enabled, long userId, long connectedRoomId, RoomSession? session = null)
     {
         if (!enabled || userId <= 0 || connectedRoomId <= 0)
         {
@@ -19,13 +22,31 @@ internal sealed class PresenceMonitor(
         if (_target == (connectedRoomId, userId)) return;
         Stop();
         _target = (connectedRoomId, userId);
-        _active = new CancellationTokenSource();
-        _ = RunAsync(connectedRoomId, userId, _active);
+        var active = _active = new CancellationTokenSource();
+        if (session != null && session.Room.RoomId == connectedRoomId && showEntrance != null)
+        {
+            // 在初始化账号前订阅。只将本人进场的类型和本机接收时间送到窗口线程。
+            IProgress<string> result = new Progress<string>(text =>
+            {
+                if (_active == active) showEntrance(text);
+            });
+            void Observe(LiveMessage message)
+            {
+                if (message.UserId != userId || message.IsAnonymous || message.Event is not { } kind) return;
+                result.Report($"{DateTime.Now:HH:mm:ss} 本机收到本人的{LiveEventOptions.Label(kind)}推送");
+            }
+            session.EntranceReceived += Observe;
+            _detach = () => session.EntranceReceived -= Observe;
+        }
+        _ = RunAsync(connectedRoomId, userId, active);
     }
 
     public void Stop()
     {
         _target = null;
+        _detach?.Invoke();
+        _detach = null;
+        showEntrance?.Invoke("");
         var previous = _active;
         _active = null;
         previous?.Cancel();
@@ -50,7 +71,12 @@ internal sealed class PresenceMonitor(
         }
         finally
         {
-            if (_active == active) _active = null;
+            if (_active == active)
+            {
+                _active = null;
+                _detach?.Invoke();
+                _detach = null;
+            }
             active.Dispose();
         }
     }

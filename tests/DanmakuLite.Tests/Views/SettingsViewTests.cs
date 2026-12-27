@@ -15,7 +15,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
-    public Task MessageDisplayStartsWithTimeAndWealthHiddenAndPreservesMedalDetails() => host.RunAsync(() =>
+    public Task MessageDisplayShowsWealthByDefaultAndPreservesMedalDetails() => host.RunAsync(() =>
     {
         var view = new SettingsView();
         var settings = new AppSettings();
@@ -29,7 +29,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, view.MessageDisplayOptions.Visibility);
         var switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
         Assert.Equal(13, switches.Length);
-        Assert.Equal([view.ShowTime, view.ShowWealthLevel], switches.Where(item => item.IsChecked != true));
+        Assert.Equal([view.ShowTime], switches.Where(item => item.IsChecked != true));
 
         int changes = 0;
         view.Changed += () => changes++;
@@ -47,7 +47,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Assert.False(view.ShowMedalLevel.IsEnabled);
         Assert.False(view.ShowGuardIcon.IsEnabled);
         Toggle(view.ShowWealthLevel);
-        Assert.True(settings.ShowWealthLevel);
+        Assert.False(settings.ShowWealthLevel);
         Assert.True(settings.ShowTime);
         Assert.False(settings.ShowNickname);
         Assert.False(settings.ShowMedals);
@@ -78,9 +78,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Assert.False(settings.ShowSuperChatLabel);
         Assert.False(settings.ShowSuperChatPrice);
         view.Open(new AppSettings(), null, true);
-        Assert.Equal([view.ShowTime, view.ShowWealthLevel], switches.Where(item => item.IsChecked != true));
+        Assert.Equal([view.ShowTime], switches.Where(item => item.IsChecked != true));
         view.Open(settings, null, true);
-        Assert.Equal([view.ShowTime, view.ShowWealthLevel, view.ShowMedals], switches.Where(item => item.IsChecked == true));
+        Assert.Equal([view.ShowTime, view.ShowMedals], switches.Where(item => item.IsChecked == true));
     });
 
     [Fact]

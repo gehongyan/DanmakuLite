@@ -1,0 +1,166 @@
+namespace DanmakuLite.Models;
+
+internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
+{
+    public static WorkspaceLayout Create(ChatLayout settings, int columns)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var slots = new FeedGroup[Math.Clamp(columns, 1, 3)];
+        void Add(int column, FeedGroup group) => slots[Math.Clamp(column, 1, slots.Length) - 1] |= group;
+        Add(settings.Chat, FeedGroup.Chat);
+        Add(settings.Gift, FeedGroup.Gift);
+        Add(settings.SuperChat, FeedGroup.SuperChat);
+        Add(settings.Guard, FeedGroup.Guard);
+        Add(settings.Entrance, FeedGroup.Entrance);
+        Add(settings.Interaction, FeedGroup.Interaction | FeedGroup.Activity | FeedGroup.Room);
+        foreach (var item in settings.Groups) Add(settings.Interaction, item.Id);
+
+        var active = slots.Where(groups => groups != FeedGroup.None).ToArray();
+        var root = new PaneNode(active[^1]);
+        for (int i = active.Length - 2; i >= 0; i--)
+            root = new PaneNode(FeedGroup.None, new PaneNode(active[i]), root, Ratio: 1d / (active.Length - i));
+        return new WorkspaceLayout(root, []);
+    }
+
+    public bool IsValid()
+    {
+        var seen = FeedGroup.None;
+        bool Add(FeedGroup groups)
+        {
+            if (groups == FeedGroup.None || (seen & groups) != 0) return false;
+            if ((groups & ~FeedGroup.Messages) != 0 && groups is not (FeedGroup.Captions or FeedGroup.Rank)) return false;
+            seen |= groups;
+            return true;
+        }
+
+        bool Visit(PaneNode? node, int depth)
+        {
+            // 每个消息分类和工具最多独占一个叶节点。
+            if (node == null || depth >= System.Numerics.BitOperations.PopCount((uint)(FeedGroup.Messages | FeedGroup.Tools))
+                || node.Ratio is not (> 0 and < 1)) return false;
+            if (node.Groups != FeedGroup.None)
+                return node.First == null && node.Second == null && Add(node.Groups);
+            return Visit(node.First, depth + 1) && Visit(node.Second, depth + 1);
+        }
+
+        if (Floating == null || !Visit(Root, 0)) return false;
+        foreach (var pane in Floating)
+            if (pane == null || !pane.HasValidBounds() || !Add(pane.Groups)) return false;
+        return (seen & FeedGroup.All) == FeedGroup.All && Root.Visible(FeedGroup.All) != null;
+    }
+
+    internal bool Contains(FeedGroup group) =>
+        Root.Find(group) != null || Floating.Any(p => p.Groups.HasFlag(group));
+
+    internal WorkspaceLayout WithGroup(FeedGroup id)
+    {
+        if ((id & FeedGroup.Custom) == 0 || Contains(id)) return this;
+        var leaf = Root;
+        while (leaf.First != null)
+            leaf = leaf.Second!.Visible(FeedGroup.All) != null ? leaf.Second : leaf.First;
+        return this with { Root = Root.Replace(leaf, new PaneNode(leaf.Groups | id))! };
+    }
+
+    internal WorkspaceLayout WithoutGroup(FeedGroup id) =>
+        (id & FeedGroup.Custom) != 0 ? Detach(id) ?? this : this;
+
+    internal WorkspaceLayout AddTool(FeedGroup group, bool below)
+    {
+        if (group is not (FeedGroup.Captions or FeedGroup.Rank) || Contains(group)) return this;
+        return this with { Root = new PaneNode(FeedGroup.None, Root, new PaneNode(group), below, below ? .62 : .7) };
+    }
+
+    internal WorkspaceLayout RemoveTool(FeedGroup group) =>
+        group is FeedGroup.Captions or FeedGroup.Rank ? Detach(group) ?? this : this;
+
+    // 如果所有可见分类都在浮窗中，临时把第一个可见浮窗停靠回主窗。
+    // 不将临时停靠写入设置，除非用户在此布局上继续拖放。
+    internal WorkspaceLayout WithVisibleRoot(FeedGroup available)
+    {
+        if (Floating.Length == 0 || Root.Visible(available) != null) return this;
+        var window = Floating.FirstOrDefault(pane => (pane.Groups & available) != 0);
+        if (window == null) return this;
+        var leaf = Root;
+        while (leaf.First != null) leaf = leaf.First;
+        var source = window.Groups & available;
+        return Dock(source, leaf.Groups, ((source | leaf.Groups) & FeedGroup.Tools) == 0
+            ? DockPosition.Center : DockPosition.Right);
+    }
+
+    public WorkspaceLayout Dock(FeedGroup source, FeedGroup target, DockPosition position)
+    {
+        if (!IsValid() || source == FeedGroup.None || target == FeedGroup.None || !Enum.IsDefined(position))
+            return this;
+        var leaf = Root.Find(target);
+        // 工具面板拥有自己的内容，允许边缘拆分和浮动，不能混入滚动消息流。
+        if (((source | target) & FeedGroup.Tools) != 0 && (leaf == null || position == DockPosition.Center)) return this;
+        if (leaf == null)
+        {
+            // 浮窗只合并，不再创建嵌套分割。
+            var pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(target));
+            if (pane == null || pane.Groups.HasFlag(source) || Detach(source) is not { } remaining) return this;
+            return remaining with
+            {
+                Floating = remaining.Floating.Select(p => ReferenceEquals(p, pane)
+                    ? p with { Groups = p.Groups | source } : p).ToArray()
+            };
+        }
+
+        // 同一叶片内也可以拖出某一类，原位置只保留其余分类。
+        bool same = leaf.Groups.HasFlag(source);
+        if (same && (position == DockPosition.Center || leaf.Groups == source)) return this;
+        var layout = same ? this : Detach(source);
+        if (layout == null) return this;
+        var moved = new PaneNode(source);
+        var other = same ? new PaneNode(leaf.Groups & ~source) : leaf;
+        var destination = position switch
+        {
+            DockPosition.Left => new PaneNode(FeedGroup.None, moved, other),
+            DockPosition.Right => new PaneNode(FeedGroup.None, other, moved),
+            DockPosition.Top => new PaneNode(FeedGroup.None, moved, other, Vertical: true),
+            DockPosition.Bottom => new PaneNode(FeedGroup.None, other, moved, Vertical: true),
+            _ => new PaneNode(other.Groups | source)
+        };
+        return layout with { Root = layout.Root.Replace(leaf, destination)! };
+    }
+
+    public WorkspaceLayout Float(FeedGroup source, double left, double top)
+    {
+        if (!IsValid() || source == FeedGroup.None) return this;
+        var existing = Floating.FirstOrDefault(p => p.Groups == source);
+        var pane = existing == null ? new FloatingPane(source, left, top) : existing with { Left = left, Top = top };
+        if (pane == existing || !pane.HasValidBounds()) return this;
+        if (existing != null)
+            return this with { Floating = Floating.Select(p => ReferenceEquals(p, existing) ? pane : p).ToArray() };
+        if (Detach(source) is not { } remaining) return this;
+        if (remaining.Root.Visible(FeedGroup.All) == null) return this;
+        if (Root.Find(source) is { } leaf) pane = pane with { ReturnTo = leaf.Groups & ~source };
+        return remaining with { Floating = [.. remaining.Floating, pane] };
+    }
+
+    public WorkspaceLayout Resize(PaneNode branch, double ratio)
+    {
+        if (!IsValid() || branch is not { Groups: FeedGroup.None } || !double.IsFinite(ratio)) return this;
+        ratio = Math.Clamp(ratio, 0.1, 0.9);
+        if (branch.Ratio == ratio) return this;
+        var root = Root.Replace(branch, branch with { Ratio = ratio });
+        return ReferenceEquals(root, Root) ? this : this with { Root = root! };
+    }
+
+    private WorkspaceLayout? Detach(FeedGroup source)
+    {
+        if (Root.Find(source) is { } leaf)
+        {
+            var rest = leaf.Groups & ~source;
+            var root = Root.Replace(leaf, rest == FeedGroup.None ? null : new PaneNode(rest));
+            return root == null ? null : this with { Root = root };
+        }
+        var pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(source));
+        if (pane == null) return null;
+        return this with
+        {
+            Floating = Floating.Where(p => p.Groups != source).Select(p => ReferenceEquals(p, pane)
+                ? p with { Groups = p.Groups & ~source } : p).ToArray()
+        };
+    }
+}

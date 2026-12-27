@@ -20,37 +20,31 @@ public sealed class EventTimelineTests
             { Event = kind, Medal = new FanMedal("星", 1) };
 
     [Theory]
-    [InlineData(LiveEventKind.Enter, LiveEventKind.Like, "2 次进场")]
-    [InlineData(LiveEventKind.Like, LiveEventKind.Enter, "收到 2 个赞")]
-    public void TenSecondBatchesAreIndependentAndAnchoredAtTheFirstEvent(
-        LiveEventKind kind, LiveEventKind other, string summary)
+    [InlineData(LiveEventKind.Enter)]
+    [InlineData(LiveEventKind.EntryEffect)]
+    [InlineData(LiveEventKind.GuardEntry)]
+    [InlineData(LiveEventKind.Like)]
+    public void RepeatedInteractionsKeepArrivalOrderAndOnlyMatchingIdsAreDeduplicated(LiveEventKind kind)
     {
         var timeline = new MessageTimeline();
-        timeline.Accept(Activity(kind, 0, "first"));
-        timeline.Accept(Activity(other, 1));
+        var first = Activity(kind, 0, "first");
+        timeline.Accept(first);
         Receive(timeline, Chat("1", "聊天"));
-        var sequence = timeline.Read().Last().Sequence;
-        var next = Activity(kind, 9_999, "next");
+        var next = Activity(kind, 1, "next");
         timeline.Accept(next);
         timeline.Accept(next);
-        var after = Activity(kind, 10_000, "after");
-        timeline.Accept(after);
+        var repeat = Activity(kind, 1);
+        timeline.Accept(repeat);
+        timeline.Accept(repeat);
 
         var rows = timeline.Read();
-        Assert.Equal([other, LiveEventKind.Chat, kind, kind], rows.Select(r => r.Message.Category));
-        var merged = rows[2];
-        Assert.True(merged.Sequence > sequence);
-        Assert.Equal(summary, merged.Message.Text);
-        Assert.Equal(2, merged.Message.Count);
-        Assert.Equal(Now, merged.Message.SentAt);
-        Assert.Empty(merged.Message.Nickname);
-        Assert.Equal(0, merged.Message.UserId);
-        Assert.Null(merged.Message.Medal);
-        Assert.Equal(after, rows[3].Message);
+        Assert.Equal([kind, LiveEventKind.Chat, kind, kind, kind], rows.Select(r => r.Message.Category));
+        Assert.Equal([1L, 2L, 3L, 4L, 5L], rows.Select(row => row.Sequence));
+        Assert.Equal([first, next, repeat, repeat], timeline.Read(MessageKind.Interaction).Select(row => row.Message));
     }
 
     [Fact]
-    public void EvictedAndOutOfOrderActivitiesDoNotReviveAnOldBatch()
+    public void OutOfOrderActivitiesEvictOldRowsInArrivalOrder()
     {
         var timeline = new MessageTimeline(2);
         timeline.Accept(Activity(LiveEventKind.Like, 0));
@@ -64,7 +58,7 @@ public sealed class EventTimelineTests
     }
 
     [Fact]
-    public void MutedInteractionsDoNotEvictChatAndRestoringVisibilityStartsANewBatch()
+    public void MutedInteractionsDoNotEvictChatOrReappearOnRestoringVisibility()
     {
         var timeline = new MessageTimeline(3);
         Receive(timeline, Chat("1", "保留"));
@@ -76,6 +70,59 @@ public sealed class EventTimelineTests
         timeline.Accept(Activity(LiveEventKind.Enter, 1_000));
         Assert.Equal("保留", Assert.Single(timeline.Read(MessageKind.Chat)).Message.Text);
         Assert.Equal([1, 1], timeline.Read(MessageKind.Interaction).Select(row => row.Message.Count));
+    }
+
+    [Fact]
+    public void InitialStatisticsRequireExplicitVisibilityAndOnlyFillMissingCounters()
+    {
+        var timeline = new MessageTimeline();
+        var values = new Dictionary<LiveEventKind, string>
+        {
+            [LiveEventKind.LikeCount] = "0",
+            [LiveEventKind.Watched] = "13",
+            [LiveEventKind.Online] = "",
+            [LiveEventKind.Chat] = "不属于统计",
+        };
+        Assert.Empty(timeline.MissingStatistics());
+        timeline.SeedStatistics(values);
+        Assert.Empty(timeline.ReadStatistics());
+        timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.LikeCount, LiveEventKind.Watched, LiveEventKind.Online]);
+        long messages = timeline.Revision;
+        long stats = timeline.StatisticsRevision;
+        timeline.SeedStatistics(values);
+        timeline.SeedStatistics(values);
+        Assert.Equal(stats + 1, timeline.StatisticsRevision);
+        Assert.Equal(messages, timeline.Revision);
+        Assert.Empty(timeline.Read());
+        Assert.Equal(LiveEventKind.Online, Assert.Single(timeline.MissingStatistics()));
+        var current = timeline.ReadStatistics();
+        Assert.Equal(2, current.Count);
+        Assert.Equal("0", current[LiveEventKind.LikeCount]);
+        Assert.Equal("13", current[LiveEventKind.Watched]);
+        Receive(timeline, new { cmd = "LIKE_INFO_V3_UPDATE", data = new { click_count = 1 } });
+        Assert.Equal("1", timeline.ReadStatistics()[LiveEventKind.LikeCount]);
+        timeline.ClearStatistics();
+        Assert.Equal(3, timeline.MissingStatistics().Length);
+    }
+
+    [Fact]
+    public void DelayedInitialStatisticsCannotOverwritePushesOrPopulateDisabledCounters()
+    {
+        var timeline = new MessageTimeline();
+        timeline.SetVisibleEvents([LiveEventKind.Watched, LiveEventKind.LikeCount]);
+        Assert.Equal(2, timeline.MissingStatistics().Length);
+        Receive(timeline, new { cmd = "WATCHED_CHANGE", data = new { num = 15 } });
+        timeline.SetVisibleEvents([LiveEventKind.Watched]);
+        long stats = timeline.StatisticsRevision;
+        timeline.SeedStatistics(new Dictionary<LiveEventKind, string>
+        {
+            [LiveEventKind.Watched] = "12", [LiveEventKind.LikeCount] = "42",
+        });
+        Assert.Equal(stats, timeline.StatisticsRevision);
+        Assert.Empty(timeline.MissingStatistics());
+        timeline.SetVisibleEvents([LiveEventKind.Watched, LiveEventKind.LikeCount]);
+        Assert.Equal("15", Assert.Single(timeline.ReadStatistics()).Value);
+        Assert.Equal(LiveEventKind.LikeCount, Assert.Single(timeline.MissingStatistics()));
     }
 
     [Fact]
@@ -104,6 +151,62 @@ public sealed class EventTimelineTests
         timeline.ClearStatistics();
         timeline.ClearStatistics();
         Assert.Equal(stats + 1, timeline.StatisticsRevision);
+        Assert.Empty(timeline.ReadStatistics());
+    }
+
+    [Fact]
+    public void RankingChangesBelowFirstPlaceUseOnlyTheVisibleStatisticsRevision()
+    {
+        var timeline = new MessageTimeline();
+        Assert.Empty(timeline.ReadRanking());
+        timeline.SetVisibleEvents([LiveEventKind.Chat]);
+        long stats = timeline.StatisticsRevision;
+        // 同一份前两名榜单，V3 按第二、第一的顺序推送。
+        var pb = Convert.ToBase64String(Convert.FromHexString("1A0522014228021A052201412801"));
+        Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
+        Assert.Equal(stats, timeline.StatisticsRevision);
+        Assert.Empty(timeline.ReadRanking());
+        timeline.SetVisibleEvents([LiveEventKind.Rank]);
+        var first = timeline.ReadRanking();
+        Assert.Equal([new RankEntry(1, "A"), new(2, "B")], first);
+        long messages = timeline.Revision;
+        stats = timeline.StatisticsRevision;
+        var list = new[] { new { rank = 1, uname = "A" }, new { rank = 2, uname = "B" } };
+        Receive(timeline, new { cmd = "ONLINE_RANK_V2", data = new { list } });
+        Assert.Equal(stats, timeline.StatisticsRevision);
+        pb = Convert.ToBase64String(Convert.FromHexString("1A07220142280238011A052201412801"));
+        Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
+        Assert.Equal(stats + 1, timeline.StatisticsRevision);
+        Assert.Equal("A", timeline.ReadStatistics()[LiveEventKind.Rank]);
+        Assert.Equal("神秘人", timeline.ReadRanking()[1].Name);
+        Assert.Equal("B", first[1].Name);
+        Assert.Equal(messages, timeline.Revision);
+        Assert.Empty(timeline.Read());
+    }
+
+    [Fact]
+    public void InvalidRankingsPreserveTheSnapshotButExplicitEmptyListsAndRoomResetClearIt()
+    {
+        var timeline = new MessageTimeline();
+        void Push(params object[] list) => Receive(timeline, new { cmd = "ONLINE_RANK_V2", data = new { list } });
+        Push(new { rank = 1, uname = "一" });
+        long stats = timeline.StatisticsRevision;
+        Push(new { rank = 2, uname = "二" });
+        Push(new { rank = 1, uname = "" });
+        Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb = "not base64" } });
+        Assert.Equal(stats, timeline.StatisticsRevision);
+        Assert.Equal("一", Assert.Single(timeline.ReadRanking()).Name);
+        Push();
+        Assert.Empty(timeline.ReadRanking());
+        Assert.Equal("暂无", timeline.ReadStatistics()[LiveEventKind.Rank]);
+        Push(new { rank = 1, uname = "甲" });
+        var pb = Convert.ToBase64String(Convert.FromHexString("0A0B6F6E6C696E655F72616E6B"));
+        Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
+        Assert.Empty(timeline.ReadRanking());
+        Assert.Equal("暂无", timeline.ReadStatistics()[LiveEventKind.Rank]);
+        Push(new { rank = 1, uname = "乙" });
+        timeline.ClearStatistics();
+        Assert.Empty(timeline.ReadRanking());
         Assert.Empty(timeline.ReadStatistics());
     }
 

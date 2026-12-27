@@ -39,6 +39,26 @@ public sealed class RoomApiTests
         await Assert.ThrowsAsync<BilibiliException>(() => client.GetRoomAsync(12, default));
     }
 
+    [Theory]
+    [InlineData("  虚拟歌手 ", "虚拟歌手")]
+    [InlineData("", "虚拟主播")]
+    [InlineData("  ", "虚拟主播")]
+    public async Task InitialRoomMetadataUsesTheSpecificAreaWithAParentFallback(string area, string expected)
+    {
+        var handler = new ApiHandler();
+        handler.Queue($$$"""
+            {"code":0,"data":{"room_id":101,"uid":7,"title":"  今晚听歌  ","live_status":0,
+              "area_name":"{{{area}}}","parent_area_name":"虚拟主播"}}
+            """);
+        handler.Queue("""{"code":0,"data":{"info":{"uid":7,"uname":"模拟主播"}}}""");
+        using var client = new BilibiliClient(handler);
+        var room = await client.GetRoomAsync(101, default);
+        Assert.Equal("今晚听歌", room.Title);
+        Assert.Equal(expected, room.Area);
+        Assert.False(room.IsLive);
+        Assert.Equal(2, handler.RequestCount);
+    }
+
     [Fact]
     public async Task OnlineFollowingsSkipReplaysDuplicatesAndInvalidRoomNumbers()
     {

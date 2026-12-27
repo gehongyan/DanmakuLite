@@ -4,6 +4,9 @@ namespace DanmakuLite.Bilibili.Messages;
 public enum LiveEventKind
 {
     Chat,
+    EmoticonChat,
+    GuardChat,
+    GuardEmoticonChat,
     Gift,
     SuperChat,
     Mirror,
@@ -15,6 +18,7 @@ public enum LiveEventKind
     Follow,
     Share,
     Enter,
+    GuardEntry,
     EntryEffect,
     Like,
     Mvp,

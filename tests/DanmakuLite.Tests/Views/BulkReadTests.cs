@@ -1,0 +1,391 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Models;
+using DanmakuLite.ViewModels;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public sealed class BulkReadTests(WpfTestHost host)
+{
+    private static ChatView Open(AppSettings settings, MessageTimeline timeline)
+    {
+        var view = new ChatView();
+        view.Configure(settings, compact: false);
+        view.Attach(101, timeline);
+        view.Status(live: true, loggedIn: true);
+        return view;
+    }
+
+    private static void Layout(ChatView view, int width = 336)
+    {
+        view.Refresh();
+        view.Measure(new Size(width, 504));
+        view.Arrange(new Rect(0, 0, width, 504));
+        view.UpdateLayout();
+    }
+
+    private static void Click(Button button)
+    {
+        Assert.Equal(Visibility.Visible, button.Visibility);
+        Assert.True(button.IsEnabled);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static LiveMessage Message(MessageKind kind, LiveEventKind? activity = null, string? id = null) =>
+        new(kind, "小夏", "你好", DateTimeOffset.UnixEpoch, id) { Event = activity };
+
+    private static IEnumerable<T> Children<T>(DependencyObject parent) where T : FrameworkElement
+    {
+        if (parent is T item) yield return item;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            foreach (var child in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
+    }
+
+    private static IEnumerable<Button> ReadButtons(ChatView view) =>
+        Children<Button>(view.Feed).Where(button => button.Name == "MarkRead");
+
+    private static void Counts(ChatView view, int chat = 0, int gift = 0, int sc = 0, int guard = 0,
+        int entrance = 0, int interaction = 0, int activity = 0, int room = 0)
+    {
+        Assert.Equal(chat, view.ChatTab.Unread);
+        Assert.Equal(gift, view.GiftTab.Unread);
+        Assert.Equal(sc, view.SuperChatTab.Unread);
+        Assert.Equal(guard, view.GuardTab.Unread);
+        Assert.Equal(entrance, view.EntranceTab.Unread);
+        Assert.Equal(interaction, view.InteractionTab.Unread);
+        Assert.Equal(activity, view.ActivityTab.Unread);
+        Assert.Equal(room, view.RoomTab.Unread);
+        Assert.Equal(chat + gift + sc + guard + entrance + interaction + activity + room, view.AllTab.Unread);
+    }
+
+    [Fact]
+    public Task EveryFeedEventCanIndependentlyRequireManualReading() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        var kinds = Enum.GetValues<LiveEventKind>().Where(k => LiveEventOptions.Feed(k) != FeedGroup.None).ToArray();
+        foreach (var kind in kinds)
+        {
+            settings.SetEventVisible(kind, true);
+            settings.SetReadMode(kind, ReadMode.Manual);
+        }
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        foreach (var kind in kinds)
+        {
+            var message = kind switch
+            {
+                LiveEventKind.Chat => Message(MessageKind.Chat),
+                LiveEventKind.Mirror or LiveEventKind.GuardChat or LiveEventKind.EmoticonChat or
+                    LiveEventKind.GuardEmoticonChat => Message(MessageKind.Chat, kind),
+                LiveEventKind.Gift => Message(MessageKind.Gift),
+                LiveEventKind.SuperChat => Message(MessageKind.SuperChat),
+                _ => Message(MessageKind.Interaction, kind)
+            };
+            timeline.Accept(message);
+        }
+        Layout(view);
+        Assert.Equal(kinds.Length, view.Feed.Items.Count);
+        Counts(view, chat: 6, gift: 1, sc: 2, guard: 2, entrance: 3, interaction: 4, activity: 8, room: 10);
+        Assert.True(view.HasReadAction);
+        Assert.True(view.CanMarkCurrentRead);
+        Assert.All(view.Feed.Items.Cast<ChatLine>(), row => Assert.True(row.CanMarkRead));
+        view.MarkCurrentRead();
+        Counts(view);
+        Assert.All(view.Feed.Items.Cast<ChatLine>(), row => Assert.True(row.IsMarkedRead));
+        Assert.False(view.CanMarkCurrentRead);
+    });
+
+    [Theory]
+    [InlineData(LiveEventKind.Enter, LiveEventKind.EntryEffect)]
+    [InlineData(LiveEventKind.EntryEffect, LiveEventKind.Enter)]
+    [InlineData(LiveEventKind.GuardEntry, LiveEventKind.EntryEffect)]
+    [InlineData(LiveEventKind.Enter, LiveEventKind.GuardEntry)]
+    public Task PreviewAndManualArrivalsCanCoexist(LiveEventKind preview, LiveEventKind manual) => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetEventVisible(preview, true);
+        settings.SetEventVisible(manual, true);
+        settings.SetReadMode(manual, ReadMode.Manual);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        timeline.Accept(Message(MessageKind.Interaction, preview) with { Nickname = "小雪" });
+        timeline.Accept(Message(MessageKind.Interaction, manual) with { Nickname = "小春" });
+        Layout(view);
+        Assert.Equal("小雪", view.EntryName.Text);
+        Assert.Equal("小春", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Nickname);
+        Counts(view, entrance: 1);
+        Click(Assert.Single(ReadButtons(view)));
+        Counts(view);
+        view.EntranceTab.IsChecked = true;
+        Layout(view);
+        Assert.Equal(2, view.Feed.Items.Count);
+        Assert.Equal("✓ 已读", Assert.Single(ReadButtons(view)).Content);
+    });
+
+    [Fact]
+    public Task ReadingAnActivityLeavesRoomEventsAndBothSuperChatRowsPending() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        foreach (var kind in new[] { LiveEventKind.LotteryAward, LiveEventKind.AdminAdd,
+                     LiveEventKind.SuperChat, LiveEventKind.SuperChatRecall })
+        {
+            settings.SetEventVisible(kind, true);
+            settings.SetReadMode(kind, ReadMode.Manual);
+        }
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.LotteryAward));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.AdminAdd));
+        timeline.Accept(Message(MessageKind.SuperChat, id: "sc"));
+        timeline.Accept(Message(MessageKind.SuperChatDelete, id: "sc"));
+        Layout(view);
+        Counts(view, activity: 1, room: 1, sc: 2);
+        view.ActivityTab.IsChecked = true;
+        Assert.Equal(LiveEventKind.LotteryAward, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Event);
+        view.MarkCurrentRead();
+        Counts(view, room: 1, sc: 2);
+        Assert.True(view.HasReadAction);
+        Assert.False(view.CanMarkCurrentRead);
+        view.SuperChatTab.IsChecked = true;
+        Assert.Equal(2, view.Feed.Items.Count);
+        Assert.Equal(LiveEventKind.SuperChatRecall, view.Feed.Items.Cast<ChatLine>().Last().Event);
+        view.MarkCurrentRead();
+        Counts(view, room: 1);
+        view.RoomTab.IsChecked = true;
+        Assert.Equal(LiveEventKind.AdminAdd, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Event);
+        view.MarkCurrentRead();
+        Counts(view);
+    });
+
+    [Fact]
+    public Task ReadingOneTabKeepsOtherCategoriesPendingAndRowsCanBeReopenedFromAll() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
+        settings.SetEventVisible(LiveEventKind.Follow, true);
+        settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.Silent);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        view.GiftTab.IsChecked = true;
+        timeline.Accept(Message(MessageKind.Gift, id: "first"));
+        timeline.Accept(Message(MessageKind.Chat));
+        timeline.Accept(Message(MessageKind.SuperChat, id: "sc"));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
+        timeline.Accept(Message(MessageKind.Gift, id: "second"));
+        Layout(view);
+        Counts(view, gift: 2, sc: 1, interaction: 1);
+        view.MarkCurrentRead();
+        Counts(view, sc: 1, interaction: 1);
+        Assert.All(view.Feed.Items.Cast<ChatLine>(), line => Assert.True(line.IsMarkedRead));
+
+        view.AllTab.IsChecked = true;
+        Layout(view);
+        Counts(view, sc: 1, interaction: 1);
+        var undo = Assert.Single(ReadButtons(view), button => button.DataContext is ChatLine { Id: "first" });
+        Assert.Equal(Visibility.Hidden, undo.Visibility);
+        undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Counts(view, gift: 1, sc: 1, interaction: 1);
+        timeline.Accept(Message(MessageKind.SuperChatDelete, id: "sc"));
+        Layout(view);
+        Counts(view, gift: 1, sc: 1, interaction: 1);
+        view.GiftTab.IsChecked = true;
+        Layout(view);
+        Assert.Equal([false, true], view.Feed.Items.Cast<ChatLine>().Select(line => line.IsMarkedRead));
+    });
+
+    [Fact]
+    public Task PausedTabIncludesPendingArrivalsUpToTheClickWithoutResumingScroll() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        var settings = new AppSettings();
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
+        var view = Open(settings, timeline);
+        view.ChatTab.IsChecked = true;
+        Layout(view);
+        view.TogglePause();
+        timeline.Accept(Message(MessageKind.Chat));
+        timeline.Accept(Message(MessageKind.Gift));
+        Layout(view);
+        Counts(view, chat: 1, gift: 1);
+        // 这条消息在计时器的两次刷新之间到达，点击时已在时间线里。
+        timeline.Accept(Message(MessageKind.Chat));
+        view.MarkCurrentRead();
+        Counts(view, gift: 1);
+        timeline.Accept(Message(MessageKind.Chat));
+        Layout(view);
+        Counts(view, chat: 1, gift: 1);
+        Assert.True(Assert.Single(view.Workspace.Panes).Paused);
+        Assert.Empty(view.Feed.Items);
+        Click(view.Jump);
+        Assert.Equal(3, view.Feed.Items.Count);
+        Counts(view, gift: 1);
+    });
+
+    [Fact]
+    public Task AllIncludesOlderEntrancesEvenWhenThePreviewOnlyShowsTheLatest() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Enter, true);
+        settings.SetReadMode(LiveEventKind.Enter, ReadMode.OnDisplay);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Enter));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Enter) with { Nickname = "小秋" });
+        Layout(view);
+        Assert.Empty(view.Feed.Items);
+        Assert.Equal("小秋", view.EntryName.Text);
+        Counts(view, entrance: 1);
+        view.MarkCurrentRead();
+        Counts(view);
+        view.EntranceTab.IsChecked = true;
+        Layout(view);
+        Assert.Equal(2, view.Feed.Items.Count);
+        Counts(view);
+    });
+
+    [Fact]
+    public Task ReadingAllDoesNotTouchHiddenEventsOrRoomStatistics() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
+        settings.SetEventVisible(LiveEventKind.Gift, false);
+        settings.SetEventVisible(LiveEventKind.LikeCount, true);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        timeline.Accept(Message(MessageKind.Gift));
+        timeline.Accept(Message(MessageKind.SuperChat));
+        timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "0", DateTimeOffset.UnixEpoch)
+            { Event = LiveEventKind.LikeCount });
+        Layout(view);
+        Counts(view, sc: 1);
+        var revision = timeline.StatisticsRevision;
+        view.MarkCurrentRead();
+        Counts(view);
+        Assert.Equal(revision, timeline.StatisticsRevision);
+        Assert.Equal("0", timeline.ReadStatistics()[LiveEventKind.LikeCount]);
+        settings.SetEventVisible(LiveEventKind.Gift, true);
+        view.Configure(settings, compact: false);
+        Layout(view);
+        Counts(view, gift: 1);
+    });
+
+    [Fact]
+    public Task MixedModesWithinInteractionTabCanReturnToTheSilentPreset() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Like, true);
+        settings.SetEventVisible(LiveEventKind.Follow, true);
+        settings.SetReadMode(LiveEventKind.Like, ReadMode.OnDisplay);
+        settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        view.ChatTab.IsChecked = true;
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Guard));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Like));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
+        Layout(view);
+        Counts(view, interaction: 2);
+        view.InteractionTab.IsChecked = true;
+        Layout(view);
+        Counts(view, interaction: 1);
+        Assert.Equal([LiveEventKind.Like, LiveEventKind.Follow], view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));
+        Assert.True(Assert.Single(ReadButtons(view)).DataContext is ChatLine { Event: LiveEventKind.Follow });
+        settings.SetReadMode(LiveEventKind.Follow, null);
+        view.Configure(settings, compact: false);
+        Layout(view);
+        Assert.Empty(ReadButtons(view));
+        Counts(view);
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
+        Layout(view);
+        Counts(view);
+    });
+
+    [Fact]
+    public Task AGroupedPaneMarksItsOwnKindsEvenWhenInteractionEventsSpanTwoPanes() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings();
+        settings.SwitchPreset("主播");
+        settings.ChatLayout = new() { Columns = 3 };
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        Layout(view, 920);
+        timeline.Accept(Message(MessageKind.Chat));
+        timeline.Accept(Message(MessageKind.Gift));
+        timeline.Accept(Message(MessageKind.SuperChat));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Guard));
+        timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
+        Layout(view, 920);
+        Counts(view, chat: 1, gift: 1, sc: 1, guard: 1, interaction: 1);
+        var surface = Assert.Single(Children<PaneSurface>(view), pane => pane.Groups.HasFlag(FeedGroup.Gift));
+        Assert.Equal(FeedGroup.Gift | FeedGroup.SuperChat | FeedGroup.Guard, surface.Groups);
+        view.TogglePause();
+        timeline.Accept(Message(MessageKind.Gift));
+        Layout(view, 920);
+        Click(surface.MarkPaneRead);
+        Counts(view, chat: 1, interaction: 1);
+        Assert.All(view.Workspace.Panes, pane => Assert.True(pane.Paused));
+        timeline.Accept(Message(MessageKind.Gift));
+        Layout(view, 920);
+        Counts(view, chat: 1, gift: 1, interaction: 1);
+        view.MarkCurrentRead();
+        Counts(view);
+        Assert.All(view.Workspace.Panes, pane => Assert.True(pane.Paused));
+        Click(view.Jump);
+        Assert.Equal(7, view.Workspace.Panes.Sum(pane => pane.Feed.Items.Count));
+        Counts(view);
+    });
+
+    [Fact]
+    public Task FloatingPaneMarksOnlyItsEventsWhileAllIncludesTheFloatingPane() => host.RunAsync(() =>
+    {
+        var settings = new AppSettings { ChatLayout = new() };
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
+        var timeline = new MessageTimeline();
+        var view = Open(settings, timeline);
+        var owner = new Window { ShowInTaskbar = false, ShowActivated = false, Content = view };
+        try
+        {
+            Layout(view, 720);
+            var layout = WorkspaceLayout.Create(settings.ChatLayout, 2);
+            view.Workspace.Edit(layout.Float(FeedGroup.Gift, 20, 20));
+            var floating = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+            var content = Assert.IsAssignableFrom<FrameworkElement>(floating.Content);
+            content.Measure(new Size(320, 400));
+            content.Arrange(new Rect(0, 0, 320, 400));
+            content.UpdateLayout();
+            var surface = Assert.Single(Children<PaneSurface>(content));
+            Assert.True(surface.Floating);
+            Assert.Equal(FeedGroup.Gift, surface.Groups);
+            timeline.Accept(Message(MessageKind.Gift));
+            timeline.Accept(Message(MessageKind.SuperChat));
+            Layout(view, 720);
+            Counts(view, gift: 1, sc: 1);
+            Click(surface.MarkPaneRead);
+            Counts(view, sc: 1);
+            timeline.Accept(Message(MessageKind.Gift));
+            Layout(view, 720);
+            Counts(view, gift: 1, sc: 1);
+            view.MarkCurrentRead();
+            Counts(view);
+            var gifts = view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>().ToArray();
+            Assert.Equal(2, gifts.Length);
+            Assert.All(gifts, item => Assert.True(item.IsMarkedRead));
+        }
+        finally
+        {
+            view.Workspace.CloseWindows();
+            owner.Close();
+        }
+    });
+}

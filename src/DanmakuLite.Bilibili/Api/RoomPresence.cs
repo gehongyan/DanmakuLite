@@ -36,7 +36,7 @@ internal static class RoomPresence
             new StringContent(json, Encoding.UTF8, "application/json")).ConfigureAwait(false);
         requireLogin();
         AcceptedData(entry);
-        progress.Report($"房间 {room} · 进房请求成功，等待首次观看心跳");
+        progress.Report($"房间 {room} · 接口已受理进房请求，等待首次心跳");
 
         // 观看上报独立于弹幕连接。先等满一个周期，之后按服务端给出的间隔继续。
         int seconds = 60;

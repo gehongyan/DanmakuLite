@@ -1,59 +1,159 @@
+using System.Text.Json.Serialization;
 using DanmakuLite.Speech;
+using static DanmakuLite.Models.DisplayPreset;
 
 namespace DanmakuLite.Models;
 
 internal sealed class AppSettings
 {
+    private static readonly LiveEventKind[] EventKinds = Enum.GetValues<LiveEventKind>();
+    private DisplayPreset _active = Create(Viewer);
+
     public int Version { get; set; }
-    public double Width { get; set; } = 336;
-    public double Height { get; set; } = 448;
+
+    // 窗口外观和账号信息独立于模式。
     public double? Left { get; set; }
     public double? Top { get; set; }
+    public double Width { get; set; } = 336;
+    public double Height { get; set; } = 448;
+    public bool OnTop { get; set; } = true;
     public int Opacity { get; set; } = 80;
     public int ForegroundOpacity { get; set; } = 100;
     public bool HighContrast { get; set; }
     public WindowTheme Theme { get; set; }
+    public ThemeColors DarkColors { get; set; } = ThemeColors.Default;
+    public ThemeColors LightColors { get; set; } = ThemeColors.Default;
     public int FontSize { get; set; } = 14;
-    public bool ShowTime { get; set; }
-    public bool ShowNickname { get; set; } = true;
-    public bool ShowWealthLevel { get; set; }
-    public bool ShowMedals { get; set; } = true;
-    public bool ShowMedalLevel { get; set; } = true;
-    public bool ShowGuardIcon { get; set; } = true;
-    public bool ShowEmoticons { get; set; } = true;
-    public bool ShowGiftIcon { get; set; } = true;
-    public bool ShowGiftCount { get; set; } = true;
-    public bool ShowGiftPrice { get; set; } = true;
-    public bool ShowBlindBox { get; set; } = true;
-    public bool ShowSuperChatLabel { get; set; } = true;
-    public bool ShowSuperChatPrice { get; set; } = true;
+
     public bool CheckForUpdates { get; set; } = true;
-    public bool MaintainPresence { get; set; }
-    public Dictionary<string, bool> EventVisibility { get; set; } = new();
+    // 旧版在线开关沿用为观众的选择。重置模式只恢复当前模式的在线开关。
+    [JsonInclude, JsonPropertyName(nameof(MaintainPresence))]
+    private bool ViewerMaintainPresence { get; set; } = true;
+    [JsonInclude] internal bool StreamerMaintainPresence { get; set; }
+    [JsonIgnore]
+    public bool MaintainPresence
+    {
+        get => CurrentPreset == Streamer ? StreamerMaintainPresence : ViewerMaintainPresence;
+        set
+        {
+            if (CurrentPreset == Streamer) StreamerMaintainPresence = value;
+            else ViewerMaintainPresence = value;
+        }
+    }
+
     public SpeechLanguage SpeechLanguage { get; set; } = SpeechLanguage.LightweightChinese;
     public string? FfmpegPath { get; set; }
-    public bool OnTop { get; set; } = true;
     public string HotKey { get; set; } = "";
     public long Owner { get; set; }
     public HashSet<long> Stars { get; set; } = [];
     public List<long> Recent { get; set; } = [];
     public Dictionary<long, int> Visits { get; set; } = new();
 
+    // 当前模式的数据保存在顶层，另一模式的设置随切换交换。
+    [JsonInclude] public string CurrentPreset { get; private set; } = Viewer;
+    [JsonIgnore] public string AlternatePreset => CurrentPreset == Viewer ? Streamer : Viewer;
+    [JsonInclude] internal DisplayPreset? AlternateLayout { get; private set; }
+
+    public bool ShowComposer { get => _active.ShowComposer; set => _active.ShowComposer = value; }
+    public bool ShowMessagePins { get => _active.ShowMessagePins; set => _active.ShowMessagePins = value; }
+    public ChatLayout ChatLayout { get => _active.ChatLayout; set => _active.ChatLayout = value; }
+    public ToolbarItem[] Toolbar { get => _active.Toolbar; set => _active.Toolbar = value; }
+    [JsonIgnore] public ToolbarItem[] DefaultToolbar => ToolbarItem.Defaults(CurrentPreset);
+
+    public bool ShowTime { get => _active.ShowTime; set => _active.ShowTime = value; }
+    public bool ShowNickname { get => _active.ShowNickname; set => _active.ShowNickname = value; }
+    public bool ShowWealthLevel { get => _active.ShowWealthLevel; set => _active.ShowWealthLevel = value; }
+    public bool ShowMedals { get => _active.ShowMedals; set => _active.ShowMedals = value; }
+    public bool ShowMedalLevel { get => _active.ShowMedalLevel; set => _active.ShowMedalLevel = value; }
+    public bool ShowGuardIcon { get => _active.ShowGuardIcon; set => _active.ShowGuardIcon = value; }
+    public bool ShowEmoticons { get => _active.ShowEmoticons; set => _active.ShowEmoticons = value; }
+    public bool ShowGiftIcon { get => _active.ShowGiftIcon; set => _active.ShowGiftIcon = value; }
+    public bool ShowGiftCount { get => _active.ShowGiftCount; set => _active.ShowGiftCount = value; }
+    public bool ShowGiftPrice { get => _active.ShowGiftPrice; set => _active.ShowGiftPrice = value; }
+    public bool ShowBlindBox { get => _active.ShowBlindBox; set => _active.ShowBlindBox = value; }
+    public bool ShowSuperChatLabel { get => _active.ShowSuperChatLabel; set => _active.ShowSuperChatLabel = value; }
+    public bool ShowSuperChatPrice { get => _active.ShowSuperChatPrice; set => _active.ShowSuperChatPrice = value; }
+
+    public bool OnlyUnread { get => _active.OnlyUnread; set => _active.OnlyUnread = value; }
+    public bool CaptainEntriesOnly { get => _active.CaptainEntriesOnly; set => _active.CaptainEntriesOnly = value; }
+    [JsonIgnore]
+    public bool CanFilterUnread
+    {
+        get
+        {
+            foreach (var kind in EventKinds)
+                if (GetReadMode(kind) != ReadMode.Silent && IsEventVisible(kind)) return true;
+            return false;
+        }
+    }
+
+    public bool KeepImportantUnread { get => _active.KeepImportantUnread; set => _active.KeepImportantUnread = value; }
+    public Dictionary<LiveEventKind, ReadMode> EventReadModes { get => _active.EventReadModes; set => _active.EventReadModes = value; }
+    public Dictionary<string, bool> EventVisibility { get => _active.EventVisibility; set => _active.EventVisibility = value; }
+
+    public void SwitchPreset(string name)
+    {
+        if (name == CurrentPreset) return;
+        if (name is not (Viewer or Streamer)) throw new ArgumentException("模式不存在。", nameof(name));
+        (_active, AlternateLayout) = (AlternateLayout ?? Create(name), _active);
+        CurrentPreset = name;
+    }
+
+    public void ResetPreset()
+    {
+        _active = Create(CurrentPreset);
+        MaintainPresence = CurrentPreset == Viewer;
+    }
+
     public bool IsEventVisible(LiveEventKind kind) =>
-        EventVisibility.TryGetValue(kind.ToString(), out var show) ? show : LiveEventOptions.DefaultVisible(kind);
+        LiveEventOptions.IsConfigurable(kind) &&
+        (EventVisibility.TryGetValue(kind.ToString(), out var show) ? show : LiveEventOptions.DefaultVisible(kind, CurrentPreset));
 
     public void SetEventVisible(LiveEventKind kind, bool visible)
     {
-        if (visible == LiveEventOptions.DefaultVisible(kind)) EventVisibility.Remove(kind.ToString());
+        if (!LiveEventOptions.IsConfigurable(kind)) return;
+        if (visible == LiveEventOptions.DefaultVisible(kind, CurrentPreset)) EventVisibility.Remove(kind.ToString());
         else EventVisibility[kind.ToString()] = visible;
     }
 
-    public void ResetEventVisibility() => EventVisibility.Clear();
+    public void ResetEventVisibility()
+    {
+        EventVisibility.Clear();
+        CaptainEntriesOnly = false;
+    }
+
+    public ReadMode GetReadMode(LiveEventKind kind) =>
+        EventReadModes.TryGetValue(kind, out var selected) && LiveEventOptions.HasReadMode(kind)
+            ? selected : DefaultReadMode(kind);
+
+    public ReadMode DefaultReadMode(LiveEventKind kind)
+    {
+        if (CurrentPreset == Viewer || !LiveEventOptions.HasReadMode(kind)) return ReadMode.Silent;
+        return kind switch
+        {
+            LiveEventKind.Gift or LiveEventKind.SuperChat or LiveEventKind.Guard or LiveEventKind.GuardRenew or
+                LiveEventKind.GuardChat or LiveEventKind.GuardEmoticonChat or LiveEventKind.GuardEntry => ReadMode.Manual,
+            LiveEventKind.Mirror or LiveEventKind.Recall or LiveEventKind.Mvp or LiveEventKind.Battle or
+                LiveEventKind.Notice or LiveEventKind.Effect or LiveEventKind.Activity => ReadMode.Silent,
+            _ => ReadMode.OnDisplay
+        };
+    }
+
+    public void SetReadMode(LiveEventKind kind, ReadMode? mode)
+    {
+        if (mode is { } selected && Enum.IsDefined(selected) && LiveEventOptions.HasReadMode(kind))
+            EventReadModes[kind] = selected;
+        else EventReadModes.Remove(kind);
+    }
 
     public void SwitchAccount(long owner)
     {
         if (Owner == owner) return;
-        if (Owner != 0) MaintainPresence = false;
+        if (Owner != 0)
+        {
+            ViewerMaintainPresence = true;
+            StreamerMaintainPresence = false;
+        }
         Owner = owner;
         Stars.Clear();
         Recent.Clear();

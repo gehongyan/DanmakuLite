@@ -17,6 +17,7 @@ public partial class SettingsView : UserControl
     private string? _ffmpegProgress;
     internal bool Recording { get; private set; }
     public event Action? Changed;
+    internal event Action? WorkspaceRequested;
     public event Func<string, bool>? RegisterKey;
     public event Action? AccountRequested;
     public event Action? ResetRequested;
@@ -33,7 +34,14 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
-        EventsPanel.Changed += () => Changed?.Invoke();
+        PresetPanel.Changed += PresetChanged;
+        Shortcuts.Changed += () => Changed?.Invoke();
+        EventsPanel.Changed += () =>
+        {
+            if (_settings == null) return;
+            UpdateUnreadOptions(_settings);
+            Changed?.Invoke();
+        };
         VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
         RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
         IsVisibleChanged += (_, _) => { if (!IsVisible) CancelRecording(); };
@@ -46,8 +54,27 @@ public partial class SettingsView : UserControl
         Face.NameText = account?.Name ?? "我";
         Face.Url = account?.Avatar;
         AccountAction.Content = account == null ? "扫码登录" : "退出登录";
-        MaintainPresence.IsChecked = settings.MaintainPresence;
-        EventsPanel.Open(settings);
+        AutoUpdate.IsChecked = settings.CheckForUpdates;
+        SelectLanguage(settings.SpeechLanguage);
+        LoadShared(settings);
+        LoadPreset(settings);
+        UpdatePreview();
+        CheckFfmpeg();
+        _keyReady = registered;
+        EndRecording();
+    }
+
+    private void PresetChanged()
+    {
+        if (_settings == null) return;
+        LoadPreset(_settings);
+        Changed?.Invoke();
+        WorkspaceRequested?.Invoke();
+    }
+
+    // 共用设置仅在打开设置页时读取。切换预设无需重置滑块，也不会触发 ValueChanged。
+    private void LoadShared(AppSettings settings)
+    {
         DarkMode.IsChecked = settings.Theme == WindowTheme.Dark;
         LightMode.IsChecked = settings.Theme == WindowTheme.Light;
         SystemMode.IsChecked = settings.Theme == WindowTheme.FollowSystem;
@@ -57,6 +84,14 @@ public partial class SettingsView : UserControl
         HighContrast.IsChecked = settings.HighContrast;
         FontSlider.Value = settings.FontSize;
         OnTop.IsChecked = settings.OnTop;
+    }
+
+    internal void LoadPreset(AppSettings settings)
+    {
+        _settings = null;
+        PresetPanel.Open(settings);
+        OnlyUnread.IsChecked = settings.OnlyUnread;
+        KeepImportantUnread.IsChecked = settings.KeepImportantUnread;
         ShowTime.IsChecked = settings.ShowTime;
         ShowNickname.IsChecked = settings.ShowNickname;
         ShowWealthLevel.IsChecked = settings.ShowWealthLevel;
@@ -70,13 +105,52 @@ public partial class SettingsView : UserControl
         ShowBlindBox.IsChecked = settings.ShowBlindBox;
         ShowSuperChatLabel.IsChecked = settings.ShowSuperChatLabel;
         ShowSuperChatPrice.IsChecked = settings.ShowSuperChatPrice;
-        AutoUpdate.IsChecked = settings.CheckForUpdates;
-        SelectLanguage(settings.SpeechLanguage);
+        MaintainPresence.IsChecked = settings.MaintainPresence;
+        ShowComposer.IsChecked = settings.ShowComposer;
+        ShowMessagePins.IsChecked = settings.ShowMessagePins;
+        SingleColumn.IsChecked = settings.ChatLayout.Columns == 1;
+        SplitColumns.IsChecked = settings.ChatLayout.Columns > 1;
+        Shortcuts.Open(settings);
+        EventsPanel.Open(settings);
+        UpdateUnreadOptions(settings);
         _settings = settings;
-        CheckFfmpeg();
-        UpdatePreview();
-        _keyReady = registered;
-        EndRecording();
+    }
+
+    private void UpdateUnreadOptions(AppSettings settings) =>
+        UnreadOptions.Visibility = settings.CanFilterUnread ? Visibility.Visible : Visibility.Collapsed;
+
+    internal void ScrollToTop()
+    {
+        SettingsScroll.ScrollToTop();
+        DetailsScroll.ScrollToTop();
+    }
+
+    private void SettingsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged || e.NewSize.Width <= 0) return;
+        double width = e.NewSize.Width;
+        ThemeChoices.Columns = width < 290 ? 2 : 4;
+        Languages.Columns = width < 300 ? 3 : 6;
+        Languages.Rows = width < 300 ? 2 : 1;
+        MessageDisplayOptions.Columns = width < 310 ? 1 : 2;
+        bool wide = width >= 680;
+        if (wide == (DetailsScroll.Content != null)) return;
+
+        // 窄屏只保留一个滚动容器。复用同一组控件，保留展开状态和当前选择。
+        if (wide)
+        {
+            Primary.Children.Remove(Details);
+            Details.Margin = new Thickness(18, 12, 18, 14);
+            DetailsScroll.Content = Details;
+        }
+        else
+        {
+            DetailsScroll.Content = null;
+            Details.Margin = new Thickness(0, 14, 0, 0);
+            Primary.Children.Insert(Primary.Children.IndexOf(BossKeyRow), Details);
+        }
+        DetailsColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        DetailsScroll.Visibility = Divider.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ChangeKey(object sender, RoutedEventArgs e)
@@ -151,13 +225,30 @@ public partial class SettingsView : UserControl
     private void StopRecording(object sender, KeyboardFocusChangedEventArgs e) => CancelRecording();
     private void ClearKeyClick(object sender, RoutedEventArgs e) => SetKey("");
 
-    private void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Update();
-    private void CheckChanged(object sender, RoutedEventArgs e) => Update();
+    private void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => UpdateShared();
+    private void CheckChanged(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null) return;
+        if (sender == MaintainPresence) _settings.MaintainPresence = MaintainPresence.IsChecked == true;
+        else if (sender == AutoUpdate) _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
+        else { UpdateShared(); return; }
+        Changed?.Invoke();
+    }
 
     internal void SetLightTheme(bool light)
     {
         _light = light;
         UpdatePreview();
+    }
+
+    private void EditColorsClick(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null) return;
+        var dialog = new PaletteWindow(_settings, _light) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        _settings.DarkColors = dialog.DarkColors;
+        _settings.LightColors = dialog.LightColors;
+        Changed?.Invoke();
     }
 
     private void UpdatePreview()
@@ -172,10 +263,27 @@ public partial class SettingsView : UserControl
         TextContrastEffect.Apply(ForegroundPreview, _settings.HighContrast, _settings.ForegroundOpacity / 100d, light);
     }
 
-    private void Update()
+    private void LayoutChanged(object sender, RoutedEventArgs e)
+    {
+        if (_settings == null || (_settings.ChatLayout.Columns > 1) == (sender == SplitColumns)) return;
+        _settings.ChatLayout = _settings.ChatLayout with { Columns = sender == SplitColumns ? 2 : 1 };
+        Changed?.Invoke();
+        if (sender == SplitColumns) WorkspaceRequested?.Invoke();
+    }
+
+    private void PresetOptionChanged(object sender, RoutedEventArgs e)
     {
         if (_settings == null) return;
-        _settings.MaintainPresence = MaintainPresence.IsChecked == true;
+        _settings.ShowComposer = ShowComposer.IsChecked == true;
+        _settings.ShowMessagePins = ShowMessagePins.IsChecked == true;
+        Changed?.Invoke();
+    }
+
+    private void UpdateShared()
+    {
+        if (_settings == null) return;
+        _settings.OnlyUnread = OnlyUnread.IsChecked == true;
+        _settings.KeepImportantUnread = KeepImportantUnread.IsChecked == true;
         _settings.ShowTime = ShowTime.IsChecked == true;
         _settings.ShowNickname = ShowNickname.IsChecked == true;
         _settings.ShowWealthLevel = ShowWealthLevel.IsChecked == true;
@@ -189,7 +297,6 @@ public partial class SettingsView : UserControl
         _settings.ShowBlindBox = ShowBlindBox.IsChecked == true;
         _settings.ShowSuperChatLabel = ShowSuperChatLabel.IsChecked == true;
         _settings.ShowSuperChatPrice = ShowSuperChatPrice.IsChecked == true;
-        _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
         _settings.OnTop = OnTop.IsChecked == true;
         _settings.Opacity = (int)OpacitySlider.Value;
         _settings.ForegroundOpacity = (int)ForegroundSlider.Value;
@@ -203,6 +310,8 @@ public partial class SettingsView : UserControl
     }
 
     internal void ShowPresence(string text) => PresenceStatus.Text = text;
+
+    internal void ShowEntrance(string text) => PresenceStatus.ToolTip = text.Length > 0 ? text : null;
 
     private void AccountClick(object sender, RoutedEventArgs e) => AccountRequested?.Invoke();
     private void SpeechClick(object sender, RoutedEventArgs e) => SpeechRequested?.Invoke();
@@ -239,7 +348,8 @@ public partial class SettingsView : UserControl
         UpdateAction.IsEnabled = !busy;
         UpdateStatus.Text = message;
         UpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
-        if (IsVisible && !string.IsNullOrEmpty(message)) SettingsScroll.ScrollToBottom();
+        if (IsVisible && !string.IsNullOrEmpty(message))
+            UpdateStatus.BringIntoView();
     }
 
     private void ChooseFfmpegClick(object sender, RoutedEventArgs e)

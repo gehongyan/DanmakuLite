@@ -1,0 +1,165 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Models;
+using DanmakuLite.ViewModels;
+using DanmakuLite.Views;
+
+namespace DanmakuLite.Tests.Views;
+
+[Collection(nameof(WpfCollection))]
+public sealed class PinnedFeedTests(WpfTestHost host)
+{
+    private static void Layout(FrameworkElement element, int width = 380)
+    {
+        element.Measure(new Size(width, 480));
+        element.Arrange(new Rect(0, 0, width, 480));
+        element.UpdateLayout();
+    }
+
+    private static ChatView Open(MessageTimeline timeline, int width = 380)
+    {
+        var settings = new AppSettings();
+        settings.SwitchPreset("主播");
+        var view = new ChatView();
+        view.Configure(settings, compact: false);
+        view.Attach(101, timeline);
+        view.Status(live: true, loggedIn: true);
+        Layout(view, width);
+        return view;
+    }
+
+    private static IEnumerable<Button> Buttons(DependencyObject root)
+    {
+        if (root is Button button) yield return button;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            foreach (var child in Buttons(VisualTreeHelper.GetChild(root, i))) yield return child;
+    }
+
+    private static Button Find(DependencyObject root, string name, ChatLine line) =>
+        Buttons(root).Single(b => b.Name == name && b.DataContext == line);
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [Fact]
+    public Task PausedListKeepsTheOriginalRowAndSharesReadAndPinStateWithThePreview() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new(MessageKind.Chat, "春", "第一条", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new(MessageKind.Gift, "夏", "花束", DateTimeOffset.UnixEpoch));
+        timeline.Accept(new(MessageKind.Chat, "秋", "第三条", DateTimeOffset.UnixEpoch));
+        var view = Open(timeline);
+        view.TogglePause();
+        var pane = view.Workspace.For(FeedGroup.Gift);
+        var before = pane.Feed.Items.Cast<ChatLine>().ToArray();
+        var gift = before[1];
+        var pin = Find(pane.Feed, "PinMessage", gift);
+        Assert.Equal(Visibility.Hidden, pin.Visibility);
+        var container = Assert.IsType<ListBoxItem>(pane.Feed.ItemContainerGenerator.ContainerFromItem(gift));
+        Assert.Contains(container.Template.Triggers.OfType<Trigger>(),
+            trigger => trigger.Property == UIElement.IsMouseOverProperty && Equals(trigger.Value, true) &&
+                trigger.Setters.OfType<Setter>().Any(setter => setter.TargetName == "PinMessage" &&
+                    setter.Property == UIElement.VisibilityProperty && Equals(setter.Value, Visibility.Visible)));
+        Click(pin);
+        Layout(view);
+        Assert.True(pane.Paused);
+        Assert.Equal(before, pane.Feed.Items.Cast<ChatLine>());
+        Assert.Same(gift, Assert.Single(pane.Pinned));
+        Assert.True(gift.IsPinned);
+        Assert.Equal(Visibility.Visible, pin.Visibility);
+        Assert.Equal("取消置顶", AutomationProperties.GetName(pin));
+        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, pane.UnreadCount);
+        var strip = Assert.IsType<PinnedStrip>(pane.Content.Children[0]);
+        Click(Find(strip, "MarkRead", gift));
+        Assert.Equal("✓ 已读", Find(pane.Feed, "MarkRead", gift).Content);
+        Assert.Equal(0, view.AllTab.Unread);
+        Click(Find(pane.Feed, "MarkRead", gift));
+        Assert.Equal("已读", Find(strip, "MarkRead", gift).Content);
+        Assert.Equal(1, view.GiftTab.Unread);
+        Click(Find(strip, "Unpin", gift));
+        Layout(view);
+        Assert.Equal(Visibility.Hidden, pin.Visibility);
+        Assert.Equal(before, pane.Feed.Items.Cast<ChatLine>());
+        Assert.Empty(pane.Pinned);
+    });
+
+    [Fact]
+    public Task AReadPinStaysInTheStripUntilUndoneOrUnpinnedFromTheOriginalRow() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new(MessageKind.SuperChat, "春", "今晚加油", DateTimeOffset.UnixEpoch, "sc", Price: 30));
+        var view = Open(timeline, 760);
+        var pane = view.Workspace.For(FeedGroup.SuperChat);
+        var sc = Assert.Single(pane.Feed.Items.Cast<ChatLine>());
+        Click(Find(pane.Feed, "PinMessage", sc));
+        view.ToggleUnreadFilter();
+        Layout(view, 760);
+        Assert.Same(sc, Assert.Single(pane.Pinned));
+        Assert.Same(sc, Assert.Single(pane.Feed.Items.Cast<ChatLine>()));
+        view.MarkCurrentRead();
+        Layout(view, 760);
+        Assert.Empty(pane.Feed.Items);
+        Assert.Same(sc, Assert.Single(pane.Pinned));
+        Assert.Equal(0, view.AllTab.Unread);
+        timeline.Accept(new(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc"));
+        view.Refresh();
+        Assert.True(sc.IsMarkedRead && sc.IsPinned);
+        var strip = Assert.IsType<PinnedStrip>(pane.Content.Children[0]);
+        Click(Find(strip, "MarkRead", sc));
+        Layout(view, 760);
+        // 仅看未读时，原 SC 和它的撤回提示分别计数。
+        Assert.Equal(2, view.SuperChatTab.Unread);
+        Assert.Equal(0, view.InteractionTab.Unread);
+        var pin = Find(pane.Feed, "PinMessage", sc);
+        Assert.Equal(Visibility.Visible, pin.Visibility);
+        Click(pin);
+        Assert.Equal(Visibility.Hidden, pin.Visibility);
+        Assert.False(sc.IsPinned);
+        Assert.Empty(pane.Pinned);
+        Assert.Contains(sc, pane.Feed.Items.Cast<ChatLine>());
+    });
+
+    [Fact]
+    public Task FloatingPanelKeepsItsPinnedRowWhenDockedAndRecalledChatDisappearsFromBothPlaces() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        timeline.Accept(new LiveMessage(MessageKind.Chat, "夏", "你好", DateTimeOffset.UnixEpoch, "guard")
+            { Event = LiveEventKind.GuardChat });
+        var view = Open(timeline, 760);
+        var owner = new Window { Content = view, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            Layout(view, 760);
+            var initial = WorkspaceLayout.Create(new(), 2);
+            view.Workspace.Edit(initial.Float(FeedGroup.Chat, 50, 50));
+            var window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+            var content = Assert.IsAssignableFrom<FrameworkElement>(window.Content);
+            Layout(content);
+            var pane = view.Workspace.For(FeedGroup.Chat);
+            var line = Assert.Single(pane.Feed.Items.Cast<ChatLine>());
+            Click(Find(pane.Feed, "PinMessage", line));
+            Layout(content);
+            Assert.Same(line, Assert.Single(pane.Pinned));
+            Assert.Same(line, Assert.Single(pane.Feed.Items.Cast<ChatLine>()));
+            Assert.Equal(1, view.ChatTab.Unread);
+            view.Workspace.Edit(initial);
+            Layout(view, 760);
+            pane = view.Workspace.For(FeedGroup.Chat);
+            Assert.Equal(Visibility.Visible, Find(pane.Feed, "PinMessage", line).Visibility);
+            Assert.Same(line, Assert.Single(pane.Pinned));
+            timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, "guard"));
+            view.Refresh();
+            Assert.Empty(pane.Pinned);
+            Assert.Equal(LiveEventKind.Recall, Assert.Single(pane.Feed.Items.Cast<ChatLine>()).Event);
+            Assert.Equal(0, view.ChatTab.Unread);
+        }
+        finally
+        {
+            view.Workspace.CloseWindows();
+            owner.Close();
+        }
+    });
+}

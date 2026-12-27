@@ -1,3 +1,4 @@
+using DanmakuLite.Bilibili.Messages.Gifts;
 using ProtoBuf;
 
 namespace DanmakuLite.Bilibili.Messages.Interactions;
@@ -14,6 +15,13 @@ internal sealed class InteractionMedal
     [ProtoMember(7)] public long Border { get; set; }
     [ProtoMember(9)] public long GuardLevel { get; set; }
 
-    internal FanMedal? Read() => FanMedal.Create(Name, Level, GuardLevel,
-        start: Start > 0 ? Start : Color, end: End, border: Border);
+    internal FanMedal? Read(SenderMedal? worn)
+    {
+        // fans_medal 只有旧版整数色。同一块灯牌优先用 uinfo 中的新版配色，逐项回退。
+        if (worn != null && (worn.Level != Level || worn.Name?.Trim() != Name?.Trim())) worn = null;
+        return FanMedal.Create(Name, Level, GuardLevel,
+            start: Start > 0 ? Start : Color, end: End, border: Border,
+            colorStart: worn?.ColorStart, colorEnd: worn?.ColorEnd, colorBorder: worn?.ColorBorder,
+            colorText: worn?.ColorText, colorLevel: worn?.ColorLevel);
+    }
 }

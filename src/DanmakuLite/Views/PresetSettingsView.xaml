@@ -1,0 +1,19 @@
+<UserControl x:Class="DanmakuLite.Views.PresetSettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <DockPanel Margin="0,0,0,5">
+            <TextBlock Text="模式" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button x:Name="Reset" Style="{StaticResource Link}" Click="ResetClick" HorizontalAlignment="Right"
+                    FontSize="12" Content="重置当前模式" Padding="3,0"/>
+        </DockPanel>
+        <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2">
+            <UniformGrid Columns="2">
+                <RadioButton x:Name="Viewer" Style="{StaticResource SegmentChoice}" Height="30"
+                             Content="观众" Click="SwitchClick"/>
+                <RadioButton x:Name="Streamer" Style="{StaticResource SegmentChoice}" Height="30"
+                             Content="主播" Click="SwitchClick"/>
+            </UniformGrid>
+        </Border>
+    </StackPanel>
+</UserControl>

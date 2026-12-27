@@ -93,6 +93,27 @@ public sealed class MessageTextTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task GiftArtworkUsesTheGiftSwitchAndIsRemovedWhenTheRowIsRecycled() => host.RunAsync(() =>
+    {
+        const string url = "https://s1.hdslb.com/bfs/live/flower.png";
+        var gift = new LiveMessage(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UnixEpoch) { GiftIconUrl = url };
+        var block = new MessageText { ShowEmoticons = false, DataContext = Line(gift) };
+        var icon = Assert.IsType<EmoticonImage>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+        Assert.Equal(url, icon.Url);
+        Assert.Equal("🎁", icon.Label);
+        Assert.Equal(gift.Text, AutomationProperties.GetName(icon));
+        Assert.Equal(["听众", " 送出 ", "小花花"], Runs(block));
+        block.ShowGiftIcon = false;
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        Assert.Equal(["听众", " 送出 ", "小花花"], Runs(block));
+        block.ShowGiftIcon = true;
+        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+        block.DataContext = Line(gift with { GiftIconUrl = null });
+        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        Assert.Equal("🎁 ", Runs(block).First());
+    });
+
+    [Fact]
     public Task HidingNicknameKeepsGiftNameWithoutAnOrphanVerb() => host.RunAsync(() =>
     {
         var block = new MessageText { DataContext = Line(new LiveMessage(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UtcNow)) };

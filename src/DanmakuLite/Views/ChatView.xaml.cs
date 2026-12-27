@@ -1,6 +1,4 @@
-using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
@@ -11,8 +9,26 @@ namespace DanmakuLite.Views;
 
 public partial class ChatView : UserControl
 {
+    internal MessageWorkspace Workspace { get; }
+    internal ListBox Feed => Workspace.Panes[0].Feed;
+    internal event Action<ChatLayout>? LayoutEdited;
+    internal event Action? SubscriptionsEdited;
+    internal event Action<bool>? OnlyUnreadChanged;
+    internal event Action<bool>? ShowComposerChanged;
+    internal event Action? PauseChanged;
+    internal event Action? SplitChanged;
+    internal event Action<string>? PinFailed;
+    internal bool Paused { get; private set; }
+
     private static readonly TimeSpan EntranceLifetime = TimeSpan.FromSeconds(5);
-    private readonly ObservableCollection<ChatLine> _lines = [];
+    private static readonly LiveEventKind[] EventKinds = Enum.GetValues<LiveEventKind>()
+        .Where(LiveEventOptions.IsConfigurable).ToArray();
+    private static readonly LiveEventKind[] ImportantEvents =
+        [LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard, LiveEventKind.GuardRenew];
+    private LiveEventKind[] _retained = [];
+    private readonly Dictionary<LiveEventKind, ReadMode> _readModes = [];
+    private ReadMode ModeFor(LiveEventKind kind) => _readModes.GetValueOrDefault(kind, ReadMode.OnDisplay);
+    private bool UsesPreview(LiveEventKind kind) => _visibleEvents.Contains(kind) && ModeFor(kind) != ReadMode.Manual;
     // 同一条时间线记录在各标签间复用。弱键让被时间线淘汰的消息和译文一起释放。
     private readonly ConditionalWeakTable<TimelineEntry, ChatLine> _chatLines = new();
     private readonly IncomingChatTranslation _incoming = new();
@@ -20,18 +36,32 @@ public partial class ChatView : UserControl
     private readonly Dictionary<long, string> _drafts = [];
     private ChatViewModel Model => (ChatViewModel)DataContext;
     private MessageTimeline _timeline = new();
-    private HashSet<LiveEventKind> _visibleEvents = Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.DefaultVisible).ToHashSet();
+    private readonly List<TimelineEntry> _snapshot = [];
+    private HashSet<LiveEventKind> _visibleEvents = EventKinds.Where(LiveEventOptions.DefaultVisible).ToHashSet();
+    private bool _captainEntriesOnly;
+    private FeedGroup _available;
+    private FeedGroup _manual;
+    private readonly Dictionary<FeedGroup, MessageTab> _tabs = [];
+    private readonly int[] _counts = new int[32];
+    private EventGroup[] _customTabs = [];
+    internal bool CanFilterUnread => _canFilterUnread;
+    internal bool OnlyUnread => _onlyUnread;
+    internal bool CanMarkCurrentRead { get; private set; }
+    internal bool HasReadAction { get; private set; }
+    internal event Action? ReadActionChanged;
+    private readonly Dictionary<LiveEventKind, FeedGroup> _routes = [];
     private long _statisticsRevision = -1;
-    private MessageKind? _filter;
+    private FeedGroup? _filter;
     private long _room;
     private long _anchorId;
     private (bool Anchor, int Wealth) _entryBadges;
     private long _revision = -1;
-    private long _last;
-    private bool _paused;
-    private long? _readingEntranceGroup;
+    private bool _split;
     private bool _compact;
     private bool _inputOnly;
+    private bool _showComposer = true;
+    private bool _canFilterUnread;
+    private bool _onlyUnread;
     private bool _canSend;
     private bool _loggedIn;
     private bool _live;
@@ -39,8 +69,6 @@ public partial class ChatView : UserControl
     private Func<string, CancellationToken, Task<string>>? _translateDraft;
     private CancellationTokenSource? _draftRequest;
     private bool _draftUsesGoogle;
-    private bool _scrollPending;
-    private ScrollViewer? _scroll;
 
     public event Action<LiveEmoticon?>? SendRequested;
     public event Action? RetryRequested;
@@ -51,15 +79,39 @@ public partial class ChatView : UserControl
 
     // 按开启的选项预留，避免每条进场提示出现、消失都改变窗口尺寸。
     internal double ExtraRowsHeight =>
-        (_visibleEvents.Any(LiveEventOptions.IsStatistic) ? 26 : 0) +
-        (_visibleEvents.Contains(LiveEventKind.Enter) || _visibleEvents.Contains(LiveEventKind.EntryEffect) ? 30 : 0);
+        (_visibleEvents.Any(LiveEventOptions.IsStatistic) ? StatisticsPanel.RowHeight + 8 : 0) +
+        (UsesPreview(LiveEventKind.Enter) || UsesPreview(LiveEventKind.EntryEffect) || UsesPreview(LiveEventKind.GuardEntry) ? 30 : 0);
 
     public ChatView()
     {
         InitializeComponent();
-        Feed.ItemTemplateSelector = new ChatTemplateSelector(Resources);
-        Feed.ItemsSource = _lines;
-        Feed.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
+        Workspace = new MessageWorkspace(PaneHost, Model, new ChatTemplateSelector(Resources), RefreshPanes);
+        Workspace.Actions.Attach(EntryBar, Model);
+        for (int i = 0; i < EventGroup.BuiltIn.Length; i++)
+            RegisterTab(EventGroup.BuiltIn[i].Group, (MessageTab)TabStrip.Children[i + 1]);
+        Workspace.Commands.TabRequested += SelectTab;
+        AllTab.ContextMenu = new ContextMenu();
+        AllTab.ContextMenuOpening += (_, _) => Workspace.Commands.Populate(AllTab.ContextMenu);
+        StatisticsText.ContextMenuOpening += (_, e) =>
+        {
+            if (e.OriginalSource is TextBlock cell && cell.ContextMenu == StatisticsText.RankMenu)
+                Workspace.Commands.PopulateTool(FeedGroup.Rank, StatisticsText.RankMenu);
+        };
+        Workspace.Commands.Changed += settings =>
+        {
+            Configure(settings, _compact, _inputOnly);
+            SubscriptionsEdited?.Invoke();
+        };
+        Workspace.PanelsChanged += () => _statisticsRevision = -1;
+        Workspace.LayoutEdited += layout =>
+        {
+            Workspace.Commands.Settings.ChatLayout = layout;
+            LayoutEdited?.Invoke(layout);
+            UpdateTabs();
+        };
+        Workspace.MarkReadRequested += MarkGroupRead;
+        Workspace.UnpinRequested += line => SetPin(line, false);
+        Workspace.ReadRequested += ToggleRead;
         _incoming.Failed += message => IncomingTranslationFailed?.Invoke(message);
         _clock.Tick += (_, _) =>
         {
@@ -70,7 +122,8 @@ public partial class ChatView : UserControl
         IsVisibleChanged += (_, _) =>
         {
             _clock.IsEnabled = IsVisible && !_inputOnly;
-            if (_clock.IsEnabled) Refresh();
+            Workspace.SetVisible(_clock.IsEnabled);
+            if (_clock.IsEnabled) RefreshPanes();
             else
             {
                 _incoming.Cancel();
@@ -88,6 +141,8 @@ public partial class ChatView : UserControl
             UpdateComposerActions();
         };
         Unloaded += (_, _) => CloseDraftPreview();
+        // 控件可在加载用户配置前挂接时间线，初始布局和读法与观众预设保持一致。
+        Configure(new AppSettings(), compact: false);
     }
 
     internal void ConfigureIncomingTranslation(Func<string, CancellationToken, Task<string>>? translate,
@@ -105,19 +160,71 @@ public partial class ChatView : UserControl
             if (line.Translation != null) line.SetTranslation(null);
     }
 
-    private bool IsReading(ChatLine line)
-    {
-        if (_room == 0 || _inputOnly || _paused || !Feed.IsVisible || Feed.ActualHeight <= 0 ||
-            Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row) return false;
-        double top = row.TranslatePoint(default, Feed).Y;
-        return top < Feed.ActualHeight && top + row.ActualHeight > 0;
-    }
+    private bool IsReading(ChatLine line) => _room != 0 && !_inputOnly && Workspace.Panes.Any(p => p.IsReading(line));
 
     internal void Configure(AppSettings settings, bool compact, bool inputOnly = false)
     {
+        // 设置页复用同一对象。截取生效值，识别单项修改，避免在每次刷新时解析配置。
+        bool modeChanged = false;
+        foreach (var kind in EventKinds)
+        {
+            if (LiveEventOptions.IsStatistic(kind)) continue;
+            var mode = settings.GetReadMode(kind);
+            if (ModeFor(kind) == mode) continue;
+            _readModes[kind] = mode;
+            modeChanged = true;
+        }
+        // 全部静默时暂停筛选，切回有未读的模式后沿用原选择。
+        _canFilterUnread = settings.CanFilterUnread;
+        bool onlyUnread = _canFilterUnread && settings.OnlyUnread;
+        bool filterChanged = _onlyUnread != onlyUnread || Model.ShowMessagePins != settings.ShowMessagePins;
+        Model.ShowMessagePins = settings.ShowMessagePins;
+        _onlyUnread = onlyUnread;
+        _showComposer = settings.ShowComposer;
+        LiveEventKind[] retained = settings.KeepImportantUnread
+            ? ImportantEvents.Where(kind => ModeFor(kind) == ReadMode.Manual).ToArray() : [];
+        if (!_retained.AsSpan().SequenceEqual(retained))
+        {
+            _retained = retained;
+            _timeline.SetRetainedEvents(retained);
+            modeChanged = true;
+        }
+        var visible = EventKinds.Where(settings.IsEventVisible).ToHashSet();
+        bool rankChanged = _captainEntriesOnly != settings.CaptainEntriesOnly;
+        bool visibilityChanged = rankChanged || !_visibleEvents.SetEquals(visible);
+        bool updateFeed = rankChanged || visibilityChanged && EventKinds.Any(kind =>
+            !LiveEventOptions.IsStatistic(kind) && visible.Contains(kind) != _visibleEvents.Contains(kind));
+        if (visibilityChanged)
+        {
+            _visibleEvents = visible;
+            _captainEntriesOnly = settings.CaptainEntriesOnly;
+            _timeline.SetVisibleEvents(visible, _captainEntriesOnly);
+        }
+        // 重排会同步刷新列表。先应用事件开关，然后再移除已没有内容来源的面板和标签。
+        _available = _manual = FeedGroup.None;
+        _routes.Clear();
+        var panels = FeedGroup.None;
+        foreach (var kind in visible)
+        {
+            var group = LiveEventOptions.Feed(kind);
+            if (group == FeedGroup.None) continue;
+            _available |= group;
+            var route = settings.ChatLayout.Route(kind);
+            _routes[kind] = route;
+            panels |= route;
+            if (ModeFor(kind) == ReadMode.Manual) _manual |= route;
+        }
+        Workspace.Commands.Settings = settings;
+        Workspace.Configure(settings.ChatLayout, _filter != null || compact, compact, panels, visible.Contains(LiveEventKind.Rank));
+        UpdateTabs();
+        Workspace.UpdateUnread(_manual);
+        UpdateComposerVisibility(compact, inputOnly);
+        UpdateCompactFilter(compact, inputOnly);
+        UpdateEmptyHint();
         Model.ShowTime = settings.ShowTime;
         if (Model.ShowNickname != settings.ShowNickname || Model.ShowWealthLevel != settings.ShowWealthLevel)
         {
+            if (Model.ShowNickname != settings.ShowNickname) Workspace.Actions.Dismiss();
             Model.ShowNickname = settings.ShowNickname;
             Model.ShowWealthLevel = settings.ShowWealthLevel;
             _statisticsRevision = -1;
@@ -135,18 +242,13 @@ public partial class ChatView : UserControl
         Model.ShowSuperChatLabel = settings.ShowSuperChatLabel;
         Model.ShowSuperChatPrice = settings.ShowSuperChatPrice;
         Model.TextSize = settings.FontSize - (compact ? 1 : 0);
-        var visible = Enum.GetValues<LiveEventKind>().Where(settings.IsEventVisible).ToHashSet();
-        if (!_visibleEvents.SetEquals(visible))
+        if (modeChanged || filterChanged || visibilityChanged)
         {
-            bool updateFeed = Enum.GetValues<LiveEventKind>().Any(kind =>
-                !LiveEventOptions.IsStatistic(kind) && visible.Contains(kind) != _visibleEvents.Contains(kind));
-            _visibleEvents = visible;
-            _timeline.SetVisibleEvents(visible);
             RefreshStatistics();
-            if (updateFeed)
+            if (updateFeed || modeChanged || filterChanged)
             {
                 _incoming.Cancel();
-                _lines.Clear();
+                foreach (var pane in Workspace.Panes) pane.Clear();
                 Resume();
             }
         }
@@ -162,14 +264,14 @@ public partial class ChatView : UserControl
         _statisticsRevision = -1;
         RefreshStatistics();
         RefreshEntrance();
-        Tabs.Visibility = compact || inputOnly ? Visibility.Collapsed : Visibility.Visible;
+        UpdateTabVisibility();
         Messages.Visibility = EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
         Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8) :
             compact ? new Thickness(9, 4, 10, 8) : new Thickness(13, 8, 14, 12);
-        Feed.Margin = compact ? new Thickness(8, 2, 5, 1) : new Thickness(12, 4, 8, 0);
         EntryBar.Margin = compact ? new Thickness(9, 1, 10, 0) : new Thickness(13, 2, 14, 0);
         UpdateAlert();
         _clock.IsEnabled = IsVisible && !inputOnly;
+        Workspace.SetVisible(_clock.IsEnabled);
         if (inputOnly) ClosePicker();
         else if (compact && AllTab.IsChecked != true) AllTab.IsChecked = true;
         else if (returning)
@@ -187,6 +289,7 @@ public partial class ChatView : UserControl
 
     public void Attach(long room, MessageTimeline timeline, long anchorId = 0)
     {
+        Workspace.Actions.Dismiss();
         _incoming.Cancel();
         _chatLines.Clear();
         if (_room != 0 && Model.Draft.Length > 0) _drafts[_room] = Model.Draft;
@@ -198,19 +301,17 @@ public partial class ChatView : UserControl
         _live = false;
         EmojiPanel.ForgetSelection();
         _timeline = timeline;
-        _timeline.SetVisibleEvents(_visibleEvents);
+        _timeline.SetVisibleEvents(_visibleEvents, _captainEntriesOnly);
+        _timeline.SetRetainedEvents(_retained);
         _statisticsRevision = -1;
         StatisticsBar.Visibility = Visibility.Collapsed;
-        StatisticsText.Text = "";
-        StatisticsScroll.ScrollToLeftEnd();
+        StatisticsText.SetFields([]);
+        StatisticsScroll.ScrollToTop();
         _pendingDraft = null;
         Model.Draft = _drafts.GetValueOrDefault(room, "");
         Model.Sending = false;
-        _paused = false;
-        _readingEntranceGroup = null;
-        _last = 0;
         _revision = -1;
-        _lines.Clear();
+        foreach (var pane in Workspace.Panes) pane.Clear();
         ClosePicker();
         ShowSendConfirmation(false);
         AllTab.IsChecked = true;
@@ -228,7 +329,7 @@ public partial class ChatView : UserControl
         TextEntry.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
         LoginPrompt.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
         Model.Placeholder = "发条弹幕…";
-        EmptyHint.Text = live ? "等待新消息" : "主播未开播";
+        UpdateEmptyHint();
         AlertText.Text = problem;
         UpdateAlert();
         Retry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
@@ -367,6 +468,7 @@ public partial class ChatView : UserControl
     public void Compose()
     {
         if (!_canSend || Input.IsKeyboardFocused) return;
+        if (!_inputOnly && !_showComposer) SetComposer(true);
         Input.Focus();
         Input.CaretIndex = Model.Draft.Length;
     }
@@ -437,113 +539,217 @@ public partial class ChatView : UserControl
         await EmojiPanel.LoadAsync(_room);
     }
 
+    private void RegisterTab(FeedGroup group, MessageTab tab)
+    {
+        _tabs.Add(group, tab);
+        tab.Tag = group;
+        tab.ContextMenu = new ContextMenu();
+        tab.ContextMenuOpening += (_, _) => Workspace.Commands.PopulateCategory(group, tab.ContextMenu);
+        tab.ToolTip = "右键管理分类，滚轮横向浏览";
+    }
+
+    private void SelectTab(FeedGroup group)
+    {
+        if (_tabs.TryGetValue(group, out var tab) && tab.Visibility == Visibility.Visible)
+        {
+            tab.IsChecked = true;
+            tab.BringIntoView();
+        }
+    }
+
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
-        if (!IsInitialized || e.OriginalSource is not RadioButton tab) return;
+        if (!IsInitialized || e.OriginalSource is not MessageTab tab) return;
         _incoming.OnFilterChanged();
-        _filter = Enum.TryParse<MessageKind>(tab.Tag?.ToString(), out var kind) ? kind : null;
-        _lines.Clear();
+        _filter = tab.Tag is FeedGroup group ? group : null;
+        Workspace.SelectFilter(_filter != null || _compact, (_filter ?? FeedGroup.None) & FeedGroup.Tools);
+        tab.BringIntoView();
+        UpdateEmptyHint();
+        foreach (var pane in Workspace.Panes) pane.Clear();
         Resume();
     }
 
-    private void PauseClick(object sender, RoutedEventArgs e)
+    private void TabWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_paused) Resume();
-        else SetPaused();
+        if (TabScroll.ScrollableWidth <= 0) return;
+        TabScroll.ScrollToHorizontalOffset(TabScroll.HorizontalOffset - Math.Sign(e.Delta) * 100);
+        e.Handled = true;
     }
 
-    private void EntryToggleClick(object sender, RoutedEventArgs e)
+    private void UpdateTabVisibility() =>
+        Tabs.Visibility = _compact || _inputOnly || _split ? Visibility.Collapsed : Visibility.Visible;
+
+    private void UpdateTabs()
     {
-        if (sender is not ToggleButton { DataContext: ChatLine line } button) return;
-        if (button.IsChecked != true)
+        var groups = Workspace.Commands.Settings.ChatLayout.Groups;
+        if (!ReferenceEquals(_customTabs, groups))
         {
-            if (_readingEntranceGroup == line.EntranceGroupId)
+            foreach (var previous in _customTabs)
             {
-                _readingEntranceGroup = null;
-                if (_paused) Resume();
+                if (groups.Any(item => item.Id == previous.Id)) continue;
+                if (_filter == previous.Id) AllTab.IsChecked = true;
+                TabStrip.Children.Remove(_tabs[previous.Id]);
+                _tabs.Remove(previous.Id);
             }
-            return;
+            foreach (var item in groups)
+            {
+                if (!_tabs.TryGetValue(item.Id, out var tab))
+                {
+                    tab = new MessageTab { Style = (Style)Resources["Tab"] };
+                    RegisterTab(item.Id, tab);
+                    tab.Unread = _counts[System.Numerics.BitOperations.TrailingZeroCount((uint)item.Id)];
+                    TabStrip.Children.Add(tab);
+                }
+                tab.Content = item.Name;
+            }
+            _customTabs = groups;
         }
-        if (!_paused) _readingEntranceGroup = line.EntranceGroupId;
-        if (ItemsControl.ContainerFromElement(Feed, button) is not ListBoxItem row) return;
-        row.UpdateLayout();
-        if (!PauseForLongGroup(row)) row.BringIntoView();
+        foreach (var (group, tab) in _tabs)
+        {
+            bool visible = (Workspace.AvailablePanels & group) != 0;
+            tab.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!visible && tab.IsChecked == true) AllTab.IsChecked = true;
+        }
     }
 
-    private bool PauseForLongGroup(ListBoxItem row)
+    private void UpdateEmptyHint() => EmptyHint.Text = _available == FeedGroup.None
+        ? "请在设置中开启直播事件" : _onlyUnread ? "暂无未读" : _live ? "等待新消息" : "主播未开播";
+
+    private void UpdateCompactFilter(bool compact, bool inputOnly) =>
+        ClearUnreadFilter.Visibility = compact && !inputOnly && _onlyUnread ? Visibility.Visible : Visibility.Collapsed;
+
+    private void UpdateComposerVisibility(bool compact, bool inputOnly)
     {
-        // 已展开的组也可能随着更多人进房而长到一屏以上。停在组首，避免名单跳到最后。
-        if (!Feed.IsVisible || row.ActualHeight <= Feed.ActualHeight) return false;
-        if (!_paused) SetPaused(readingGroup: true);
-        row.BringIntoView(new Rect(0, 0, row.ActualWidth, Feed.ActualHeight));
-        return true;
+        bool visible = inputOnly || _showComposer;
+        if (!visible) ClosePicker();
+        Composer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        ExpandComposer.Visibility = !visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SetComposer(bool show)
+    {
+        _showComposer = show;
+        UpdateComposerVisibility(_compact, _inputOnly);
+        ShowComposerChanged?.Invoke(show);
+    }
+
+    private void ToggleComposerClick(object sender, RoutedEventArgs e) => ToggleComposer();
+
+    internal void ToggleComposer()
+    {
+        SetComposer(!_showComposer);
+        if (_showComposer) Compose();
+    }
+
+    private void UnreadFilterClick(object sender, RoutedEventArgs e) => ToggleUnreadFilter();
+
+    internal void ToggleUnreadFilter()
+    {
+        if (!_canFilterUnread) return;
+        _onlyUnread = !_onlyUnread;
+        OnlyUnreadChanged?.Invoke(_onlyUnread);
+        UpdateCompactFilter(_compact, _inputOnly);
+        UpdateEmptyHint();
+        _incoming.OnFilterChanged();
+        foreach (var pane in Workspace.Panes) pane.Clear();
+        Resume();
+    }
+
+    private void PinMessageClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ChatLine line }) SetPin(line, !line.IsPinned);
+    }
+
+    private void SetPin(ChatLine line, bool pin)
+    {
+        if (!Model.ShowMessagePins) return;
+        if (_timeline.SetPinned(line.Entry, pin)) line.NotifyPinChanged();
+        else if (pin)
+            PinFailed?.Invoke(line.Entry.IsInvalidated ? "这条消息已失效" :
+                $"最多可置顶 {MessageTimeline.PinLimit} 条，请先取消一些置顶");
+        RefreshPanes();
+    }
+
+    private TimelineEntry[] ReadEntries() => Model.ShowMessagePins ? _timeline.ReadWithPins() : _timeline.Read();
+
+    private FeedGroup Route(ChatLine line) => line.Entry.Message.Category is { } kind
+        ? _routes.GetValueOrDefault(kind) : FeedGroup.Interaction;
+
+    internal void MarkCurrentRead() => MarkGroupRead(_filter ?? FeedGroup.Messages);
+
+    private ChatLine LineFor(TimelineEntry entry)
+    {
+        var line = _chatLines.GetOrAdd(entry, static (item, anchorId) => new ChatLine(item, anchorId), _anchorId);
+        line.ReadMode = entry.Message.Category is { } kind ? ModeFor(kind) : ReadMode.OnDisplay;
+        line.InUnreadFilter = _onlyUnread;
+        return line;
+    }
+
+    internal void MarkAllRead() => MarkGroupRead(FeedGroup.Messages);
+
+    private void MarkGroupRead(FeedGroup groups)
+    {
+        // 只处理点击时的快照。不同栏、不同分类和之后到达的消息不受影响。
+        List<ChatLine> pending = [];
+        foreach (var entry in ReadEntries())
+        {
+            var line = LineFor(entry);
+            if ((groups & Route(line)) == 0 || !line.IsUnread) continue;
+            line.Seen = true;
+            pending.Add(line);
+        }
+        _timeline.MarkRead(pending.Select(line => line.Entry));
+        foreach (var line in pending) line.NotifyReadChanged();
+        RefreshPanes();
+    }
+
+    private void MarkReadClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ChatLine line }) ToggleRead(line);
+    }
+
+    private void ToggleRead(ChatLine line)
+    {
+        if (!line.CanMarkRead) return;
+        line.Seen = !line.IsMarkedRead;
+        _timeline.SetRead(line.Entry, !line.IsMarkedRead);
+        line.NotifyReadChanged();
+        RefreshPanes();
+    }
+
+    internal void TogglePause()
+    {
+        bool pause = !Workspace.Panes.Any(pane => pane.Paused);
+        foreach (var pane in Workspace.Panes) pane.Paused = pause;
+        RefreshPanes();
     }
 
     private void ResumeClick(object sender, RoutedEventArgs e) => Resume();
 
     private void Resume()
     {
-        _readingEntranceGroup = null;
-        _paused = false;
-        _revision = -1;
-        Refresh();
+        foreach (var pane in Workspace.Panes) pane.Paused = false;
+        RefreshPanes();
     }
 
-    private void SetPaused(bool readingGroup = false)
+    private void RefreshPanes()
     {
-        if (!readingGroup) _readingEntranceGroup = null;
-        _incoming.Cancel();
-        _paused = true;
-        _revision = -1;
-        Refresh();
-    }
-
-    private void FeedWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (e.Delta > 0 && !_paused && _scroll is { ScrollableHeight: > 0 }) SetPaused();
-        else if (e.Delta < 0 && _paused && _scroll is { } s && s.ScrollableHeight - s.VerticalOffset < 1) Resume();
-    }
-
-    private void FeedScrolled(object sender, ScrollChangedEventArgs e)
-    {
-        if (_inputOnly || e.OriginalSource is not ScrollViewer scroller) return;
-        _scroll = scroller;
-        if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
+        // 分栏取决于工作台实际可用的空间，缩窄或仅剩一个可用分类时恢复单栏操作。
+        if (_split != Workspace.IsSplit)
         {
-            if (!_paused) QueueScroll();
-            return;
+            _split = Workspace.IsSplit;
+            UpdateTabVisibility();
+            SplitChanged?.Invoke();
         }
-        if (e.VerticalChange > 0 && _paused && scroller.ScrollableHeight - scroller.VerticalOffset < 1) Resume();
-    }
-
-    private void ScrollBarMoved(object sender, ScrollEventArgs e)
-    {
-        // Restoring the message panel also moves the viewport. Only pause for user input.
-        if (_inputOnly || e.OriginalSource is not ScrollBar { Orientation: Orientation.Vertical } bar) return;
-        if (!_paused && e.NewValue < bar.Maximum - 1) SetPaused();
-        else if (_paused && e.NewValue >= bar.Maximum - 1) Resume();
-    }
-
-    private void QueueScroll()
-    {
-        if (_inputOnly || _scrollPending || !IsVisible || _lines.Count == 0) return;
-        _scrollPending = true;
-        Dispatcher.InvokeAsync(() =>
-        {
-            _scrollPending = false;
-            if (_inputOnly || _paused || !IsVisible || _lines.Count == 0) return;
-            if (_readingEntranceGroup == _lines[^1].EntranceGroupId &&
-                Feed.ItemContainerGenerator.ContainerFromIndex(_lines.Count - 1) is ListBoxItem row &&
-                PauseForLongGroup(row)) return;
-            if (_scroll is null) Feed.ScrollIntoView(_lines[^1]);
-            else _scroll.ScrollToEnd();
-        }, DispatcherPriority.Loaded);
+        if (Workspace.Panes.Any(pane => pane.Paused)) _incoming.Cancel();
+        _revision = -1;
+        Refresh();
     }
 
     private void StatisticsWheel(object sender, MouseWheelEventArgs e)
     {
-        if (StatisticsScroll.ScrollableWidth <= 0) return;
-        StatisticsScroll.ScrollToHorizontalOffset(StatisticsScroll.HorizontalOffset - Math.Sign(e.Delta) * 90);
+        if (StatisticsScroll.ScrollableHeight <= 0) return;
+        StatisticsScroll.ScrollToVerticalOffset(StatisticsScroll.VerticalOffset - Math.Sign(e.Delta) * StatisticsPanel.RowHeight);
         e.Handled = true;
     }
 
@@ -558,18 +764,27 @@ public partial class ChatView : UserControl
         if (_statisticsRevision == revision) return;
         _statisticsRevision = revision;
         var stats = _timeline.ReadStatistics();
+        Workspace.Ranking?.Display(_timeline.ReadRanking(), stats.ContainsKey(LiveEventKind.Rank), Model.ShowNickname);
         var fields = stats.OrderBy(pair => pair.Key)
-            .Where(pair => pair.Key != LiveEventKind.Rank || Model.ShowNickname)
-            .Select(pair => $"{LiveEventOptions.Label(pair.Key)} {pair.Value}");
-        StatisticsText.Text = string.Join(_compact ? "  ·  " : "    ·    ", fields);
+            .Where(pair => pair.Key != LiveEventKind.Rank || Model.ShowNickname && Workspace.Ranking == null)
+            .Select(pair => (pair.Key, $"{LiveEventOptions.Label(pair.Key)} {pair.Value}")).ToArray();
+        StatisticsText.SetFields(fields);
         StatisticsBar.Visibility = StatisticsText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void RefreshEntrance()
+    private LiveMessage? RefreshEntrance()
     {
-        var latest = _live && !_inputOnly && _filter == null &&
-            (_visibleEvents.Contains(LiveEventKind.Enter) || _visibleEvents.Contains(LiveEventKind.EntryEffect))
-            ? _timeline.RecentEntrance(EntranceLifetime) : null;
+        LiveMessage? latest = null;
+        if (!Workspace.IsSplit && _live && !_inputOnly && !_onlyUnread && _filter == null)
+        {
+            // 只在使用单行预览的进场类型中取最近一条，手动已读的进场留在列表中。
+            bool enter = UsesPreview(LiveEventKind.Enter);
+            bool effect = UsesPreview(LiveEventKind.EntryEffect);
+            bool guard = UsesPreview(LiveEventKind.GuardEntry);
+            if (enter || effect || guard)
+                latest = _timeline.RecentEntrance(EntranceLifetime, enter, effect, guard);
+        }
+        if (!ReferenceEquals(EntryBar.Tag, latest)) EntryBar.Tag = latest;
         if (latest == null)
         {
             if (EntryBar.Visibility != Visibility.Collapsed)
@@ -579,16 +794,18 @@ public partial class ChatView : UserControl
                 EntryBadges.Children.Clear();
                 _entryBadges = default;
             }
-            return;
+            return null;
         }
         var name = Model.ShowNickname && !string.IsNullOrWhiteSpace(latest.Nickname) ? latest.Nickname : "";
         bool anchor = ChatLine.IsFromAnchor(latest, _anchorId);
         int wealth = Model.ShowWealthLevel && !latest.IsAnonymous ? latest.WealthLevel : 0;
         bool unnamed = name.Length == 0 && !anchor;
         // 紧凑窗口优先保留昵称，避免两枚标记和完整进场文案把名字挤成省略号。
-        var action = _compact && (anchor || wealth > 0)
-            ? unnamed ? "有观众进场" : "进场"
-            : unnamed ? "有观众进入了直播间" : "进入了直播间";
+        var action = latest.Event == LiveEventKind.GuardEntry
+            ? unnamed ? "有大航海成员进场" : "大航海进场"
+            : _compact && (anchor || wealth > 0)
+                ? unnamed ? "有观众进场" : "进场"
+                : unnamed ? "有观众进入了直播间" : "进入了直播间";
         if (_entryBadges != (anchor, wealth))
         {
             _entryBadges = (anchor, wealth);
@@ -596,63 +813,100 @@ public partial class ChatView : UserControl
             if (anchor) EntryBadges.Children.Add(MessageBadge.Anchor());
             if (wealth > 0) EntryBadges.Children.Add(MessageBadge.Wealth(wealth));
         }
-        else if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name && EntryAction.Text == action) return;
+        else if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name && EntryAction.Text == action) return latest;
         EntryName.Text = name;
         EntryAction.Text = action;
         EntryBar.Visibility = Visibility.Visible;
+        return latest;
     }
 
     internal void Refresh(bool translateNew = false)
     {
         // 单行提示按收到时间过期，即使消息列表没有更新也要检查。
-        RefreshEntrance();
+        var preview = RefreshEntrance();
         if (_inputOnly) return;
         RefreshStatistics();
-        bool includeEntrances = _filter == MessageKind.Interaction;
-        var revision = includeEntrances ? _timeline.Revision : _timeline.NonEntranceRevision;
+        var revision = !Workspace.IsSplit && _filter == null &&
+            ModeFor(LiveEventKind.Enter) == ReadMode.Silent && ModeFor(LiveEventKind.EntryEffect) == ReadMode.Silent &&
+            ModeFor(LiveEventKind.GuardEntry) == ReadMode.Silent
+            ? _timeline.NonEntranceRevision : _timeline.Revision;
         if (revision == _revision) return;
         _revision = revision;
-        var snapshot = _timeline.Read(_filter, includeEntrances);
-        if (_paused)
+        // 一次读取保证分类角标和各栏看到同一批消息。已读状态随记录走，切换布局不重置。
+        var panes = Workspace.Panes;
+        foreach (var pane in panes)
         {
-            var recalled = _timeline.ReadRecalledIds();
-            for (var i = _lines.Count - 1; i >= 0; i--)
-                if (_lines[i].Id is { } id && recalled.Contains(id)) _lines.RemoveAt(i);
+            pane.Snapshot.Clear();
+            pane.Pinned.Clear();
+            pane.UnreadCount = 0;
         }
-        else
+        Array.Clear(_counts);
+        int total = 0, waiting = 0;
+        bool displaying = !IsLoaded || IsVisible;
+        bool pins = Model.ShowMessagePins;
+        _timeline.CopyVisibleTo(_snapshot, pins);
+        foreach (var entry in _snapshot)
         {
-            // 同一组追加进场时会更新消息序号，按组首的稳定编号保留展开状态。
-            var expanded = includeEntrances
-                ? _lines.Where(line => line.IsExpanded).Select(line => line.EntranceGroupId).ToHashSet() : null;
-            if (_lines.Count > 0 && (snapshot.Length == 0 || _lines[^1].Sequence < snapshot[0].Sequence))
-                _lines.Clear();
-            // 两边都按递增序号排列。一次倒序合并即可剔除撤回、合并和过期的消息。
-            int index = snapshot.Length - 1;
-            for (var i = _lines.Count - 1; i >= 0; i--)
+            var line = LineFor(entry);
+            var group = line.Group;
+            if ((_available & group) == 0) continue;
+            var route = Route(line);
+            if ((_filter.GetValueOrDefault(FeedGroup.Messages) & route) != 0)
             {
-                long sequence = _lines[i].Sequence;
-                while (index >= 0 && snapshot[index].Sequence > sequence) index--;
-                if (index < 0 || snapshot[index].Sequence != sequence) _lines.RemoveAt(i);
+                // 同一条记录可进入多个分组。合并到同一栏时只追加一次，已读和置顶状态共用。
+                bool previewOnly = !_onlyUnread && line.IsEntrance && !line.CanMarkRead && _filter == null && !Workspace.IsSplit;
+                if (previewOnly && displaying && ReferenceEquals(preview, entry.Message)) line.Seen = true;
+                bool queued = false;
+                for (int i = 0; i < panes.Count; i++)
+                {
+                    var pane = panes[i];
+                    if ((pane.Groups & route) == 0) continue;
+                    if (pins && line.IsPinned) pane.Pinned.Add(line);
+                    if (previewOnly || _onlyUnread && !line.IsUnread) continue;
+                    pane.Snapshot.Add(line);
+                    queued |= pane.IsWaiting(line);
+                    if (!_onlyUnread && displaying && !pane.Paused) line.Seen = true;
+                }
+                if (queued) waiting++;
+                if (line.IsUnread)
+                    for (int i = 0; i < panes.Count; i++)
+                        if ((panes[i].Groups & route) != 0) panes[i].UnreadCount++;
             }
-            long tail = _lines.Count == 0 ? 0 : _lines[^1].Sequence;
-            foreach (var entry in snapshot)
-            {
-                if (entry.Sequence <= tail) continue;
-                var line = entry.Message.Kind == MessageKind.Chat
-                    ? _chatLines.GetOrAdd(entry, static (item, anchorId) => new ChatLine(item, anchorId), _anchorId)
-                    : new ChatLine(entry, _anchorId);
-                if (line.IsEntranceGroup && expanded?.Contains(line.EntranceGroupId) == true) line.IsExpanded = true;
-                _lines.Add(line);
-                if (translateNew && _room > 0 && IsVisible) _incoming.Enqueue(line);
-            }
-            _last = snapshot.LastOrDefault()?.Sequence ?? 0;
-            QueueScroll();
+            if (!line.IsUnread) continue;
+            total++;
+            for (uint bits = (uint)route; bits != 0; bits &= bits - 1)
+                _counts[System.Numerics.BitOperations.TrailingZeroCount(bits)]++;
         }
-        int unread = _paused ? snapshot.Count(m => m.Sequence > _last) : 0;
-        Jump.Content = unread > 0 ? $"↓  {unread} 条新消息" : "↓  回到最新";
-        Jump.Visibility = _paused ? Visibility.Visible : Visibility.Collapsed;
-        Pause.Content = _paused ? "\uE768" : "\uE769";
-        Pause.ToolTip = _paused ? "继续滚动" : "暂停滚动";
-        EmptyHint.Visibility = _lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _snapshot.Clear();
+        foreach (var (id, tab) in _tabs)
+            tab.Unread = _counts[System.Numerics.BitOperations.TrailingZeroCount((uint)id)];
+        AllTab.Unread = total;
+        bool pending = panes.Any(pane => pane.UnreadCount > 0);
+        bool action = pending || (_manual & (_filter ?? FeedGroup.Messages)) != 0;
+        if (CanMarkCurrentRead != pending || HasReadAction != action)
+        {
+            CanMarkCurrentRead = pending;
+            HasReadAction = action;
+            ReadActionChanged?.Invoke();
+        }
+        Workspace.UpdateUnread(_manual);
+        bool paused = panes.Any(pane => pane.Paused);
+        if (Paused != paused)
+        {
+            Paused = paused;
+            PauseChanged?.Invoke();
+        }
+        var recalled = paused ? _timeline.ReadRecalledIds() : null;
+        Action<ChatLine>? translate = translateNew && _room > 0 && IsVisible ? _incoming.Enqueue : null;
+        if (translate != null && panes.Count > 1 && (Workspace.AvailablePanels & FeedGroup.Custom) != 0)
+        {
+            var queued = new HashSet<ChatLine>();
+            translate = line => { if (queued.Add(line)) _incoming.Enqueue(line); };
+        }
+        foreach (var pane in panes) pane.Update(recalled, translate, _onlyUnread);
+        Jump.Content = waiting > 0 ? $"↓  {waiting} 条新消息" : "↓  回到最新";
+        Jump.Visibility = paused ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHint.Visibility = !Workspace.IsSplit && Workspace.Captions == null && Workspace.Ranking == null && Feed.Items.Count == 0 && panes[0].Pinned.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 }

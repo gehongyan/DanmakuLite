@@ -27,8 +27,10 @@ internal sealed class RoomApi(BilibiliTransport transport)
         var owner = Field(Field(profile, "data"), "info");
         if (Number(owner, "uid") != uid || string.IsNullOrWhiteSpace(Text(owner, "uname")))
             throw new BilibiliException(-1, "无法确认该直播间的主播信息。");
-        return new Room(id, uid, Text(owner, "uname"), Text(data, "title"), Number(data, "live_status") == 1,
-            Avatar(owner));
+        var area = Text(data, "area_name").Trim();
+        if (area.Length == 0) area = Text(data, "parent_area_name").Trim();
+        return new Room(id, uid, Text(owner, "uname"), Text(data, "title").Trim(), Number(data, "live_status") == 1,
+            Avatar(owner)) { Area = area };
     }
 
     internal async Task<IReadOnlyList<Room>> OnAirAsync(LoginSession session, CancellationToken ct)

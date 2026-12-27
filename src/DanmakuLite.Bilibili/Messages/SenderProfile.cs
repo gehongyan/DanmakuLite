@@ -12,4 +12,6 @@ internal sealed class SenderProfile
     [ProtoMember(3)] public SenderMedal? Medal { get; set; }
     [ProtoMember(4)] public SenderWealth? Wealth { get; set; }
     [ProtoMember(9)] public byte[]? Anonymous { get; set; }
+
+    internal bool BelongsTo(long senderId) => senderId > 0 && (UserId == null || UserId == senderId);
 }

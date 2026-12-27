@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Audio;
 using DanmakuLite.Bilibili.Authentication;
+using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Bilibili.Protocol;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
@@ -132,6 +133,10 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
 
     public Task<Room> GetRoomAsync(long roomId, CancellationToken ct) =>
         _rooms.ResolveAsync(_session, roomId, ct);
+
+    public Task<IReadOnlyDictionary<LiveEventKind, string>> GetRoomStatisticsAsync(long roomId,
+        IReadOnlyCollection<LiveEventKind> missing, CancellationToken ct) =>
+        RoomStatisticsApi.FetchAsync(_transport, roomId, missing, ct);
 
     public Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct) =>
         MaintainPresenceAsync(roomId, userId, progress, ct, Task.Delay);

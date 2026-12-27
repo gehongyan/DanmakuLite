@@ -1,3 +1,5 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using DanmakuLite.Controls;
 
 namespace DanmakuLite.Tests.Controls;
@@ -23,5 +25,65 @@ public class AvatarTests
     public void InvalidAvatarAddressesAreRejectedBeforeDownloading(string address)
     {
         Assert.Null(Avatar.ParseUrl(address));
+    }
+
+    [Theory]
+    [InlineData("https://i0.hdslb.com/bfs/face/avatar.jpg", "jpg")]
+    [InlineData("https://i1.biliimg.com/bfs/face/avatar.JPEG", "jpg")]
+    [InlineData("https://i2.hdslb.com/bfs/face/transparent.png", "png")]
+    [InlineData("https://i0.hdslb.com/bfs/face/transparent.webp", "png")]
+    public void StandardFacesUseSmallCdnImagesWithTransparencyWhereNeeded(string url, string format) =>
+        Assert.Equal($"{url}@96w_96h_1c.{format}", Avatar.CroppedSource(new Uri(url))?.AbsoluteUri);
+
+    [Theory]
+    [InlineData("https://i0.hdslb.com/bfs/face/avatar.png@48w_48h.png")]
+    [InlineData("https://i0.hdslb.com/bfs/face/avatar.jpg?token=example")]
+    [InlineData("https://i0.hdslb.com/bfs/live/icon.png")]
+    [InlineData("https://i0.hdslb.com.invalid/bfs/face/avatar.jpg")]
+    [InlineData("http://i0.hdslb.com/bfs/face/avatar.png")]
+    public void ExistingTransformationsAndNonAvatarUrlsAreNotRewritten(string url) =>
+        Assert.Null(Avatar.CroppedSource(new Uri(url)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SimultaneousRequestsShareTheSuccessfulThumbnailOrFallback(bool supported)
+    {
+        var uri = new Uri($"https://i0.hdslb.com/bfs/face/cache-{supported}.jpg");
+        var cropped = Avatar.CroppedSource(uri)!;
+        var bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+        bitmap.Freeze();
+        List<Uri> requests = [];
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<BitmapSource?> Fetch(Uri source, CancellationToken token)
+        {
+            requests.Add(source);
+            await ready.Task.WaitAsync(token);
+            if (!supported && source == cropped) return null;
+            CdnThumbnail.CacheImage(source, 96, bitmap);
+            return bitmap;
+        }
+
+        var first = Avatar.LoadAvatarAsync(uri, default, Fetch);
+        var second = Avatar.LoadAvatarAsync(uri, default, Fetch);
+        ready.SetResult();
+        Assert.Same(bitmap, await first);
+        Assert.Same(bitmap, await second);
+        Assert.Same(bitmap, await Avatar.LoadAvatarAsync(uri, default, Fetch));
+        Assert.Equal(supported ? new[] { cropped } : new[] { cropped, uri }, requests);
+    }
+
+    [Fact]
+    public async Task CancellationDuringThumbnailRequestPreventsFallback()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var uri = new Uri("https://i0.hdslb.com/bfs/face/cancelled.png");
+        var image = await Avatar.LoadAvatarAsync(uri, cancellation.Token, (source, _) =>
+        {
+            Assert.Equal(Avatar.CroppedSource(uri), source);
+            cancellation.Cancel();
+            return Task.FromResult<BitmapSource?>(null);
+        });
+        Assert.Null(image);
     }
 }

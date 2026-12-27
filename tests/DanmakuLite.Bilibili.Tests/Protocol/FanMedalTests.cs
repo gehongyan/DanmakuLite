@@ -12,6 +12,12 @@ public sealed class FanMedalTests
         return Assert.Single(messages);
     }
 
+    private static FanMedal? ReadProto(string cmd, string hex)
+    {
+        var pb = Convert.ToBase64String(Convert.FromHexString(hex));
+        return Read(new { cmd, data = new { pb } }).Medal;
+    }
+
     private static LiveMessage Chat(object? user, object? badge = null)
     {
         var meta = new object[16];
@@ -139,13 +145,41 @@ public sealed class FanMedalTests
         const string legacy = "420F28183203E6AD8C407F480850096003";
         const string gift = "52071203E88AB11802";
         const string sender = "7A161A140A03E6AD8C101958027A09234137373346313939";
-        static FanMedal? Decode(string hex)
-        {
-            var pb = Convert.ToBase64String(Convert.FromHexString(hex));
-            return Read(new { cmd = "SEND_GIFT_V2", data = new { pb } }).Medal;
-        }
         Assert.Equal(new FanMedal("歌", 24, 3, ColorStart: "#00007F", ColorEnd: "#000008",
-            ColorBorder: "#000009"), Decode(legacy + gift));
-        Assert.Equal(new FanMedal("歌", 25, 2, ColorStart: "#A773F199"), Decode(legacy + gift + sender));
+            ColorBorder: "#000009"), ReadProto("SEND_GIFT_V2", legacy + gift));
+        Assert.Equal(new FanMedal("歌", 25, 2, ColorStart: "#A773F199"), ReadProto("SEND_GIFT_V2", legacy + gift + sender));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void InteractionsUseTheSameMedalColorsAsGifts(int action)
+    {
+        // 互动的第 9 项是旧牌，第 22 项和礼物的第 15 项共用含五种 CSS 色值的用户资料。
+        const string legacy = "4A0F101B1A03E6989F2801300238034803";
+        const string sender = "4208071A3E0A03E6989F101B58037A09233131373746463939820109233232373746463939"
+            + "8A010723313137374646920107234646464646469A010723323243434646";
+        var expected = new FanMedal("星", 27, 3, ColorStart: "#1177FF99", ColorEnd: "#2277FF99",
+            ColorBorder: "#1177FF", ColorText: "#FFFFFF", ColorLevel: "#22CCFF");
+        Assert.Equal(expected, ReadProto("SEND_GIFT_V2", "080752071203E88AB118027A" + sender));
+        Assert.Equal(expected, ReadProto("INTERACT_WORD_V2", $"080728{action:X2}" + legacy + "B201" + sender));
+        Assert.Equal(expected, ReadProto("INTERACT_WORD_V2", $"080728{action:X2}B201" + sender));
+    }
+
+    [Fact]
+    public void InteractionsOnlySupplementMatchingMedalsWithValidColors()
+    {
+        const string entry = "080728014A0F101B1A03E6989F2801300238034803B201";
+        var legacy = new FanMedal("星", 27, 3, ColorStart: "#000001", ColorEnd: "#000002", ColorBorder: "#000003");
+        FanMedal? Decode(string sender) => ReadProto("INTERACT_WORD_V2", entry + sender);
+        // 仅起始色有效，结束色格式错误，边框色缺失。
+        Assert.Equal(legacy with { ColorStart = "#1177FF99" },
+            Decode("2408071A200A03E6989F101B58037A0923313137374646393982010923494E56414C494421"));
+        Assert.Equal(legacy, Decode("1808081A140A03E6989F101B58037A09233131373746463939")); // 其他用户
+        Assert.Equal(legacy, Decode("1808071A140A03E6AD8C101B58037A09233131373746463939")); // 其他牌名
+        Assert.Equal(legacy, Decode("1808071A140A03E6989F101C58037A09233131373746463939")); // 等级不同
+        Assert.Null(Decode("1C0807120220011A140A03E6989F101B58037A09233131373746463939")); // 神秘人
+        Assert.Null(Decode("1C08074A0208011A140A03E6989F101B58037A09233131373746463939")); // 匿名
     }
 }
