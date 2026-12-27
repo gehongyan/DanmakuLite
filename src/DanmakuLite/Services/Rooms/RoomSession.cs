@@ -111,6 +111,11 @@ internal sealed class RoomSession
         Room refreshed = await _stream.GetRoomAsync(Room.RoomId, token);
         token.ThrowIfCancellationRequested();
 
+        if (refreshed.RoomId != Room.RoomId || refreshed.UserId != Room.UserId)
+        {
+            throw new BilibiliException(-1, "直播间或主播已变更，请重新选择直播间。");
+        }
+
         if (refreshed.IsLive != Room.IsLive)
         {
             string text = refreshed.IsLive ? "主播已开播" : "直播已结束";

@@ -62,6 +62,23 @@ public sealed class RoomConnectionTests(WpfTestHost host)
         Assert.False(session.Room.IsLive);
     }
 
+    [Theory]
+    [InlineData(101, 8)]
+    [InlineData(102, 7)]
+    public async Task AutomaticRefreshCannotCrossRoomOrBroadcasterBoundaries(long roomId, long userId)
+    {
+        TestRoomStream stream = new(Live with { RoomId = roomId, UserId = userId });
+        RoomSession session = new(stream, Live with { IsLive = false }, (_, _) => Task.CompletedTask);
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            session.RunAsync(_ => { }, CancellationToken.None));
+
+        Assert.Contains("重新选择直播间", error.Message);
+        Assert.Equal(0, stream.ListenCount);
+        Assert.Equal(1, stream.RefreshCount);
+        Assert.False(session.Room.IsLive);
+        Assert.Empty(session.Timeline.Read());
+    }
+
     [Fact]
     public async Task PlatformRejectionsGoToTheWindowWithoutRetrying()
     {

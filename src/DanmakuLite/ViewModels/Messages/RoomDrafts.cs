@@ -4,29 +4,30 @@ namespace DanmakuLite.ViewModels.Messages;
 internal sealed class RoomDrafts
 {
     private const int Capacity = 50;
-    private readonly Dictionary<long, string> _saved = [];
+    private readonly Dictionary<(long Room, long Anchor), string> _saved = [];
+    private (long Room, long Anchor) _current;
     private string? _pending;
 
-    internal long RoomId { get; private set; }
+    internal long RoomId => _current.Room;
 
-    internal string Open(long roomId, string currentDraft)
+    internal string Open(long roomId, long anchorId, string currentDraft)
     {
         if (RoomId != 0 && currentDraft.Length > 0)
-            _saved[RoomId] = currentDraft;
+            _saved[_current] = currentDraft;
         else
-            _saved.Remove(RoomId);
+            _saved.Remove(_current);
 
         if (roomId == 0) _saved.Clear();
         while (_saved.Count > Capacity) _saved.Remove(_saved.Keys.First());
 
-        RoomId = roomId;
+        _current = (roomId, anchorId);
         DiscardPending();
-        return _saved.GetValueOrDefault(roomId, "");
+        return _saved.GetValueOrDefault(_current, "");
     }
 
     internal void BeginSend(string draft)
     {
-        _saved.Remove(RoomId);
+        _saved.Remove(_current);
         _pending = draft;
     }
 

@@ -6,6 +6,7 @@ namespace DanmakuLite.Tests.Services;
 
 internal sealed class TestRoomStream(Room current) : IRoomStream
 {
+    internal Func<long, CancellationToken, Task<Room>>? Lookup { get; init; }
     public int RefreshCount { get; private set; }
     public int ListenCount { get; private set; }
     public int SnapshotCount { get; private set; }
@@ -15,7 +16,7 @@ internal sealed class TestRoomStream(Room current) : IRoomStream
     public Task<Room> GetRoomAsync(long roomId, CancellationToken token)
     {
         RefreshCount++;
-        return Task.FromResult(current);
+        return Lookup?.Invoke(roomId, token) ?? Task.FromResult(current);
     }
 
     public Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token)

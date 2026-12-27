@@ -26,10 +26,10 @@ public partial class MainWindow
     private readonly LocalStore _store;
     private readonly AppSettings _settings;
     private readonly BilibiliClient _client = new();
-    private readonly PresenceMonitor _presence;
+    internal RoomCoordinator RoomConnection { get; }
     private readonly CaptionSetup _captions;
     private readonly TranslationCoordinator _translations;
-    private SpeechController Speech => _captions.Speech;
+    internal SpeechController Speech => _captions.Speech;
     private readonly UpdateCoordinator _updates;
     private readonly BackdropMonitor _backdrop;
     private readonly RoomMenu _roomMenu;
@@ -40,16 +40,13 @@ public partial class MainWindow
     private readonly CancellationTokenSource _lifetime = new();
     private DesktopIntegration? _desktop;
     private readonly AccountSession _accounts;
-    private RoomSession? _session;
-    private CancellationTokenSource? _connection;
-    private CancellationTokenSource? _selecting;
     private Screen _page;
     private Screen _loginFrom;
     private bool _compact;
     private bool _inputOnly;
     private SettingsWindowPlacement? _settingsOrigin;
     internal Screen Page => _page;
-    internal RoomSession? Session => _session;
+    internal RoomSession? Session => RoomConnection.Session;
     internal CancellationToken Lifetime => _lifetime.Token;
     internal bool ClosingDown => _exiting;
     internal bool BusyForUpdate => Chat.Sending || Speech.Installing || _captions.Preparing;
@@ -63,7 +60,7 @@ public partial class MainWindow
     {
     }
 
-    internal MainWindow(LocalStore store)
+    internal MainWindow(LocalStore store, IRoomStream? stream = null)
     {
         _store = store;
         _settings = _store.ReadSettings();
@@ -77,8 +74,13 @@ public partial class MainWindow
         _translations.Changed += UpdateSpeech;
         _updates = new UpdateCoordinator(this, _settings);
         _updates.VersionChanged += UpdateShortcuts;
-        _presence = new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance);
-        long? CurrentRoom() => _page == Screen.Chat && !_exiting ? _session?.Room.RoomId : null;
+        RoomConnection = new RoomCoordinator(
+            this,
+            _settings,
+            _accounts,
+            stream ?? new BilibiliRoomStream(_client),
+            new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance));
+        long? CurrentRoom() => _page == Screen.Chat && !_exiting ? Session?.Room.RoomId : null;
         _roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText);
         _stripMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText, () => Navigate(Screen.Chat));
         Chat.Workspace.Actions.OpenRequested += OpenUrl;
@@ -125,12 +127,12 @@ public partial class MainWindow
 
         _noticeTimer.Tick += (_, _) => Dismiss();
         _saveTimer.Tick += (_, _) => Save();
-        Rooms.Selected += SelectRoom;
+        Rooms.Selected += async id => await RoomConnection.SelectAsync(id);
         Rooms.RequestLogin += OpenLogin;
         Rooms.SessionExpired += SessionExpired;
         Rooms.FavoritesChanged += ScheduleSave;
         Chat.SendRequested += SendMessage;
-        Chat.RetryRequested += Reconnect;
+        Chat.RetryRequested += RoomConnection.Reconnect;
         Chat.LoginRequested += OpenLogin;
         Chat.IncomingTranslationFailed += Toast;
         Chat.PinFailed += Toast;
@@ -202,13 +204,13 @@ public partial class MainWindow
         {
             if (_page == Screen.Rooms) Rooms.Open(_client, _settings, null, 0, true);
         });
-        if (restored == null || _exiting) return;
+        if (restored == null || _exiting || !ReferenceEquals(restored.Account, _accounts.Current)) return;
         if (restored.Account is { } account)
         {
             _settings.SwitchAccount(account.UserId);
-            UpdatePresence();
+            RoomConnection.UpdatePresence();
         }
-        if (_page == Screen.Rooms && _selecting == null)
+        if (_page == Screen.Rooms && !RoomConnection.Selecting)
         {
             Rooms.Open(_client, _settings, restored.Account, 0, false, keepQuery: true);
         }
@@ -220,34 +222,29 @@ public partial class MainWindow
     {
         string? warning = _accounts.SignIn(account, session);
         Chat.Composer.ClosePicker();
-        if (_settings.Owner != 0 && _settings.Owner != account.UserId) ForgetRoom();
+        if (_settings.Owner != 0 && _settings.Owner != account.UserId) RoomConnection.Forget();
         _settings.SwitchAccount(account.UserId);
         Rooms.Reset();
-        if (_session != null) Connect(_session);
-        Navigate(_loginFrom == Screen.Chat && _session != null ? Screen.Chat : Screen.Rooms, _loginFromStrip);
+        RoomConnection.Reconnect();
+        Navigate(_loginFrom == Screen.Chat && Session != null ? Screen.Chat : Screen.Rooms, _loginFromStrip);
         ScheduleSave();
         Toast(warning ?? "登录成功");
     }
 
-    private void SessionExpired()
+    internal void SessionExpired()
     {
         Speech.Stop();
         if (_accounts.Current == null) return;
-        StopConnection();
+        RoomConnection.StopConnection();
         string? warning = _accounts.SignOut();
-        UpdatePresence();
+        RoomConnection.UpdatePresence();
         Rooms.Reset();
         if (warning != null) Toast(warning);
         const string hint = "登录已失效，请重新扫码";
-        if (_session != null)
-        {
-            StateLabel.Text = "未连接";
-            SetLiveColor(false);
-            Chat.Status(_session.Room.IsLive, false, hint);
-        }
+        RoomConnection.ShowDisconnected(hint);
         if (_page == Screen.Rooms)
         {
-            Rooms.Open(_client, _settings, null, _session?.Room.RoomId ?? 0, false);
+            Rooms.Open(_client, _settings, null, Session?.Room.RoomId ?? 0, false);
             Rooms.Error(hint);
         }
         else if (_page == Screen.Settings) Settings.Open(_settings, null, _hotKeyActive);
@@ -257,7 +254,7 @@ public partial class MainWindow
     {
         if (Chat.Sending) { Toast("请等待本次发送完成"); return; }
         if (_accounts.Current == null) { OpenLogin(); return; }
-        ForgetRoom();
+        RoomConnection.Forget();
         string? warning = _accounts.SignOut();
         _settings.SwitchAccount(0);
         Rooms.Reset();
@@ -267,146 +264,12 @@ public partial class MainWindow
         else Rooms.Error(warning);
     }
 
-    private async void SelectRoom(long id)
-    {
-        if (_selecting != null) return;
-        if (_accounts.Restoring) { Rooms.Error("正在恢复登录状态，请稍候再试"); return; }
-        using var selecting = _selecting = new CancellationTokenSource();
-        Rooms.SetBusy(true);
-        try
-        {
-            var room = await _client.GetRoomAsync(id, selecting.Token);
-            if (selecting.IsCancellationRequested) return;
-            if (_session != null && Chat.Sending) { Rooms.SetBusy(false); Rooms.Error("请等待本次发送结束后再切换"); return; }
-            var history = _session?.Room.RoomId == room.RoomId && _session.Room.UserId == room.UserId
-                ? _session.Timeline : null;
-            if (history == null) Speech.Stop();
-            StopConnection();
-            _session = new RoomSession(_client, room, history);
-            if (history == null) Chat.Attach(room.RoomId, _session.Timeline, room.UserId);
-            _settings.Visit(room.RoomId);
-            Rooms.SetBusy(false);
-            Navigate(Screen.Chat);
-            Connect(_session);
-            ScheduleSave();
-        }
-        catch (Exception ex)
-        {
-            if (selecting.IsCancellationRequested) return;
-            Rooms.SetBusy(false);
-            if (Feedback.NeedsLogin(ex)) SessionExpired();
-            Rooms.Error(Feedback.Describe(ex), Feedback.NeedsLogin(ex));
-        }
-        finally
-        {
-            if (_selecting == selecting) _selecting = null;
-        }
-    }
-
-    private void ForgetRoom()
-    {
-        Speech.Stop();
-        StopConnection();
-        _session = null;
-        UpdatePresence();
-        Chat.Attach(0, new MessageTimeline());
-        UpdateRoomHeader(null);
-    }
-
-    private void UpdateRoomHeader(Room? room)
-    {
-        Avatar.Url = room?.Avatar;
-        Avatar.NameText = room?.Name;
-        RoomName.Text = room?.Name ?? "";
-        Number.Text = room?.RoomId.ToString() ?? "";
-        RoomDetails.SetRoom(room);
-        RoomButton.ToolTip = RoomDetails.Hint("点击切换直播间，右键查看更多操作");
-        AvatarButton.ToolTip = RoomDetails.Hint("点击打开直播间");
-        StripHandle.ToolTip = RoomDetails.Hint("拖动移动，右键打开菜单，双击或 Esc 还原");
-    }
-
-    private void Reconnect()
-    {
-        if (_session == null) return;
-        if (_accounts.Current == null) OpenLogin();
-        else Connect(_session);
-    }
-
-    private void StopConnection()
-    {
-        _presence.Stop();
-        _connection?.Cancel();
-        _session?.Timeline.ClearStatistics();
-    }
-
-    private async void Connect(RoomSession session)
-    {
-        StopConnection();
-        using var connection = _connection = new CancellationTokenSource();
-        void UpdateState(string label, string? detail, bool retry)
-        {
-            if (connection.IsCancellationRequested || session != _session || _exiting) return;
-            var room = session.Room;
-            UpdateRoomHeader(room);
-            StateLabel.Text = label;
-            SetLiveColor(session.IsConnected);
-            UpdatePresence();
-            Chat.Status(room.IsLive, _accounts.Current != null, detail, retry);
-            if (!room.IsLive && Speech.Listening) Speech.Stop();
-            UpdateSpeech();
-        }
-        try
-        {
-            await session.RunAsync(status =>
-            {
-                string label = status.State switch
-                {
-                    RoomConnectionState.Offline => "未开播",
-                    RoomConnectionState.Connecting => "连接中",
-                    RoomConnectionState.Connected => "直播中",
-                    RoomConnectionState.Disconnected => "已断开",
-                    _ => throw new ArgumentOutOfRangeException(nameof(status))
-                };
-                string? detail = status.RetrySeconds > 0 ? $"连接中断，{status.RetrySeconds} 秒后重连" : null;
-                UpdateState(label, detail, false);
-            }, connection.Token, UpdateRoomHeader);
-        }
-        catch (Exception error)
-        {
-            if (connection.IsCancellationRequested || session != _session) return;
-            if (Feedback.NeedsLogin(error) && _accounts.Current != null) SessionExpired();
-            else UpdateState("未连接", Feedback.Describe(error), true);
-        }
-        finally
-        {
-            if (_connection == connection)
-            {
-                _connection = null;
-                UpdatePresence();
-            }
-        }
-    }
-
-    private void UpdatePresence()
-    {
-        var roomId = _connection is { IsCancellationRequested: false } && _session is { IsConnected: true, Room.IsLive: true }
-            ? _session.Room.RoomId : 0;
-        _presence.Update(_settings.MaintainPresence && !_exiting, _accounts.Current?.UserId ?? 0, roomId, _session);
-    }
-
-    private void SetLiveColor(bool live)
-    {
-        var key = live ? "Mint" : "Muted";
-        Light.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, key);
-        StateLabel.SetResourceReference(TextBlock.ForegroundProperty, key);
-    }
-
-    private void UpdateSpeech()
+    internal void UpdateSpeech()
     {
         if (_exiting) return;
-        if (_page == Screen.Settings) Settings.ShowSpeech(Speech, _session?.Room.IsLive == true);
+        if (_page == Screen.Settings) Settings.ShowSpeech(Speech, Session?.Room.IsLive == true);
         string label = _captions.Preparing ? "取消安装 FFmpeg" :
-            _session == null ? "字幕设置" : Speech.Listening ? "关闭字幕" :
+            Session == null ? "字幕设置" : Speech.Listening ? "关闭字幕" :
             !Speech.Installed ? "安装字幕模型" : "开启字幕";
         SetShortcut(ToolbarAction.Captions, label, Speech.Listening);
         var pane = _page == Screen.Chat && !_inputOnly ? Chat.Workspace.Captions : null;
@@ -457,7 +320,7 @@ public partial class MainWindow
 
     private async void SendMessage(LiveEmoticon? emoticon)
     {
-        var session = _session;
+        var session = Session;
         if (session == null || Chat.Sending) return;
         if (_accounts.Current == null) { OpenLogin(); return; }
         var text = emoticon == null ? Chat.Draft.Trim() : "";
@@ -470,7 +333,7 @@ public partial class MainWindow
         }
         catch (Exception error)
         {
-            if (_session != session || _exiting) return;
+            if (Session != session || _exiting) return;
             Chat.EndSend(success: false);
             if (Feedback.NeedsLogin(error))
             {
@@ -481,7 +344,7 @@ public partial class MainWindow
             else Toast(error is BilibiliException ? Feedback.Describe(error) : "发送结果未确认，请检查直播间后再试");
             return;
         }
-        if (_session != session || _exiting) return;
+        if (Session != session || _exiting) return;
         Chat.EndSend(success: true);
         if (_inputOnly && IsVisible)
         {
@@ -492,7 +355,7 @@ public partial class MainWindow
         else Toast(emoticon == null ? "弹幕已提交" : "表情已提交");
     }
 
-    private void OpenLogin()
+    internal void OpenLogin()
     {
         if (Chat.Sending) { Toast("请等待本次发送完成"); return; }
         _loginFrom = _page;
@@ -506,10 +369,9 @@ public partial class MainWindow
         if (_page == Screen.Rooms && destination != Screen.Rooms)
         {
             Rooms.StopLoading();
-            _selecting?.Cancel();
-            _selecting = null;
+            RoomConnection.CancelSelection();
         }
-        if (destination == Screen.Chat && _session == null) destination = Screen.Rooms;
+        if (destination == Screen.Chat && Session == null) destination = Screen.Rooms;
         bool pageChanged = _page != destination;
         bool enteringSettings = destination == Screen.Settings && _settingsOrigin == null;
         if (enteringSettings) _settingsOrigin = SettingsWindowPlacement.Capture(this, _inputOnly);
@@ -524,7 +386,7 @@ public partial class MainWindow
         if (pageChanged || !temporary) SizeForPage(temporary);
         Header.Visibility = VisibleWhen(!_inputOnly);
         StripHandle.Visibility = VisibleWhen(_inputOnly);
-        Chat.Composer.Input.ToolTip = _inputOnly ? $"发送到 {_session?.Room.Name} · Esc 还原窗口" : null;
+        Chat.Composer.Input.ToolTip = _inputOnly ? $"发送到 {Session?.Room.Name} · Esc 还原窗口" : null;
         Notice.Margin = _inputOnly ? new Thickness(6, 0, 6, 0) : new Thickness(12, 0, 12, 57);
         Notice.VerticalAlignment = _inputOnly ? VerticalAlignment.Center : VerticalAlignment.Bottom;
         Chat.Visibility = VisibleWhen(chat);
@@ -535,7 +397,7 @@ public partial class MainWindow
         {
             Screen.Login => "扫码登录",
             Screen.Settings => "设置",
-            Screen.Rooms when _session == null => "浮幕 · 选择直播间",
+            Screen.Rooms when Session == null => "浮幕 · 选择直播间",
             _ => "选择直播间"
         };
         if (_desktop != null)
@@ -552,13 +414,13 @@ public partial class MainWindow
         }
         switch (_page)
         {
-            case Screen.Rooms: Rooms.Open(_client, _settings, _accounts.Current, _session?.Room.RoomId ?? 0, _accounts.Restoring); break;
+            case Screen.Rooms: Rooms.Open(_client, _settings, _accounts.Current, Session?.Room.RoomId ?? 0, _accounts.Restoring); break;
             case Screen.Login: if (IsVisible) Login.Start(); break;
             case Screen.Settings:
                 Settings.Open(_settings, _accounts.Current, _hotKeyActive);
                 if (enteringSettings) Settings.ScrollToTop();
-                UpdatePresence();
-                Settings.ShowSpeech(Speech, _session?.Room.IsLive == true);
+                RoomConnection.UpdatePresence();
+                Settings.ShowSpeech(Speech, Session?.Room.IsLive == true);
                 break;
             case Screen.Chat:
                 Chat.Focus();
@@ -601,7 +463,7 @@ public partial class MainWindow
     private void UpdateLayoutMode()
     {
         bool chat = _page == Screen.Chat;
-        bool back = _page != Screen.Rooms || _session != null;
+        bool back = _page != Screen.Rooms || Session != null;
         // 字幕临时拉高小窗时，不切换标题、分类和字体，避免整屏弹幕重新换行。
         _compact = chat && !_inputOnly && (Width < 280 || _settings.Height < 260);
         Chat.Configure(_settings, _compact, _inputOnly);
@@ -677,15 +539,15 @@ public partial class MainWindow
         HeaderActions.UpdateAction(action, enabled, label, active);
 
     private void UpdatePauseShortcut() =>
-        SetShortcut(ToolbarAction.Pause, Chat.Paused ? "继续滚动" : "暂停滚动", Chat.Paused, _session != null);
+        SetShortcut(ToolbarAction.Pause, Chat.Paused ? "继续滚动" : "暂停滚动", Chat.Paused, Session != null);
 
     private void UpdateReadShortcut() =>
         SetShortcut(ToolbarAction.MarkCurrentRead, "当前标签全部已读",
-            enabled: _session != null && !Chat.Workspace.IsSplit && Chat.CanMarkCurrentRead);
+            enabled: Session != null && !Chat.Workspace.IsSplit && Chat.CanMarkCurrentRead);
 
     private void UpdateShortcuts()
     {
-        bool room = _session != null;
+        bool room = Session != null;
         SetShortcut(ToolbarAction.Pin, _settings.OnTop ? "取消置顶" : "窗口置顶", _settings.OnTop);
         SetShortcut(ToolbarAction.Mini, room ? "迷你模式 · 按 Esc 还原" : "进入直播间后可使用迷你模式", enabled: room);
         SetShortcut(ToolbarAction.Composer, _settings.ShowComposer ? "收起发送框" : "展开发送框", _settings.ShowComposer);
@@ -713,7 +575,7 @@ public partial class MainWindow
                 ApplySettings();
                 break;
             case ToolbarAction.Mini:
-                if (_session != null) Navigate(Screen.Chat, inputOnly: true);
+                if (Session != null) Navigate(Screen.Chat, inputOnly: true);
                 break;
             case ToolbarAction.Captions:
                 _captions.Toggle();
@@ -725,7 +587,7 @@ public partial class MainWindow
                 if (_settings.ShowComposer && _page == Screen.Chat) Chat.Compose();
                 break;
             case ToolbarAction.Pause:
-                if (_session != null) Chat.TogglePause();
+                if (Session != null) Chat.TogglePause();
                 break;
             case ToolbarAction.OnlyUnread:
                 if (!_settings.CanFilterUnread) break;
@@ -734,18 +596,18 @@ public partial class MainWindow
                 ApplySettings();
                 break;
             case ToolbarAction.MarkRead:
-                if (_session != null) Chat.MarkAllRead();
+                if (Session != null) Chat.MarkAllRead();
                 break;
             case ToolbarAction.MarkCurrentRead:
-                if (_session != null && !Chat.Workspace.IsSplit) Chat.MarkCurrentRead();
+                if (Session != null && !Chat.Workspace.IsSplit) Chat.MarkCurrentRead();
                 break;
             case ToolbarAction.AddPanel:
-                if (_session == null) break;
+                if (Session == null) break;
                 if (_page != Screen.Chat || _inputOnly) Navigate(Screen.Chat);
                 // 设置页的快捷菜单也能打开此入口，等聊天窗口恢复尺寸后再计算可拆分的分类。
                 Dispatcher.InvokeAsync(() =>
                 {
-                    if (_exiting || _page != Screen.Chat || _session == null || !IsVisible) return;
+                    if (_exiting || _page != Screen.Chat || Session == null || !IsVisible) return;
                     HeaderActions.OpenPanelMenu(Chat.Workspace);
                 }, DispatcherPriority.Loaded);
                 break;
@@ -776,8 +638,8 @@ public partial class MainWindow
         UpdateSampling();
         ApplyAppearance();
         Chat.Configure(_settings, _compact, _inputOnly);
-        UpdatePresence();
-        _session?.SeedMissingStatistics();
+        RoomConnection.UpdatePresence();
+        Session?.SeedMissingStatistics();
         if (IsLoaded) ScheduleSave();
     }
 
@@ -830,7 +692,7 @@ public partial class MainWindow
         _settingsOrigin = null;
         _settings.Width = SettingsWindowPlacement.Default.Width;
         _settings.Height = SettingsWindowPlacement.Default.Height;
-        Navigate(_session == null ? Screen.Rooms : Screen.Chat);
+        Navigate(Session == null ? Screen.Rooms : Screen.Chat);
         SettingsWindowPlacement.Center(this, new Size(Width, Height));
         _settings.Left = Left;
         _settings.Top = Top;
@@ -861,7 +723,7 @@ public partial class MainWindow
             return;
         }
         if (_page == Screen.Login) Navigate(_loginFrom, _loginFromStrip);
-        else if (_session != null) Navigate(Screen.Chat, _page == Screen.Settings && SettingsFromStrip);
+        else if (Session != null) Navigate(Screen.Chat, _page == Screen.Settings && SettingsFromStrip);
         else Navigate(Screen.Rooms);
     }
 
@@ -960,7 +822,7 @@ public partial class MainWindow
         Notice.Visibility = Visibility.Collapsed;
     }
 
-    private void ScheduleSave()
+    internal void ScheduleSave()
     {
         _saveTimer.Stop();
         _saveTimer.Start();
@@ -1000,9 +862,9 @@ public partial class MainWindow
         Speech.CancelDownload();
         Speech.Stop();
         _translations.Dispose();
-        _selecting?.Cancel();
+        RoomConnection.CancelSelection();
         _accounts.CancelRestore();
-        StopConnection();
+        RoomConnection.StopConnection();
         Rooms.Reset();
         Login.Stop();
         Save();

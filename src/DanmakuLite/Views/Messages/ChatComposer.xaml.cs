@@ -50,11 +50,11 @@ internal partial class ChatComposer
         });
     }
 
-    internal void Attach(long room)
+    internal void Attach(long room, long anchorId)
     {
         ClosePicker();
         EmojiPanel.ForgetSelection();
-        Model.Draft = _drafts.Open(room, Model.Draft);
+        Model.Draft = _drafts.Open(room, anchorId, Model.Draft);
         Model.Sending = false;
         ShowSendConfirmation(false);
         UpdateComposerActions();

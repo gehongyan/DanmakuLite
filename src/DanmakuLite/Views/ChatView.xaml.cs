@@ -208,7 +208,7 @@ public partial class ChatView
     {
         Workspace.Actions.Dismiss();
         _incoming.Cancel();
-        Composer.Attach(room);
+        Composer.Attach(room, anchorId);
         _room = room;
         _feed.Attach(timeline, anchorId);
         _live = false;
