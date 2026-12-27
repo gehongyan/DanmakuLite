@@ -58,9 +58,9 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             Arrange(view, width);
             Assert.Equal(expected, workspace.Panes.Count);
             Assert.Equal(4, workspace.Panes.Sum(p => p.Feed.Items.Count));
-            Assert.Equal(3, view.AllTab.Unread);
-            Assert.Equal(1, view.EntranceTab.Unread);
-            Assert.Equal(0, view.InteractionTab.Unread);
+            Assert.Equal(3, view.Tabs.All.Unread);
+            Assert.Equal(1, view.Tabs[FeedGroup.Entrance].Unread);
+            Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
             Assert.All(workspace.Panes, pane => Assert.True(VirtualizingPanel.GetIsVirtualizing(pane.Feed)));
         }
         Assert.Equal([1, 2, 1], workspace.Panes.Select(p => p.Feed.Items.Count));
@@ -68,20 +68,20 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         var markRead = Children<Button>(workspace.For(FeedGroup.Gift).Feed)
             .Single(b => b.Name == "MarkRead" && b.DataContext == line);
         markRead.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.Equal(2, view.AllTab.Unread);
+        Assert.Equal(2, view.Tabs.All.Unread);
         Arrange(view, 334);
         Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
-        view.GiftTab.IsChecked = true;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
         Assert.Same(line, Assert.Single(view.Feed.Items.Cast<ChatLine>()));
         Assert.True(line.IsMarkedRead);
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         for (int i = 0; i < 5; i++)
         {
             Arrange(view, 334);
             Assert.Same(line, view.Feed.Items[1]);
             Arrange(view, 900);
             Assert.Same(line, workspace.For(FeedGroup.Gift).Feed.Items[0]);
-            Assert.Equal(0, view.GiftTab.Unread);
+            Assert.Equal(0, view.Tabs[FeedGroup.Gift].Unread);
         }
     });
 
@@ -103,12 +103,12 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         Assert.Equal(2, view.Feed.Items.Count);
         Assert.Equal(3, right.Feed.Items.Count);
         Assert.Contains(right.Feed.Items.Cast<ChatLine>(), line => line.Id == "sc");
-        Assert.Equal(1, view.AllTab.Unread);
-        Assert.Equal(1, view.GiftTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);
         Assert.Contains("1 条新消息", (string)view.Jump.Content);
         view.Jump.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(4, right.Feed.Items.Count);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
     });
 
@@ -263,7 +263,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
                 Assert.NotSame(pane.Feed, view.Feed);
                 Assert.Single(pane.Feed.Items.Cast<ChatLine>());
                 Assert.Equal(3, view.Workspace.Panes.Count);
-                Assert.Equal(3, view.AllTab.Unread);
+                Assert.Equal(3, view.Tabs.All.Unread);
                 floating.Close();
             });
             await host.RunAsync(() =>
@@ -272,7 +272,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
                 Assert.Equal(2, view!.Workspace.Panes.Count);
                 Assert.Same(view.Workspace.For(FeedGroup.SuperChat), view.Workspace.For(FeedGroup.Gift));
                 Assert.Equal(4, view.Workspace.Panes.Sum(p => p.Feed.Items.Count));
-                Assert.Equal(3, view.AllTab.Unread);
+                Assert.Equal(3, view.Tabs.All.Unread);
             });
         }
         finally { await host.RunAsync(() => owner?.Close()); }

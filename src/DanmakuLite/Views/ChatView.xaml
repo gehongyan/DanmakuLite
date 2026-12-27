@@ -40,50 +40,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="Tab" TargetType="controls:MessageTab">
-            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="7,0,2,0"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="controls:MessageTab">
-                        <Grid Background="Transparent">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Border BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <Border x:Name="Under" Background="{DynamicResource Mint}" Height="2"
-                                    VerticalAlignment="Bottom" Visibility="Hidden" IsHitTestVisible="False"
-                                    RenderTransformOrigin=".5,.5" effects:Motion.Reveal="Underline"/>
-                            <Border x:Name="Badge" Grid.Column="1" MinWidth="14" Height="14" CornerRadius="7" Padding="3,0"
-                                    Background="#C82B50" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,7,0">
-                                <TextBlock x:Name="Number" Text="{Binding Unread, RelativeSource={RelativeSource TemplatedParent}}"
-                                           Foreground="White" FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Unread" Value="0">
-                                <Setter TargetName="Badge" Property="Visibility" Value="Collapsed"/>
-                                <Setter Property="Padding" Value="7,0"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter TargetName="Under" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="When" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="11"/>
@@ -236,25 +192,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border x:Name="Tabs" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}" Padding="6,0" Height="35"
-                TextOptions.TextFormattingMode="Display" TextOptions.TextHintingMode="Fixed">
-            <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                          PreviewMouseWheel="TabWheel" Focusable="False" PanningMode="HorizontalOnly">
-                <StackPanel x:Name="TabStrip" Height="34" Orientation="Horizontal" RadioButton.Checked="FilterChanged">
-                    <controls:MessageTab x:Name="AllTab" Style="{StaticResource Tab}" IsChecked="True" Content="全部"/>
-                    <controls:MessageTab x:Name="ChatTab" Style="{StaticResource Tab}" Content="弹幕"/>
-                    <controls:MessageTab x:Name="GiftTab" Style="{StaticResource Tab}" Content="礼物"/>
-                    <controls:MessageTab x:Name="SuperChatTab" Style="{StaticResource Tab}" Content="SC"/>
-                    <controls:MessageTab x:Name="GuardTab" Style="{StaticResource Tab}" Content="大航海"/>
-                    <controls:MessageTab x:Name="EntranceTab" Style="{StaticResource Tab}" Content="进场"/>
-                    <controls:MessageTab x:Name="InteractionTab" Style="{StaticResource Tab}" Content="互动"/>
-                    <controls:MessageTab x:Name="ActivityTab" Style="{StaticResource Tab}" Content="活动"/>
-                    <controls:MessageTab x:Name="RoomTab" Style="{StaticResource Tab}" Content="房间动态"/>
-                    <controls:MessageTab x:Name="CaptionsTab" Style="{StaticResource Tab}" Content="字幕"/>
-                    <controls:MessageTab x:Name="RankTab" Style="{StaticResource Tab}" Content="高能榜"/>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
+        <views:MessageTabs x:Name="Tabs"/>
         <StackPanel Grid.Row="1">
             <Button x:Name="ClearUnreadFilter" Style="{StaticResource Link}" Height="24" FontSize="12"
                     Content="仅看未读 · 退出筛选" Visibility="Collapsed" Click="UnreadFilterClick"/>

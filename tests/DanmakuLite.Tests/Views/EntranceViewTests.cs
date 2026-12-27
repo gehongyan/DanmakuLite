@@ -32,7 +32,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
 
     private static void SelectEntrances(ChatView view)
     {
-        view.EntranceTab.IsChecked = true;
+        view.Tabs[FeedGroup.Entrance].IsChecked = true;
         Layout(view);
     }
 
@@ -88,16 +88,16 @@ public sealed class EntranceViewTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.Chat, "乙", "晚上好", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.GuardChat });
         view.Refresh();
-        Assert.Equal(Visibility.Visible, view.ChatTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Chat].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Entrance].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
         Assert.Equal("晚上好", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Text);
         settings.SetEventVisible(LiveEventKind.GuardEntry, true);
         view.Configure(settings, compact: false);
         timeline.Accept(Entrance("乙", LiveEventKind.GuardEntry));
         view.Refresh();
-        Assert.Equal(Visibility.Visible, view.EntranceTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Entrance].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
         Assert.Equal("乙", view.EntryName.Text);
         Assert.Equal("大航海进场", view.EntryAction.Text);
@@ -109,8 +109,8 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Equal("大航海进场", arrival.EventLabel);
         settings.SetEventVisible(LiveEventKind.GuardEntry, false);
         view.Configure(settings, compact: false);
-        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
-        Assert.True(view.AllTab.IsChecked);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Entrance].Visibility);
+        Assert.True(view.Tabs.All.IsChecked);
     });
 
     [Fact]
@@ -209,12 +209,12 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.True(line.IsEntrance);
         Assert.Equal(enabled, line.Event);
         Assert.Equal("小夏", line.Nickname);
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
         settings.SetEventVisible(enabled, false);
         view.Configure(settings, compact: false);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Entrance].Visibility);
         Assert.Empty(view.Feed.Items);
     });
 
@@ -309,7 +309,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
         view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(["关注了主播", "早上好"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Text));
-        foreach (var tab in new[] { view.ChatTab, view.GiftTab, view.SuperChatTab, view.InteractionTab })
+        foreach (var tab in new[] { view.Tabs[FeedGroup.Chat], view.Tabs[FeedGroup.Gift], view.Tabs[FeedGroup.SuperChat], view.Tabs[FeedGroup.Interaction] })
         {
             tab.IsChecked = true;
             Layout(view);
@@ -343,7 +343,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         timeline.Accept(Entrance("小秋"));
         timeline.Accept(new LiveMessage(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.UnixEpoch));
         view.Configure(settings, compact: true);
-        Assert.True(view.AllTab.IsChecked);
+        Assert.True(view.Tabs.All.IsChecked);
         Assert.Equal("小秋", view.EntryName.Text);
         Assert.Equal("晚上好", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Text);
     });
@@ -370,7 +370,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         view.Refresh();
         Assert.Equal(["小夏", "小夏"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Nickname));
         view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        view.InteractionTab.IsChecked = true;
+        view.Tabs[FeedGroup.Interaction].IsChecked = true;
         Layout(view);
         var lines = view.Feed.Items.Cast<ChatLine>().ToArray();
         Assert.Equal(["小夏", "小夏"], lines.Select(line => line.Nickname));

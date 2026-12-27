@@ -51,15 +51,15 @@ public sealed class BulkReadTests(WpfTestHost host)
     private static void Counts(ChatView view, int chat = 0, int gift = 0, int sc = 0, int guard = 0,
         int entrance = 0, int interaction = 0, int activity = 0, int room = 0)
     {
-        Assert.Equal(chat, view.ChatTab.Unread);
-        Assert.Equal(gift, view.GiftTab.Unread);
-        Assert.Equal(sc, view.SuperChatTab.Unread);
-        Assert.Equal(guard, view.GuardTab.Unread);
-        Assert.Equal(entrance, view.EntranceTab.Unread);
-        Assert.Equal(interaction, view.InteractionTab.Unread);
-        Assert.Equal(activity, view.ActivityTab.Unread);
-        Assert.Equal(room, view.RoomTab.Unread);
-        Assert.Equal(chat + gift + sc + guard + entrance + interaction + activity + room, view.AllTab.Unread);
+        Assert.Equal(chat, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(gift, view.Tabs[FeedGroup.Gift].Unread);
+        Assert.Equal(sc, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Equal(guard, view.Tabs[FeedGroup.Guard].Unread);
+        Assert.Equal(entrance, view.Tabs[FeedGroup.Entrance].Unread);
+        Assert.Equal(interaction, view.Tabs[FeedGroup.Interaction].Unread);
+        Assert.Equal(activity, view.Tabs[FeedGroup.Activity].Unread);
+        Assert.Equal(room, view.Tabs[FeedGroup.Room].Unread);
+        Assert.Equal(chat + gift + sc + guard + entrance + interaction + activity + room, view.Tabs.All.Unread);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         Counts(view, entrance: 1);
         Click(Assert.Single(ReadButtons(view)));
         Counts(view);
-        view.EntranceTab.IsChecked = true;
+        view.Tabs[FeedGroup.Entrance].IsChecked = true;
         Layout(view);
         Assert.Equal(2, view.Feed.Items.Count);
         Assert.Equal("✓ 已读", Assert.Single(ReadButtons(view)).Content);
@@ -144,18 +144,18 @@ public sealed class BulkReadTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.SuperChatDelete, id: "sc"));
         Layout(view);
         Counts(view, activity: 1, room: 1, sc: 2);
-        view.ActivityTab.IsChecked = true;
+        view.Tabs[FeedGroup.Activity].IsChecked = true;
         Assert.Equal(LiveEventKind.LotteryAward, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Event);
         view.MarkCurrentRead();
         Counts(view, room: 1, sc: 2);
         Assert.True(view.HasReadAction);
         Assert.False(view.CanMarkCurrentRead);
-        view.SuperChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.SuperChat].IsChecked = true;
         Assert.Equal(2, view.Feed.Items.Count);
         Assert.Equal(LiveEventKind.SuperChatRecall, view.Feed.Items.Cast<ChatLine>().Last().Event);
         view.MarkCurrentRead();
         Counts(view, room: 1);
-        view.RoomTab.IsChecked = true;
+        view.Tabs[FeedGroup.Room].IsChecked = true;
         Assert.Equal(LiveEventKind.AdminAdd, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Event);
         view.MarkCurrentRead();
         Counts(view);
@@ -172,7 +172,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.Silent);
         var timeline = new MessageTimeline();
         var view = Open(settings, timeline);
-        view.GiftTab.IsChecked = true;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
         timeline.Accept(Message(MessageKind.Gift, id: "first"));
         timeline.Accept(Message(MessageKind.Chat));
         timeline.Accept(Message(MessageKind.SuperChat, id: "sc"));
@@ -184,7 +184,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         Counts(view, sc: 1, interaction: 1);
         Assert.All(view.Feed.Items.Cast<ChatLine>(), line => Assert.True(line.IsMarkedRead));
 
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Layout(view);
         Counts(view, sc: 1, interaction: 1);
         var undo = Assert.Single(ReadButtons(view), button => button.DataContext is ChatLine { Id: "first" });
@@ -194,7 +194,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.SuperChatDelete, id: "sc"));
         Layout(view);
         Counts(view, gift: 1, sc: 1, interaction: 1);
-        view.GiftTab.IsChecked = true;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
         Layout(view);
         Assert.Equal([false, true], view.Feed.Items.Cast<ChatLine>().Select(line => line.IsMarkedRead));
     });
@@ -207,7 +207,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
         var view = Open(settings, timeline);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         Layout(view);
         view.TogglePause();
         timeline.Accept(Message(MessageKind.Chat));
@@ -244,7 +244,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         Counts(view, entrance: 1);
         view.MarkCurrentRead();
         Counts(view);
-        view.EntranceTab.IsChecked = true;
+        view.Tabs[FeedGroup.Entrance].IsChecked = true;
         Layout(view);
         Assert.Equal(2, view.Feed.Items.Count);
         Counts(view);
@@ -287,13 +287,13 @@ public sealed class BulkReadTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
         var timeline = new MessageTimeline();
         var view = Open(settings, timeline);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Guard));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Like));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
         Layout(view);
         Counts(view, interaction: 2);
-        view.InteractionTab.IsChecked = true;
+        view.Tabs[FeedGroup.Interaction].IsChecked = true;
         Layout(view);
         Counts(view, interaction: 1);
         Assert.Equal([LiveEventKind.Like, LiveEventKind.Follow], view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));

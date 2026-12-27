@@ -91,18 +91,18 @@ public sealed class PresetChatTests(WpfTestHost host)
         var timeline = new MessageTimeline();
         var view = Open(settings, timeline);
         Layout(view, 336);
-        view.GiftTab.IsChecked = true;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         foreach (var kind in Enum.GetValues<LiveEventKind>())
             settings.SetEventVisible(kind, kind == source || kind is LiveEventKind.Online or LiveEventKind.GuardRenew);
         view.Configure(settings, false);
         Layout(view);
-        Assert.True(view.AllTab.IsChecked);
-        Assert.Equal(Visibility.Collapsed, view.GiftTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.SuperChatTab.Visibility);
-        Assert.Equal(Visibility.Visible, view.ChatTab.Visibility);
-        Assert.Equal(Visibility.Visible, view.GuardTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        Assert.True(view.Tabs.All.IsChecked);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Gift].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.SuperChat].Visibility);
+        Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Chat].Visibility);
+        Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Guard].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
         Assert.Equal([FeedGroup.Chat, FeedGroup.Guard], view.Workspace.Panes.Select(p => p.Groups));
         timeline.Accept(Message(MessageKind.Chat, "other"));
         timeline.Accept(Message(MessageKind.Chat, "selected", source));
@@ -112,20 +112,20 @@ public sealed class PresetChatTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.GuardRenew, false);
         view.Configure(settings, false);
         Layout(view);
-        Assert.Equal(Visibility.Collapsed, view.GuardTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.ChatTab.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Guard].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Chat].Visibility);
         Assert.Equal("请在设置中开启直播事件", view.EmptyHint.Text);
         Assert.False(view.Workspace.IsSplit);
         Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         settings.SetEventVisible(LiveEventKind.SuperChatRecall, true);
         settings.SetEventVisible(LiveEventKind.Gift, true);
         view.Configure(settings, false);
         Layout(view);
-        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
-        Assert.Equal(Visibility.Visible, view.GiftTab.Visibility);
-        Assert.Equal(Visibility.Visible, view.SuperChatTab.Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
+        Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Gift].Visibility);
+        Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.SuperChat].Visibility);
         Assert.Equal(Visibility.Collapsed, view.Tabs.Visibility);
         Assert.Equal("gift", Assert.Single(view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>()).Id);
     });
@@ -151,20 +151,20 @@ public sealed class PresetChatTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.Interaction, "follow", LiveEventKind.Follow));
         Layout(view);
 
-        Assert.Equal(7, view.AllTab.Unread);
-        Assert.Equal(2, view.ChatTab.Unread);
-        Assert.Equal(1, view.GiftTab.Unread);
-        Assert.Equal(1, view.SuperChatTab.Unread);
-        Assert.Equal(2, view.GuardTab.Unread);
-        Assert.Equal(1, view.EntranceTab.Unread);
-        Assert.Equal(0, view.InteractionTab.Unread);
+        Assert.Equal(7, view.Tabs.All.Unread);
+        Assert.Equal(2, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Equal(2, view.Tabs[FeedGroup.Guard].Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.Entrance].Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
         view.ToggleUnreadFilter();
         Layout(view);
         Assert.Equal(["guard-chat", "guard-emote"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
         Assert.Equal(["gift", "sc", "guard", "renew", "member"],
             view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>().Select(line => line.Id));
         view.MarkCurrentRead();
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.All(view.Workspace.Panes, pane => Assert.Empty(pane.Feed.Items));
     });
 
@@ -192,7 +192,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view, 336);
         Assert.True(view.HasReadAction);
         Assert.False(view.CanMarkCurrentRead);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         Assert.False(view.HasReadAction);
         view.TogglePause();
         timeline.Accept(Message(MessageKind.Chat, "message"));
@@ -210,7 +210,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.Mirror, true);
         view.Configure(settings, false);
         Assert.True(view.HasReadAction);
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Layout(view);
         chat = Descendants<PaneSurface>(view).Single(s => s.Groups == FeedGroup.Chat);
         Assert.Equal(Visibility.Visible, chat.MarkPaneRead.Visibility);
@@ -268,11 +268,11 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.Equal(["gift", "sc"], right.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
         Assert.Same(right.Pinned[0], right.Feed.Items[1]);
         Assert.Same(right.Pinned[1], right.Feed.Items[0]);
-        Assert.Equal(2, view.AllTab.Unread);
+        Assert.Equal(2, view.Tabs.All.Unread);
         view.ToggleUnreadFilter();
         view.MarkCurrentRead();
         Layout(view);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Equal(2, right.Pinned.Count);
         Assert.Empty(right.Feed.Items);
         Assert.All(right.Pinned, line => Assert.True(line.IsMarkedRead));
@@ -295,8 +295,8 @@ public sealed class PresetChatTests(WpfTestHost host)
         var notice = Assert.Single(right.Feed.Items.Cast<ChatLine>());
         Assert.Equal(LiveEventKind.SuperChatRecall, notice.Event);
         Assert.Contains("晚上好", notice.Text);
-        Assert.Equal(0, view.InteractionTab.Unread);
-        Assert.Equal(1, view.SuperChatTab.Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
         view.Attach(102, new MessageTimeline());
         Layout(view);
         Assert.All(view.Workspace.Panes, pane => Assert.Empty(pane.Pinned));
@@ -445,7 +445,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.False(view.CanFilterUnread);
         Assert.Equal("等待新消息", view.EmptyHint.Text);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Equal(["chat", "gift"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
         view.OnlyUnreadChanged += _ => Assert.Fail("静默模式中不可修改筛选");
         view.ToggleUnreadFilter();
@@ -459,7 +459,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.True(view.OnlyUnread);
         Assert.Empty(view.Feed.Items);
         Assert.Equal("gift", Assert.Single(view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>()).Id);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
     });
 
     [Fact]
@@ -519,7 +519,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.Equal(ReadMode.OnDisplay, settings.GetReadMode(LiveEventKind.Follow));
         Assert.Equal("seen", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
         Assert.Equal("follow", Assert.Single(view.Workspace.For(FeedGroup.Interaction).Feed.Items.Cast<ChatLine>()).Id);
-        Assert.Equal(0, view.InteractionTab.Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
         Assert.Equal("点赞数 42", view.StatisticsText.Text);
         settings.SetEventVisible(LiveEventKind.LikeCount, false);
         settings.SetEventVisible(LiveEventKind.Follow, false);
@@ -535,7 +535,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.True(settings.OnlyUnread);
         Assert.Equal(ReadMode.Manual, settings.GetReadMode(LiveEventKind.Follow));
         Assert.Equal("follow", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         Assert.Equal("点赞数 42", view.StatisticsText.Text);
         view.ToggleUnreadFilter();
         Assert.Equal(["seen", "follow"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
@@ -578,9 +578,9 @@ public sealed class PresetChatTests(WpfTestHost host)
         var surface = Descendants<PaneSurface>(view).Single(item => item.Groups.HasFlag(FeedGroup.Gift));
         Assert.Equal("待处理 3", surface.Pending.Text);
         Assert.Equal(FontWeights.SemiBold, surface.Pending.FontWeight);
-        Assert.Equal(3, view.AllTab.Unread);
-        Assert.Equal(1, view.GuardTab.Unread);
-        Assert.Equal(0, view.InteractionTab.Unread);
+        Assert.Equal(3, view.Tabs.All.Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.Guard].Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
 
         settings.SwitchPreset("观众");
         view.Configure(settings, compact: false);
@@ -588,24 +588,24 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.False(view.Workspace.IsSplit);
         Assert.False(settings.KeepImportantUnread);
         Assert.Equal(500, view.Feed.Items.Count);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.All(view.Feed.Items.Cast<ChatLine>(), line => Assert.Equal(MessageKind.Chat, line.Kind));
         settings.SwitchPreset("主播");
         view.Configure(settings, compact: false);
         Layout(view);
-        Assert.Equal(3, view.AllTab.Unread);
+        Assert.Equal(3, view.Tabs.All.Unread);
         var support = view.Workspace.For(FeedGroup.Gift).Feed;
         Assert.Equal(["flower", "sc", "guard"], support.Items.Cast<ChatLine>().Select(line => line.Id));
         timeline.Accept(Message(MessageKind.SuperChatDelete, "sc"));
         Layout(view);
-        Assert.Equal(3, view.AllTab.Unread);
-        Assert.Equal(1, view.SuperChatTab.Unread);
+        Assert.Equal(3, view.Tabs.All.Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
         Assert.Equal("sc", Assert.Single(support.Items.Cast<ChatLine>(), line => line.Kind == MessageKind.SuperChat).Id);
         surface = Descendants<PaneSurface>(view).Single(item => item.Groups.HasFlag(FeedGroup.Gift));
         Assert.Equal("待处理 3", surface.Pending.Text);
         Assert.Equal(FontWeights.SemiBold, surface.Pending.FontWeight);
         Click(surface.MarkPaneRead);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Equal(Visibility.Collapsed, surface.Pending.Visibility);
         if (showRecall) Assert.Equal(LiveEventKind.SuperChatRecall, Assert.Single(support.Items.Cast<ChatLine>()).Event);
         else Assert.Empty(support.Items);
@@ -627,7 +627,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.MarkCurrentRead();
         timeline.Accept(Message(MessageKind.Interaction, "order", LiveEventKind.GuardRenew));
         Layout(view);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Empty(view.Workspace.For(FeedGroup.Guard).Feed.Items);
         Assert.True(Assert.Single(timeline.Read()).IsMarkedRead);
     });
@@ -646,10 +646,10 @@ public sealed class PresetChatTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.Gift, "flower"));
         Layout(view);
         Assert.Empty(view.Feed.Items);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         view.MarkCurrentRead();
         Assert.Empty(view.Feed.Items);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         settings.SwitchPreset("主播");
         view.Configure(settings, compact: false);
         Layout(view);
@@ -667,7 +667,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.ToggleUnreadFilter();
         Layout(view);
         Assert.True(Assert.Single(view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>()).IsMarkedRead);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
     });
 
     [Fact]
@@ -687,27 +687,27 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.ToggleUnreadFilter();
         timeline.Accept(Message(MessageKind.Chat, "new"));
         Layout(view);
-        Assert.Equal(2, view.AllTab.Unread);
+        Assert.Equal(2, view.Tabs.All.Unread);
         Assert.Equal("new", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
         var gifts = view.Workspace.For(FeedGroup.Gift).Feed;
         Assert.Equal("gift", Assert.Single(gifts.Items.Cast<ChatLine>()).Id);
         Click(Descendants<Button>(gifts).Single(button => button.Name == "MarkRead"));
         Assert.Empty(gifts.Items);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         view.TogglePause();
         view.MarkCurrentRead();
         Assert.Empty(view.Feed.Items);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         view.ToggleUnreadFilter();
         Layout(view);
         Assert.Equal(2, view.Feed.Items.Count);
         Assert.Equal(2, gifts.Items.Count);
         Assert.True(gifts.Items.Cast<ChatLine>().Single(line => line.Id == "gift").IsMarkedRead);
         Click(Descendants<Button>(gifts).Single(button => button.Name == "MarkRead"));
-        Assert.Equal(1, view.GiftTab.Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);
         Layout(view, 336);
         Assert.False(view.Workspace.IsSplit);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         Assert.Equal(4, view.Feed.Items.Count);
     });
 }

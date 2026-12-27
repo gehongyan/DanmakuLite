@@ -70,15 +70,15 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         Assert.True(gift.IsPinned);
         Assert.Equal(Visibility.Visible, pin.Visibility);
         Assert.Equal("取消置顶", AutomationProperties.GetName(pin));
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         Assert.Equal(1, pane.UnreadCount);
         var strip = Assert.IsType<PinnedStrip>(pane.Content.Children[0]);
         Click(Find(strip, "MarkRead", gift));
         Assert.Equal("✓ 已读", Find(pane.Feed, "MarkRead", gift).Content);
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         Click(Find(pane.Feed, "MarkRead", gift));
         Assert.Equal("已读", Find(strip, "MarkRead", gift).Content);
-        Assert.Equal(1, view.GiftTab.Unread);
+        Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);
         Click(Find(strip, "Unpin", gift));
         Layout(view);
         Assert.Equal(Visibility.Hidden, pin.Visibility);
@@ -103,7 +103,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         Layout(view, 760);
         Assert.Empty(pane.Feed.Items);
         Assert.Same(sc, Assert.Single(pane.Pinned));
-        Assert.Equal(0, view.AllTab.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         timeline.Accept(new(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc"));
         view.Refresh();
         Assert.True(sc.IsMarkedRead && sc.IsPinned);
@@ -111,8 +111,8 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         Click(Find(strip, "MarkRead", sc));
         Layout(view, 760);
         // 仅看未读时，原 SC 和它的撤回提示分别计数。
-        Assert.Equal(2, view.SuperChatTab.Unread);
-        Assert.Equal(0, view.InteractionTab.Unread);
+        Assert.Equal(2, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
         var pin = Find(pane.Feed, "PinMessage", sc);
         Assert.Equal(Visibility.Visible, pin.Visibility);
         Click(pin);
@@ -144,7 +144,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
             Layout(content);
             Assert.Same(line, Assert.Single(pane.Pinned));
             Assert.Same(line, Assert.Single(pane.Feed.Items.Cast<ChatLine>()));
-            Assert.Equal(1, view.ChatTab.Unread);
+            Assert.Equal(1, view.Tabs[FeedGroup.Chat].Unread);
             view.Workspace.Edit(initial);
             Layout(view, 760);
             pane = view.Workspace.For(FeedGroup.Chat);
@@ -154,7 +154,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
             view.Refresh();
             Assert.Empty(pane.Pinned);
             Assert.Equal(LiveEventKind.Recall, Assert.Single(pane.Feed.Items.Cast<ChatLine>()).Event);
-            Assert.Equal(0, view.ChatTab.Unread);
+            Assert.Equal(0, view.Tabs[FeedGroup.Chat].Unread);
         }
         finally
         {

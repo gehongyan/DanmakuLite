@@ -91,12 +91,12 @@ public sealed class ToolPanelTests(WpfTestHost host)
                 Assert.Equal(2, view.Workspace.Ranking!.Rows.Items.Count);
                 Assert.Equal("看过 42", view.StatisticsText.Text);
                 Assert.Null(Assert.Single(view.StatisticsText.Children.Cast<TextBlock>()).ContextMenu);
-                if (!split) Assert.True(view.RankTab.IsChecked);
+                if (!split) Assert.True(view.Tabs[FeedGroup.Rank].IsChecked);
             }
             else
             {
                 Assert.NotNull(view.Workspace.Captions);
-                if (!split) Assert.True(view.CaptionsTab.IsChecked);
+                if (!split) Assert.True(view.Tabs[FeedGroup.Captions].IsChecked);
             }
         }
         Assert.Equal(0, changes);
@@ -107,7 +107,7 @@ public sealed class ToolPanelTests(WpfTestHost host)
         Assert.Equal("切换到独立标签", existing.Header);
         Click(existing);
         Assert.Same(saved, settings.ChatLayout.Workspace);
-        Assert.True(view.RankTab.IsChecked);
+        Assert.True(view.Tabs[FeedGroup.Rank].IsChecked);
     });
 
     [Fact]

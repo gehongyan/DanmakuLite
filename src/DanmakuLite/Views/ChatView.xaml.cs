@@ -24,11 +24,9 @@ public partial class ChatView : UserControl
     private readonly IncomingChatTranslation _incoming = new();
     private readonly HashSet<ChatLine> _queuedTranslations = [];
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    private readonly Dictionary<FeedGroup, MessageTab> _tabs = [];
     private ChatViewModel Model => (ChatViewModel)DataContext;
     private MessageTimeline Timeline => _feed.Timeline;
     private FeedSubscriptions Subscriptions => _feed.Subscriptions;
-    private EventGroup[] _customTabs = [];
 
     internal bool CanFilterUnread => Subscriptions.CanFilterUnread;
     internal bool OnlyUnread => Subscriptions.OnlyUnread;
@@ -75,11 +73,8 @@ public partial class ChatView : UserControl
     private void InitializeWorkspace()
     {
         Workspace.Actions.Attach(EntryBar, Model);
-        for (int i = 0; i < EventGroup.BuiltIn.Length; i++)
-            RegisterTab(EventGroup.BuiltIn[i].Group, (MessageTab)TabStrip.Children[i + 1]);
-        Workspace.Commands.TabRequested += SelectTab;
-        AllTab.ContextMenu = new ContextMenu();
-        AllTab.ContextMenuOpening += (_, _) => Workspace.Commands.Populate(AllTab.ContextMenu);
+        Tabs.Attach(Workspace.Commands);
+        Tabs.Selected += SelectFilter;
         StatisticsText.ContextMenuOpening += (_, e) =>
         {
             if (e.OriginalSource is TextBlock cell && cell.ContextMenu == StatisticsText.RankMenu)
@@ -195,7 +190,7 @@ public partial class ChatView : UserControl
         _clock.IsEnabled = IsVisible && !inputOnly;
         Workspace.SetVisible(_clock.IsEnabled);
         if (inputOnly) return;
-        if (compact && AllTab.IsChecked != true) AllTab.IsChecked = true;
+        if (compact && Tabs.All.IsChecked != true) Tabs.SelectAll();
         else if (returning)
         {
             _feed.Invalidate();
@@ -217,7 +212,7 @@ public partial class ChatView : UserControl
         StatisticsScroll.ScrollToTop();
         _feed.Invalidate();
         ClearPanes();
-        AllTab.IsChecked = true;
+        Tabs.SelectAll();
         Refresh();
     }
 
@@ -256,78 +251,20 @@ public partial class ChatView : UserControl
 
     private void RetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
 
-    private void RegisterTab(FeedGroup group, MessageTab tab)
+    private void SelectFilter(FeedGroup? filter)
     {
-        _tabs.Add(group, tab);
-        tab.Tag = group;
-        tab.ContextMenu = new ContextMenu();
-        tab.ContextMenuOpening += (_, _) => Workspace.Commands.PopulateCategory(group, tab.ContextMenu);
-        tab.ToolTip = "右键管理分类，滚轮横向浏览";
-    }
-
-    private void SelectTab(FeedGroup group)
-    {
-        if (_tabs.TryGetValue(group, out var tab) && tab.Visibility == Visibility.Visible)
-        {
-            tab.IsChecked = true;
-            tab.BringIntoView();
-        }
-    }
-
-    private void FilterChanged(object sender, RoutedEventArgs e)
-    {
-        if (!IsInitialized || e.OriginalSource is not MessageTab tab) return;
         _incoming.OnFilterChanged();
-        _feed.Filter = tab.Tag is FeedGroup group ? group : null;
-        Workspace.SelectFilter(_feed.Filter != null || _compact, (_feed.Filter ?? FeedGroup.None) & FeedGroup.Tools);
-        tab.BringIntoView();
+        _feed.Filter = filter;
+        Workspace.SelectFilter(filter != null || _compact, (filter ?? FeedGroup.None) & FeedGroup.Tools);
         UpdateEmptyHint();
         ClearPanes();
         Resume();
     }
 
-    private void TabWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (TabScroll.ScrollableWidth <= 0) return;
-        TabScroll.ScrollToHorizontalOffset(TabScroll.HorizontalOffset - Math.Sign(e.Delta) * 100);
-        e.Handled = true;
-    }
-
     private void UpdateTabVisibility() =>
         Tabs.Visibility = _compact || _inputOnly || _split ? Visibility.Collapsed : Visibility.Visible;
 
-    private void UpdateTabs()
-    {
-        var groups = Workspace.Commands.Settings.ChatLayout.Groups;
-        if (!ReferenceEquals(_customTabs, groups))
-        {
-            foreach (var previous in _customTabs)
-            {
-                if (groups.Any(item => item.Id == previous.Id)) continue;
-                if (_feed.Filter == previous.Id) AllTab.IsChecked = true;
-                TabStrip.Children.Remove(_tabs[previous.Id]);
-                _tabs.Remove(previous.Id);
-            }
-            foreach (var item in groups)
-            {
-                if (!_tabs.TryGetValue(item.Id, out var tab))
-                {
-                    tab = new MessageTab { Style = (Style)Resources["Tab"] };
-                    RegisterTab(item.Id, tab);
-                    tab.Unread = _feed.Unread(item.Id);
-                    TabStrip.Children.Add(tab);
-                }
-                tab.Content = item.Name;
-            }
-            _customTabs = groups;
-        }
-        foreach (var (group, tab) in _tabs)
-        {
-            bool visible = (Workspace.AvailablePanels & group) != 0;
-            tab.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            if (!visible && tab.IsChecked == true) AllTab.IsChecked = true;
-        }
-    }
+    private void UpdateTabs() => Tabs.Display(Workspace.AvailablePanels, Workspace.Commands, _feed);
 
     private void UpdateEmptyHint() => EmptyHint.Text = Subscriptions.Panels == FeedGroup.None
         ? "请在设置中开启直播事件" : OnlyUnread ? "暂无未读" : _live ? "等待新消息" : "主播未开播";
@@ -534,8 +471,7 @@ public partial class ChatView : UserControl
 
     private void UpdateUnreadCounts()
     {
-        foreach ((FeedGroup id, MessageTab tab) in _tabs) tab.Unread = _feed.Unread(id);
-        AllTab.Unread = _feed.TotalUnread;
+        Tabs.UpdateUnread(_feed);
 
         bool pending = Workspace.Panes.Any(pane => pane.UnreadCount > 0);
         bool action = pending || (Subscriptions.Manual & (_feed.Filter ?? FeedGroup.Messages)) != 0;

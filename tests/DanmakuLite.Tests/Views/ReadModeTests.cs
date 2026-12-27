@@ -50,13 +50,13 @@ public sealed class ReadModeTests(WpfTestHost host)
     private static void AssertCounts(ChatView view, int chat = 0, int gifts = 0, int sc = 0,
         int guards = 0, int entrances = 0, int interactions = 0)
     {
-        Assert.Equal(chat, view.ChatTab.Unread);
-        Assert.Equal(gifts, view.GiftTab.Unread);
-        Assert.Equal(sc, view.SuperChatTab.Unread);
-        Assert.Equal(guards, view.GuardTab.Unread);
-        Assert.Equal(entrances, view.EntranceTab.Unread);
-        Assert.Equal(interactions, view.InteractionTab.Unread);
-        Assert.Equal(chat + gifts + sc + guards + entrances + interactions, view.AllTab.Unread);
+        Assert.Equal(chat, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(gifts, view.Tabs[FeedGroup.Gift].Unread);
+        Assert.Equal(sc, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Equal(guards, view.Tabs[FeedGroup.Guard].Unread);
+        Assert.Equal(entrances, view.Tabs[FeedGroup.Entrance].Unread);
+        Assert.Equal(interactions, view.Tabs[FeedGroup.Interaction].Unread);
+        Assert.Equal(chat + gifts + sc + guards + entrances + interactions, view.Tabs.All.Unread);
     }
 
     [Fact]
@@ -66,14 +66,14 @@ public sealed class ReadModeTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.Follow, true);
         var timeline = new MessageTimeline();
         var view = Open(timeline, settings);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         timeline.Accept(Message(MessageKind.Gift));
         timeline.Accept(Message(MessageKind.SuperChat));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Guard));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
         Layout(view);
         AssertCounts(view);
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Layout(view);
         Assert.Equal(4, view.Feed.Items.Count);
         Assert.DoesNotContain(Elements<Button>(view.Feed), button => button.Name == "MarkRead");
@@ -108,7 +108,7 @@ public sealed class ReadModeTests(WpfTestHost host)
         Layout(view);
         Assert.Equal("小秋", view.EntryName.Text);
         AssertCounts(view, entrances: 1);
-        view.EntranceTab.IsChecked = true;
+        view.Tabs[FeedGroup.Entrance].IsChecked = true;
         Assert.Equal(2, view.Feed.Items.Count);
         AssertCounts(view);
     });
@@ -140,7 +140,7 @@ public sealed class ReadModeTests(WpfTestHost host)
         settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.OnDisplay);
         var view = Open(timeline, settings);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         timeline.Accept(Message(MessageKind.Chat));
         timeline.Accept(Message(MessageKind.Gift));
         timeline.Accept(Message(MessageKind.SuperChat));
@@ -149,15 +149,15 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.True(Assert.Single(view.Feed.Items.Cast<ChatLine>()).Seen);
         AssertCounts(view, gifts: 1, sc: 1, interactions: 1);
 
-        view.GiftTab.IsChecked = true;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
         Layout(view);
         AssertCounts(view, sc: 1, interactions: 1);
         Assert.DoesNotContain(Elements<Button>(view.Feed), b => b.Name == "MarkRead");
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Layout(view);
         AssertCounts(view);
         Assert.All(view.Feed.Items.Cast<ChatLine>(), row => Assert.True(row.Seen));
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         Layout(view);
         AssertCounts(view);
     });
@@ -175,7 +175,7 @@ public sealed class ReadModeTests(WpfTestHost host)
             settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
         }
         var view = Open(timeline, settings);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         view.TogglePause();
         timeline.Accept(Message(MessageKind.Chat));
         timeline.Accept(Message(MessageKind.Gift));
@@ -214,18 +214,18 @@ public sealed class ReadModeTests(WpfTestHost host)
         Layout(view);
         var category = kind switch
         {
-            MessageKind.Chat => view.ChatTab,
-            MessageKind.Gift => view.GiftTab,
-            MessageKind.SuperChat => view.SuperChatTab,
-            _ when activity is LiveEventKind.Guard or LiveEventKind.GuardRenew => view.GuardTab,
-            _ => view.EntranceTab
+            MessageKind.Chat => view.Tabs[FeedGroup.Chat],
+            MessageKind.Gift => view.Tabs[FeedGroup.Gift],
+            MessageKind.SuperChat => view.Tabs[FeedGroup.SuperChat],
+            _ when activity is LiveEventKind.Guard or LiveEventKind.GuardRenew => view.Tabs[FeedGroup.Guard],
+            _ => view.Tabs[FeedGroup.Entrance]
         };
         var line = Assert.Single(view.Feed.Items.Cast<ChatLine>());
         Assert.True(line.CanMarkRead);
         Assert.False(line.IsMarkedRead);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
         Assert.Equal(1, category.Unread);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         var button = MarkRead(view);
         Assert.Equal("已读", button.Content);
         Assert.True(button.ActualWidth >= 48 && button.ActualHeight >= 30);
@@ -255,9 +255,9 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, undo.Visibility);
         Assert.Equal(1d, body.Opacity);
         Assert.Equal(1, category.Unread);
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Layout(view);
-        Assert.Equal(1, view.AllTab.Unread);
+        Assert.Equal(1, view.Tabs.All.Unread);
         Assert.False(Assert.Single(view.Feed.Items.Cast<ChatLine>()).IsMarkedRead);
     });
 
@@ -268,12 +268,12 @@ public sealed class ReadModeTests(WpfTestHost host)
         var settings = new AppSettings();
         settings.SwitchPreset("主播");
         var view = Open(timeline, settings);
-        view.GiftTab.IsChecked = true;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
         timeline.Accept(Message(MessageKind.Chat));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
         Layout(view);
         AssertCounts(view, chat: 1, interactions: 1);
-        view.AllTab.IsChecked = true;
+        view.Tabs.All.IsChecked = true;
         Layout(view);
         Assert.Equal(2, view.Feed.Items.Count);
         Assert.All(view.Feed.Items.Cast<ChatLine>(), row => Assert.False(row.CanMarkRead));
@@ -332,22 +332,22 @@ public sealed class ReadModeTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
         var timeline = new MessageTimeline();
         var view = Open(timeline, settings);
-        view.SuperChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.SuperChat].IsChecked = true;
         if (unread) timeline.Accept(Message(MessageKind.SuperChat));
         Layout(view, 480);
-        Assert.Equal(unread ? 1 : 0, view.SuperChatTab.Unread);
-        Assert.Equal(Visibility.Collapsed, view.EntranceTab.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.InteractionTab.Visibility);
+        Assert.Equal(unread ? 1 : 0, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Entrance].Visibility);
+        Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
 
         double? previousEnd = null;
-        foreach (var tab in view.TabStrip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible))
+        foreach (var tab in view.Tabs.Strip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible))
         {
             var label = Assert.Single(Elements<ContentPresenter>(tab));
             var badge = Assert.IsType<Border>(tab.Template.FindName("Badge", tab));
-            var left = label.TranslatePoint(default, view.TabStrip).X;
+            var left = label.TranslatePoint(default, view.Tabs.Strip).X;
             if (previousEnd is { } end) Assert.InRange(left - end, 13, 15);
             FrameworkElement last = tab.Unread == 0 ? label : badge;
-            previousEnd = last.TranslatePoint(new Point(last.ActualWidth, 0), view.TabStrip).X;
+            previousEnd = last.TranslatePoint(new Point(last.ActualWidth, 0), view.Tabs.Strip).X;
         }
     });
 
@@ -360,11 +360,11 @@ public sealed class ReadModeTests(WpfTestHost host)
         var settings = new AppSettings();
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
         var view = Open(timeline, settings);
-        view.ChatTab.IsChecked = true;
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
         for (int i = 0; i < 123; i++) timeline.Accept(Message(MessageKind.Gift));
         Layout(view, width);
         AssertCounts(view, gifts: 123);
-        foreach (var tab in new[] { view.AllTab, view.GiftTab })
+        foreach (var tab in new[] { view.Tabs.All, view.Tabs[FeedGroup.Gift] })
         {
             var badge = Assert.IsType<Border>(tab.Template.FindName("Badge", tab));
             Assert.Equal(Visibility.Visible, badge.Visibility);
@@ -392,20 +392,20 @@ public sealed class ReadModeTests(WpfTestHost host)
         Layout(view, 240);
         Assert.Empty(Elements<Button>(view.Tabs));
         Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
-        Assert.Equal(new[] { view.AllTab, view.ChatTab, view.GiftTab, view.SuperChatTab, view.GuardTab,
-                view.EntranceTab, view.InteractionTab, view.ActivityTab, view.RoomTab },
-            view.TabStrip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible));
-        Assert.True(view.TabScroll.ScrollableWidth > 0);
+        Assert.Equal(new[] { view.Tabs.All, view.Tabs[FeedGroup.Chat], view.Tabs[FeedGroup.Gift], view.Tabs[FeedGroup.SuperChat], view.Tabs[FeedGroup.Guard],
+                view.Tabs[FeedGroup.Entrance], view.Tabs[FeedGroup.Interaction], view.Tabs[FeedGroup.Activity], view.Tabs[FeedGroup.Room] },
+            view.Tabs.Strip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible));
+        Assert.True(view.Tabs.Scroll.ScrollableWidth > 0);
         var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
             { RoutedEvent = Mouse.PreviewMouseWheelEvent };
-        view.TabScroll.RaiseEvent(wheel);
+        view.Tabs.Scroll.RaiseEvent(wheel);
         view.UpdateLayout();
         Assert.True(wheel.Handled);
-        Assert.True(view.TabScroll.HorizontalOffset > 0);
-        view.TabScroll.ScrollToRightEnd();
+        Assert.True(view.Tabs.Scroll.HorizontalOffset > 0);
+        view.Tabs.Scroll.ScrollToRightEnd();
         view.UpdateLayout();
-        var last = view.RoomTab;
-        Assert.True(last.TranslatePoint(default, view.TabScroll).X >= -1);
-        Assert.True(last.TranslatePoint(new Point(last.ActualWidth, 0), view.TabScroll).X <= view.TabScroll.ActualWidth + 1);
+        var last = view.Tabs[FeedGroup.Room];
+        Assert.True(last.TranslatePoint(default, view.Tabs.Scroll).X >= -1);
+        Assert.True(last.TranslatePoint(new Point(last.ActualWidth, 0), view.Tabs.Scroll).X <= view.Tabs.Scroll.ActualWidth + 1);
     });
 }

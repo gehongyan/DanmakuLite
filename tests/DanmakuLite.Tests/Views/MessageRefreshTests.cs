@@ -33,6 +33,6 @@ public sealed class MessageRefreshTests(WpfTestHost host)
         Assert.Equal([1L, 2L, 4L], after.Select(line => line.Sequence));
         Assert.Same(before[0], after[0]);
         Assert.Same(before[^1], after[^1]);
-        Assert.Equal(3, view.AllTab.Unread);
+        Assert.Equal(3, view.Tabs.All.Unread);
     });
 }

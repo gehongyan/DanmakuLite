@@ -139,7 +139,7 @@ public partial class MainWindow : Window
         Settings.AccountRequested += AccountAction;
         Settings.Changed += ApplySettings;
         // 分类页总是单栏，换模式或重置后直接展示工作台。
-        Settings.WorkspaceRequested += () => Chat.AllTab.IsChecked = true;
+        Settings.WorkspaceRequested += () => Chat.Tabs.SelectAll();
         Chat.LayoutEdited += layout =>
         {
             _settings.ChatLayout = layout;
@@ -1087,7 +1087,7 @@ public partial class MainWindow : Window
                 _settings.SwitchPreset(_settings.AlternatePreset);
                 if (_page == Screen.Settings) Settings.LoadPreset(_settings);
                 ApplySettings();
-                Chat.AllTab.IsChecked = true;
+                Chat.Tabs.SelectAll();
                 Toast($"已切换到{_settings.CurrentPreset}模式");
                 break;
             case ToolbarAction.Settings:

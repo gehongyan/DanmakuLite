@@ -1,3 +1,4 @@
+using DanmakuLite.Models;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -45,7 +46,7 @@ public sealed class MotionTests(WpfTestHost host)
         view.Measure(new Size(460, 450));
         view.Arrange(new Rect(0, 0, 460, 450));
         view.UpdateLayout();
-        var tab = view.SuperChatTab;
+        var tab = view.Tabs[FeedGroup.SuperChat];
         Border marker = Assert.IsType<Border>(tab.Template.FindName("Under", tab));
         Border badge = Assert.IsType<Border>(tab.Template.FindName("Badge", tab));
         Assert.Equal(RevealKind.Underline, Motion.GetReveal(marker));
