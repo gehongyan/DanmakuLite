@@ -13,11 +13,13 @@ internal sealed class RowHost(
 {
     internal ImageCache Images { get; } = images;
     internal FeedTypography Font { get; private set; } = new(model, Palette.Current);
+    internal MessageLayoutCache Layouts { get; } = new();
     internal bool HighContrast { get; private set; }
     internal event Action? Changed;
 
     internal void Apply(bool contrast)
     {
+        Layouts.Clear();
         Font = new FeedTypography(model, Palette.Current);
         HighContrast = contrast;
         Changed?.Invoke();

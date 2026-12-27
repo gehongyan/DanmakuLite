@@ -24,8 +24,14 @@ internal sealed class MessageDocument : IDisposable
     private double _tagTop;
     private double _right;
 
+    internal ChatLine Line { get; }
+    internal bool Reusable { get; }
+
     internal MessageDocument(ChatLine line, FeedTypography font, ImageCache images, Action repaint)
     {
+        Line = line;
+        Reusable = line.Translation == null && line.Text.Length <= 512 && line.Nickname.Length <= 64
+            && line.Medal?.GuardIcon == null && line.GiftIconUrl == null && line.Emoticons is not { Count: > 0 };
         _kind = line.Kind;
         _colors = font.Colors;
         _fontSize = font.Size;

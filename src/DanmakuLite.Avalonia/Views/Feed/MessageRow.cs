@@ -5,7 +5,7 @@ using DanmakuLite.Desktop.Rendering;
 namespace DanmakuLite.Desktop.Views.Feed;
 
 // 正文只有一个绘制面。需要交互的记录才创建标准按钮，保留键盘操作和辅助功能。
-internal sealed class MessageRow : Control
+internal sealed class MessageRow : ListBoxItem
 {
     private const double ReadWidth = 51;
     private const double PinWidth = 24;
@@ -22,6 +22,7 @@ internal sealed class MessageRow : Control
     internal MessageRow(RowHost host)
     {
         _host = host;
+        Template = null;
         ClipToBounds = true;
         DataContextChanged += (_, _) => AttachLine(DataContext as ChatLine);
         AttachedToVisualTree += (_, _) =>
@@ -67,6 +68,11 @@ internal sealed class MessageRow : Control
         if (_line != null)
         {
             _line.PropertyChanged -= LineChanged;
+        }
+        if (_document != null)
+        {
+            _host.Layouts.Return(_document);
+            _document = null;
         }
         _line = line;
         if (_line != null)
@@ -146,6 +152,8 @@ internal sealed class MessageRow : Control
             _pin.Height = _pin.MinHeight = 24;
             LogicalChildren.Add(_pin);
             VisualChildren.Add(_pin);
+            // 悬停可能在该行完成布局后首次创建按钮，必须安排一轮测量来确定命中区域。
+            InvalidateMeasure();
         }
         if (_pin != null)
         {
@@ -162,7 +170,8 @@ internal sealed class MessageRow : Control
             return default;
         }
 
-        _document ??= new MessageDocument(_line, _host.Font, _host.Images, InvalidateVisual);
+        _document ??= _host.Layouts.Take(_line)
+            ?? new MessageDocument(_line, _host.Font, _host.Images, InvalidateVisual);
         double width = availableSize.Width;
         _below = Manual && width - ActionsWidth < 166;
         double body = Math.Max(1, width - 10 - (_below ? 0 : ActionsWidth));

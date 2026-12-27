@@ -51,6 +51,7 @@ internal sealed class FeedController
         }
         _translateNext = false;
         Refresh();
+        Rows.Layouts.Clear();
     }
 
     internal void Configure(bool compact)
@@ -180,5 +181,9 @@ internal sealed class FeedController
         Invalidate();
     }
 
-    internal void Close() => _incoming.Cancel();
+    internal void Close()
+    {
+        _incoming.Cancel();
+        Rows.Layouts.Clear();
+    }
 }

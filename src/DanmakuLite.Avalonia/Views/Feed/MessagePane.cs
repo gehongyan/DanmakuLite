@@ -33,11 +33,10 @@ internal sealed class MessagePane : UserControl
         _pauseChanged = pauseChanged;
         _manual = manual;
         Feed = new PaneFeed(groups);
-        _list = new ListBox
+        _list = new MessageList(rows)
         {
             ItemsSource = Feed.Items,
             ItemsPanel = new FuncTemplate<Panel?>(() => _panel),
-            ItemTemplate = new FuncDataTemplate<ChatLine>((_, _) => new MessageRow(rows), supportsRecycling: true),
             AutoScrollToSelectedItem = false,
             Margin = new Thickness(4, 1, 4, 1)
         };

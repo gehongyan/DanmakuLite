@@ -1,0 +1,135 @@
+using Avalonia.Automation;
+using Avalonia.Input;
+using DanmakuLite.Desktop.Views.Feed;
+using DanmakuLite.Models.Layout;
+
+namespace DanmakuLite.Desktop.Tests.Rendering;
+
+[Collection(nameof(UiCollection))]
+public sealed class MessageInteractionTests(UiHost ui)
+{
+    [Fact]
+    public Task RecycledButtonsReadAndPinOnlyTheirCurrentMessage() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            FeedController feed = window.Shell.Timeline.Feed;
+            await Flush();
+            MessageRow row = VisibleManualRow();
+            ChatLine first = Assert.IsType<ChatLine>(row.DataContext);
+            int unread = feed.TotalUnread;
+            Button read = Find(row, "标为已读");
+            Click(read);
+            await Flush();
+            Assert.True(first.IsMarkedRead);
+            Assert.Equal(unread - 1, feed.TotalUnread);
+            Assert.False(first.IsPinned);
+
+            UiHost.Render(window, "pin-hover");
+            Button pin = Find(row, "置顶消息");
+            Assert.True(pin.Bounds.Width > 16, $"Icon bounds {pin.Bounds}, parent {row.Bounds}");
+            Assert.Same(first, row.DataContext);
+            Click(pin);
+            await Flush();
+            Assert.True(first.IsPinned);
+            Assert.Contains(feed.Panes, pane => pane.Feed.Pinned.Contains(first));
+            Assert.Contains(feed.Panes, pane => pane.Feed.Items.Contains(first));
+
+            window.MouseMove(new Point(32, 26));
+            for (int i = 96; i < 240; i++)
+            {
+                feed.Timeline.Accept(SampleMessages.At(i));
+                feed.Tick();
+                window.UpdateLayout();
+            }
+            await Flush();
+            MessageRow after = VisibleManualRow();
+            ChatLine next = Assert.IsType<ChatLine>(after.DataContext);
+            Assert.NotSame(first, next);
+            Assert.False(next.IsMarkedRead);
+            Assert.False(next.IsPinned);
+            Click(Find(after, "标为已读"));
+            await Flush();
+            Assert.True(next.IsMarkedRead);
+            Assert.True(first.IsMarkedRead && first.IsPinned);
+            Assert.False(next.IsPinned);
+
+            window.Context.Settings.OnlyUnread = true;
+            window.Shell.ApplySettings();
+            await Flush();
+            Assert.All(feed.Panes.SelectMany(pane => pane.Feed.Items),
+                line => Assert.True(line.CanMarkRead && !line.IsMarkedRead));
+            window.Shell.Commands.Invoke(ToolbarAction.MarkRead, window.Shell.Header);
+            await Flush();
+            Assert.Equal(0, feed.TotalUnread);
+            Assert.All(feed.Panes, pane => Assert.Empty(pane.Feed.Items));
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        MessageRow VisibleManualRow() => window.Shell.Timeline.Feed.Panes
+            .SelectMany(pane => pane.Messages.GetRealizedContainers())
+            .OfType<MessageRow>()
+            .Where(row => row.Bounds.Top > 50
+                && row.DataContext is ChatLine { CanMarkRead: true, IsMarkedRead: false })
+            .OrderByDescending(row => row.Bounds.Top).First();
+
+        static Button Find(MessageRow row, string label) => row.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.IsVisible && AutomationProperties.GetName(button) == label);
+
+        void Click(Control control)
+        {
+            Point at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2),
+                window) ?? throw new InvalidOperationException("按钮未连接到窗口");
+            window.MouseMove(at);
+            Assert.True(control.IsPointerOver, $"Pointer at {at}, button {control.Bounds} was not targeted.");
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+        }
+
+        async Task Flush()
+        {
+            window.UpdateLayout();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.UpdateLayout();
+            using var frame = window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+        }
+    });
+
+    [Fact]
+    public Task MovingBetweenTabsRestoresTheTailAndKeepsTheSelectedTabVisible() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Width = 280;
+            window.UpdateLayout();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var timeline = window.Shell.Timeline;
+            Assert.False(timeline.Workspace.Split);
+            foreach (FeedGroup group in new[] { FeedGroup.Gift, FeedGroup.SuperChat, FeedGroup.Chat, FeedGroup.None })
+            {
+                timeline.Workspace.Select(group);
+                window.UpdateLayout();
+                Assert.Equal(group, timeline.Workspace.Choice);
+                ListBox list = Assert.Single(timeline.Feed.Panes).Messages;
+                Control? last = list.ContainerFromIndex(list.ItemCount - 1);
+                Assert.NotNull(last);
+                Assert.True(last.IsEffectivelyVisible);
+                Assert.Equal(list.Items[^1], last.DataContext);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+}

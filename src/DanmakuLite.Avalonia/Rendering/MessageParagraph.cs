@@ -44,7 +44,8 @@ internal sealed class MessageParagraph(TextRunProperties normal) : ITextSource, 
     internal void Measure(double width)
     {
         width = Math.Max(1, width);
-        if (Empty || _layout?.MaxWidth == width)
+        if (Empty || _layout?.MaxWidth == width
+            || _layout is { TextLines.Count: 1 } && _layout.WidthIncludingTrailingWhitespace <= width)
         {
             return;
         }
