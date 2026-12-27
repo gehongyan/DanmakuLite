@@ -1,0 +1,213 @@
+using System.ComponentModel;
+using Avalonia.Automation;
+using DanmakuLite.Desktop.Rendering;
+
+namespace DanmakuLite.Desktop.Views.Feed;
+
+// 正文只有一个绘制面。需要交互的记录才创建标准按钮，保留键盘操作和辅助功能。
+internal sealed class MessageRow : Control
+{
+    private const double ReadWidth = 51;
+    private const double PinWidth = 24;
+    private readonly RowHost _host;
+    private ChatLine? _line;
+    private MessageDocument? _document;
+    private Button? _read;
+    private Button? _pin;
+    private double _bodyHeight;
+    private bool _attached;
+    private bool _below;
+    private bool _hover;
+
+    internal MessageRow(RowHost host)
+    {
+        _host = host;
+        ClipToBounds = true;
+        DataContextChanged += (_, _) => AttachLine(DataContext as ChatLine);
+        AttachedToVisualTree += (_, _) =>
+        {
+            _attached = true;
+            _host.Changed += Renew;
+            AttachLine(DataContext as ChatLine);
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _attached = _hover = false;
+            _host.Changed -= Renew;
+            AttachLine(null);
+        };
+        PointerEntered += (_, _) => Hover(true);
+        PointerExited += (_, _) => Hover(false);
+        Ui.AttachMenu(this, () => _line == null ? [] : _host.Menu(_line));
+    }
+
+    private bool Pins => _host.Font.Display.ShowMessagePins;
+    private bool Manual => _line?.CanMarkRead == true;
+    private double ActionsWidth => (Manual ? ReadWidth : 0) + (Pins ? PinWidth : 0);
+
+    private void Hover(bool value)
+    {
+        if (_hover != value)
+        {
+            _hover = value;
+            ShowActions();
+        }
+    }
+
+    private void AttachLine(ChatLine? line)
+    {
+        if (!_attached)
+        {
+            line = null;
+        }
+        if (ReferenceEquals(_line, line))
+        {
+            return;
+        }
+        if (_line != null)
+        {
+            _line.PropertyChanged -= LineChanged;
+        }
+        _line = line;
+        if (_line != null)
+        {
+            _line.PropertyChanged += LineChanged;
+        }
+        Renew();
+    }
+
+    private void Renew()
+    {
+        _document?.Dispose();
+        _document = null;
+        if (_line != null)
+        {
+            bool names = _host.Font.Display.ShowNickname;
+            string description = names ? $"{_line.Nickname} {_line.Text}" : _line.TextWithoutNames;
+            AutomationProperties.SetName(this, description);
+        }
+        ShowActions();
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
+
+    private void LineChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChatLine.Translation))
+        {
+            Renew();
+            return;
+        }
+        ShowActions();
+        InvalidateVisual();
+    }
+
+    private void ShowActions()
+    {
+        if (_line == null)
+        {
+            return;
+        }
+        if (Manual && _read == null)
+        {
+            _read = Ui.Button("已读", () =>
+            {
+                if (_line != null)
+                {
+                    _host.Read(_line);
+                }
+            });
+            _read.FontSize = 12;
+            _read.Width = 46;
+            _read.Height = 28;
+            _read.Padding = new Thickness(0);
+            LogicalChildren.Add(_read);
+            VisualChildren.Add(_read);
+        }
+        if (_read != null)
+        {
+            _read.Content = _line.IsMarkedRead ? "未读" : "已读";
+            _read.Classes.Set("primary", !_line.IsMarkedRead);
+            _read.Classes.Set("soft", _line.IsMarkedRead);
+            _read.IsVisible = Manual && (!_line.IsMarkedRead || _hover || _read.IsKeyboardFocusWithin);
+            Ui.Hint(_read, _line.IsMarkedRead ? "标为未读" : "标为已读");
+        }
+        bool showPin = Pins && (_line.IsPinned || _hover);
+        if (showPin && _pin == null)
+        {
+            _pin = Ui.Icon("\uE718", "置顶消息", () =>
+            {
+                if (_line != null)
+                {
+                    _host.Pin(_line);
+                }
+            });
+            _pin.Width = PinWidth;
+            _pin.Height = _pin.MinHeight = 24;
+            LogicalChildren.Add(_pin);
+            VisualChildren.Add(_pin);
+        }
+        if (_pin != null)
+        {
+            _pin.IsVisible = showPin;
+            _pin.Classes.Set("active", _line.IsPinned);
+            Ui.Hint(_pin, _line.IsPinned ? "取消置顶" : "置顶消息");
+        }
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (_line == null || !double.IsFinite(availableSize.Width) || availableSize.Width <= 0)
+        {
+            return default;
+        }
+
+        _document ??= new MessageDocument(_line, _host.Font, _host.Images, InvalidateVisual);
+        double width = availableSize.Width;
+        _below = Manual && width - ActionsWidth < 166;
+        double body = Math.Max(1, width - 10 - (_below ? 0 : ActionsWidth));
+        _bodyHeight = _document.Measure(body);
+        _read?.Measure(availableSize);
+        _pin?.Measure(availableSize);
+        double height = Math.Max(_bodyHeight, Manual || Pins ? 28 : 0) + (_below ? 31 : 0);
+        return new Size(width, height + (Manual ? 5 : 1));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        double right = finalSize.Width - 3;
+        double center = _below ? finalSize.Height - 18 : finalSize.Height / 2;
+        if (Pins)
+        {
+            right -= PinWidth;
+            _pin?.Arrange(new Rect(right, center - 12, PinWidth, 24));
+        }
+        if (Manual)
+        {
+            _read?.Arrange(new Rect(right - 46, center - 14, 46, 28));
+        }
+        return finalSize;
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+        if (_line == null || _document == null)
+        {
+            return;
+        }
+        Palette colors = _host.Font.Colors;
+        Rect bounds = new(0, 1, Bounds.Width, Math.Max(0, Bounds.Height - 2));
+        if (_host.HighContrast)
+        {
+            context.DrawRectangle(colors.Surface, null, bounds, 7, 7);
+        }
+        if (Manual && !_line.IsMarkedRead)
+        {
+            context.DrawRectangle(colors.PendingPanel, null, bounds, 7, 7);
+            context.DrawRectangle(colors.Gold, null, new Rect(0, 2, 3, Math.Max(0, Bounds.Height - 4)), 2, 2);
+        }
+        double top = (Bounds.Height - _bodyHeight - (_below ? 31 : 0)) / 2;
+        _document.Draw(context, new Point(6, Math.Round(top)));
+    }
+}

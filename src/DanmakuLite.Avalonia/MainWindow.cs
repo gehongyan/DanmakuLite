@@ -1,0 +1,354 @@
+using Avalonia.Interactivity;
+using Avalonia.Platform;
+using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Services.Persistence;
+using DanmakuLite.Themes;
+
+namespace DanmakuLite.Desktop;
+
+internal sealed class MainWindow : Window
+{
+    private readonly Border _frame = new()
+    {
+        CornerRadius = new CornerRadius(12),
+        BorderThickness = new Thickness(1),
+        ClipToBounds = true
+    };
+    private readonly ContentControl _page = new()
+    {
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalContentAlignment = VerticalAlignment.Stretch
+    };
+    private readonly Grid _main;
+    private readonly TextBlock _message = Ui.Text("", null, true);
+    private readonly Border _toast;
+    private readonly Button _expand;
+    private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(550) };
+    private readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(3.4) };
+    private readonly WindowPlacement _placement;
+    private readonly BackdropMonitor _backdrop;
+    private readonly bool _native;
+    private DesktopBridge? _desktop;
+    private bool _started;
+    private bool _closing;
+    private bool _dirty;
+
+    internal ClientContext Context { get; }
+    internal DesktopShell Shell { get; }
+    internal bool HotKeyActive { get; private set; }
+    private AppSettings Settings => Context.Settings;
+
+    internal MainWindow(bool demo, bool play = true, LocalStore? store = null, bool native = true)
+    {
+        _native = native && !demo;
+        Title = demo ? "浮幕 · 离线演示" : "浮幕 · Avalonia";
+        WindowDecorations = WindowDecorations.None;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        MinWidth = 240;
+        MinHeight = 160;
+        using Stream icon = AssetLoader.Open(new Uri("avares://DanmakuLite.Avalonia/Assets/Floating.ico"));
+        Icon = new WindowIcon(icon);
+
+        PixelRect work = Screens.Primary?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
+        double scale = Screens.Primary?.Scaling ?? 1;
+        Context = new ClientContext(demo, work.Width / scale, work.Height / scale, play, store);
+        _placement = new WindowPlacement(this, Settings);
+        _placement.Initialize();
+        _backdrop = new BackdropMonitor(this, _frame);
+        _backdrop.Changed += ThemeChanged;
+        Palette.SetTextRendering(this);
+        ApplyTheme();
+        Shell = new DesktopShell(this);
+        _frame.Bind(Border.BorderBrushProperty, _frame.GetResourceObservable("FrameLine"));
+        _expand = Ui.Icon("\uE740", "还原窗口 · Esc", Shell.Back);
+        _expand.Margin = new Thickness(7, 0, 0, 0);
+        Grid pages = Ui.Row("Auto,*", _expand, _page);
+        _main = Ui.Rows("Auto,*", Shell.Header, pages);
+        _message.MaxLines = 4;
+        _toast = new Border
+        {
+            IsVisible = false,
+            IsHitTestVisible = false,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(13, 8),
+            Margin = new Thickness(10, 5, 10, 14),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Child = _message
+        };
+        _toast.Bind(Border.BackgroundProperty, _toast.GetResourceObservable("Ink"));
+        _message.Bind(TextBlock.ForegroundProperty, _message.GetResourceObservable("Surface"));
+        _frame.Child = new Panel { Children = { _main, _toast } };
+        Content = _frame;
+        ApplyAppearance();
+        _save.Tick += (_, _) => Save();
+        _notice.Tick += (_, _) =>
+        {
+            _notice.Stop();
+            _toast.IsVisible = false;
+        };
+        AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
+        SizeChanged += (_, _) =>
+        {
+            SavePosition();
+            Shell.Resized();
+        };
+        PositionChanged += (_, _) => SavePosition();
+        PropertyChanged += (_, e) =>
+        {
+            if (_started && !_closing && (e.Property == IsVisibleProperty || e.Property == WindowStateProperty))
+            {
+                Shell.UpdateVisibility();
+                UpdateBackdrop();
+            }
+        };
+    }
+
+    internal Task Ready { get; private set; } = Task.CompletedTask;
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (_started)
+        {
+            return;
+        }
+        _started = true;
+        if (_native && this.TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var hwnd } && hwnd != 0)
+        {
+            _desktop = new DesktopBridge(this, hwnd, RestoreWindow,
+                () => Open(Screen.Rooms), () => Open(Screen.Settings), Close);
+            _desktop.HotKeyPressed += ToggleWindow;
+            _desktop.SystemChanged += () =>
+            {
+                if (Settings.Theme == WindowTheme.FollowSystem)
+                {
+                    ThemeChanged();
+                }
+            };
+            if (Settings.HotKey.Length > 0 && !TrySetHotKey(Settings.HotKey))
+            {
+                Toast("老板键被占用，请在设置中更换");
+            }
+        }
+        Ready = Shell.StartAsync();
+    }
+
+    private void Open(Screen page)
+    {
+        RestoreWindow();
+        if (IsEnabled)
+        {
+            Shell.Navigate(page);
+        }
+    }
+
+    internal void SetPage(Control page)
+    {
+        _notice.Stop();
+        _toast.IsVisible = false;
+        _placement.Arrange(Shell.Page, Shell.Mini);
+        Shell.Header.IsVisible = !Shell.Mini;
+        _expand.IsVisible = Shell.Mini;
+        _page.Content = page;
+        ApplyAppearance();
+    }
+
+    internal void ResetPlacement()
+    {
+        _placement.Reset();
+        ScheduleSave();
+    }
+
+    internal bool TrySetHotKey(string gesture)
+    {
+        if (_desktop == null ? !Context.Demo && gesture.Length > 0 : !_desktop.TrySetHotKey(gesture))
+        {
+            return false;
+        }
+        HotKeyActive = !Context.Demo && gesture.Length > 0;
+        Settings.HotKey = gesture;
+        ScheduleSave();
+        return true;
+    }
+
+    private void ApplyTheme()
+    {
+        bool light = Settings.Theme switch
+        {
+            WindowTheme.FollowSystem => WindowsTheme.ReadIsLight(),
+            WindowTheme.FollowBackground => _backdrop.IsLight,
+            _ => Settings.Theme == WindowTheme.Light
+        };
+        Palette.Apply(Application.Current!, Settings, light);
+    }
+
+    private void ThemeChanged()
+    {
+        ApplyAppearance();
+        Shell.ConfigureChat();
+    }
+
+    internal void ApplyAppearance()
+    {
+        ApplyTheme();
+        bool chat = Shell.Page == Screen.Chat;
+        int opacity = chat ? Settings.Opacity : Math.Max(94, Settings.Opacity);
+        _frame.Background = Palette.Fade(Palette.Current.Surface, (int)Math.Round(opacity * 2.55));
+        _main.Opacity = chat ? Settings.ForegroundOpacity / 100d : 1;
+        Topmost = Settings.OnTop;
+        UpdateBackdrop();
+    }
+
+    private void UpdateBackdrop() =>
+        _backdrop.SetActive(_native && _started && !_closing && Shell.IsVisible
+            && Settings.Theme == WindowTheme.FollowBackground);
+
+    internal void ToggleWindow()
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            RestoreWindow();
+        }
+        else if (_desktop != null)
+        {
+            Hide();
+        }
+        else
+        {
+            WindowState = WindowState.Minimized;
+        }
+    }
+
+    internal void RestoreWindow()
+    {
+        if (_closing)
+        {
+            return;
+        }
+        if (!IsVisible)
+        {
+            Show();
+        }
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
+    }
+
+    internal void Toast(string text)
+    {
+        if (_closing)
+        {
+            return;
+        }
+        _message.Text = text;
+        _toast.IsVisible = true;
+        _notice.Stop();
+        _notice.Start();
+    }
+
+    private void ResizePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!CanResize || WindowState != WindowState.Normal || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        if (WindowGrip.Edge(e.GetPosition(this), Bounds.Size) is { } edge)
+        {
+            e.Handled = true;
+            BeginResizeDrag(edge, e);
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled)
+        {
+            return;
+        }
+        if (e.Key == Key.Escape && Shell.CanGoBack)
+        {
+            e.Handled = true;
+            Shell.Back();
+        }
+        else if (e.Key == Key.OemComma && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            Shell.Navigate(Screen.Settings);
+        }
+    }
+
+    private void SavePosition()
+    {
+        if (_started && !_closing && _placement.Record())
+        {
+            ScheduleSave();
+        }
+    }
+
+    internal void ScheduleSave()
+    {
+        if (_closing || Context.Store is not { SettingsUnavailable: false })
+        {
+            return;
+        }
+        _dirty = true;
+        _save.Stop();
+        _save.Start();
+    }
+
+    private void Save()
+    {
+        _save.Stop();
+        if (!_dirty || Context.Store is not { SettingsUnavailable: false } store)
+        {
+            return;
+        }
+
+        try
+        {
+            store.SaveSettings(Settings);
+            _dirty = false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Toast("未能写入设置，请检查本地存储");
+        }
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!e.Cancel)
+        {
+            Shutdown();
+        }
+    }
+
+    private void Shutdown()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        SavePosition();
+        _closing = true;
+        _notice.Stop();
+        _backdrop.SetActive(false);
+        _desktop?.Dispose();
+        Shell.Close();
+        Save();
+        Context.Dispose();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        Shutdown();
+        base.OnClosed(e);
+    }
+}

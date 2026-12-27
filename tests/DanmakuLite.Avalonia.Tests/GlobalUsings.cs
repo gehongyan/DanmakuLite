@@ -1,0 +1,11 @@
+global using Avalonia;
+global using Avalonia.Controls;
+global using Avalonia.Headless;
+global using Avalonia.Threading;
+global using Avalonia.VisualTree;
+global using DanmakuLite.Bilibili.Messages;
+global using DanmakuLite.Desktop.Preview;
+global using DanmakuLite.Desktop.Themes;
+global using DanmakuLite.Models;
+global using DanmakuLite.Models.Settings;
+global using DanmakuLite.ViewModels;

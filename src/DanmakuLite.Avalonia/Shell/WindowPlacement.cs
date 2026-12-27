@@ -1,0 +1,149 @@
+namespace DanmakuLite.Desktop.Shell;
+
+// 保存的是普通聊天窗口的 DIP 尺寸。设置、扫码、迷你窗口的调整不写回普通布局。
+internal sealed class WindowPlacement(Window window, AppSettings settings)
+{
+    private bool _temporary;
+    private bool _arranging;
+    private PixelPoint? _normalOrigin;
+
+    internal void Initialize()
+    {
+        double scale = window.Screens.Primary?.Scaling ?? 1;
+        window.Width = settings.Width;
+        window.Height = settings.Height;
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (settings.Left is { } x && settings.Top is { } y)
+        {
+            PixelPoint point = PixelPoint.FromPoint(new Point(x, y), scale);
+            if (window.Screens.ScreenFromPoint(point) is { } display)
+            {
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Position = Constrain(point, display.WorkingArea, window.Width, window.Height, display.Scaling);
+            }
+        }
+    }
+
+    internal bool Record()
+    {
+        if (_temporary || _arranging || window.WindowState != WindowState.Normal || !window.IsVisible
+            || !double.IsFinite(window.Width) || !double.IsFinite(window.Height))
+        {
+            return false;
+        }
+
+        Point point = window.Position.ToPoint(window.RenderScaling);
+        if (settings.Left == point.X && settings.Top == point.Y
+            && settings.Width == window.Width && settings.Height == window.Height)
+        {
+            return false;
+        }
+
+        settings.Left = point.X;
+        settings.Top = point.Y;
+        settings.Width = window.Width;
+        settings.Height = window.Height;
+        return true;
+    }
+
+    internal void Arrange(Screen page, bool mini)
+    {
+        bool temporary = mini || page is Screen.Settings or Screen.Login;
+        if (!temporary && !_temporary)
+        {
+            return;
+        }
+
+        if (!_temporary)
+        {
+            Record();
+            _normalOrigin = window.Position;
+        }
+
+        _arranging = true;
+        try
+        {
+            _temporary = temporary;
+            var display = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
+            PixelRect work = display?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
+            double scale = display?.Scaling ?? 1;
+            double width = settings.Width;
+            double height = settings.Height;
+            window.MinWidth = 240;
+            window.MinHeight = mini ? 52 : 160;
+            if (page == Screen.Settings)
+            {
+                width = Math.Max(826, width);
+                height = Math.Max(710, height);
+                window.MinWidth = 338;
+                window.MinHeight = 298;
+            }
+            else if (page == Screen.Login)
+            {
+                width = 348;
+                height = 410;
+            }
+            else if (mini)
+            {
+                width = Math.Clamp(width, 280, 460);
+                height = 54;
+            }
+
+            PixelPoint origin = _normalOrigin ?? window.Position;
+            if (temporary)
+            {
+                width = Math.Min(width, work.Width / scale);
+                height = Math.Min(height, work.Height / scale);
+                int dx = (int)Math.Round((settings.Width - width) * scale / 2);
+                int dy = (int)Math.Round((settings.Height - height) * scale * (mini ? 1 : 0.5));
+                origin = new PixelPoint(origin.X + dx, origin.Y + dy);
+            }
+            else
+            {
+                var original = window.Screens.ScreenFromPoint(origin);
+                work = original?.WorkingArea ?? work;
+                scale = original?.Scaling ?? scale;
+                _normalOrigin = null;
+            }
+
+            window.Width = width;
+            window.Height = height;
+            window.Position = Constrain(origin, work, width, height, scale);
+        }
+        finally
+        {
+            _arranging = false;
+        }
+    }
+
+    internal void Reset()
+    {
+        settings.Width = 336;
+        settings.Height = 448;
+        var screen = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
+        PixelRect work = screen?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
+        double scale = screen?.Scaling ?? 1;
+        PixelPoint point = new(
+            work.X + (int)((work.Width - settings.Width * scale) / 2),
+            work.Y + (int)((work.Height - settings.Height * scale) / 2));
+        settings.Left = point.X / scale;
+        settings.Top = point.Y / scale;
+        if (_temporary)
+        {
+            _normalOrigin = point;
+        }
+        else
+        {
+            window.Width = settings.Width;
+            window.Height = settings.Height;
+            window.Position = point;
+        }
+    }
+
+    private static PixelPoint Constrain(PixelPoint point, PixelRect work, double width, double height, double scale)
+    {
+        int right = Math.Max(work.X, work.Right - (int)Math.Ceiling(width * scale));
+        int bottom = Math.Max(work.Y, work.Bottom - (int)Math.Ceiling(height * scale));
+        return new PixelPoint(Math.Clamp(point.X, work.X, right), Math.Clamp(point.Y, work.Y, bottom));
+    }
+}

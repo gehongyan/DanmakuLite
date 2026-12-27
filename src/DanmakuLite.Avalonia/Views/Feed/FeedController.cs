@@ -1,0 +1,184 @@
+using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Translation;
+using DanmakuLite.ViewModels.Messages;
+
+namespace DanmakuLite.Desktop.Views.Feed;
+
+internal sealed class FeedController
+{
+    private readonly FeedProjection _projection = new();
+    private readonly IncomingChatTranslation _incoming = new();
+    private readonly HashSet<ChatLine> _queued = [];
+    private readonly Action<string> _toast;
+    private readonly AppSettings _settings;
+    private MessagePane[] _panes = [];
+    private PaneFeed[] _feeds = [];
+    private bool _split;
+    private bool _live;
+    private bool _displaying;
+    private bool _translateNext;
+    private LiveMessage? _recent;
+
+    internal FeedController(ClientContext context, DesktopActions desktop, Action<string> toast)
+    {
+        _settings = context.Settings;
+        _toast = toast;
+        _incoming.Failed += toast;
+        Rows = new RowHost(context.Images, desktop, Model, ToggleRead, TogglePin);
+    }
+
+    internal ChatViewModel Model { get; } = new();
+    internal RowHost Rows { get; }
+    internal FeedSubscriptions Subscriptions => _projection.Subscriptions;
+    internal MessageTimeline Timeline => _projection.Timeline;
+    internal bool Paused => Array.Exists(_panes, static pane => pane.Paused);
+    internal bool OnlyUnread => Subscriptions.OnlyUnread;
+    internal FeedGroup? Selected => _projection.Filter;
+    internal int TotalUnread => _projection.TotalUnread;
+    internal IReadOnlyList<MessagePane> Panes => _panes;
+    internal event Action? Updated;
+    internal event Action<LiveMessage?>? EntranceChanged;
+
+    internal int Unread(FeedGroup group) => group == FeedGroup.None ? TotalUnread : _projection.Unread(group);
+
+    internal void Attach(MessageTimeline timeline, long anchorId)
+    {
+        _incoming.Cancel();
+        _projection.Attach(timeline, anchorId);
+        foreach (MessagePane pane in _panes)
+        {
+            pane.Feed.Clear();
+        }
+        _translateNext = false;
+        Refresh();
+    }
+
+    internal void Configure(bool compact)
+    {
+        Model.ApplyDisplay(_settings, compact);
+        Subscriptions.Apply(_settings, Timeline);
+        Rows.Apply(_settings.HighContrast);
+        _projection.Invalidate();
+    }
+
+    internal void SetTranslation(Func<string, CancellationToken, Task<string>>? translate, bool showOriginal)
+    {
+        _incoming.Configure(translate, showOriginal);
+        _projection.ClearTranslations();
+    }
+
+    internal void Show(MessagePane[] panes, bool split, FeedGroup? selected)
+    {
+        _panes = panes;
+        _feeds = Array.ConvertAll(panes, pane => pane.Feed);
+        _split = split;
+        _projection.Filter = split ? null : selected;
+        Invalidate();
+    }
+
+    internal void SetDisplaying(bool displaying)
+    {
+        if (_displaying != displaying)
+        {
+            _displaying = displaying;
+            if (!displaying)
+            {
+                _incoming.Cancel();
+                _projection.ClearTranslations();
+            }
+            Invalidate();
+        }
+    }
+
+    internal void SetLive(bool live)
+    {
+        _live = live;
+        Invalidate();
+    }
+
+    internal void Tick()
+    {
+        if (_displaying)
+        {
+            if (_incoming.Enabled)
+            {
+                _ = _incoming.TickAsync(IsReading);
+            }
+            Refresh();
+        }
+    }
+
+    private bool IsReading(ChatLine line) => _displaying && Array.Exists(_panes, pane => pane.IsReading(line));
+
+    internal void Invalidate()
+    {
+        _translateNext = false;
+        _projection.Invalidate();
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        LiveMessage? latest = _projection.RecentEntrance(!_split, _live);
+        if (!ReferenceEquals(_recent, latest))
+        {
+            _recent = latest;
+            EntranceChanged?.Invoke(latest);
+        }
+        if (!_projection.Refresh(_feeds, _split, latest, _displaying))
+        {
+            return;
+        }
+
+        HashSet<string>? recalled = Paused ? Timeline.ReadRecalledIds() : null;
+        Action<ChatLine>? translate = _translateNext && _incoming.Enabled && _displaying ? QueueOnce : null;
+        foreach (MessagePane pane in _panes)
+        {
+            pane.Refresh(recalled, translate, OnlyUnread, _live);
+        }
+        _queued.Clear();
+        _translateNext = true;
+        Updated?.Invoke();
+    }
+
+    private void QueueOnce(ChatLine line)
+    {
+        if (_queued.Add(line))
+        {
+            _incoming.Enqueue(line);
+        }
+    }
+
+    internal void MarkRead(FeedGroup groups)
+    {
+        _projection.MarkRead(groups);
+        Invalidate();
+    }
+
+    internal void TogglePause()
+    {
+        bool next = !Paused;
+        foreach (MessagePane pane in _panes)
+        {
+            pane.SetPaused(next, notify: false);
+        }
+        Invalidate();
+    }
+
+    private void ToggleRead(ChatLine line)
+    {
+        _projection.ToggleRead(line);
+        Invalidate();
+    }
+
+    private void TogglePin(ChatLine line)
+    {
+        if (_projection.SetPin(line, !line.IsPinned) is { } error)
+        {
+            _toast(error);
+        }
+        Invalidate();
+    }
+
+    internal void Close() => _incoming.Cancel();
+}

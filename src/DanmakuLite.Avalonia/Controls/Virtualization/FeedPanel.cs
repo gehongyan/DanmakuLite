@@ -51,6 +51,8 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     private ItemContainerGenerator Generator => ItemContainerGenerator
         ?? throw new InvalidOperationException("消息面板尚未关联列表。");
 
+    internal IEnumerable<Control> GetVisibleItems() => _active.Keys;
+
     internal void Follow()
     {
         _view.Follow();

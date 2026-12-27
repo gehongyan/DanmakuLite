@@ -1,0 +1,150 @@
+using Avalonia.Automation;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
+
+namespace DanmakuLite.Desktop.Controls;
+
+internal static class Ui
+{
+    internal static readonly FontFamily Symbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    internal static TextBlock Text(string text, string? style = null, bool wrap = false)
+    {
+        TextBlock block = new()
+        {
+            Text = text,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis
+        };
+        if (style != null)
+        {
+            block.Classes.Add(style);
+        }
+        return block;
+    }
+
+    internal static TextBlock Glyph(string icon, double size = 15) => new()
+    {
+        Text = icon,
+        FontFamily = Symbols,
+        FontSize = size,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center
+    };
+
+    internal static Button Button(string label, Action click, string? style = null)
+    {
+        Button button = new() { Content = label };
+        if (style != null)
+        {
+            button.Classes.Add(style);
+        }
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    internal static Button Icon(string icon, string title, Action click)
+    {
+        Button button = Button(title, click, "icon");
+        button.Content = Glyph(icon);
+        Hint(button, title);
+        return button;
+    }
+
+    internal static void Hint(Control control, string title)
+    {
+        AutomationProperties.SetName(control, title);
+        ToolTip.SetTip(control, title);
+        ToolTip.SetShowDelay(control, 450);
+    }
+
+    internal static StackPanel Stack(double spacing, params Control[] children) =>
+        Stack(Orientation.Vertical, spacing, children);
+
+    internal static StackPanel Inline(double spacing, params Control[] children) =>
+        Stack(Orientation.Horizontal, spacing, children);
+
+    private static StackPanel Stack(Orientation orientation, double spacing, Control[] children)
+    {
+        StackPanel panel = new() { Orientation = orientation, Spacing = spacing };
+        panel.Children.AddRange(children);
+        return panel;
+    }
+
+    internal static Grid Row(string columns, params Control[] children)
+    {
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions(columns) };
+        for (int i = 0; i < children.Length; i++)
+        {
+            Grid.SetColumn(children[i], i);
+            grid.Children.Add(children[i]);
+        }
+        return grid;
+    }
+
+    internal static Grid Rows(string rows, params Control[] children)
+    {
+        Grid grid = new() { RowDefinitions = new RowDefinitions(rows) };
+        for (int i = 0; i < children.Length; i++)
+        {
+            Grid.SetRow(children[i], i);
+            grid.Children.Add(children[i]);
+        }
+        return grid;
+    }
+
+    internal static ScrollViewer Scroll(Control child, bool horizontal = false) => new()
+    {
+        Content = child,
+        HorizontalScrollBarVisibility = horizontal ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = horizontal ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto
+    };
+
+    internal static Border Rule()
+    {
+        Border rule = new() { Height = 1, IsHitTestVisible = false };
+        rule.Bind(Border.BackgroundProperty, rule.GetResourceObservable("Line"));
+        return rule;
+    }
+
+    internal static Border Card(Control content) => new() { Classes = { "panel" }, Child = content };
+
+    internal static MenuItem Menu(string label, Action click, string? icon = null, bool enabled = true)
+    {
+        MenuItem item = new() { Header = label, IsEnabled = enabled };
+        if (icon != null)
+        {
+            item.Icon = Glyph(icon, 14);
+        }
+        item.Click += (_, _) => click();
+        return item;
+    }
+
+    internal static void OpenMenu(Control anchor, IEnumerable<Control> items, bool below = false)
+    {
+        if (!anchor.IsAttachedToVisualTree())
+        {
+            return;
+        }
+        ContextMenu menu = new() { ItemsSource = items.ToArray() };
+        if (menu.ItemCount == 0)
+        {
+            return;
+        }
+        if (below)
+        {
+            menu.Placement = PlacementMode.BottomEdgeAlignedRight;
+        }
+        menu.Open(anchor);
+    }
+
+    internal static void AttachMenu(Control owner, Func<IEnumerable<Control>> build)
+    {
+        owner.ContextRequested += (_, e) =>
+        {
+            e.Handled = true;
+            OpenMenu(owner, build());
+        };
+    }
+}
