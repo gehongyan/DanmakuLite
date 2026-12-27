@@ -161,6 +161,6 @@ internal sealed class RoomSession
     internal void SeedMissingStatistics()
     {
         if (_joined is { IsCancellationRequested: false } connection)
-            _ = _statistics.SeedAsync(Room, connection, _stream.GetStatisticsAsync);
+            _ = _statistics.SeedAsync(Room, _stream.GetStatisticsAsync, connection);
     }
 }

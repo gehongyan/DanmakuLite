@@ -168,12 +168,18 @@ public sealed class EventTimelineTests
         Assert.Empty(timeline.ReadRanking());
         timeline.SetVisibleEvents([LiveEventKind.Rank]);
         var first = timeline.ReadRanking();
+        if (first is IList<RankEntry> snapshot)
+        {
+            Assert.True(snapshot.IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => snapshot[0] = new RankEntry(1, "外部写入"));
+        }
         Assert.Equal([new RankEntry(1, "A"), new(2, "B")], first);
         long messages = timeline.Revision;
         stats = timeline.StatisticsRevision;
         var list = new[] { new { rank = 1, uname = "A" }, new { rank = 2, uname = "B" } };
         Receive(timeline, new { cmd = "ONLINE_RANK_V2", data = new { list } });
         Assert.Equal(stats, timeline.StatisticsRevision);
+        Assert.Same(first, timeline.ReadRanking());
         pb = Convert.ToBase64String(Convert.FromHexString("1A07220142280238011A052201412801"));
         Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
         Assert.Equal(stats + 1, timeline.StatisticsRevision);

@@ -37,7 +37,7 @@ public sealed class EntranceTimelineTests
     [Fact]
     public void PreviewChoosesLatestEligibleEntranceInReceiptOrderIncludingGuards()
     {
-        var clock = new EntranceClock();
+        var clock = new MessageClock();
         var history = new MessageTimeline(timeProvider: clock);
         var enter = Arrival(1, 300);
         var guard = Arrival(2, 200, LiveEventKind.GuardEntry);
@@ -65,7 +65,7 @@ public sealed class EntranceTimelineTests
     [InlineData(LiveEventKind.EntryEffect, false)]
     public void GuardEntranceWinsInEitherOrderAndPreservesTheOriginalState(LiveEventKind other, bool guardFirst)
     {
-        var history = new MessageTimeline(timeProvider: new EntranceClock());
+        var history = new MessageTimeline(timeProvider: new MessageClock());
         history.SetVisibleEvents([other, LiveEventKind.GuardEntry]);
         var guard = Arrival(8, 10, LiveEventKind.GuardEntry);
         var arrival = Arrival(8, 20, other);
@@ -92,7 +92,7 @@ public sealed class EntranceTimelineTests
     [Fact]
     public void CaptainFilterHidesEarlierOtherRanksAndTheirPinsWithoutLosingStateOrReplayingTips()
     {
-        var history = new MessageTimeline(2, new EntranceClock());
+        var history = new MessageTimeline(2, new MessageClock());
         var governor = Arrival(1, 0, LiveEventKind.GuardEntry) with { GuardLevel = 1 };
         var captain = Arrival(2, 1, LiveEventKind.GuardEntry) with { GuardLevel = 3 };
         var admiral = Arrival(3, 2, LiveEventKind.GuardEntry) with { GuardLevel = 2 };
@@ -129,7 +129,7 @@ public sealed class EntranceTimelineTests
     [Fact]
     public void CaptainOnlyFiltersNewGuardArrivalsBeforePairingAndLeavesOtherSubscriptionsAlone()
     {
-        var history = new MessageTimeline(timeProvider: new EntranceClock());
+        var history = new MessageTimeline(timeProvider: new MessageClock());
         LiveEventKind[] events = [LiveEventKind.GuardEntry, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardChat];
         history.SetVisibleEvents(events, captainOnly: true);
         var enter = Arrival(1);
@@ -193,7 +193,7 @@ public sealed class EntranceTimelineTests
     [Fact]
     public void TipLifetimeUsesMonotonicReceiptTimeAndRedeliveryDoesNotExtendIt()
     {
-        var clock = new EntranceClock();
+        var clock = new MessageClock();
         var history = new MessageTimeline(timeProvider: clock);
         var delayed = Arrival(1) with { SentAt = DateTimeOffset.UnixEpoch };
         Assert.Null(history.RecentEntrance(Lifetime));
@@ -231,7 +231,7 @@ public sealed class EntranceTimelineTests
     public void PairedNotificationsAreShownOnceButNeverMergeAnonymousUsersOrLaterVisits(
         LiveEventKind first, LiveEventKind second)
     {
-        var history = new MessageTimeline(timeProvider: new EntranceClock());
+        var history = new MessageTimeline(timeProvider: new MessageClock());
         var original = Arrival(8, 0, first);
         history.Accept(original);
         history.Accept(Arrival(8, 200, second));
@@ -246,7 +246,7 @@ public sealed class EntranceTimelineTests
     [Fact]
     public void EachVisitPairsAtMostOnceEvenWhenTheDeliveryOrderReverses()
     {
-        var history = new MessageTimeline(timeProvider: new EntranceClock());
+        var history = new MessageTimeline(timeProvider: new MessageClock());
         var first = Arrival(8);
         var second = Arrival(8, 600, LiveEventKind.EntryEffect);
         history.Accept(first);
@@ -262,7 +262,7 @@ public sealed class EntranceTimelineTests
     [InlineData(1_000, 2_001)]
     public void PairingRequiresBothReceiptAndMessageTimeToBeClose(int receivedMs, int sentMs)
     {
-        var clock = new EntranceClock();
+        var clock = new MessageClock();
         var history = new MessageTimeline(timeProvider: clock);
         history.Accept(Arrival(8));
         clock.Advance(TimeSpan.FromMilliseconds(receivedMs));
@@ -275,7 +275,7 @@ public sealed class EntranceTimelineTests
     [Fact]
     public void PairingAtTheBoundaryDoesNotExtendTheTip()
     {
-        var clock = new EntranceClock();
+        var clock = new MessageClock();
         var history = new MessageTimeline(timeProvider: clock);
         var original = Arrival(8);
         history.Accept(original);
@@ -295,7 +295,7 @@ public sealed class EntranceTimelineTests
     public void DisabledNotificationCannotSuppressTheEnabledOneOrReplayAnOldTip(
         LiveEventKind enabled, LiveEventKind disabled)
     {
-        var history = new MessageTimeline(timeProvider: new EntranceClock());
+        var history = new MessageTimeline(timeProvider: new MessageClock());
         history.SetVisibleEvents([enabled]);
         history.Accept(Arrival(1, 0, disabled));
         var accepted = Arrival(1, 1, enabled);

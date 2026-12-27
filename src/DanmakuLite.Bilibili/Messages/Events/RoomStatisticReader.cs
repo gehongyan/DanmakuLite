@@ -58,19 +58,19 @@ internal static class RoomStatisticReader
         return Number(data, field) is { } count && count >= 0 ? count.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static IReadOnlyList<RankEntry>? Ranking(JsonElement users)
+    private static ReadOnlyCollection<RankEntry>? Ranking(JsonElement users)
     {
         if (users.ValueKind != JsonValueKind.Array) return null;
-        if (users.GetArrayLength() == 0) return [];
+        if (users.GetArrayLength() == 0) return ReadOnlyCollection<RankEntry>.Empty;
         return Snapshot(users.EnumerateArray().Select(user =>
             (Number(user, "rank") ?? 0, (string?)Text(user, "uname"), SenderInfo.IsHidden(user))));
     }
 
-    private static IReadOnlyList<RankEntry>? Ranking(string encoded)
+    private static ReadOnlyCollection<RankEntry>? Ranking(string encoded)
     {
         OnlineRankBroadcast? rank = ProtobufPayload.Decode<OnlineRankBroadcast>(encoded);
         if (rank == null) return null;
-        if (rank.Users.Count == 0) return rank.Type == "online_rank" ? [] : null;
+        if (rank.Users.Count == 0) return rank.Type == "online_rank" ? ReadOnlyCollection<RankEntry>.Empty : null;
         return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
     }
 

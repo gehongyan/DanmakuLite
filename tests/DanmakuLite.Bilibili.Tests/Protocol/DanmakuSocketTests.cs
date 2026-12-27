@@ -46,7 +46,7 @@ public sealed class DanmakuSocketTests
         using var stop = new CancellationTokenSource();
         var events = new List<string>();
         Action cancel = stop.Cancel;
-        var task = DanmakuSocket.ListenAsync(socket, Connection, () => events.Add("连接成功"), row =>
+        var task = new DanmakuSocket().ListenAsync(socket, Connection, () => events.Add("连接成功"), row =>
         {
             events.Add(row.Text);
             cancel();
@@ -67,10 +67,18 @@ public sealed class DanmakuSocketTests
         var gift = DanmakuProtocol.Packet(5, """{"cmd":"SEND_GIFT","data":{"num":1,"giftName":"花"}}"""u8, 0);
         byte[] batch = [.. chat, .. end, .. gift];
         using var socket = new ScriptedWebSocket(Welcome, batch, chat);
-        var seen = new List<string>();
-        await DanmakuSocket.ListenAsync(socket, Connection, () => { }, row => seen.Add(row.Text),
-            CancellationToken.None);
+        MessageClock clock = new();
+        DanmakuSocket listener = new(clock);
+        List<string> seen = [];
+        List<DateTimeOffset> timestamps = [];
+        await listener.ListenAsync(socket, Connection, () => clock.Advance(TimeSpan.FromSeconds(3)), row =>
+        {
+            seen.Add(row.Text);
+            timestamps.Add(row.SentAt);
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }, CancellationToken.None);
         Assert.Equal(["再见", "主播下播了", "花"], seen);
+        Assert.All(timestamps, timestamp => Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(3), timestamp));
     }
 
     [Fact]
@@ -78,7 +86,7 @@ public sealed class DanmakuSocketTests
     {
         using var socket = new ScriptedWebSocket(Welcome);
         await Assert.ThrowsAsync<WebSocketException>(() =>
-            DanmakuSocket.ListenAsync(socket, Connection, () => { }, _ => Assert.Fail(), CancellationToken.None));
+            new DanmakuSocket().ListenAsync(socket, Connection, () => { }, _ => Assert.Fail(), CancellationToken.None));
         Assert.Equal(2, socket.Sent.Count);
     }
 
@@ -87,7 +95,7 @@ public sealed class DanmakuSocketTests
     {
         using var socket = new ScriptedWebSocket(Welcome) { FailHeartbeat = true };
         var error = await Assert.ThrowsAsync<WebSocketException>(() =>
-            DanmakuSocket.ListenAsync(socket, Connection, () => Assert.Fail(), _ => Assert.Fail(), CancellationToken.None));
+            new DanmakuSocket().ListenAsync(socket, Connection, () => Assert.Fail(), _ => Assert.Fail(), CancellationToken.None));
         Assert.Equal("心跳发送失败", error.Message);
     }
 
@@ -96,6 +104,6 @@ public sealed class DanmakuSocketTests
     {
         using var socket = new ScriptedWebSocket(Welcome, new byte[DanmakuProtocol.MaxFrameSize + 1]);
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            DanmakuSocket.ListenAsync(socket, Connection, () => { }, _ => Assert.Fail(), CancellationToken.None));
+            new DanmakuSocket().ListenAsync(socket, Connection, () => { }, _ => Assert.Fail(), CancellationToken.None));
     }
 }

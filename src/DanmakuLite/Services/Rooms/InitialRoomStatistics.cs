@@ -12,8 +12,8 @@ internal sealed class InitialRoomStatistics(MessageTimeline timeline)
 
     internal async Task SeedAsync(
         Room room,
-        CancellationToken connection,
-        Func<long, IReadOnlyCollection<LiveEventKind>, CancellationToken, Task<IReadOnlyDictionary<LiveEventKind, string>>> fetch)
+        Func<long, IReadOnlyCollection<LiveEventKind>, CancellationToken, Task<IReadOnlyDictionary<LiveEventKind, string>>> fetch,
+        CancellationToken connection)
     {
         if (!room.IsLive || connection.IsCancellationRequested) return;
         if (_connection != connection)

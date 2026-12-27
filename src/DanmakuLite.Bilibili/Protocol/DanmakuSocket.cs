@@ -10,6 +10,17 @@ public sealed class DanmakuSocket
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(45);
 
+    private readonly TimeProvider _messageClock;
+
+    /// <summary>以系统时间记录收到弹幕的时刻。</summary>
+    public DanmakuSocket() : this(TimeProvider.System) { }
+
+    internal DanmakuSocket(TimeProvider messageClock)
+    {
+        ArgumentNullException.ThrowIfNull(messageClock);
+        _messageClock = messageClock;
+    }
+
     /// <summary>连接候选服务器并按接收顺序交付消息。</summary>
     /// <param name="connection">此次连接使用的房间、票据和服务器。</param>
     /// <param name="connected">连接认证成功后的回调。</param>
@@ -60,7 +71,7 @@ public sealed class DanmakuSocket
         }
     }
 
-    internal static async Task ListenAsync(WebSocket socket, DanmakuConnection connection,
+    internal async Task ListenAsync(WebSocket socket, DanmakuConnection connection,
         Action connected, Action<LiveMessage> receive, CancellationToken cancellationToken)
     {
         using var session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -79,7 +90,7 @@ public sealed class DanmakuSocket
                 token.ThrowIfCancellationRequested();
                 ReadOnlyMemory<byte> frame = await ReadFrameAsync(socket, buffer, token).ConfigureAwait(false);
                 bool joined = protocol.Joined;
-                bool replied = protocol.Read(frame, DateTimeOffset.UtcNow);
+                bool replied = protocol.Read(frame, _messageClock.GetUtcNow());
                 if (!joined && protocol.Joined)
                 {
                     token.ThrowIfCancellationRequested();

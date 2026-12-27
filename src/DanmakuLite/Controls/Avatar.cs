@@ -24,7 +24,7 @@ public sealed class Avatar : CdnThumbnail
     }
 
     private protected override Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
-        LoadAvatarAsync(uri, token, base.GetImageAsync);
+        LoadAvatarAsync(uri, base.GetImageAsync, token);
 
     internal static Uri? CroppedSource(Uri original)
     {
@@ -41,8 +41,10 @@ public sealed class Avatar : CdnThumbnail
         return format == null ? null : ParseUrl($"{original.AbsoluteUri}@{ThumbnailSize}w_{ThumbnailSize}h_1c.{format}");
     }
 
-    internal static async Task<BitmapSource?> LoadAvatarAsync(Uri original, CancellationToken token,
-        Func<Uri, CancellationToken, Task<BitmapSource?>> load)
+    internal static async Task<BitmapSource?> LoadAvatarAsync(
+        Uri original,
+        Func<Uri, CancellationToken, Task<BitmapSource?>> load,
+        CancellationToken token)
     {
         if (CroppedSource(original) is not { } cropped) return await load(original, token).ConfigureAwait(false);
         // 同一头像可同时出现在房间列表和标题栏。复用已成功的任一路径，避免重复试探失败的缩略地址。

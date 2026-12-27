@@ -1,10 +1,12 @@
+using System.Collections.ObjectModel;
+
 namespace DanmakuLite.Bilibili.Messages.Timeline;
 
 // 由 MessageTimeline 在同一把锁下更新。只有统计发生变化时才让界面重画统计栏。
 internal sealed class TimelineStatistics
 {
     private readonly Dictionary<LiveEventKind, string> _values = [];
-    private IReadOnlyList<RankEntry> _ranking = [];
+    private ReadOnlyCollection<RankEntry> _ranking = ReadOnlyCollection<RankEntry>.Empty;
     private HashSet<LiveEventKind>? _visible;
     private long _revision;
 
@@ -45,7 +47,7 @@ internal sealed class TimelineStatistics
         if (_values.Count == 0) return;
 
         _values.Clear();
-        _ranking = [];
+        _ranking = ReadOnlyCollection<RankEntry>.Empty;
         Interlocked.Increment(ref _revision);
     }
 
@@ -76,7 +78,7 @@ internal sealed class TimelineStatistics
 
         RankEntry[] snapshot = new RankEntry[count];
         for (int position = 0; position < count; position++) snapshot[position] = current[position];
-        _ranking = snapshot;
+        _ranking = Array.AsReadOnly(snapshot);
         return true;
     }
 }

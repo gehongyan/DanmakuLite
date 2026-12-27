@@ -20,8 +20,8 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
 
     internal async Task RunAsync(
         IProgress<string> progress,
-        CancellationToken ct,
-        Func<TimeSpan, CancellationToken, Task> delay)
+        Func<TimeSpan, CancellationToken, Task> delay,
+        CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         Wbi? signer = _session.Signer;

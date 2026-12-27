@@ -76,7 +76,7 @@ public sealed class RoomPresenceTests
         handler.Queue((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
         using var client = handler.SignedIn();
         await Assert.ThrowsAsync<HttpRequestException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) => Task.CompletedTask));
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), (_, _) => Task.CompletedTask, default));
         Assert.Equal(3, handler.RequestCount);
     }
 
@@ -195,8 +195,8 @@ public sealed class RoomPresenceTests
         using var client = handler.SignedIn();
         RequestGate heartbeat = new();
         Task presence = client.MaintainPresenceAsync(
-            RoomId, 789, new Progress<string>(), default,
-            (_, token) => handler.RequestCount == 4 ? heartbeat.PauseAsync(token) : Task.CompletedTask);
+            RoomId, 789, new Progress<string>(),
+            (_, token) => handler.RequestCount == 4 ? heartbeat.PauseAsync(token) : Task.CompletedTask, default);
         await heartbeat.WaitForRequestAsync();
         client.ImportSession(client.ExportSession());
         heartbeat.Resume();
@@ -218,7 +218,7 @@ public sealed class RoomPresenceTests
         handler.Queue($$"""{"code":{{code}},"message":"discard-me"}""");
         using var client = handler.SignedIn();
         var error = await Assert.ThrowsAsync<BilibiliException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) => Task.CompletedTask));
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), (_, _) => Task.CompletedTask, default));
         Assert.Equal(code, error.Code);
         Assert.DoesNotContain("discard-me", error.Message);
         Assert.Equal(afterEntry ? 4 : 3, handler.RequestCount);
@@ -237,7 +237,7 @@ public sealed class RoomPresenceTests
         handler.Queue("""{"code":0,"data":{"v_voucher":"discard-me"}}""");
         using var client = handler.SignedIn();
         var error = await Assert.ThrowsAsync<BilibiliException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) => Task.CompletedTask));
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), (_, _) => Task.CompletedTask, default));
         Assert.Equal(-352, error.Code);
         Assert.DoesNotContain("discard-me", error.Message);
         Assert.Equal(rejectedRequest, handler.RequestCount);
@@ -344,7 +344,7 @@ public sealed class RoomPresenceTests
         }
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), stop.Token, Delay));
+            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), Delay, stop.Token));
         Assert.Equal(seconds.Length, index);
         Assert.Equal(entryRequestCount + seconds.Length - 1, handler.RequestCount);
     }

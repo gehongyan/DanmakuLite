@@ -25,28 +25,28 @@ public sealed class InitialRoomStatisticsTests
         }
 
         timeline.SetVisibleEvents([LiveEventKind.Online, LiveEventKind.HighEnergy, LiveEventKind.Rank]);
-        await initial.SeedAsync(Room, first.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Empty(requests);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Online]);
-        await initial.SeedAsync(Room, first.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Equal(LiveEventKind.LikeCount, Assert.Single(Assert.Single(requests)));
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "31", DateTimeOffset.Now)
             { Event = LiveEventKind.Watched });
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Watched, LiveEventKind.Followers]);
-        await initial.SeedAsync(Room, first.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Equal(LiveEventKind.Followers, Assert.Single(requests[1]));
         Assert.Equal("31", timeline.ReadStatistics()[LiveEventKind.Watched]);
         timeline.SetVisibleEvents([]);
-        await initial.SeedAsync(Room, first.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, first.Token);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
-        await initial.SeedAsync(Room, first.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Equal(2, requests.Count);
 
         first.Cancel();
         timeline.ClearStatistics();
-        await initial.SeedAsync(Room, first.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, first.Token);
         Assert.Empty(timeline.ReadStatistics());
-        await initial.SeedAsync(Room, next.Token, Fetch);
+        await initial.SeedAsync(Room, Fetch, next.Token);
         Assert.Equal(3, requests.Count);
         Assert.Equal("0", timeline.ReadStatistics()[LiveEventKind.LikeCount]);
     }
@@ -60,11 +60,11 @@ public sealed class InitialRoomStatisticsTests
         var pending = new TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
-        Task Seed() => initial.SeedAsync(Room, source.Token, (_, _, _) =>
+        Task Seed() => initial.SeedAsync(Room, (_, _, _) =>
         {
             calls++;
             return pending.Task;
-        });
+        }, source.Token);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.FanClub]);
         var loading = Seed();
         await Seed().WaitAsync(TimeSpan.FromSeconds(2));
@@ -92,14 +92,14 @@ public sealed class InitialRoomStatisticsTests
         var pending = new TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
-        var stale = initial.SeedAsync(Room, first.Token, (_, _, _) => pending.Task);
+        var stale = initial.SeedAsync(Room, (_, _, _) => pending.Task, first.Token);
         first.Cancel();
         var calls = 0;
-        Task Seed() => initial.SeedAsync(Room, second.Token, (_, _, _) =>
+        Task Seed() => initial.SeedAsync(Room, (_, _, _) =>
         {
             calls++;
             throw new BilibiliException(-352, "平台限制");
-        });
+        }, second.Token);
         await Seed();
         pending.SetResult(new Dictionary<LiveEventKind, string> { [LiveEventKind.LikeCount] = "99" });
         await stale;

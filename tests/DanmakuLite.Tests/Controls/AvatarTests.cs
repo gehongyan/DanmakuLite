@@ -64,12 +64,12 @@ public class AvatarTests
             return bitmap;
         }
 
-        var first = Avatar.LoadAvatarAsync(uri, default, Fetch);
-        var second = Avatar.LoadAvatarAsync(uri, default, Fetch);
+        var first = Avatar.LoadAvatarAsync(uri, Fetch, default);
+        var second = Avatar.LoadAvatarAsync(uri, Fetch, default);
         ready.SetResult();
         Assert.Same(bitmap, await first);
         Assert.Same(bitmap, await second);
-        Assert.Same(bitmap, await Avatar.LoadAvatarAsync(uri, default, Fetch));
+        Assert.Same(bitmap, await Avatar.LoadAvatarAsync(uri, Fetch, default));
         Assert.Equal(supported ? new[] { cropped } : new[] { cropped, uri }, requests);
     }
 
@@ -78,12 +78,12 @@ public class AvatarTests
     {
         using var cancellation = new CancellationTokenSource();
         var uri = new Uri("https://i0.hdslb.com/bfs/face/cancelled.png");
-        var image = await Avatar.LoadAvatarAsync(uri, cancellation.Token, (source, _) =>
+        var image = await Avatar.LoadAvatarAsync(uri, (source, _) =>
         {
             Assert.Equal(Avatar.CroppedSource(uri), source);
             cancellation.Cancel();
             return Task.FromResult<BitmapSource?>(null);
-        });
+        }, cancellation.Token);
         Assert.Null(image);
     }
 }

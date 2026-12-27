@@ -79,15 +79,15 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
     /// <param name="ct">用于取消本次操作的令牌。</param>
     /// <returns>持续运行至取消或上报结束的任务。</returns>
     public Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct) =>
-        MaintainPresenceAsync(roomId, userId, progress, ct, Task.Delay);
+        MaintainPresenceAsync(roomId, userId, progress, Task.Delay, ct);
 
     internal Task MaintainPresenceAsync(
         long roomId,
         long userId,
         IProgress<string> progress,
-        CancellationToken ct,
-        Func<TimeSpan, CancellationToken, Task> delay) =>
-        new RoomPresence(_transport, _account, roomId, userId).RunAsync(progress, ct, delay);
+        Func<TimeSpan, CancellationToken, Task> delay,
+        CancellationToken ct) =>
+        new RoomPresence(_transport, _account, roomId, userId).RunAsync(progress, delay, ct);
 
     /// <inheritdoc/>
     public async Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct)
@@ -159,7 +159,7 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
             throw new BilibiliException(-1, "未能获取直播间语音信息，请检查网络。");
         }
         if (session != _account.Current) throw new BilibiliException(-101, "账号已切换，请重新开启语音转文字。");
-        await _voice.StreamAsync(roomId, Field(reply, "data"), consumePcm, ct, ffmpegPath).ConfigureAwait(false);
+        await _voice.StreamAsync(roomId, Field(reply, "data"), consumePcm, ffmpegPath, ct).ConfigureAwait(false);
     }
 
     /// <summary>获取当前账号在该房间有权发送的表情。</summary>

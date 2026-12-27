@@ -15,7 +15,7 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
             ("qn", "80"), ("only_audio", "1"), ("supported_drms", "0"));
 
     internal async Task StreamAsync(long roomId, JsonElement data, Func<Stream, CancellationToken, Task> consumePcm,
-        CancellationToken ct, string? ffmpegPath)
+        string? ffmpegPath, CancellationToken ct)
     {
         var sources = Sources(data, roomId).Distinct().Take(3).ToArray();
         if (sources.Length == 0) throw new BilibiliException(-1, "当前直播间没有可用的语音流。");
