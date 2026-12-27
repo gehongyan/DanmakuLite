@@ -7,7 +7,7 @@ namespace DanmakuLite.Bilibili.Api;
 
 internal sealed class RoomApi(BilibiliTransport transport)
 {
-    private const string Base = "https://api.live.bilibili.com";
+    private const string Base = BilibiliTransport.LiveApi;
     private const string Following = Base + "/xlive/web-ucenter/user/following";
     private const string OnAir = Base + "/xlive/web-ucenter/v1/xfetter/GetWebList?hit_ab=true";
 

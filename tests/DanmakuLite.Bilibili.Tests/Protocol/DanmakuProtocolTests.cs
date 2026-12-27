@@ -98,6 +98,22 @@ public sealed class DanmakuProtocolTests
         Assert.Throws<InvalidDataException>(() => protocol.Read(Welcome.Concat(new byte[1]).ToArray(), Now));
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void SingleCompressedEnvelopeHonorsTheExactExpandedLimit(ushort version)
+    {
+        DanmakuProtocol protocol = new();
+        protocol.Read(Welcome, Now);
+        byte[] full = DanmakuProtocol.Packet(20, new byte[DanmakuProtocol.MaxExpandedSize - 16]);
+        Assert.False(protocol.Read(Compress(full, version), Now));
+        byte[] oversized = Compress([.. full, 1], version);
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => protocol.Read(oversized, Now));
+        Assert.Contains("解压后的弹幕数据过大", error.Message);
+        Assert.False(protocol.Read(Compress(Chat, version), Now));
+        Assert.Single(protocol.Messages);
+    }
+
     [Fact]
     public void ExpansionBudgetIsSharedByAllEnvelopesAndCannotBeNested()
     {

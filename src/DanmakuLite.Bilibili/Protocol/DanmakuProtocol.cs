@@ -14,12 +14,15 @@ internal sealed class DanmakuProtocol
     private const int MaxPackets = 4096;
 
     private readonly List<LiveMessage> _messages = [];
+    private readonly Action<LiveMessage> _publish;
     private int _packetsRemaining;
     private int _bytesRemaining;
 
     internal bool Joined { get; private set; }
     internal bool StreamEnded { get; private set; }
     internal IReadOnlyList<LiveMessage> Messages => _messages;
+
+    internal DanmakuProtocol() => _publish = Add;
 
     internal static byte[] Join(DanmakuConnection connection)
     {
@@ -53,7 +56,7 @@ internal sealed class DanmakuProtocol
         return bytes;
     }
 
-    // Only a heartbeat reply resets the watchdog after joining. Ordinary chat cannot mask a dead connection.
+    // 认证完成后，只有心跳回复能重置超时。普通弹幕不能掩盖心跳中断。
     internal bool Read(ReadOnlyMemory<byte> frame, DateTimeOffset now)
     {
         if (frame.IsEmpty || frame.Length > MaxFrameSize) throw new InvalidDataException("弹幕数据帧长度异常。");
@@ -91,23 +94,29 @@ internal sealed class DanmakuProtocol
                     break;
                 case 5 when Joined && version is 2 or 3:
                     if (compressed) throw new InvalidDataException("弹幕数据包出现嵌套压缩。");
-                    heartbeat |= ReadPackets(Inflate(payload, version), now, compressed: true);
+                    heartbeat |= ReadCompressed(payload, version, now);
                     break;
                 case 5 when Joined && version is 0 or 1:
-                    try
-                    {
-                        using var json = JsonDocument.Parse(payload);
-                        var command = LiveMessageReader.Read(json.RootElement, now, Add);
-                        if (command is "PREPARING" or "CUT_OFF") StreamEnded = true;
-                    }
-                    catch (Exception error) when (error is JsonException or InvalidOperationException)
-                    {
-                        // Malformed JSON or invalid UTF-16 in one command cannot invalidate the next packet.
-                    }
+                    ReadEvent(payload, now);
                     break;
             }
         }
         return heartbeat;
+    }
+
+    private void ReadEvent(ReadOnlyMemory<byte> payload, DateTimeOffset now)
+    {
+        try
+        {
+            using JsonDocument json = JsonDocument.Parse(payload);
+            string? command = LiveMessageReader.Read(json.RootElement, now, _publish);
+            if (command is "PREPARING" or "CUT_OFF")
+                StreamEnded = true;
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            // 仅跳过当前事件的无效 JSON 或字符编码，后续数据包仍可解析。
+        }
     }
 
     private void Add(LiveMessage message)
@@ -141,7 +150,7 @@ internal sealed class DanmakuProtocol
         if (code != 0) throw new UnauthorizedAccessException("直播间拒绝了本次连接。");
     }
 
-    private ReadOnlyMemory<byte> Inflate(ReadOnlyMemory<byte> payload, ushort version)
+    private bool ReadCompressed(ReadOnlyMemory<byte> payload, ushort version, DateTimeOffset now)
     {
         using var source = MemoryMarshal.TryGetArray(payload, out var bytes) && bytes.Array is { } array
             ? new MemoryStream(array, bytes.Offset, bytes.Count, writable: false)
@@ -149,16 +158,21 @@ internal sealed class DanmakuProtocol
         using Stream decoder = version == 3
             ? new BrotliStream(source, CompressionMode.Decompress)
             : new ZLibStream(source, CompressionMode.Decompress);
-        using var result = new MemoryStream();
-        Span<byte> buffer = stackalloc byte[8192];
-        int count;
-        while ((count = decoder.Read(buffer)) > 0)
+        using PacketBuffer decoded = new();
+        int written = 0;
+        while (written < _bytesRemaining)
         {
-            // Share the expansion budget across all envelopes in this WebSocket message.
-            if (count > _bytesRemaining) throw new InvalidDataException("解压后的弹幕数据过大。");
-            _bytesRemaining -= count;
-            result.Write(buffer[..count]);
+            int count = decoder.Read(decoded.Writable(written, _bytesRemaining).Span);
+            if (count == 0)
+                break;
+            written += count;
         }
-        return result.GetBuffer().AsMemory(0, (int)result.Length);
+
+        // 同帧的所有压缩包共用上限。正好写满时需再读一字节才能区分完整帧和超限帧。
+        if (written == _bytesRemaining && decoder.ReadByte() != -1)
+            throw new InvalidDataException("解压后的弹幕数据过大。");
+
+        _bytesRemaining -= written;
+        return ReadPackets(decoded.Written(written), now, compressed: true);
     }
 }

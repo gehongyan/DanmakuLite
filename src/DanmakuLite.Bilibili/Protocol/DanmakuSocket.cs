@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Net.WebSockets;
 using DanmakuLite.Bilibili.Messages;
 
@@ -62,7 +61,7 @@ public sealed class DanmakuSocket
         var token = session.Token;
         var protocol = new DanmakuProtocol();
         var heartbeat = Task.CompletedTask;
-        var buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
+        using PacketBuffer buffer = new();
         try
         {
             await socket.SendAsync(DanmakuProtocol.Join(connection), WebSocketMessageType.Binary,
@@ -71,31 +70,9 @@ public sealed class DanmakuSocket
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                var length = 0;
-                ValueWebSocketReceiveResult frame;
-                do
-                {
-                    if (length == DanmakuProtocol.MaxFrameSize)
-                        throw new InvalidDataException("弹幕数据帧过大。");
-                    if (length == buffer.Length)
-                    {
-                        var next = ArrayPool<byte>.Shared.Rent(length * 2);
-                        buffer.AsSpan(0, length).CopyTo(next);
-                        ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
-                        buffer = next;
-                    }
-                    var segment = buffer.AsMemory(length, Math.Min(buffer.Length, DanmakuProtocol.MaxFrameSize) - length);
-                    frame = await socket.ReceiveAsync(segment, token).ConfigureAwait(false);
-                    if (frame.MessageType == WebSocketMessageType.Close)
-                        throw new WebSocketException("弹幕服务已关闭连接。");
-                    if (frame.MessageType != WebSocketMessageType.Binary)
-                        throw new InvalidDataException("弹幕数据帧格式异常。");
-                    length += frame.Count;
-                }
-                while (!frame.EndOfMessage);
-
-                var joined = protocol.Joined;
-                var replied = protocol.Read(buffer.AsMemory(0, length), DateTimeOffset.UtcNow);
+                ReadOnlyMemory<byte> frame = await ReadFrameAsync(socket, buffer, token).ConfigureAwait(false);
+                bool joined = protocol.Joined;
+                bool replied = protocol.Read(frame, DateTimeOffset.UtcNow);
                 if (!joined && protocol.Joined)
                 {
                     token.ThrowIfCancellationRequested();
@@ -109,12 +86,13 @@ public sealed class DanmakuSocket
                 {
                     session.CancelAfter(HeartbeatTimeout);
                 }
-                foreach (var message in protocol.Messages)
+                for (int i = 0; i < protocol.Messages.Count; i++)
                 {
                     token.ThrowIfCancellationRequested();
-                    receive(message);
+                    receive(protocol.Messages[i]);
                 }
-                // A room can stay connected after the stream ends. Drain this whole batch before rechecking it.
+
+                // 下播后长连接可能仍然有效。先交付同一批次的全部事件，再把重连交给房间会话。
                 if (protocol.StreamEnded) return;
             }
         }
@@ -124,7 +102,6 @@ public sealed class DanmakuSocket
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
             session.Cancel();
             try
             {
@@ -134,6 +111,30 @@ public sealed class DanmakuSocket
             {
                 // The receiving loop owns the session lifetime.
             }
+        }
+    }
+
+    private static async ValueTask<ReadOnlyMemory<byte>> ReadFrameAsync(
+        WebSocket socket,
+        PacketBuffer buffer,
+        CancellationToken ct)
+    {
+        int length = 0;
+        while (true)
+        {
+            if (length == DanmakuProtocol.MaxFrameSize)
+                throw new InvalidDataException("弹幕数据帧过大。");
+
+            Memory<byte> destination = buffer.Writable(length, DanmakuProtocol.MaxFrameSize);
+            ValueWebSocketReceiveResult frame = await socket.ReceiveAsync(destination, ct).ConfigureAwait(false);
+            if (frame.MessageType == WebSocketMessageType.Close)
+                throw new WebSocketException("弹幕服务已关闭连接。");
+            if (frame.MessageType != WebSocketMessageType.Binary)
+                throw new InvalidDataException("弹幕数据帧格式异常。");
+
+            length += frame.Count;
+            if (frame.EndOfMessage)
+                return buffer.Written(length);
         }
     }
 

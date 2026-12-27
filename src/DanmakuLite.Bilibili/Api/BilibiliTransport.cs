@@ -7,6 +7,8 @@ namespace DanmakuLite.Bilibili.Api;
 
 internal sealed class BilibiliTransport : IDisposable
 {
+    internal const string LiveApi = "https://api.live.bilibili.com";
+    internal const string LiveLocation = "444.8";
     private const string LiveHome = "https://live.bilibili.com/";
     private readonly HttpClient _http;
 
