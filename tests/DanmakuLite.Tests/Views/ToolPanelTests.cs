@@ -1,11 +1,16 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Tests.Services;
 using DanmakuLite.Translation;
+using DanmakuLite.ViewModels.Rankings;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Captions;
 using DanmakuLite.Views.Toolbar;
@@ -162,6 +167,113 @@ public sealed class ToolPanelTests(WpfTestHost host)
         Assert.Equal(1, toggles);
         Assert.Equal(1, subscriptions);
     });
+
+    [Fact]
+    public Task MemberPanelHasItsOwnLifetimeIndependentOfGuardMessages() => host.RunAsync(() =>
+    {
+        AppSettings settings = new();
+        ChatView view = Open(settings, new());
+        int edits = 0;
+        view.SubscriptionsEdited += () => edits++;
+        MenuItem add = Tool(view, FeedGroup.GuardMembers);
+        Assert.Equal("大航海成员", add.Header);
+        Click(add);
+        Assert.NotNull(view.Workspace.Members);
+        Assert.Null(view.Workspace.Ranking);
+        Assert.True(view.Workspace.IsSeparatePanel(FeedGroup.GuardMembers));
+        Assert.False(Tool(view, FeedGroup.GuardMembers).IsEnabled);
+        Assert.NotNull(view.Workspace.For(FeedGroup.Guard));
+        Select(view, FeedGroup.GuardMembers, "收起大航海成员面板");
+        Assert.Null(view.Workspace.Members);
+        Assert.True(Tool(view, FeedGroup.GuardMembers).IsEnabled);
+        Assert.Equal(0, edits);
+    });
+
+    [Fact]
+    public Task OnlyVisibleRankingTabsRequestAndCacheTheirOwnLists() => host.RunTaskAsync(async () =>
+    {
+        TestRoomRankSource source = new()
+        {
+            Reply = (kind, _, _) => Task.FromResult(new RoomRankPage(
+                [new RankEntry(1, kind.ToString()) { Score = 0 }], 91, false))
+        };
+        AppSettings settings = new();
+        settings.SetEventVisible(LiveEventKind.Rank, true);
+        ChatView view = new() { RankSource = source };
+        view.Configure(settings, false);
+        MessageTimeline timeline = new();
+        view.Attach(101, timeline, 202);
+        view.Status(true, true);
+        using HwndSource hwnd = new(new HwndSourceParameters("Ranking")
+        {
+            WindowStyle = 0,
+            Width = 350,
+            Height = 480
+        });
+        hwnd.RootVisual = view;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Push(timeline, new RankEntry(1, "摘要"));
+        view.Refresh();
+        Assert.Empty(source.Requests);
+        Assert.False(view.Workspace.AudienceList.IsLoading);
+
+        Click(Tool(view, FeedGroup.GuardMembers));
+        RankPane members = Assert.IsType<RankPane>(view.Workspace.Members);
+        await WhenLoaded(view.Workspace.MemberList);
+        Assert.Equal((101L, 202L, RoomRankKind.GuardWeekly, 1), Assert.Single(source.Requests));
+        Assert.Single(members.Rows.Items);
+        members.Period.Children.OfType<RadioButton>()
+            .Single(button => Equals(button.Tag, RoomRankKind.GuardMonthly)).IsChecked = true;
+        await WhenLoaded(view.Workspace.MemberList);
+        Assert.Equal(RoomRankKind.GuardMonthly, source.Requests[1].Kind);
+        Click(Tool(view, FeedGroup.Rank));
+        await WhenLoaded(view.Workspace.AudienceList);
+        Assert.Null(view.Workspace.Members);
+        Assert.Empty(members.Rows.Items);
+        RankPane audience = Assert.IsType<RankPane>(view.Workspace.Ranking);
+        Assert.Equal("房间观众  1 / 91", audience.Summary.Text);
+        Assert.Equal(RoomRankKind.Audience, source.Requests[2].Kind);
+        view.Tabs.SelectAll();
+        ListBox feed = view.Feed;
+        view.Tabs[FeedGroup.GuardMembers].IsChecked = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(RoomRankKind.GuardMonthly, view.Workspace.MemberList.Kind);
+        Assert.Equal(3, source.Requests.Count);
+        Assert.False(view.Workspace.MemberList.IsLoading);
+        settings.ShowNickname = false;
+        view.Configure(settings, false);
+        Assert.NotNull(view.Workspace.Members);
+        Assert.Empty(view.Workspace.Members.Rows.Items);
+        Assert.False(view.Workspace.Members.RefreshList.IsEnabled);
+        Assert.Null(view.Workspace.AudienceList.Items);
+        view.Tabs.SelectAll();
+        Assert.Same(feed, view.Feed);
+        Assert.Null(view.Workspace.Members);
+        Assert.Single(view.PaneHost.Children.Cast<UIElement>(), child => child.Visibility == Visibility.Visible);
+    });
+
+    private static async Task WhenLoaded(RankListViewModel list)
+    {
+        TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Observe()
+        {
+            if (!list.IsLoading && list.Total != null)
+            {
+                done.TrySetResult();
+            }
+        }
+
+        list.Changed += Observe;
+        try
+        {
+            Observe();
+            await done.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        finally
+        {
+            list.Changed -= Observe;
+        }
+    }
 
     [Fact]
     public Task RankRowsRefreshBelowTheLeaderAndRespectNicknameVisibilityAndRoomChanges() => host.RunAsync(() =>

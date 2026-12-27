@@ -2,6 +2,7 @@ using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
+using DanmakuLite.ViewModels.Rankings;
 using DanmakuLite.Views.Captions;
 using DanmakuLite.Views.Messages;
 
@@ -11,6 +12,7 @@ namespace DanmakuLite.Views.Workspace;
 internal sealed class MessageWorkspace
 {
     private readonly Grid _host;
+    private readonly MessageTabCache _tabs;
     private readonly ChatViewModel _model;
     private readonly Action _refresh;
     private readonly List<MessagePane> _panes = [];
@@ -22,7 +24,8 @@ internal sealed class MessageWorkspace
     private WorkspaceLayout _layout = WorkspaceLayout.Create(new(), 1);
     private FeedGroup _available = FeedGroup.All;
     private bool _rankEnabled;
-    private FeedGroup _selectedTool;
+    private FeedGroup _filter;
+    private FeedGroup SelectedTool => _filter & FeedGroup.Tools;
     private bool _single;
     private bool _compact;
     private bool _visible;
@@ -40,6 +43,9 @@ internal sealed class MessageWorkspace
     internal PanelCommands Commands { get; }
     internal CaptionPane? Captions { get; private set; }
     internal RankPane? Ranking { get; private set; }
+    internal RankPane? Members { get; private set; }
+    internal RankListViewModel AudienceList { get; } = new(RoomRankKind.Audience);
+    internal RankListViewModel MemberList { get; } = new(RoomRankKind.GuardWeekly);
     internal event Action? PanelsChanged;
     internal event Action? ToggleCaptions;
     internal bool CanManagePanels => !_single && _settings.Columns > 1 && Viewport.CanSplit;
@@ -53,6 +59,7 @@ internal sealed class MessageWorkspace
     internal MessageWorkspace(Grid host, ChatViewModel model, ChatTemplateSelector templates, Action refresh)
     {
         _host = host;
+        _tabs = new MessageTabCache(host);
         Commands = new PanelCommands(this, host);
         _model = model;
         _templates = templates;
@@ -72,6 +79,11 @@ internal sealed class MessageWorkspace
         if (_rankEnabled && layout?.Contains(FeedGroup.Rank) == true)
         {
             tools |= FeedGroup.Rank;
+        }
+
+        if (layout?.Contains(FeedGroup.GuardMembers) == true)
+        {
+            tools |= FeedGroup.GuardMembers;
         }
 
         return tools;
@@ -100,12 +112,43 @@ internal sealed class MessageWorkspace
         }
     }
 
-    internal void SelectFilter(bool single, FeedGroup tool = FeedGroup.None)
+    internal void SelectFilter(FeedGroup? filter, bool compact)
     {
-        bool changed = tool != _selectedTool;
-        _selectedTool = tool;
-        _single = single;
-        Reflow(force: changed);
+        FeedGroup previous = _filter;
+        _filter = filter ?? FeedGroup.None;
+        _single = filter != null || compact;
+        if (Reflow(notify: false) || IsSplit || previous == _filter)
+        {
+            return;
+        }
+
+        if (EventGroup.IsTool(previous))
+        {
+            DetachTools();
+        }
+
+        MessagePane pane = _tabs.Switch(previous, _panes[0], _filter, CreateSinglePane);
+        pane.Feed.Margin = Margin();
+        _panes[0] = pane;
+        Feeds[0] = pane.Messages;
+        if ((_available & SelectedTool) != 0)
+        {
+            _host.Children.Add(Tool(SelectedTool));
+        }
+
+        if (SelectedTool != FeedGroup.None || EventGroup.IsTool(previous))
+        {
+            PanelsChanged?.Invoke();
+        }
+    }
+
+    internal void ClearMessages()
+    {
+        _tabs.Clear();
+        foreach (MessagePane pane in _panes)
+        {
+            pane.Clear();
+        }
     }
 
     internal void UpdateUnread(FeedGroup manual)
@@ -193,7 +236,7 @@ internal sealed class MessageWorkspace
         }
 
         WorkspaceLayout layout = Displayed;
-        if (group is FeedGroup.Captions or FeedGroup.Rank)
+        if (EventGroup.IsTool(group))
         {
             if (group == FeedGroup.Rank && !_rankEnabled)
             {
@@ -249,7 +292,7 @@ internal sealed class MessageWorkspace
 
     private WorkspaceLayout? SplitPanel(FeedGroup group)
     {
-        if (group is FeedGroup.Captions or FeedGroup.Rank)
+        if (EventGroup.IsTool(group))
         {
             if (IsSeparatePanel(group) || (_available & group) != 0)
             {
@@ -296,13 +339,13 @@ internal sealed class MessageWorkspace
 
     private Thickness Margin() => _compact ? new Thickness(8, 2, 5, 1) : new Thickness(12, 4, 8, 0);
 
-    private void Reflow(bool force = false, bool notify = true)
+    private bool Reflow(bool force = false, bool notify = true)
     {
         Window? owner = Window.GetWindow(_host);
         WorkspaceMode mode = Viewport.Select(_settings.Columns, _projected, _single, owner != null);
         if (!force && mode == _mode)
         {
-            return;
+            return false;
         }
 
         _mode = mode;
@@ -313,19 +356,18 @@ internal sealed class MessageWorkspace
             WorkspaceMode.TwoColumns => WorkspaceLayout.Create(_settings, 2),
             _ => WorkspaceLayout.Create(_settings, 1)
         };
-        Captions?.Reset();
-        Captions = null;
-        Ranking = null;
+        DetachTools();
         CloseWindows();
         _surfaces.Clear();
         _panes.Clear();
+        _tabs.Clear();
         _host.Children.Clear();
         if (mode == WorkspaceMode.Single)
         {
             MessagePane feed = NewPane(_available & FeedGroup.Messages);
-            if ((_available & _selectedTool) != 0)
+            if ((_available & SelectedTool) != 0)
             {
-                _host.Children.Add(Tool(_selectedTool));
+                _host.Children.Add(Tool(SelectedTool));
             }
             else
             {
@@ -357,16 +399,41 @@ internal sealed class MessageWorkspace
         {
             _refresh();
         }
+
+        return true;
+    }
+
+    private MessagePane CreateSinglePane() => CreatePane(_available & FeedGroup.Messages);
+
+    private void DetachTools()
+    {
+        Captions?.Reset();
+        Ranking?.Detach();
+        Members?.Detach();
+        if (!IsSplit && (Captions as FrameworkElement ?? Ranking ?? Members) is { } tool)
+        {
+            _host.Children.Remove(tool);
+        }
+
+        Captions = null;
+        Ranking = null;
+        Members = null;
     }
 
     private MessagePane NewPane(FeedGroup groups)
+    {
+        MessagePane pane = CreatePane(groups);
+        _panes.Add(pane);
+        return pane;
+    }
+
+    private MessagePane CreatePane(FeedGroup groups)
     {
         MessagePane pane = new(groups, _model, _templates, _refresh);
         Actions.Attach(pane.Content, _model);
         pane.UnpinRequested += line => UnpinRequested?.Invoke(line);
         pane.ReadRequested += line => ReadRequested?.Invoke(line);
         pane.Feed.Margin = Margin();
-        _panes.Add(pane);
         return pane;
     }
 
@@ -424,12 +491,21 @@ internal sealed class MessageWorkspace
             Captions.ToggleRequested += () => ToggleCaptions?.Invoke();
             return Captions;
         }
-        Ranking = new RankPane();
-        Ranking.SetBinding(Control.FontSizeProperty, new System.Windows.Data.Binding(nameof(ChatViewModel.TextSize))
+        RankPane list = new(group == FeedGroup.Rank ? AudienceList : MemberList);
+        if (group == FeedGroup.Rank)
+        {
+            Ranking = list;
+        }
+        else
+        {
+            Members = list;
+        }
+
+        list.SetBinding(Control.FontSizeProperty, new System.Windows.Data.Binding(nameof(ChatViewModel.TextSize))
         {
             Source = _model
         });
-        return Ranking;
+        return list;
     }
 
     private PaneSurface Surface(FeedGroup groups, bool floating)

@@ -14,6 +14,7 @@ namespace DanmakuLite.Views;
 public partial class ChatView
 {
     internal MessageWorkspace Workspace { get; }
+    internal IRoomRankSource? RankSource { get; set; }
     internal ListBox Feed => Workspace.Panes[0].Feed;
     internal event Action<ChatLayout>? LayoutEdited;
     internal event Action? SubscriptionsEdited;
@@ -160,6 +161,8 @@ public partial class ChatView
         }
 
         Model.ApplyDisplay(settings, compact);
+        Workspace.AudienceList.ShowNames(Model.ShowNickname);
+        Workspace.MemberList.ShowNames(Model.ShowNickname);
         _showComposer = settings.ShowComposer;
 
         // 更新顺序很重要。重排会同步刷新列表，必须先应用当前订阅、路由和样式。
@@ -246,6 +249,7 @@ public partial class ChatView
         Composer.Attach(room, anchorId);
         _room = room;
         _feed.Attach(timeline, anchorId);
+        ResetRankings();
         _live = false;
         _statisticsRevision = -1;
         StatisticsBar.Visibility = Visibility.Collapsed;
@@ -255,6 +259,13 @@ public partial class ChatView
         ClearPanes();
         Tabs.SelectAll();
         Refresh();
+    }
+
+    internal void ResetRankings()
+    {
+        Workspace.AudienceList.Attach(RankSource, _room, _feed.AnchorId);
+        Workspace.MemberList.Attach(RankSource, _room, _feed.AnchorId);
+        _statisticsRevision = -1;
     }
 
     /// <summary>更新开播、登录和连接状态提示。</summary>
@@ -322,9 +333,8 @@ public partial class ChatView
     {
         _incoming.OnFilterChanged();
         _feed.Filter = filter;
-        Workspace.SelectFilter(filter != null || _compact, (filter ?? FeedGroup.None) & FeedGroup.Tools);
+        Workspace.SelectFilter(filter, _compact);
         UpdateEmptyHint();
-        ClearPanes();
         Resume();
     }
 
@@ -425,13 +435,7 @@ public partial class ChatView
         RefreshPanes();
     }
 
-    private void ClearPanes()
-    {
-        foreach (MessagePane pane in Workspace.Panes)
-        {
-            pane.Clear();
-        }
-    }
+    private void ClearPanes() => Workspace.ClearMessages();
 
     private void MarkReadClick(object sender, RoutedEventArgs e)
     {
@@ -522,7 +526,10 @@ public partial class ChatView
 
         _statisticsRevision = revision;
         Dictionary<LiveEventKind, string> stats = Timeline.ReadStatistics();
-        Workspace.Ranking?.Display(Timeline.ReadRanking(), stats.ContainsKey(LiveEventKind.Rank), Model.ShowNickname);
+        if (Workspace.Ranking != null)
+        {
+            Workspace.AudienceList.SetSummary(Timeline.ReadRanking(), stats.ContainsKey(LiveEventKind.Rank));
+        }
         (LiveEventKind Key, string)[] fields = stats.OrderBy(pair => pair.Key)
             .Where(pair => pair.Key != LiveEventKind.Rank || Model.ShowNickname && Workspace.Ranking == null)
             .Select(pair => (pair.Key, $"{LiveEventOptions.Label(pair.Key)} {pair.Value}")).ToArray();
@@ -657,7 +664,8 @@ public partial class ChatView
 
         Jump.Content = _feed.Waiting > 0 ? $"↓  {_feed.Waiting} 条新消息" : "↓  回到最新";
         Jump.Visibility = paused ? Visibility.Visible : Visibility.Collapsed;
-        bool empty = !Workspace.IsSplit && Workspace.Captions == null && Workspace.Ranking == null
+        bool empty = !Workspace.IsSplit && Workspace.Captions == null
+            && Workspace.Ranking == null && Workspace.Members == null
             && Feed.Items.Count == 0 && panes[0].Pinned.Count == 0;
         EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
     }

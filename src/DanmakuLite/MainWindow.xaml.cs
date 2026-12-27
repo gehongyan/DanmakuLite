@@ -149,6 +149,7 @@ public partial class MainWindow
 
     private void BindWorkspace()
     {
+        Chat.RankSource = _client;
         Chat.SubscriptionsEdited += SavePresetChange;
         Chat.Workspace.Commands.Notice += Toast;
         Captions.ContextMenu = new ContextMenu();
@@ -245,6 +246,8 @@ public partial class MainWindow
             }, Exit);
         _desktop.SystemSettingsChanged += RefreshSystemTheme;
         _desktop.ResizeEdgeHovered += UpdateHoverFrame;
+        _desktop.Sizing += Chat.MessageViewport.BeginResize;
+        _desktop.SizingCompleted += Chat.MessageViewport.FinishResize;
         UpdateHoverFrame();
         _hotKeyActive = _desktop.TrySetHotKey(_settings.HotKey);
         if (_settings.Version == 0)
@@ -307,6 +310,7 @@ public partial class MainWindow
 
         _settings.SwitchAccount(account.UserId);
         Rooms.Reset();
+        Chat.ResetRankings();
         RoomConnection.Reconnect();
         Navigate(_loginFrom == Screen.Chat && Session != null ? Screen.Chat : Screen.Rooms, _loginFromStrip);
         ScheduleSave();
@@ -323,6 +327,7 @@ public partial class MainWindow
 
         RoomConnection.StopConnection();
         string? warning = _accounts.SignOut();
+        Chat.ResetRankings();
         RoomConnection.UpdatePresence();
         Rooms.Reset();
         if (warning != null)
@@ -556,12 +561,14 @@ public partial class MainWindow
 
     private static Visibility VisibleWhen(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
 
+    private bool UseCompactLayout => _page == Screen.Chat && !_inputOnly && (Width < 280 || _settings.Height < 260);
+
     private void UpdateLayoutMode()
     {
         bool chat = _page == Screen.Chat;
         bool back = _page != Screen.Rooms || Session != null;
         // 字幕临时拉高小窗时，不切换标题、分类和字体，避免整屏弹幕重新换行。
-        _compact = chat && !_inputOnly && (Width < 280 || _settings.Height < 260);
+        _compact = UseCompactLayout;
         Chat.Configure(_settings, _compact, _inputOnly);
         UpdateSpeech();
         SectionTitle.Visibility = VisibleWhen(!chat);
@@ -572,10 +579,16 @@ public partial class MainWindow
         _shortcuts.Refresh();
         Header.Height = _compact ? 38 : chat ? 55 : 49;
         Header.BorderThickness = new Thickness(0, 0, 0, chat && !_compact ? 0 : 1);
-        AvatarButton.Visibility = VisibleWhen(chat && !_inputOnly && Width >= (_compact ? 260 : 290));
         Avatar.Height = Avatar.Width = _compact ? 23 : 34;
-        Number.Visibility = VisibleWhen(Width >= 336);
         RoomName.FontSize = _compact ? 13 : 15;
+        UpdateHeaderWidth();
+    }
+
+    private void UpdateHeaderWidth()
+    {
+        bool avatar = _page == Screen.Chat && !_inputOnly && Width >= (_compact ? 260 : 290);
+        AvatarButton.Visibility = VisibleWhen(avatar);
+        Number.Visibility = VisibleWhen(Width >= 336);
     }
 
     private void UpdateSampling() =>
@@ -706,7 +719,24 @@ public partial class MainWindow
                 e.HeightChanged ? e.NewSize.Height : null);
         }
 
-        UpdateLayoutMode();
+        if (UseCompactLayout != _compact)
+        {
+            UpdateLayoutMode();
+        }
+        else
+        {
+            if (e.WidthChanged)
+            {
+                UpdateHeaderWidth();
+                _shortcuts.Arrange();
+            }
+
+            if (Captions.IsVisible && (e.WidthChanged || Captions.Expanded))
+            {
+                UpdateSpeech();
+            }
+        }
+
         if (resizing)
         {
             ScheduleSave();
@@ -960,6 +990,8 @@ public partial class MainWindow
         _hoverTimer.Stop();
         _backdrop.SetActive(false);
         Chat.Workspace.CloseWindows();
+        Chat.Workspace.Ranking?.Detach();
+        Chat.Workspace.Members?.Detach();
         Chat.Composer.ClosePicker();
         _lifetime.Cancel();
         _updates.Dispose();

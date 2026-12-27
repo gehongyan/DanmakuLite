@@ -54,7 +54,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
                 return false;
             }
 
-            if ((groups & ~FeedGroup.Messages) != 0 && groups is not (FeedGroup.Captions or FeedGroup.Rank))
+            if ((groups & ~FeedGroup.Messages) != 0 && !EventGroup.IsTool(groups))
             {
                 return false;
             }
@@ -126,7 +126,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
 
     internal WorkspaceLayout AddTool(FeedGroup group, bool below)
     {
-        if (group is not (FeedGroup.Captions or FeedGroup.Rank) || Contains(group))
+        if (!EventGroup.IsTool(group) || Contains(group))
         {
             return this;
         }
@@ -135,7 +135,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     }
 
     internal WorkspaceLayout RemoveTool(FeedGroup group) =>
-        group is FeedGroup.Captions or FeedGroup.Rank ? Detach(group) ?? this : this;
+        EventGroup.IsTool(group) ? Detach(group) ?? this : this;
 
     // 如果所有可见分类都在浮窗中，临时把第一个可见浮窗停靠回主窗。
     // 不将临时停靠写入设置，除非用户在此布局上继续拖放。

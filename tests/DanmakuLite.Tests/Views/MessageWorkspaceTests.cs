@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
@@ -95,6 +97,77 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             Assert.Same(line, workspace.For(FeedGroup.Gift).Feed.Items[0]);
             Assert.Equal(0, view.Tabs[FeedGroup.Gift].Unread);
         }
+    });
+
+    [Fact]
+    public Task ReturningToATabReusesRowsAndOnlyDisplaysIncomingEventsOnSelection() => host.RunAsync(() =>
+    {
+        MessageTimeline timeline = new();
+        AppSettings settings = new();
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
+        ChatView view = Create(settings, timeline);
+        Arrange(view, 385);
+        ListBox all = view.Feed;
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        Arrange(view, 385);
+        ListBox gifts = view.Feed;
+        object original = gifts.Items[0];
+        object source = gifts.ItemsSource;
+        view.TogglePause();
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
+        Assert.False(view.Paused);
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "星星", "花束", DateTimeOffset.UnixEpoch));
+        view.Refresh();
+        Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);
+        Assert.Single(gifts.Items);
+
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        Assert.Same(gifts, view.Feed);
+        Assert.Same(source, gifts.ItemsSource);
+        Assert.Same(original, gifts.Items[0]);
+        Assert.Equal(2, gifts.Items.Count);
+        Assert.Equal(0, view.Tabs[FeedGroup.Gift].Unread);
+        Assert.False(view.Paused);
+        view.Tabs.SelectAll();
+        Assert.Same(all, view.Feed);
+        Assert.Equal(4, all.Items.Count);
+        Assert.True(VirtualizingPanel.GetIsVirtualizing(view.Feed));
+    });
+
+    [Fact]
+    public Task TabCacheStaysBoundedAndDropsRowsWhenChangingRoomsOrReadModes() => host.RunAsync(() =>
+    {
+        AppSettings settings = new();
+        settings.SwitchPreset("主播");
+        ChatView view = Create(settings, new MessageTimeline());
+        Arrange(view, 385);
+        ListBox first = view.Feed;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            foreach ((FeedGroup group, _) in EventGroup.BuiltIn)
+            {
+                if ((group & FeedGroup.Messages) != 0)
+                {
+                    view.Tabs[group].IsChecked = true;
+                    Assert.InRange(view.PaneHost.Children.Count, 1, 4);
+                    Assert.Single(view.PaneHost.Children.Cast<UIElement>(), item => item.Visibility == Visibility.Visible);
+                    Assert.Single(view.Workspace.Panes);
+                }
+            }
+        }
+
+        view.Tabs.SelectAll();
+        Assert.NotSame(first, view.Feed);
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Silent);
+        view.Configure(settings, false);
+        Assert.Single(view.PaneHost.Children);
+        Assert.False(Assert.IsType<ChatLine>(view.Feed.Items[0]).CanMarkRead);
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
+        view.Attach(202, new MessageTimeline());
+        Assert.Empty(view.Feed.Items);
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        Assert.Empty(view.Feed.Items);
     });
 
     [Fact]
@@ -328,6 +401,80 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             await host.RunAsync(() => owner?.Close());
         }
     }
+
+    [Fact]
+    public Task StreamingFollowsVariableRowsAndKeepsAPausedViewportStill() => host.RunTaskAsync(async () =>
+    {
+        MessageTimeline timeline = new();
+        ChatView view = Create(new AppSettings(), timeline);
+        int sequence = 0;
+        void AddBatch(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                int id = ++sequence;
+                MessageKind kind = (id % 5) switch
+                {
+                    1 => MessageKind.SuperChat,
+                    2 => MessageKind.Gift,
+                    _ => MessageKind.Chat
+                };
+                string text = kind == MessageKind.SuperChat ? new string('星', 300)
+                    : kind == MessageKind.Gift ? "纸飞机" : "晚上好";
+                timeline.Accept(new LiveMessage(kind, "模拟观众", text, DateTimeOffset.UnixEpoch, $"test-{id}"));
+            }
+
+            view.Refresh();
+        }
+
+        AddBatch(500);
+        using HwndSource hwnd = new(new HwndSourceParameters("Message stream")
+        {
+            WindowStyle = 0,
+            Width = 396,
+            Height = 476
+        });
+        hwnd.RootVisual = view;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        ListBox list = view.Feed;
+        void VerifyTail()
+        {
+            Assert.Equal(500, list.Items.Count);
+            Assert.Equal($"test-{sequence}", Assert.IsType<ChatLine>(list.Items[^1]).Id);
+            ListBoxItem last = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(499));
+            double edge = last.TranslatePoint(new Point(0, last.ActualHeight), list).Y;
+            Assert.InRange(edge, 1, list.ActualHeight + 1);
+            Assert.InRange(Children<ListBoxItem>(list).Count(), 1, 40);
+        }
+
+        VerifyTail();
+        foreach (int size in new[] { 1, 1, 3, 40, 1, 12, 3, 15 })
+        {
+            AddBatch(size);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            VerifyTail();
+        }
+
+        view.TogglePause();
+        ScrollViewer scroll = Children<ScrollViewer>(list).First();
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * .5);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        object pausedTail = list.Items[^1];
+        AddBatch(80);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Same(pausedTail, list.Items[^1]);
+        Assert.True(scroll.ScrollableHeight - scroll.VerticalOffset > 1);
+        view.TogglePause();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        VerifyTail();
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        AddBatch(300);
+        view.Tabs.SelectAll();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Same(list, view.Feed);
+        VerifyTail();
+    });
 
     [Fact]
     public Task LongMessagesInThreePanesOnlyRealizeRowsNearTheViewport() => host.RunAsync(() =>

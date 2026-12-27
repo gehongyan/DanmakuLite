@@ -25,8 +25,11 @@ internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Eve
         (FeedGroup.Chat, "弹幕"), (FeedGroup.Gift, "礼物"), (FeedGroup.SuperChat, "SC"),
         (FeedGroup.Guard, "大航海"), (FeedGroup.Entrance, "进场"), (FeedGroup.Interaction, "互动"),
         (FeedGroup.Activity, "活动"), (FeedGroup.Room, "房间动态"),
-        (FeedGroup.Captions, "字幕"), (FeedGroup.Rank, "高能榜")
+        (FeedGroup.Captions, "字幕"), (FeedGroup.Rank, "高能榜"), (FeedGroup.GuardMembers, "大航海成员")
     ];
+
+    internal static bool IsTool(FeedGroup id) =>
+        id is FeedGroup.Captions or FeedGroup.Rank or FeedGroup.GuardMembers;
 
     internal static FeedGroup NextId(IEnumerable<EventGroup> groups)
     {

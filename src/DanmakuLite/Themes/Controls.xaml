@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:DanmakuLite.Controls"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Menus.xaml"/>
@@ -298,6 +299,16 @@
                         </Setter.Value>
                     </Setter>
                 </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="controls:MessageListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+        <!-- 固定预留 5 像素滚动条，避免刚好溢出时全部弹幕重新换行。 -->
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Visible"/>
+        <Setter Property="VirtualizingPanel.CacheLength" Value="0"/>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate><controls:MessageStackPanel/></ItemsPanelTemplate>
             </Setter.Value>
         </Setter>
     </Style>

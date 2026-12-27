@@ -66,6 +66,8 @@ public sealed class DesktopIntegration : IDisposable
     internal bool HorizontalResizeOnly { get; set; }
     internal event Action? SystemSettingsChanged;
     internal event Action? ResizeEdgeHovered;
+    internal event Action? Sizing;
+    internal event Action? SizingCompleted;
 
     internal bool IsPointerInside()
     {
@@ -222,10 +224,16 @@ public sealed class DesktopIntegration : IDisposable
                 break;
             case WmSizing:
                 IsSizing = true;
+                Sizing?.Invoke();
                 break;
             case WmExitSizeMove:
-                IsSizing = false;
                 _moving = false;
+                if (IsSizing)
+                {
+                    IsSizing = false;
+                    SizingCompleted?.Invoke();
+                }
+
                 QueueClamp();
                 break;
             case WmSettingChange:

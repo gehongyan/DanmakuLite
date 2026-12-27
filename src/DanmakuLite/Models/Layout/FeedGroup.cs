@@ -15,7 +15,8 @@ internal enum FeedGroup
     All = Chat | Gift | SuperChat | Guard | Entrance | Interaction | Activity | Room,
     Captions = 256,
     Rank = 512,
-    Tools = Captions | Rank,
+    GuardMembers = 1 << 30,
+    Tools = Captions | Rank | GuardMembers,
     Custom = 0x3ffffc00,
     Messages = All | Custom
 }

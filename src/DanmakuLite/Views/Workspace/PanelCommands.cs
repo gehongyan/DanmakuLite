@@ -53,7 +53,13 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             bool separate = workspace.IsSeparatePanel(id);
             bool tab = !workspace.IsSplit && (workspace.AvailablePanels & id) != 0;
             bool enabled = tab || workspace.CanAddPanel(id);
-            MenuItem item = Command(name, () => AddTool(id), enabled, id == FeedGroup.Rank ? "\uE9D2" : "\uE7F0");
+            string icon = id switch
+            {
+                FeedGroup.Rank => "\uE9D2",
+                FeedGroup.GuardMembers => "\uE716",
+                _ => "\uE7F0"
+            };
+            MenuItem item = Command(name, () => AddTool(id), enabled, icon);
             item.Tag = id;
             item.InputGestureText = tab ? "切换标签" : separate ? "已独立" : !enabled ? "空间不足"
                 : id == FeedGroup.Rank && !Settings.IsEventVisible(LiveEventKind.Rank) ? "开启高能榜统计" : "添加";
@@ -136,11 +142,11 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             AddFloatCommand(menu.Items, id);
         }
 
-        if (id == FeedGroup.Captions)
+        if (id is FeedGroup.Captions or FeedGroup.GuardMembers)
         {
-            menu.Items.Add(Command(workspace.IsSplit
-                ? "收起字幕面板"
-                : "关闭字幕标签", () => workspace.RemoveTool(id), icon: "\uE711"));
+            string name = id == FeedGroup.Captions ? "字幕" : "大航海成员";
+            string action = workspace.IsSplit ? $"收起{name}面板" : $"关闭{name}标签";
+            menu.Items.Add(Command(action, () => workspace.RemoveTool(id), icon: "\uE711"));
         }
         else if (id == FeedGroup.Rank)
         {

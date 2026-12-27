@@ -1,5 +1,6 @@
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using DanmakuLite.Controls;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
@@ -23,7 +24,7 @@ internal sealed class MessagePane
     internal List<ChatLine> Pinned => Messages.Pinned;
     internal event Action<ChatLine>? UnpinRequested;
     internal event Action<ChatLine>? ReadRequested;
-    public ListBox Feed { get; } = new();
+    public ListBox Feed { get; }
     public int UnreadCount { get => Messages.UnreadCount; set => Messages.UnreadCount = value; }
     public bool Paused { get => Messages.Paused; set => Messages.Paused = value; }
     public FeedGroup Groups => Messages.Groups;
@@ -31,6 +32,7 @@ internal sealed class MessagePane
     public MessagePane(FeedGroup groups, ChatViewModel model, ChatTemplateSelector templates, Action pauseChanged)
     {
         Messages = new PaneFeed(groups);
+        Feed = new MessageListBox(Messages);
         _pauseChanged = pauseChanged;
         _model = model;
         _pinnableRow = templates.PinnableRow;
@@ -39,8 +41,6 @@ internal sealed class MessagePane
         Feed.SetBinding(Control.FontSizeProperty, nameof(ChatViewModel.TextSize));
         Feed.ItemTemplateSelector = templates;
         Feed.ItemsSource = Messages.Items;
-        // 混排短弹幕和长 SC 时，小窗中预排屏外行可能反复重测。只复用视口内的行。
-        VirtualizingPanel.SetCacheLength(Feed, new VirtualizationCacheLength(0));
         Feed.PreviewMouseWheel += FeedWheel;
         Feed.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(FeedScrolled));
         Feed.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
@@ -110,6 +110,16 @@ internal sealed class MessagePane
             Feed.ItemsSource = Messages.Items;
         }
 
+        // 先把本次排版的目标设为末尾，避免先排旧视口再排新视口，两次通知辅助功能。
+        if (Feed.IsVisible && Messages.Items.Count > 0 && _scroll?.Content is ItemsPresenter presenter
+            && VisualTreeHelper.GetChildrenCount(presenter) == 1
+            && VisualTreeHelper.GetChild(presenter, 0) is VirtualizingStackPanel { IsItemsHost: true } panel
+            && ReferenceEquals(panel.ScrollOwner, _scroll))
+        {
+            panel.SetVerticalOffset(double.PositiveInfinity);
+            return;
+        }
+
         QueueScroll();
     }
 
@@ -151,7 +161,7 @@ internal sealed class MessagePane
         _scroll = scroller;
         if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
         {
-            if (!Paused)
+            if (!Paused && scroller.ScrollableHeight - scroller.VerticalOffset >= 1)
             {
                 QueueScroll();
             }
@@ -194,7 +204,7 @@ internal sealed class MessagePane
             }
             else
             {
-                _scroll.ScrollToEnd();
+                _scroll.ScrollToBottom();
             }
         }, DispatcherPriority.Loaded);
     }

@@ -17,6 +17,7 @@ internal sealed class FloatingFeedWindow : Window
     private const int ScMinimize = 0xF020;
     private readonly Border _frame = new() { CornerRadius = new CornerRadius(12) };
     private readonly DockPanel _foreground = new() { Margin = new Thickness(8, 5, 8, 8) };
+    private readonly ResizeViewport _viewport = new();
     private FloatingPane _pane;
     private HwndSource? _source;
     private bool _moving;
@@ -86,7 +87,8 @@ internal sealed class FloatingFeedWindow : Window
         };
         DockPanel.SetDock(header, Dock.Top);
         _foreground.Children.Add(header);
-        _foreground.Children.Add(content);
+        _viewport.Child = content;
+        _foreground.Children.Add(_viewport);
         _frame.Child = _foreground;
         Content = _frame;
         IsVisibleChanged += (_, _) => QueueBounds();
@@ -129,8 +131,12 @@ internal sealed class FloatingFeedWindow : Window
             case WmEnterSizeMove:
                 _moving = true;
                 break;
+            case WmSizing:
+                _viewport.BeginResize();
+                break;
             case WmExitSizeMove:
                 _moving = false;
+                _viewport.FinishResize();
                 QueueBounds();
                 break;
             case WmDisplayChange:
@@ -253,6 +259,8 @@ internal sealed class FloatingFeedWindow : Window
         _source = null;
         DockRequested = null;
         BoundsChanged = null;
+        _viewport.FinishResize();
+        _viewport.Child = null;
         _foreground.Children.Clear();
         BindingOperations.ClearBinding(this, TopmostProperty);
         base.OnClosed(e);

@@ -291,7 +291,9 @@
             </Border>
         </StackPanel>
         <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
-            <workspace:MessagePaneHost x:Name="PaneHost" Templates="{StaticResource ChatTemplates}"/>
+            <workspace:ResizeViewport x:Name="MessageViewport">
+                <workspace:MessagePaneHost x:Name="PaneHost" Templates="{StaticResource ChatTemplates}"/>
+            </workspace:ResizeViewport>
             <TextBlock x:Name="EmptyHint"
                 Text="等待新消息"
                 Foreground="{DynamicResource Muted}"
