@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
 using System.Security.Cryptography;
 
 namespace DanmakuLite.Updates;
@@ -11,13 +12,16 @@ internal sealed class UpdateClient : IDisposable
     private const string GitHub = AppVersion.RepositoryUrl + "/releases/";
     private readonly HttpClient _oss = CreateClient(false);
     private readonly HttpClient _github = CreateClient(true);
-    private readonly string _key;
+    private static readonly Lazy<string> PublicKey = new(() => ReadPublicKey(typeof(UpdateClient).Assembly));
 
-    public UpdateClient()
+    internal static string ReadPublicKey(Assembly assembly)
     {
-        using var stream = typeof(UpdateClient).Assembly.GetManifestResourceStream("DanmakuLite.UpdateKey")!;
-        using var reader = new StreamReader(stream);
-        _key = reader.ReadToEnd().Trim();
+        using Stream stream = assembly.GetManifestResourceStream("DanmakuLite.UpdateKey")
+            ?? throw new InvalidOperationException("缺少更新验签公钥，已停止更新。");
+        using StreamReader reader = new(stream);
+        string key = reader.ReadToEnd().Trim();
+        if (key.Length == 0) throw new InvalidOperationException("更新验签公钥为空，已停止更新。");
+        return key;
     }
 
     private static HttpClient CreateClient(bool redirect) => new(new SocketsHttpHandler
@@ -28,34 +32,39 @@ internal sealed class UpdateClient : IDisposable
 
     public async Task<UpdateRelease?> CheckAsync(bool manual, CancellationToken ct)
     {
-        var mirror = new UpdateFeed(_github, new Uri(GitHub + "latest/download/"), _key);
+        ct.ThrowIfCancellationRequested();
+        string key = PublicKey.Value;
+        Version current = AppVersion.Current;
+        var mirror = new UpdateFeed(_github, new Uri(GitHub + "latest/download/"), key);
         UpdateRelease? release;
         try
         {
-            release = await new UpdateFeed(_oss, new Uri(Oss), _key).CheckAsync(AppVersion.Current, ct);
+            release = await new UpdateFeed(_oss, new Uri(Oss), key).CheckAsync(current, ct);
         }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested)
         {
-            return await mirror.CheckAsync(AppVersion.Current, ct);
+            return await mirror.CheckAsync(current, ct);
         }
         if (!manual) return release;
         // 手动检查时也覆盖 GitHub 已发布但 OSS 仍在同步的时间段。
-        try { return await mirror.CheckAsync(release?.Version ?? AppVersion.Current, ct) ?? release; }
+        try { return await mirror.CheckAsync(release?.Version ?? current, ct) ?? release; }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested) { return release; }
     }
 
     public async Task<string> DownloadAsync(UpdateRelease update, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        string key = PublicKey.Value;
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DanmakuLite", "Updates");
         try
         {
-            return await new UpdateFeed(_oss, new Uri(Oss), _key).DownloadAsync(update, folder, ct);
+            return await new UpdateFeed(_oss, new Uri(Oss), key).DownloadAsync(update, folder, ct);
         }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested)
         {
             var root = new Uri($"{GitHub}download/v{update.Version}/");
-            return await new UpdateFeed(_github, root, _key).DownloadAsync(update, folder, ct);
+            return await new UpdateFeed(_github, root, key).DownloadAsync(update, folder, ct);
         }
     }
 
