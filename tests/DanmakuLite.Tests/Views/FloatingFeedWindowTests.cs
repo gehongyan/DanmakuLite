@@ -1,3 +1,4 @@
+using DanmakuLite.Shell;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Views.Workspace;
 using System.Windows;
@@ -14,6 +15,38 @@ namespace DanmakuLite.Tests.Views;
 public sealed class FloatingFeedWindowTests(WpfTestHost host)
 {
     private static Window CreateOwner() => new() { ShowInTaskbar = false, ShowActivated = false };
+
+    [Fact]
+    public async Task ClosingDialogsForTheBossKeyNeverDocksFloatingFeeds()
+    {
+        Window? owner = null;
+        FloatingFeedWindow? feed = null;
+        int dockRequests = 0;
+        try
+        {
+            await host.RunAsync(() =>
+            {
+                owner = CreateOwner();
+                feed = new FloatingFeedWindow(owner, new FloatingPane(FeedGroup.Chat, 40, 60), new Grid(), "弹幕");
+                feed.DockRequested += () => dockRequests++;
+                Window dialog = new() { Owner = owner, ShowInTaskbar = false };
+                Assert.Contains(dialog, owner.OwnedWindows.OfType<Window>());
+                OwnedDialogs.Close(owner);
+                Assert.Same(feed, Assert.Single(owner.OwnedWindows.OfType<Window>()));
+            });
+
+            // 浮窗会把停靠延迟到 Closing 返回之后。
+            await host.RunAsync(() => Assert.Equal(0, dockRequests));
+        }
+        finally
+        {
+            await host.RunAsync(() =>
+            {
+                feed?.Dismiss();
+                owner?.Close();
+            });
+        }
+    }
 
     [Fact]
     public Task AppearanceAffectsTheForegroundOnlyAndDismissingReleasesTheFeed() => host.RunAsync(() =>

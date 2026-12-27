@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.ViewModels.Messages;
 using System.Windows;
@@ -40,7 +41,9 @@ public class ChatViewTests(WpfTestHost host)
     public Task WindowIconIsAvailableAsAWpfResource() => host.RunAsync(() =>
     {
         var icon = new Uri("/DanmakuLite;component/Assets/Floating.ico", UriKind.Relative);
-        using var stream = Application.GetResourceStream(icon).Stream;
+        var resource = Application.GetResourceStream(icon);
+        Assert.NotNull(resource);
+        using var stream = resource.Stream;
         Assert.True(stream.Length > 0);
     });
 
@@ -55,7 +58,7 @@ public class ChatViewTests(WpfTestHost host)
         return view;
     }
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Theory]
     [InlineData(false, false)]
@@ -169,7 +172,7 @@ public class ChatViewTests(WpfTestHost host)
         void Select(RadioButton button)
         {
             button.IsChecked = true;
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         }
         LiveEmoticon Only() => Assert.Single(panel.Rows.Items.Cast<EmoticonRow>().SelectMany(r => r.Items));
         Assert.Same(items[0], Only());
@@ -215,7 +218,7 @@ public class ChatViewTests(WpfTestHost host)
         Click(view.Composer.EmojiButton);
         Assert.Equal("通用", Assert.IsType<EmoticonRow>(Assert.Single(picker.Rows.Items.Cast<object>())).Title);
         picker.PersonalTab.IsChecked = true;
-        picker.PersonalTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        picker.PersonalTab.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(3, picker.Packages.Items.Count);
         picker.Search.Text = "月光";
         var results = picker.Rows.Items.Cast<EmoticonRow>().ToArray();
@@ -244,7 +247,7 @@ public class ChatViewTests(WpfTestHost host)
         picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
         Click(view.Composer.EmojiButton);
         picker.PersonalTab.IsChecked = true;
-        picker.PersonalTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        picker.PersonalTab.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         void Layout()
         {
             picker.Measure(new Size(268, 400));

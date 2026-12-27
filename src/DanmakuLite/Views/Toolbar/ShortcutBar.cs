@@ -95,7 +95,7 @@ internal sealed class ShortcutBar : StackPanel
         ToolbarAction.Settings => "\uE713",
         ToolbarAction.Hide => "\uE711",
         ToolbarAction.Exit => "\uE7E8",
-        _ => throw new ArgumentOutOfRangeException()
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "未知的快捷操作。")
     };
 
     private static Button Icon(string glyph)

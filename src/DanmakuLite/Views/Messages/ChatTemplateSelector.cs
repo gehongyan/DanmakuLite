@@ -13,7 +13,7 @@ internal sealed class ChatTemplateSelector(ResourceDictionary resources) : DataT
     private readonly DataTemplate _manualReadRow = resources.Require<DataTemplate>("ManualReadRow");
     internal Style PinnableRow { get; } = resources.Require<Style>("PinnableRow");
 
-    public override DataTemplate SelectTemplate(object item, DependencyObject container) => item switch
+    public override DataTemplate SelectTemplate(object? item, DependencyObject container) => item switch
     {
         ChatLine { CanMarkRead: true } => _manualReadRow,
         ChatLine { Kind: MessageKind.Interaction } => _interaction,

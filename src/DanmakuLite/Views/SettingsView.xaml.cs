@@ -233,8 +233,8 @@ public partial class SettingsView
     private void CheckChanged(object sender, RoutedEventArgs e)
     {
         if (_settings == null) return;
-        if (sender == MaintainPresence) _settings.MaintainPresence = MaintainPresence.IsChecked == true;
-        else if (sender == AutoUpdate) _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
+        if (ReferenceEquals(sender, MaintainPresence)) _settings.MaintainPresence = MaintainPresence.IsChecked == true;
+        else if (ReferenceEquals(sender, AutoUpdate)) _settings.CheckForUpdates = AutoUpdate.IsChecked == true;
         else { UpdateShared(); return; }
         Changed?.Invoke();
     }
@@ -269,10 +269,11 @@ public partial class SettingsView
 
     private void LayoutChanged(object sender, RoutedEventArgs e)
     {
-        if (_settings == null || (_settings.ChatLayout.Columns > 1) == (sender == SplitColumns)) return;
-        _settings.ChatLayout = _settings.ChatLayout with { Columns = sender == SplitColumns ? 2 : 1 };
+        bool split = ReferenceEquals(sender, SplitColumns);
+        if (_settings == null || (_settings.ChatLayout.Columns > 1) == split) return;
+        _settings.ChatLayout = _settings.ChatLayout with { Columns = split ? 2 : 1 };
         Changed?.Invoke();
-        if (sender == SplitColumns) WorkspaceRequested?.Invoke();
+        if (split) WorkspaceRequested?.Invoke();
     }
 
     private void PresetOptionChanged(object sender, RoutedEventArgs e)
@@ -323,8 +324,8 @@ public partial class SettingsView
     private void RepositoryClick(object sender, RoutedEventArgs e) => RepositoryRequested?.Invoke(AppVersion.RepositoryUrl);
     private void LicensesClick(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
     private void TranslationClick(object sender, RoutedEventArgs e) => TranslationRequested?.Invoke(
-        sender == IncomingAction ? TranslationArea.Incoming :
-        sender == DraftAction ? TranslationArea.Draft : TranslationArea.Captions);
+        ReferenceEquals(sender, IncomingAction) ? TranslationArea.Incoming :
+        ReferenceEquals(sender, DraftAction) ? TranslationArea.Draft : TranslationArea.Captions);
 
     internal void ShowTranslation(TranslationArea area, TranslationOptions options)
     {

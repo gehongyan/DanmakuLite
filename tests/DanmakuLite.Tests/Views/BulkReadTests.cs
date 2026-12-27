@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Views.Workspace;
@@ -35,7 +36,7 @@ public sealed class BulkReadTests(WpfTestHost host)
     {
         Assert.Equal(Visibility.Visible, button.Visibility);
         Assert.True(button.IsEnabled);
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     private static LiveMessage Message(MessageKind kind, LiveEventKind? activity = null, string? id = null) =>
@@ -192,7 +193,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         Counts(view, sc: 1, interaction: 1);
         var undo = Assert.Single(ReadButtons(view), button => button.DataContext is ChatLine { Id: "first" });
         Assert.Equal(Visibility.Hidden, undo.Visibility);
-        undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        undo.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Counts(view, gift: 1, sc: 1, interaction: 1);
         timeline.Accept(Message(MessageKind.SuperChatDelete, id: "sc"));
         Layout(view);

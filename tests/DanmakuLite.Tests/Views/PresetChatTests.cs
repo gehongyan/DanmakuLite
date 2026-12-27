@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Views.Messages;
@@ -46,7 +47,7 @@ public sealed class PresetChatTests(WpfTestHost host)
     private static void Click(Button button)
     {
         Assert.True(button.IsEnabled);
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     private static LiveMessage Message(MessageKind kind, string id, LiveEventKind? activity = null) =>
@@ -233,7 +234,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         var view = Open(settings, timeline);
         foreach (var id in new[] { "first", "middle", "last" }) timeline.Accept(Message(MessageKind.Chat, id));
         Layout(view);
-        var original = (ChatLine)view.Feed.Items[1];
+        var original = Assert.IsType<ChatLine>(view.Feed.Items[1]);
         Click(Descendants<Button>(view.Feed).Single(button => button.Name == "PinMessage" &&
             button.DataContext is ChatLine { Id: "middle" }));
         Layout(view);
@@ -323,7 +324,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         options.Open(settings, null, true);
         options.Changed += () => view.Configure(settings, compact: false);
         options.SplitColumns.IsChecked = true;
-        options.SplitColumns.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        options.SplitColumns.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Layout(view);
         Assert.True(view.Workspace.IsSplit);
         var layout = WorkspaceLayout.Create(settings.ChatLayout, 2)
@@ -352,7 +353,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         settings.KeepImportantUnread = true;
         options.Open(settings, null, true);
         options.SingleColumn.IsChecked = true;
-        options.SingleColumn.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        options.SingleColumn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.ToggleComposer();
         Assert.Equal("主播", settings.CurrentPreset);
         Assert.False(settings.ShowComposer);
@@ -483,7 +484,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view, 336);
         Assert.Equal(Visibility.Collapsed, view.ClearUnreadFilter.Visibility);
         Assert.Equal("chat", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
-        view.ClearUnreadFilter.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.ClearUnreadFilter.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(settings.OnlyUnread);
         settings.SetEventVisible(LiveEventKind.Gift, true);
         view.Configure(settings, compact: true);

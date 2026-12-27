@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using System.Windows;
@@ -11,18 +12,18 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class PresetSettingsViewTests(WpfTestHost host)
 {
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     private static void Toggle(CheckBox box)
     {
         box.IsChecked = !box.IsChecked;
-        box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     private static void Select(RadioButton choice)
     {
         choice.IsChecked = true;
-        choice.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        choice.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     private static void Switch(PresetSettingsView panel, string name) =>
@@ -177,7 +178,7 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
         view.Open(settings, null, true);
         var panel = view.PresetPanel;
         view.LightMode.IsChecked = true;
-        view.LightMode.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        view.LightMode.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.OpacitySlider.Value = 57;
         view.ForegroundSlider.Value = 92;
         view.FontSlider.Value = 16;

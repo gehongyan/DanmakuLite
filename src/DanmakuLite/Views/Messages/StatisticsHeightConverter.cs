@@ -6,7 +6,7 @@ namespace DanmakuLite.Views.Messages;
 
 internal sealed class StatisticsHeightConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         // 只看外层分配给弹幕页的高度，避免按统计内容反复修改窗口最小高度。
         // 为选项卡、输入框、进场、提示、一行弹幕和统计内边距预留空间。
@@ -16,6 +16,6 @@ internal sealed class StatisticsHeightConverter : IValueConverter
         return rows * StatisticsPanel.RowHeight;
     }
 
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }

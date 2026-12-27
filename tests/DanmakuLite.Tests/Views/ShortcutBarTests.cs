@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Views.Toolbar;
@@ -105,14 +106,14 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         AssertButtons(bar, ToolbarAction.Pin, ToolbarAction.Pause, ToolbarAction.OnlyUnread, ToolbarAction.MarkRead,
             ToolbarAction.AddPanel, ToolbarAction.Settings, ToolbarAction.Hide);
         Assert.Equal(ToolbarAction.Exit, Commands(bar)[^1]);
-        Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.AddPanel)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.AddPanel)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         var customized = order.Select(item => item.Action is ToolbarAction.AddPanel or ToolbarAction.Exit
             ? item with { Visibility = ToolbarVisibility.OnHover } : item).ToArray();
         Layout(bar, customized, split: true);
         Assert.DoesNotContain(Visible(bar), b => b.Tag is ToolbarAction.AddPanel or ToolbarAction.Exit);
         Layout(bar, customized, hover: true, split: true);
         Assert.Equal(ToolbarAction.Exit, Visible(bar)[^1].Tag);
-        Visible(bar)[^1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Visible(bar)[^1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal([ToolbarAction.AddPanel, ToolbarAction.Exit], actions);
         Layout(bar, customized, hover: true);
         Assert.Contains(Visible(bar), b => Equals(b.Tag, ToolbarAction.AddPanel));
@@ -139,8 +140,8 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         var current = Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.MarkCurrentRead));
         var all = Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.MarkRead));
         Assert.NotEqual(current.Content, all.Content);
-        current.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        current.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        all.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal([ToolbarAction.MarkCurrentRead, ToolbarAction.MarkCurrentRead, ToolbarAction.MarkRead], actions);
         Layout(bar, customized, split: true);
         Assert.Equal(Visibility.Collapsed, current.Visibility);
@@ -195,7 +196,7 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         Assert.Equal("继续滚动", pause.ToolTip);
         Assert.Equal(pause.ToolTip, command.Header);
         Assert.Equal("继续滚动", AutomationProperties.GetName(pause));
-        pause.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        pause.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
         Layout(bar, order, Screen.Rooms, 240);
         Assert.Equal(Visibility.Collapsed, pause.Visibility);

@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Views.Messages;
 using DanmakuLite.Views.Workspace;
@@ -44,7 +45,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
     private static Button Find(DependencyObject root, string name, ChatLine line) =>
         Buttons(root).Single(b => b.Name == name && b.DataContext == line);
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
     public Task PausedListKeepsTheOriginalRowAndSharesReadAndPinStateWithThePreview() => host.RunAsync(() =>

@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Views.Captions;
 using System.Windows;
@@ -309,7 +310,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Equal("小冬", view.EntryName.Text);
         Assert.Equal(LiveEventKind.Follow, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Event);
         Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
-        view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Jump.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(["关注了主播", "早上好"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Text));
         foreach (var tab in new[] { view.Tabs[FeedGroup.Chat], view.Tabs[FeedGroup.Gift], view.Tabs[FeedGroup.SuperChat], view.Tabs[FeedGroup.Interaction] })
         {
@@ -329,7 +330,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         view.Refresh();
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
         Assert.Contains("2 条新消息", Assert.IsType<string>(view.Jump.Content));
-        view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Jump.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(["小春", "新进场"], view.Feed.Items.Cast<ChatLine>().TakeLast(2).Select(line => line.Nickname));
     });
 
@@ -371,7 +372,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, "c1"));
         view.Refresh();
         Assert.Equal(["小夏", "小夏"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Nickname));
-        view.Jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Jump.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.Tabs[FeedGroup.Interaction].IsChecked = true;
         Layout(view);
         var lines = view.Feed.Items.Cast<ChatLine>().ToArray();

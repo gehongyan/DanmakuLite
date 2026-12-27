@@ -32,6 +32,8 @@ public partial class MainWindow
     private SpeechController Speech => _captions.Speech;
     private readonly UpdateCoordinator _updates;
     private readonly BackdropMonitor _backdrop;
+    private readonly RoomMenu _roomMenu;
+    private readonly RoomMenu _stripMenu;
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -77,12 +79,13 @@ public partial class MainWindow
         _updates.VersionChanged += UpdateShortcuts;
         _presence = new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance);
         long? CurrentRoom() => _page == Screen.Chat && !_exiting ? _session?.Room.RoomId : null;
-        var roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText);
+        _roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText);
+        _stripMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText, () => Navigate(Screen.Chat));
         Chat.Workspace.Actions.OpenRequested += OpenUrl;
         Chat.Workspace.Actions.CopyRequested += CopyText;
-        RoomButton.ContextMenu = roomMenu;
-        AvatarButton.Click += (_, _) => roomMenu.OpenRoom();
-        StripHandle.ContextMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText, () => Navigate(Screen.Chat));
+        RoomButton.ContextMenu = _roomMenu;
+        AvatarButton.Click += (_, _) => _roomMenu.OpenRoom();
+        StripHandle.ContextMenu = _stripMenu;
         Header.ContextMenu = HeaderActions.Menu;
         HeaderActions.ActionRequested += ExecuteShortcut;
         Chat.SplitChanged += UpdateShortcuts;
@@ -103,7 +106,7 @@ public partial class MainWindow
         };
         Settings.Shortcuts.OpenActions.Click += (_, _) => HeaderActions.OpenMenu(Settings.Shortcuts.OpenActions);
         Chat.PauseChanged += UpdatePauseShortcut;
-        foreach (var menu in new[] { roomMenu, StripHandle.ContextMenu })
+        foreach (var menu in new[] { _roomMenu, _stripMenu })
         {
             var item = new MenuItem { Header = "设置", Icon = "\uE713" };
             item.Click += (_, _) => Navigate(Screen.Settings);
@@ -475,7 +478,7 @@ public partial class MainWindow
 
     private void ResizeForCaptions(double minimum)
     {
-        if (MinHeight == minimum) return;
+        if (MinHeight.Equals(minimum)) return;
         _arranging = true;
         try
         {
@@ -491,7 +494,7 @@ public partial class MainWindow
 
     private void ResizeStrip(double height)
     {
-        if (Height == height && MaxHeight == height) return;
+        if (Height.Equals(height) && MaxHeight.Equals(height)) return;
         // 先解除高度限制，避免系统在缩小时把高度钳制到普通窗口的最小值。
         MinHeight = 0;
         MaxHeight = height;
@@ -682,8 +685,8 @@ public partial class MainWindow
         };
         var colors = light ? _settings.LightColors : _settings.DarkColors;
         ThemePalette.Apply(this, light, colors);
-        ThemePalette.Apply(RoomButton.ContextMenu, light, colors);
-        ThemePalette.Apply(StripHandle.ContextMenu, light, colors);
+        ThemePalette.Apply(_roomMenu, light, colors);
+        ThemePalette.Apply(_stripMenu, light, colors);
         ThemePalette.Apply(HeaderActions.Menu, light, colors);
         Settings.SetLightTheme(light);
         bool content = _page is Screen.Rooms or Screen.Chat;
@@ -937,9 +940,10 @@ public partial class MainWindow
     {
         if (IsVisible)
         {
-            RoomButton.ContextMenu.IsOpen = StripHandle.ContextMenu.IsOpen = false;
+            _roomMenu.IsOpen = _stripMenu.IsOpen = false;
             HeaderActions.PanelMenu.IsOpen = HeaderActions.Menu.IsOpen = false;
-            foreach (var dialog in OwnedWindows.OfType<Window>().ToArray()) dialog.Close();
+            OwnedDialogs.Close(this);
+            Chat.Workspace.SetVisible(false);
             Dismiss();
             Login.Stop();
             Hide();
@@ -956,7 +960,7 @@ public partial class MainWindow
         RefreshSystemTheme();
         _desktop?.KeepOnScreen();
         Activate();
-        OwnedWindows.OfType<Window>().FirstOrDefault()?.Activate();
+        OwnedDialogs.Activate(this);
         UpdateHoverFrame();
         if (hidden && _page == Screen.Login) Login.Start();
     }

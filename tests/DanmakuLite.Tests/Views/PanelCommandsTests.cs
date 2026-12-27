@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Views.Workspace;
@@ -77,7 +78,7 @@ public sealed class PanelCommandsTests(WpfTestHost host)
         Assert.Equal(2, custom.UnreadCount);
         var surface = Surfaces(view).Single(s => s.Groups == id);
         Assert.Equal("要感谢", surface.Title);
-        surface.MarkPaneRead.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        surface.MarkPaneRead.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Layout(view);
         Assert.Equal(0, view.Tabs.All.Unread);
         Assert.Equal(0, original.UnreadCount);

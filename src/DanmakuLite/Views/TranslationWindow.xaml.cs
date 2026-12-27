@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Themes;
 using DanmakuLite.Translation;
 
@@ -49,14 +50,14 @@ public partial class TranslationWindow
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         AddLanguages(Sources, ["自动检测", "中文", "粤语", "英语", "日语", "韩语"], options.Source);
         AddLanguages(Targets, ["简体中文", "繁体中文", "英语", "日语", "韩语", "粤语"], options.Target);
-        Sources.AddHandler(RadioButton.CheckedEvent, new RoutedEventHandler(LanguageChanged));
-        Targets.AddHandler(RadioButton.CheckedEvent, new RoutedEventHandler(LanguageChanged));
+        Sources.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(LanguageChanged));
+        Targets.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(LanguageChanged));
         Endpoint.Text = options.Endpoint;
         Model.Text = options.Model;
         LocalModel.Text = options.OllamaModel;
         foreach (var picker in new[] { Model, LocalModel })
         {
-            picker.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(ModelChanged));
+            picker.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler(ModelChanged));
             picker.SelectionChanged += (_, _) => ResetTest();
         }
         BaiduAppId.Text = options.BaiduAppId;
@@ -162,14 +163,14 @@ public partial class TranslationWindow
 
     private void KeyChanged(object sender, RoutedEventArgs e)
     {
-        if (sender == ApiKey) InvalidateModels();
+        if (ReferenceEquals(sender, ApiKey)) InvalidateModels();
         else ResetTest();
         UpdateKeyHint();
     }
 
     private void ClearKeyClick(object sender, RoutedEventArgs e)
     {
-        var field = sender == ClearBaidu ? BaiduSecret : sender == ClearGoogle ? GoogleKey : ApiKey;
+        var field = ReferenceEquals(sender, ClearBaidu) ? BaiduSecret : ReferenceEquals(sender, ClearGoogle) ? GoogleKey : ApiKey;
         _cleared.Add(field);
         field.Clear();
         KeyChanged(field, e);

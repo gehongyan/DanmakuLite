@@ -24,7 +24,8 @@ public partial class PaletteWindow
 
     private void ModeClick(object sender, RoutedEventArgs e)
     {
-        if (_light != (sender == Light)) LoadMode(sender == Light);
+        bool light = ReferenceEquals(sender, Light);
+        if (_light != light) LoadMode(light);
     }
 
     private void LoadMode(bool light)

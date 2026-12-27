@@ -22,7 +22,7 @@ public partial class PresetSettingsView
     private void SwitchClick(object sender, RoutedEventArgs e)
     {
         if (_settings == null) return;
-        string target = sender == Streamer ? DisplayPreset.Streamer : DisplayPreset.Viewer;
+        string target = ReferenceEquals(sender, Streamer) ? DisplayPreset.Streamer : DisplayPreset.Viewer;
         if (target == _settings.CurrentPreset) return;
         _settings.SwitchPreset(target);
         Changed?.Invoke();

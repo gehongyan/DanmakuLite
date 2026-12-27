@@ -11,7 +11,7 @@ public class AvatarTests
     [InlineData("//i1.biliimg.com/face.jpg", "https://i1.biliimg.com/face.jpg")]
     public void CdnAddressesUseHttps(string address, string expected)
     {
-        Assert.Equal(expected, Avatar.ParseUrl(address)?.AbsoluteUri);
+        Assert.Equal(expected, CdnThumbnail.ParseUrl(address)?.AbsoluteUri);
     }
 
     [Theory]
@@ -24,7 +24,7 @@ public class AvatarTests
     [InlineData("file:///image.png")]
     public void InvalidAvatarAddressesAreRejectedBeforeDownloading(string address)
     {
-        Assert.Null(Avatar.ParseUrl(address));
+        Assert.Null(CdnThumbnail.ParseUrl(address));
     }
 
     [Theory]

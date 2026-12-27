@@ -67,7 +67,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             Assert.All(workspace.Panes, pane => Assert.True(VirtualizingPanel.GetIsVirtualizing(pane.Feed)));
         }
         Assert.Equal([1, 2, 1], workspace.Panes.Select(p => p.Feed.Items.Count));
-        var line = (ChatLine)workspace.For(FeedGroup.Gift).Feed.Items[0];
+        var line = Assert.IsType<ChatLine>(workspace.For(FeedGroup.Gift).Feed.Items[0]);
         var markRead = Children<Button>(workspace.For(FeedGroup.Gift).Feed)
             .Single(b => b.Name == "MarkRead" && b.DataContext == line);
         markRead.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -223,15 +223,15 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         options.Open(settings, null, true);
         options.Changed += () => view.Configure(settings, compact: false);
         options.SingleColumn.IsChecked = true;
-        options.SingleColumn.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        options.SingleColumn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.False(view.Workspace.IsSplit);
         options.SplitColumns.IsChecked = true;
-        options.SplitColumns.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        options.SplitColumns.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Same(view.Feed, view.Workspace.For(FeedGroup.Gift).Feed);
         options.PresetPanel.Reset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(new ChatLayout { Columns = 1 }, settings.ChatLayout);
         options.SplitColumns.IsChecked = true;
-        options.SplitColumns.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        options.SplitColumns.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.NotSame(view.Feed, view.Workspace.For(FeedGroup.Gift).Feed);
         Assert.False(settings.IsEventVisible(LiveEventKind.Enter));
         Assert.Equal(3, view.Workspace.Panes.Sum(pane => pane.Feed.Items.Count));

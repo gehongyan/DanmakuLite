@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using System.Windows;
@@ -37,7 +38,7 @@ public sealed class ReadModeTests(WpfTestHost host)
     private static LiveMessage Message(MessageKind kind, LiveEventKind? activity = null, string? id = null) =>
         new(kind, "小夏", "你好", DateTimeOffset.UnixEpoch, id) { Event = activity };
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     private static IEnumerable<T> Elements<T>(DependencyObject root) where T : FrameworkElement
     {

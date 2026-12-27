@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Views.Messages;
 using System.Windows;
@@ -29,7 +30,7 @@ public sealed class PinnedStripTests(WpfTestHost host)
     private static HeaderedContentControl RowFor(PinnedStrip strip, ChatLine line) =>
         strip.PinnedRows.Children.Cast<HeaderedContentControl>().Single(row => row.DataContext == line);
     private static Button FindButton(HeaderedContentControl row, string name) => (Button)row.Template.FindName(name, row);
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
     public Task CompactLatestPreviewExpandsWithoutLosingScrollPositionOnRoutineUpdates() => host.RunAsync(() =>

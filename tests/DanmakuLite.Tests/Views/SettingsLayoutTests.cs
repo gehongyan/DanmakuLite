@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -131,9 +132,9 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
             .SelectMany(group => group.Children.Cast<EventSettingRow>())
             .Single(item => item.Kind == LiveEventKind.Gift);
         gift.Manual.IsChecked = true;
-        gift.Manual.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        gift.Manual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(Visibility.Visible, view.UnreadOptions.Visibility);
-        gift.FollowPreset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        gift.FollowPreset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(Visibility.Collapsed, view.UnreadOptions.Visibility);
     });
 }

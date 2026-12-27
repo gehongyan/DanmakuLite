@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
@@ -73,7 +74,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
         try
         {
             view.Endpoint.Text = "http://translate.example.org/v1";
-            view.ClearKey.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.ClearKey.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.False(view.TrySave());
             view.Endpoint.Text = "http://localhost:1234/v1";
             view.Model.Text = " ";
@@ -158,13 +159,13 @@ public sealed class TranslationWindowTests(WpfTestHost host)
         var view = Create(Saved with { BaiduAppId = "123" }, baiduSecret: "saved-baidu", googleKey: "saved-google");
         try
         {
-            view.ClearKey.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.ClearKey.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             (baidu ? view.Baidu : view.Google).IsChecked = true;
             Assert.True(view.TrySave());
             Assert.Null(view.NewApiKey);
             Assert.Null(view.NewBaiduSecret);
             Assert.Null(view.NewGoogleKey);
-            (baidu ? view.ClearBaidu : view.ClearGoogle).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            (baidu ? view.ClearBaidu : view.ClearGoogle).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(view.TrySave());
             Assert.Equal(TranslationMode.Off, view.Result.Mode);
             Assert.Equal("", baidu ? view.NewBaiduSecret : view.NewGoogleKey);
@@ -249,7 +250,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
                 Assert.False(view.Modes.IsEnabled);
                 if (!close)
                 {
-                    view.Download.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    view.Download.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     Assert.True(token.IsCancellationRequested);
                 }
             }

@@ -16,7 +16,7 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
     private static TextBlock Label(Grid row) => (TextBlock)((StackPanel)row.Children[1]).Children[1];
     private static Button Up(Grid row) => (Button)row.Children[2];
     private static Button Down(Grid row) => (Button)row.Children[3];
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     private static IEnumerable<RadioButton> Choices(Grid row) =>
         ((UniformGrid)((Border)row.Children[4]).Child).Children.Cast<RadioButton>();
 
@@ -24,7 +24,7 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
     {
         var option = Choices(row).Single(button => (ToolbarVisibility)button.Tag == mode);
         option.IsChecked = true;
-        option.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     private static void Arrange(ToolbarSettingsView view, int width)

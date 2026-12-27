@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Captions;
 using System.Windows;
@@ -14,7 +15,7 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class SettingsViewTests(WpfTestHost host)
 {
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
     public Task MessageDisplayShowsWealthByDefaultAndPreservesMedalDetails() => host.RunAsync(() =>
@@ -39,7 +40,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         {
             Assert.True(box.IsEnabled);
             box.IsChecked = !box.IsChecked;
-            box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             view.UpdateLayout();
         }
         Toggle(view.ShowTime);
@@ -111,7 +112,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Assert.True(view.AutoUpdate.IsChecked);
         Assert.StartsWith("浮幕 v" + DanmakuLite.Updates.AppVersion.Current, view.VersionLabel.Text);
         view.AutoUpdate.IsChecked = false;
-        view.AutoUpdate.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        view.AutoUpdate.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.False(settings.CheckForUpdates);
         int checks = 0, licenses = 0;
         view.UpdateRequested += () => checks++;
@@ -139,16 +140,16 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.Open(settings, null, true);
         Assert.True(view.SimpleChinese.IsChecked);
         Assert.True(view.ShowMedals.IsChecked);
-        view.Multilingual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Multilingual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(SpeechLanguage.Auto, settings.SpeechLanguage);
         Assert.Equal(Visibility.Visible, view.LanguagePanel.Visibility);
         var japanese = view.Languages.Children.OfType<RadioButton>().Single(r => Equals(r.Tag, SpeechLanguage.Japanese));
-        japanese.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        view.Multilingual.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        japanese.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        view.Multilingual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(SpeechLanguage.Japanese, settings.SpeechLanguage);
         view.Open(settings, null, true);
         Assert.True(japanese.IsChecked);
-        view.SimpleChinese.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.SimpleChinese.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(Visibility.Collapsed, view.LanguagePanel.Visibility);
         Assert.Equal([SpeechLanguage.Auto, SpeechLanguage.Japanese, SpeechLanguage.LightweightChinese], selected);
     });
@@ -241,17 +242,17 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.Open(settings, null, true);
         Assert.True(view.DarkMode.IsChecked);
         view.LightMode.IsChecked = true;
-        view.LightMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.LightMode.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(WindowTheme.Light, settings.Theme);
         view.SystemMode.IsChecked = true;
-        view.SystemMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.SystemMode.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.Open(settings, null, true);
         view.SetLightTheme(false);
         Assert.Equal(WindowTheme.FollowSystem, settings.Theme);
         Assert.True(view.SystemMode.IsChecked);
         Assert.False(view.BackgroundMode.IsChecked);
         view.BackgroundMode.IsChecked = true;
-        view.BackgroundMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.BackgroundMode.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.Open(settings, null, true);
         view.SetLightTheme(true);
         Assert.Equal(WindowTheme.FollowBackground, settings.Theme);
@@ -286,7 +287,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         var view = new SettingsView();
         view.Open(settings, null, true);
         view.HighContrast.IsChecked = true;
-        view.HighContrast.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        view.HighContrast.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(settings.HighContrast);
         Assert.Equal(47, settings.ForegroundOpacity);
         Assert.Equal(0, settings.Opacity);
@@ -296,7 +297,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.ForegroundSlider.Value = 15;
         Assert.Equal(0.15, Assert.IsType<TextContrastEffect>(view.ForegroundPreview.Effect).ForegroundOpacity);
         view.HighContrast.IsChecked = false;
-        view.HighContrast.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        view.HighContrast.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.False(settings.HighContrast);
         Assert.Null(view.ForegroundPreview.Effect);
         Assert.Equal(0.15, view.ForegroundPreview.Opacity);

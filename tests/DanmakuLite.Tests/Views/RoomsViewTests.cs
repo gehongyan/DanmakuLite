@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,7 +24,7 @@ public sealed class RoomsViewTests(WpfTestHost host)
     private static long[] Ids(RoomsView view) =>
         view.Matches.Items.Cast<RoomItem>().Select(item => item.Room.RoomId).Order().ToArray();
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     private static void Layout(RoomsView view)
     {
@@ -187,7 +188,7 @@ public sealed class RoomsViewTests(WpfTestHost host)
         Assert.Equal([1, 2, 2], client.FollowingPages);
         Assert.Equal(Visibility.Collapsed, view.ErrorText.Visibility);
         Assert.Equal(11, view.Matches.Items.Count);
-        Assert.Equal(11, ((RoomItem)view.Matches.Items[0]).Room.RoomId);
+        Assert.Equal(11, Assert.IsType<RoomItem>(view.Matches.Items[0]).Room.RoomId);
         Assert.Contains("直播中 11", view.CountLabel.Text);
     });
 

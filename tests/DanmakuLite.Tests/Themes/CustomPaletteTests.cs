@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Persistence;
 using System.IO;
@@ -73,11 +74,11 @@ public sealed class CustomPaletteTests(WpfTestHost host)
             Assert.True(editor.Save.IsEnabled);
             Assert.Equal("#DDEE00", editor.DarkColors.Foreground);
             Assert.Equal(ThemeColors.Parse("#DDEE00"), BrushColor(editor.Sample, "Ink"));
-            editor.Light.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+            editor.Light.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             var button = (Button)editor.Presets.Children[2];
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(ColorPreset.All[2].Light, editor.LightColors);
-            editor.ResetColors.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.ResetColors.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(ThemeColors.Default, editor.LightColors);
             Assert.Equal("#DDEE00", editor.DarkColors.Foreground);
             Assert.Equal(WindowTheme.FollowSystem, settings.Theme);

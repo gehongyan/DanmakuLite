@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using System.Windows.Automation;
@@ -53,7 +54,7 @@ public partial class EventGroupWindow
             }
             Sections.Children.Add(section);
         }
-        Sections.AddHandler(CheckBox.ClickEvent, new RoutedEventHandler((_, _) => UpdateState()));
+        Sections.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => UpdateState()));
         NameInput.TextChanged += (_, _) => UpdateState();
         SearchInput.TextChanged += (_, _) => Filter();
         Loaded += (_, _) => { NameInput.Focus(); NameInput.SelectAll(); };
@@ -115,7 +116,7 @@ public partial class EventGroupWindow
     private void SelectClick(object sender, RoutedEventArgs e)
     {
         foreach (var box in _options.Values)
-            if (box.Visibility == Visibility.Visible) box.IsChecked = sender == SelectAll;
+            if (box.Visibility == Visibility.Visible) box.IsChecked = ReferenceEquals(sender, SelectAll);
         UpdateState();
     }
 

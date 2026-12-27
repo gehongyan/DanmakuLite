@@ -20,13 +20,13 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     private static void Select(RadioButton option)
     {
         option.IsChecked = true;
-        option.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+        option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     private static void Toggle(CheckBox option)
     {
         option.IsChecked = !option.IsChecked;
-        option.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
     [Fact]
@@ -49,11 +49,11 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Assert.False(settings.CaptainEntriesOnly);
         Toggle(events.CaptainOnly);
         Assert.True(events.ResetEvents.IsEnabled);
-        events.ResetEvents.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        events.ResetEvents.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.False(settings.CaptainEntriesOnly);
         Select(view.PresetPanel.Viewer);
         Assert.True(events.CaptainOnly.IsChecked);
-        view.PresetPanel.Reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.PresetPanel.Reset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.False(settings.CaptainEntriesOnly);
         Assert.Equal(Visibility.Collapsed, events.CaptainOnly.Visibility);
     });
@@ -129,7 +129,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Select(view.PresetPanel.Streamer);
         Assert.False(share.IsChecked);
         Assert.True(panel.ResetEvents.IsEnabled);
-        view.PresetPanel.Reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.PresetPanel.Reset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(share.IsChecked);
         Assert.DoesNotContain("已手动设置", (string)share.ToolTip);
         Assert.False(panel.ResetEvents.IsEnabled);
@@ -137,7 +137,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Select(view.PresetPanel.Viewer);
         Assert.True(share.IsChecked);
         Assert.True(panel.ResetEvents.IsEnabled);
-        panel.ResetEvents.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.ResetEvents.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.False(share.IsChecked);
         Assert.True(settings.MaintainPresence);
     });
@@ -170,7 +170,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
             Toggle(toggle);
             Assert.True(row.Manual.IsChecked);
             Assert.Equal(ReadMode.Manual, settings.GetReadMode(row.Kind));
-            row.FollowPreset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            row.FollowPreset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(row.Silent.IsChecked);
             Assert.Empty(settings.EventReadModes);
             if (!initiallyVisible) Toggle(toggle);
@@ -251,14 +251,14 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Assert.True(sc.Manual.IsChecked);
         Select(gift.Silent);
         Toggle(gift.VisibilityToggle);
-        panel.ResetEvents.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.ResetEvents.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.Open(new AppSettings(), null, true);
         Assert.Equal(Visibility.Hidden, gift.FollowPreset.Visibility);
         view.Open(settings, null, true);
         Assert.True(gift.VisibilityToggle.IsChecked);
         Assert.True(gift.Silent.IsChecked);
         Assert.Equal(Visibility.Visible, gift.FollowPreset.Visibility);
-        gift.FollowPreset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        gift.FollowPreset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.True(gift.Manual.IsChecked);
         Assert.Equal(Visibility.Hidden, gift.FollowPreset.Visibility);
         Select(view.PresetPanel.Viewer);
@@ -351,7 +351,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Assert.True(panel.ResetEvents.IsEnabled);
         int changes = 0;
         view.Changed += () => changes++;
-        panel.ResetEvents.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        panel.ResetEvents.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(1, changes);
         Assert.Empty(settings.EventVisibility);
         Assert.False(settings.ShowNickname);

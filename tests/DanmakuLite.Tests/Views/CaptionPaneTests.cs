@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Views.Captions;
 using System.Windows;
@@ -108,7 +109,7 @@ public sealed class CaptionPaneTests(WpfTestHost host)
         }
     }
 
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     private static void Layout(CaptionPane pane)
     {

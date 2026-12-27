@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Settings;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,7 +11,7 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class EventGroupWindowTests(WpfTestHost host)
 {
-    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
     public Task NewGroupRequiresAnAvailableNameAndAtLeastOneMessageEvent() => host.RunAsync(() =>
@@ -83,7 +84,7 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
             var options = editor.Sections.Children.Cast<StackPanel>().SelectMany(group => group.Children.OfType<CheckBox>());
             var gift = options.Single(box => Equals(box.Content, "礼物"));
             gift.IsChecked = true;
-            gift.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            gift.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(editor.Save.IsEnabled);
             Assert.Equal(LiveEventKind.Gift, Assert.Single(editor.Selection));
             Assert.StartsWith("已选 1 /", editor.SelectedCount.Text);

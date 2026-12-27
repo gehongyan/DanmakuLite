@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Views.Captions;
@@ -130,7 +131,7 @@ public sealed class ToolPanelTests(WpfTestHost host)
         var speech = new SpeechController(() => true, (_, _) => throw new InvalidOperationException(),
             (_, _, _) => throw new InvalidOperationException());
         captions.Display(speech, "开启字幕", TranslationMode.Off);
-        captions.ToggleAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        captions.ToggleAction.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(1, toggles);
         var addRank = Tool(view, FeedGroup.Rank);
         Assert.Equal("开启高能榜统计", addRank.InputGestureText);

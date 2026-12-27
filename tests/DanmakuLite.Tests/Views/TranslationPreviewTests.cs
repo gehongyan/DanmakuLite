@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
@@ -48,12 +49,12 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.Empty(requests);
             view.ApiKey.Password = "entered-key";
             view.Model.Text = "";
-            view.RefreshModels.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.RefreshModels.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(["alpha", "beta"], view.Model.Items.Cast<string>());
             Assert.Empty(view.Model.Text);
             view.Model.SelectedIndex = 1;
             Assert.Equal("beta", view.Model.Text);
-            view.Test.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.Test.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal("译文", view.TestResult.Text);
             Assert.Equal(Visibility.Visible, view.TestPreview.Visibility);
             Assert.Equal(Saved.For(TranslationArea.Captions), view.Result);
@@ -132,7 +133,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.Equal("example-google", google.GoogleKey);
             Assert.Equal("Welcome", view.TestResult.Text);
             Assert.Equal(Visibility.Visible, view.GoogleCredit.Visibility);
-            view.ClearGoogle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.ClearGoogle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(view.TestTranslationAsync().IsCompletedSuccessfully);
             Assert.Contains("清除密钥", view.Error.Text);
             Assert.Equal(Visibility.Collapsed, view.TestPreview.Visibility);
