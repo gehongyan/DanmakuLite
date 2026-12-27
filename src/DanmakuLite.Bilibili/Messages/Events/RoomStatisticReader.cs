@@ -86,7 +86,8 @@ internal static class RoomStatisticReader
         }
 
         return Snapshot(users.EnumerateArray().Select(user =>
-            (Number(user, "rank") ?? 0, (string?)Text(user, "uname"), SenderInfo.IsHidden(user))));
+            (Number(user, "rank") ?? 0, (string?)Text(user, "uname"), SenderInfo.IsHiddenRankUser(user),
+                Number(user, "score"))));
     }
 
     private static ReadOnlyCollection<RankEntry>? Ranking(string encoded)
@@ -102,14 +103,21 @@ internal static class RoomStatisticReader
             return rank.Type == "online_rank" ? ReadOnlyCollection<RankEntry>.Empty : null;
         }
 
-        return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
+        return Snapshot(rank.Users.Select(user =>
+        {
+            bool hidden = user.IsMystery || user.Profile?.Base?.IsMystery == true || user.Profile?.Anonymous != null;
+            long? score = long.TryParse(user.Score, NumberStyles.None, CultureInfo.InvariantCulture, out long value)
+                ? value : null;
+            return ((long)user.Rank, user.Name, hidden, score);
+        }));
     }
 
-    private static ReadOnlyCollection<RankEntry>? Snapshot(IEnumerable<(long Rank, string? Name, bool Hidden)> users)
+    private static ReadOnlyCollection<RankEntry>? Snapshot(
+        IEnumerable<(long Rank, string? Name, bool Hidden, long? Score)> users)
     {
         // 名次可能乱序或有缺口。重复项优先保留匿名标识，不能用其他条目补全昵称。
-        string?[] names = new string?[RankEntry.MaxRank];
-        foreach ((long rank, string? name, bool hidden) in users)
+        RankEntry?[] entries = new RankEntry?[RankEntry.MaxRank];
+        foreach ((long rank, string? name, bool hidden, long? score) in users)
         {
             if (rank is < 1 or > RankEntry.MaxRank)
             {
@@ -117,33 +125,18 @@ internal static class RoomStatisticReader
             }
 
             int index = (int)rank - 1;
-            if (hidden)
+            string? label = hidden ? "神秘人" : RankEntry.DisplayName(name);
+            if (label != null && (hidden || entries[index] == null))
             {
-                names[index] = "神秘人";
-            }
-            else
-            {
-                names[index] ??= DisplayName(name);
+                entries[index] = new RankEntry((int)rank, label) { Score = score is >= 0 ? score : null };
             }
         }
         // 非空推送缺失有效榜首时忽略本次数据，避免损坏的推送清空旧榜单。
-        if (names[0] == null)
+        if (entries[0] == null)
         {
             return null;
         }
 
-        List<RankEntry> ranking = [];
-        for (int i = 0; i < names.Length; i++)
-        {
-            if (names[i] is { } name)
-            {
-                ranking.Add(new(i + 1, name));
-            }
-        }
-
-        return ranking.AsReadOnly();
+        return Array.AsReadOnly(entries.OfType<RankEntry>().ToArray());
     }
-
-    private static string? DisplayName(string? name) =>
-        name?.Trim() is { Length: > 0 and <= 64 } label && !label.Any(char.IsControl) ? label : null;
 }

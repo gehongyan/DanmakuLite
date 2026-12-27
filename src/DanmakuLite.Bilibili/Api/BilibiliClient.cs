@@ -9,12 +9,13 @@ using static DanmakuLite.Bilibili.Api.BilibiliTransport;
 namespace DanmakuLite.Bilibili.Api;
 
 /// <summary>管理单个用户会话，提供登录、选房、发言、观看上报和直播音频接口。</summary>
-public sealed class BilibiliClient : IRoomDirectory, IDisposable
+public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposable
 {
     private readonly BilibiliTransport _transport;
     private readonly AccountApi _account;
     private readonly DanmakuApi _danmaku;
     private readonly RoomApi _rooms;
+    private readonly RoomRankApi _ranks;
     private readonly LiveVoice _voice;
 
     /// <summary>创建未登录的直播客户端。</summary>
@@ -26,6 +27,7 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
         _account = new AccountApi(_transport, timeProvider ?? TimeProvider.System);
         _danmaku = new DanmakuApi(_transport, _account);
         _rooms = new RoomApi(_transport);
+        _ranks = new RoomRankApi(_transport, _account);
         _voice = new LiveVoice(handler);
     }
 
@@ -62,6 +64,14 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
     /// <returns>包含实际房间号的直播间信息。</returns>
     public Task<Room> GetRoomAsync(long roomId, CancellationToken ct) =>
         _rooms.ResolveAsync(_account.Current, roomId, ct);
+
+    /// <inheritdoc/>
+    public Task<RoomRankPage> GetRoomRankAsync(
+        long roomId,
+        long anchorId,
+        RoomRankKind kind,
+        int page,
+        CancellationToken ct) => _ranks.FetchAsync(roomId, anchorId, kind, page, ct);
 
     /// <summary>查询需要从接口补齐的初始统计。</summary>
     /// <param name="roomId">直播间编号。</param>

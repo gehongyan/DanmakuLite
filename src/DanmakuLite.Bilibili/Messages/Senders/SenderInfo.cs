@@ -53,6 +53,12 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
         return new(false, ValidLevel(user.Wealth?.Level));
     }
 
+    internal static bool IsHiddenRankUser(JsonElement item)
+    {
+        JsonElement user = Field(item, "uinfo");
+        return IsHidden(item) || IsHidden(user) || IsHidden(Field(user, "base"));
+    }
+
     internal static bool IsHidden(JsonElement value) =>
         Field(value, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True
         || Field(value, "is_mystery").ValueKind == JsonValueKind.True || Number(value, "is_mystery") == 1;

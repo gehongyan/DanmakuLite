@@ -168,6 +168,28 @@ public sealed class EventTimelineTests
     }
 
     [Fact]
+    public void RankPushKeepsZeroScoresAndProtectsNestedAnonymousProfiles()
+    {
+        MessageTimeline timeline = new();
+        timeline.SetVisibleEvents([LiveEventKind.Rank]);
+        var list = new[]
+        {
+            new { rank = 1, uname = "模拟观众", score = "0", uinfo = new { @base = new { is_mystery = true } } }
+        };
+        Receive(timeline, new { cmd = "ONLINE_RANK_V2", data = new { online_list = list } });
+        RankEntry first = Assert.Single(timeline.ReadRanking());
+        Assert.Equal("神秘人", first.Name);
+        Assert.Equal(0, first.Score);
+
+        // V3 的分数是字符串，用户资料的 base 也可能单独携带匿名标记。
+        string pb = Convert.ToBase64String(Convert.FromHexString("1A0F1A0231322201412801420412022001"));
+        Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
+        RankEntry updated = Assert.Single(timeline.ReadRanking());
+        Assert.Equal("神秘人", updated.Name);
+        Assert.Equal(12, updated.Score);
+    }
+
+    [Fact]
     public void RankingChangesBelowFirstPlaceUseOnlyTheVisibleStatisticsRevision()
     {
         MessageTimeline timeline = new();
