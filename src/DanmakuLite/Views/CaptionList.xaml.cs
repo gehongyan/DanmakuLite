@@ -1,5 +1,6 @@
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using DanmakuLite.Translation;
 
 namespace DanmakuLite.Views;
 
@@ -15,6 +16,20 @@ public partial class CaptionList : UserControl
     {
         InitializeComponent();
         Rows.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
+    }
+
+    internal string Title(TranslationMode mode) =>
+        mode == TranslationMode.Baidu ? "百度 · 回看仅原文" : Reviewing ? "字幕回看" : "实时字幕";
+
+    internal static string Hint(SpeechController speech, TranslationMode mode) =>
+        speech.TranslationError ?? (mode == TranslationMode.Baidu
+            ? TranslationWindow.BaiduCaptionNotice : "上滚回看字幕，下滚至底部恢复跟随");
+
+    internal static bool HasTranslations(SpeechController speech)
+    {
+        for (int index = speech.CaptionLines.Count - 1; index >= 0; index--)
+            if (speech.CaptionLines[index].Translation != null) return true;
+        return false;
     }
 
     internal void Display(SpeechController speech)

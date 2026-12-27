@@ -38,18 +38,17 @@ internal partial class CaptionPane : UserControl
         IdleHint.Visibility = Visibility.Collapsed;
         CaptionRows.Visibility = Visibility.Visible;
         CaptionRows.Display(speech);
-        bool google = mode == TranslationMode.Google && speech.CaptionLines.Any(line => line.Translation != null);
+        bool google = mode == TranslationMode.Google && CaptionList.HasTranslations(speech);
         GoogleBadge.Visibility = google ? Visibility.Visible : Visibility.Collapsed;
         Status.Visibility = google ? Visibility.Collapsed : Visibility.Visible;
-        Status.ToolTip = speech.TranslationError ?? (mode == TranslationMode.Baidu
-            ? TranslationWindow.BaiduCaptionNotice : "上滚回看字幕，下滚至底部恢复跟随");
+        Status.ToolTip = CaptionList.Hint(speech, mode);
         UpdateReview();
     }
 
     private void UpdateReview()
     {
         Resume.Visibility = CaptionRows.Reviewing ? Visibility.Visible : Visibility.Collapsed;
-        Status.Text = _mode == TranslationMode.Baidu ? "百度 · 回看仅原文" : CaptionRows.Reviewing ? "字幕回看" : "实时字幕";
+        Status.Text = CaptionRows.Title(_mode);
     }
 
     private void ReviewChanged()

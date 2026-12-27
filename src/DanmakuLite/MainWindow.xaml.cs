@@ -55,8 +55,6 @@ public partial class MainWindow : Window
     private bool _hotKeyActive;
     private bool _arranging;
     private bool _exiting;
-    private int _captionWheelDelta;
-    private bool _captionsExpanded;
 
     public MainWindow()
     {
@@ -157,7 +155,12 @@ public partial class MainWindow : Window
             ScheduleSave();
         };
         _speech.Changed += UpdateSpeech;
-        CaptionRows.ReviewChanged += CaptionReviewChanged;
+        Captions.LayoutRequested += () =>
+        {
+            UpdateSpeech();
+            if (Captions.Expanded)
+                Dispatcher.InvokeAsync(() => _desktop?.KeepOnScreen(), DispatcherPriority.Loaded);
+        };
         Settings.SpeechRequested += SpeechRequested;
         Settings.FfmpegRequested += async () => await PrepareFfmpegAsync(startCaptions: false);
         Settings.TranslationRequested += OpenTranslation;
@@ -645,46 +648,6 @@ public partial class MainWindow : Window
         if (_session?.Room.IsLive == true) await PrepareFfmpegAsync(startCaptions: true);
     }
 
-    private void StopCaptions(object sender, RoutedEventArgs e) => _speech.Stop();
-
-    private void ExpandCaptionsClick(object sender, RoutedEventArgs e) => ToggleCaptionList();
-
-    private void ToggleCaptionList()
-    {
-        if (!_speech.Listening) return;
-        _captionWheelDelta = 0;
-        _captionsExpanded = !_captionsExpanded;
-        if (!_captionsExpanded) _speech.ResumeCaptions();
-        UpdateSpeech();
-        if (_captionsExpanded) Dispatcher.InvokeAsync(() => _desktop?.KeepOnScreen(), DispatcherPriority.Loaded);
-    }
-
-    private void CaptionReviewChanged()
-    {
-        if (!_captionsExpanded) return;
-        if (!CaptionRows.Reviewing) _speech.ResumeCaptions();
-        UpdateSpeech();
-    }
-
-    private void CaptionWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (!_speech.Listening || _captionsExpanded) return;
-        e.Handled = true;
-        // 高精度触控板会把一次滚动拆成多个小增量。
-        if (Math.Sign(e.Delta) != Math.Sign(_captionWheelDelta)) _captionWheelDelta = 0;
-        _captionWheelDelta += e.Delta;
-        int steps = _captionWheelDelta / Mouse.MouseWheelDeltaForOneLine;
-        _captionWheelDelta %= Mouse.MouseWheelDeltaForOneLine;
-        _speech.ScrollCaptions(steps);
-    }
-
-    private void ResumeCaptionsClick(object sender, RoutedEventArgs e)
-    {
-        _captionWheelDelta = 0;
-        if (_captionsExpanded) CaptionRows.Resume();
-        _speech.ResumeCaptions();
-    }
-
     private void UpdateSpeech()
     {
         if (_exiting) return;
@@ -700,93 +663,43 @@ public partial class MainWindow : Window
         bool visible = _page == Screen.Chat && layout.Visible;
         if (_inputOnly && Captions.Visibility == Visibility.Visible && !visible && _speech.StreamError)
             Toast(_speech.Error ?? "语音转写已停止");
-        Captions.Visibility = VisibleWhen(visible);
-        if (!visible || !_speech.Listening) _captionsExpanded = false;
-        if (!_captionsExpanded && CaptionRows.Visibility == Visibility.Visible)
-        {
-            CaptionRows.Visibility = Visibility.Collapsed;
-            CaptionRows.Reset();
-        }
-        if (_page == Screen.Chat && !_inputOnly)
-        {
-            double minimum = layout.MinimumHeight(_captionsExpanded);
-            if (MinHeight != minimum)
-            {
-                // 扩大窗口后再挂载列表，收起时先移除列表。不要在系统同步缩放期间重入字幕布局。
-                _arranging = true;
-                if (minimum < MinHeight) MinHeight = minimum;
-                Height = Math.Max(minimum, _settings.Height);
-                MinHeight = minimum;
-                _arranging = false;
-            }
-        }
-        ExpandCaptions.Visibility = VisibleWhen(_speech.Listening);
-        string expandLabel = _captionsExpanded ? "收起字幕列表" : "展开字幕列表";
-        if (!Equals(ExpandCaptions.ToolTip, expandLabel))
-        {
-            ExpandCaptions.Content = _captionsExpanded ? "\uE70E" : "\uE70D";
-            SetActionState(ExpandCaptions, _captionsExpanded, expandLabel);
-        }
-        bool google = visible && _translation.Captions.Mode == TranslationMode.Google &&
-            (_captionsExpanded ? _speech.CaptionLines.Any(line => line.Translation != null) : _speech.Translation != null);
+        Captions.Prepare(_speech, visible);
+        if (_page == Screen.Chat && !_inputOnly) ResizeForCaptions(layout.MinimumHeight(Captions.Expanded));
+
+        bool google = Captions.ShowGoogleCredit(_translation.Captions.Mode);
         GoogleBadge.Visibility = VisibleWhen(google ||
             _page == Screen.Chat && !_inputOnly && _translation.Incoming.Mode == TranslationMode.Google);
-        Chat.Margin = google && _inputOnly && !_captionsExpanded ? new Thickness(0, -6, 0, -6) : default;
-        double listHeight = _captionsExpanded
-            ? layout.ListHeight(Height, GoogleBadge.Visibility == Visibility.Visible, Chat.Alert.Visibility == Visibility.Visible) : 0;
-        double stripHeight = layout.StripHeight + listHeight + (_captionsExpanded && google ? 12 : 0);
-        if (_inputOnly && (Height != stripHeight || MaxHeight != stripHeight))
+        Chat.Margin = google && _inputOnly && !Captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
+        double listHeight = Captions.Expanded
+            ? layout.ListHeight(Height, GoogleBadge.Visibility == Visibility.Visible, Chat.Alert.Visibility == Visibility.Visible)
+            : 0;
+        if (_inputOnly) ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
+        Captions.Display(layout, _translation.Captions, Width, listHeight);
+    }
+
+    private void ResizeForCaptions(double minimum)
+    {
+        if (MinHeight == minimum) return;
+        _arranging = true;
+        try
         {
-            // 先解除原来的高度限制，避免系统在缩小时把高度钳制到普通窗口的最小值。
-            MinHeight = 0;
-            MaxHeight = stripHeight;
-            MinHeight = Height = stripHeight;
+            if (minimum < MinHeight) MinHeight = minimum;
+            Height = Math.Max(minimum, _settings.Height);
+            MinHeight = minimum;
         }
-        if (!visible || !_speech.Listening) _captionWheelDelta = 0;
-        if (!visible) return;
-        CaptionText.Visibility = VisibleWhen(!_captionsExpanded);
-        if (_captionsExpanded)
+        finally
         {
-            CaptionRows.Height = listHeight;
-            CaptionRows.Visibility = Visibility.Visible;
-            CaptionRows.Display(_speech);
-            ResumeCaptions.Visibility = VisibleWhen(CaptionRows.Reviewing);
-            CaptionTranslationMark.Visibility = Visibility.Collapsed;
-            CaptionLabel.Visibility = Visibility.Visible;
-            bool baidu = _translation.Captions.Mode == TranslationMode.Baidu;
-            CaptionLabel.Text = baidu ? "百度 · 回看仅原文" : CaptionRows.Reviewing ? "字幕回看" : "实时字幕";
-            CaptionLabel.ToolTip = _speech.TranslationError ?? (baidu
-                ? TranslationWindow.BaiduCaptionNotice : "上滚回看字幕，下滚至底部恢复跟随");
-            return;
+            _arranging = false;
         }
-        int behind = _speech.CaptionsBehind;
-        bool reviewing = behind > 0;
-        ResumeCaptions.Visibility = VisibleWhen(reviewing);
-        CaptionLabel.Visibility = VisibleWhen(!_inputOnly && (!reviewing || !_compact));
-        CaptionLabel.Text = reviewing ? $"{behind} 句前" : "字幕";
-        CaptionLabel.ToolTip = "上滚回看字幕，下滚返回最新一句";
-        var text = _speech.Error ?? _speech.Caption;
-        var translated = _speech.Translation;
-        GoogleDetails.Visibility = VisibleWhen(google);
-        CaptionTranslationMark.Visibility = VisibleWhen(translated != null);
-        if (translated != null && !reviewing) CaptionLabel.Visibility = Visibility.Collapsed;
-        var original = _speech.TranslationOriginal;
-        var pair = translated == null ? text : translated + Environment.NewLine + original;
-        if (_speech.TranslationError is { } message) pair += Environment.NewLine + message;
-        CaptionDetails.Text = !_speech.Listening ? text : pair + Environment.NewLine +
-            (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
-        CaptionText.Foreground = (Brush)FindResource(_speech.Error == null ? "Ink" : "Gold");
-        CaptionText.TextWrapping = layout.SingleLine || translated != null ? TextWrapping.NoWrap : TextWrapping.Wrap;
-        CaptionText.MaxHeight = layout.SingleLine ? 18 : 36;
-        if (translated != null)
-        {
-            bool both = _translation.Captions.ShowOriginal && !layout.SingleLine;
-            var line = layout with { Compact = both || layout.SingleLine };
-            CaptionText.TextWrapping = line.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
-            CaptionText.Text = line.Fit(translated, Width - 44) +
-                (both ? Environment.NewLine + line.Fit(original, Width - 44) : "");
-        }
-        else CaptionText.Text = reviewing ? text.ReplaceLineEndings(" ") : layout.Fit(text, Width - 24);
+    }
+
+    private void ResizeStrip(double height)
+    {
+        if (Height == height && MaxHeight == height) return;
+        // 先解除高度限制，避免系统在缩小时把高度钳制到普通窗口的最小值。
+        MinHeight = 0;
+        MaxHeight = height;
+        MinHeight = Height = height;
     }
 
     private async void SendMessage(LiveEmoticon? emoticon)
@@ -853,7 +766,7 @@ public partial class MainWindow : Window
         _page = destination;
         ApplyAppearance();
         bool chat = _page == Screen.Chat;
-        if (_inputOnly != (chat && inputOnly)) _captionsExpanded = false;
+        if (_inputOnly != (chat && inputOnly)) Captions.Collapse();
         _inputOnly = chat && inputOnly;
         if (pageChanged || !temporary) SizeForPage(temporary);
         Header.Visibility = VisibleWhen(!_inputOnly);
@@ -1103,15 +1016,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void SetActionState(Button button, bool active, string label)
-    {
-        button.SetResourceReference(Control.ForegroundProperty, active ? "Mint" : "Muted");
-        if (active) button.SetResourceReference(Control.BackgroundProperty, "AccentPanel");
-        else button.ClearValue(Control.BackgroundProperty);
-        button.ToolTip = label;
-        System.Windows.Automation.AutomationProperties.SetName(button, label);
-    }
-
     private void ApplySettings()
     {
         Topmost = _settings.OnTop;
@@ -1199,7 +1103,7 @@ public partial class MainWindow : Window
         if (_page == Screen.Chat)
         {
             if (Chat.CloseComposer()) return;
-            if (_captionsExpanded) ToggleCaptionList();
+            if (Captions.Expanded) Captions.ToggleList();
             else if (_inputOnly) Navigate(Screen.Chat);
             return;
         }
