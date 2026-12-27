@@ -1,5 +1,7 @@
 <UserControl x:Class="DanmakuLite.Views.EmoticonPicker"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:vm="clr-namespace:DanmakuLite.ViewModels.Messages"
+    xmlns:api="clr-namespace:DanmakuLite.Bilibili.Api;assembly=DanmakuLite.Bilibili"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     Width="268" Foreground="{DynamicResource Ink}" FontSize="13" FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI"
@@ -57,7 +59,7 @@
                 <ListBox x:Name="Packages" MaxHeight="211" Visibility="Collapsed" VirtualizingPanel.CacheLength="0.3"
                          KeyboardNavigation.TabNavigation="Cycle">
                     <ListBox.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate DataType="{x:Type vm:EmoticonPack}">
                             <Button Height="42" HorizontalContentAlignment="Stretch" Click="PackClick"
                                     Foreground="{DynamicResource Ink}" Padding="3,0" AutomationProperties.Name="{Binding Title}">
                                 <Button.ToolTip><controls:EmoticonPreview/></Button.ToolTip>
@@ -78,7 +80,7 @@
                 <ListBox x:Name="Rows" MaxHeight="211" Visibility="Collapsed" VirtualizingPanel.CacheLength="0.3"
                          KeyboardNavigation.TabNavigation="Cycle">
                     <ListBox.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate DataType="{x:Type vm:EmoticonRow}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" Foreground="{DynamicResource Muted}" FontSize="12"
                                            TextTrimming="CharacterEllipsis" Margin="4,4,4,3">
@@ -97,7 +99,7 @@
                                         <ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
+                                        <DataTemplate DataType="{x:Type api:LiveEmoticon}">
                                             <Button AutomationProperties.Name="{Binding Name}" Click="SelectClick"
                                                     Height="44" Padding="0" Foreground="{DynamicResource Ink}">
                                                 <Button.ToolTip><controls:EmoticonPreview/></Button.ToolTip>

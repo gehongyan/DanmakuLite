@@ -8,10 +8,10 @@
             PreviewMouseWheel="CaptionWheel">
         <StackPanel>
             <DockPanel>
-                <Button Style="{StaticResource IconButton}" DockPanel.Dock="Right" Click="StopCaptions" Width="24" Height="22" MinHeight="22" Padding="0"
+                <Button Style="{StaticResource IconButton}" DockPanel.Dock="Right" Click="StopCaptions" Width="24" Height="22" MinHeight="22"
                         FontSize="11" Content="&#xE711;" ToolTip="关闭实时字幕" AutomationProperties.Name="关闭实时字幕"/>
                 <Button x:Name="ExpandCaptions" Style="{StaticResource IconButton}" DockPanel.Dock="Right" Click="ExpandCaptionsClick"
-                        Width="24" Height="22" MinHeight="22" Padding="0" FontSize="11" Content="&#xE70D;" Focusable="False"
+                        Width="24" Height="22" MinHeight="22" FontSize="11" Content="&#xE70D;" Focusable="False"
                         ToolTip="展开字幕列表" AutomationProperties.Name="展开字幕列表"/>
                 <Button x:Name="ResumeCaptions" Style="{StaticResource Link}" DockPanel.Dock="Right" Click="ResumeCaptionsClick"
                         FontSize="11" FontWeight="SemiBold" Padding="3,0" Margin="3,0,0,0" MinHeight="22" Height="22"

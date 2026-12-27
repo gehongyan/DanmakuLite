@@ -5,7 +5,7 @@
     xmlns:messages="clr-namespace:DanmakuLite.Views.Messages"
     Visibility="Collapsed" FontSize="12">
     <UserControl.Resources>
-        <Style x:Key="PinnedRow" TargetType="HeaderedContentControl">
+        <Style TargetType="HeaderedContentControl">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
             <Setter Property="Template">
@@ -39,7 +39,7 @@
                             <Trigger Property="Header" Value="">
                                 <Setter TargetName="HeaderRow" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
-                            <DataTrigger Binding="{Binding DataContext.ShowGiftIcon, RelativeSource={RelativeSource AncestorType=messages:PinnedStrip}}" Value="True">
+                            <DataTrigger Binding="{Binding Options.ShowGiftIcon, RelativeSource={RelativeSource AncestorType=messages:PinnedStrip}}" Value="True">
                                 <Setter TargetName="GiftIcon" Property="Url" Value="{Binding GiftIconUrl}"/>
                             </DataTrigger>
                             <Trigger SourceName="GiftIcon" Property="Url" Value="{x:Null}">

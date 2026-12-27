@@ -1,4 +1,3 @@
-using DanmakuLite.Themes;
 using System.ComponentModel;
 using DanmakuLite.ViewModels;
 
@@ -8,8 +7,16 @@ internal partial class PinnedStrip
 {
     private const int RowHeight = 40;
     private readonly List<ChatLine> _lines = [];
-    private ChatViewModel? _model;
     private bool _expanded;
+
+    public static readonly DependencyProperty OptionsProperty = DependencyProperty.Register(
+        nameof(Options), typeof(ChatViewModel), typeof(PinnedStrip));
+
+    public ChatViewModel? Options
+    {
+        get => (ChatViewModel?)GetValue(OptionsProperty);
+        private set => SetValue(OptionsProperty, value);
+    }
 
     internal event Action<ChatLine>? UnpinRequested;
     internal event Action<ChatLine>? ReadRequested;
@@ -23,12 +30,12 @@ internal partial class PinnedStrip
 
     internal void Update(IReadOnlyList<ChatLine> lines, ChatViewModel model)
     {
-        bool modelChanged = !ReferenceEquals(_model, model);
+        ChatViewModel? previous = Options;
+        bool modelChanged = !ReferenceEquals(previous, model);
         if (modelChanged)
         {
-            if (_model != null) PropertyChangedEventManager.RemoveHandler(_model, ModelChanged, "");
-            _model = model;
-            DataContext = model;
+            if (previous != null) PropertyChangedEventManager.RemoveHandler(previous, ModelChanged, "");
+            Options = model;
             PropertyChangedEventManager.AddHandler(model, ModelChanged, "");
         }
         bool changed = lines.Count != _lines.Count;
@@ -99,7 +106,7 @@ internal partial class PinnedStrip
         {
             var line = _lines[first + i];
             if (i == PinnedRows.Children.Count)
-                PinnedRows.Children.Add(new HeaderedContentControl { Style = Resources.Require<Style>("PinnedRow"), Height = RowHeight });
+                PinnedRows.Children.Add(new HeaderedContentControl { Height = RowHeight });
             var row = (HeaderedContentControl)PinnedRows.Children[i];
             row.Tag = line.CanMarkRead;
             if (!ReferenceEquals(row.DataContext, line))
@@ -131,8 +138,7 @@ internal partial class PinnedStrip
 
     private void UpdateText(HeaderedContentControl row, ChatLine line)
     {
-        if (_model == null) return;
-        var model = _model;
+        if (Options is not { } model) return;
         List<string> heading = [];
         if (line.IsAnchor) heading.Add("主播");
         string body = model.ShowNickname ? line.Text : line.TextWithoutNames;

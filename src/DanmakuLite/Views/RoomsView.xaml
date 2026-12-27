@@ -1,5 +1,6 @@
 <UserControl x:Class="DanmakuLite.Views.RoomsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:vm="clr-namespace:DanmakuLite.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls">
     <Grid Margin="12,12,12,8">
@@ -51,7 +52,7 @@
         <ListBox x:Name="Matches" Grid.Row="4" Margin="0,0,-6,0" Visibility="Collapsed"
                  ScrollViewer.ScrollChanged="MatchesScrolled" PreviewMouseWheel="MatchesMouseWheel">
             <ListBox.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate DataType="{x:Type vm:RoomItem}">
                     <DockPanel Margin="0,1,4,1">
                         <Button DockPanel.Dock="Right" Click="StarClick" Content="{Binding Star}" FontFamily="Segoe UI Symbol" FontSize="17" Width="30" Padding="0" ToolTip="{Binding StarHint}">
                             <Button.Style>

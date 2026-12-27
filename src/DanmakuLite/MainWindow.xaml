@@ -57,7 +57,7 @@
                             </Button>
                             <Button x:Name="RoomButton" HorizontalAlignment="Left" Padding="3,0" Margin="0,0,6,0" MaxWidth="184"
                                     Visibility="Collapsed" Click="RoomsClick" HorizontalContentAlignment="Left"
-                                    AutomationProperties.Name="{Binding ToolTip.Text, RelativeSource={RelativeSource Self}, FallbackValue=切换直播间}">
+                                    AutomationProperties.Name="{Binding ToolTip.(TextBlock.Text), RelativeSource={RelativeSource Self}, FallbackValue=切换直播间}">
                                 <StackPanel VerticalAlignment="Center">
                                     <DockPanel HorizontalAlignment="Left">
                                         <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="4,0,0,0"/>
@@ -100,7 +100,7 @@
             <views:RoomsView x:Name="Rooms" Grid.Row="1"/>
             <views:LoginView x:Name="Login" Grid.Row="1" Visibility="Collapsed"/>
             <views:SettingsView x:Name="Settings" Grid.Row="1" Visibility="Collapsed"/>
-            <Border x:Name="Notice" Grid.RowSpan="2" effects:Motion.Reveal="Fade"
+            <Border x:Name="Notice" Grid.Row="0" Grid.RowSpan="2" effects:Motion.Reveal="Fade"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,0,12,57"
                     Background="{DynamicResource Panel}" BorderBrush="{DynamicResource AccentLine}" BorderThickness="1" CornerRadius="12"
                     Padding="11,6" IsHitTestVisible="False" Visibility="Collapsed">

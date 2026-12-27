@@ -21,7 +21,7 @@
                             <Border BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <Border x:Name="Under" Background="{DynamicResource Mint}" Height="2"
+                            <Border x:Name="Under" Grid.Column="0" Background="{DynamicResource Mint}" Height="2"
                                     VerticalAlignment="Bottom" Visibility="Hidden" IsHitTestVisible="False"
                                     RenderTransformOrigin=".5,.5" effects:Motion.Reveal="Underline"/>
                             <Border x:Name="Badge" Grid.Column="1" MinWidth="14" Height="14" CornerRadius="7" Padding="3,0"

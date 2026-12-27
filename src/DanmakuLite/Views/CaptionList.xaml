@@ -1,5 +1,6 @@
 <UserControl x:Class="DanmakuLite.Views.CaptionList"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:speech="clr-namespace:DanmakuLite.Services.Captions"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     xmlns:captions="clr-namespace:DanmakuLite.Views.Captions"
@@ -11,7 +12,7 @@
         <ListBox x:Name="Rows" AutomationProperties.Name="字幕历史" Focusable="False"
                  ScrollViewer.ScrollChanged="Scrolled" PreviewMouseWheel="Wheel">
             <ListBox.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate DataType="{x:Type speech:CaptionLine}">
                     <StackPanel x:Name="Line" Margin="0,3,6,4">
                         <StackPanel.Tag>
                             <MultiBinding Converter="{StaticResource CaptionTranslation}">

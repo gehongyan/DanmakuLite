@@ -1,5 +1,4 @@
 using DanmakuLite.Models.Layout;
-using DanmakuLite.Themes;
 using AutomationProperties = System.Windows.Automation.AutomationProperties;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
@@ -55,7 +54,7 @@ internal partial class PaneSurface
     {
         var handle = new Thumb
         {
-            Style = Resources.Require<Style>("Chip"), DataContext = label, Focusable = false,
+            DataContext = label, Focusable = false,
             ToolTip = (group & FeedGroup.Tools) != 0 ? $"拖动{name}到边缘拆分，窗外浮动 · 点击管理面板" :
                 $"拖动{name}到中央合并，边缘拆分，窗外浮动" + (label == "⠿" ? "" : " · 点击管理订阅")
         };
