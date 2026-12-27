@@ -47,7 +47,7 @@ public sealed record ChatEmoticon(string Label, string Url)
         return true;
     }
 
-    private static IReadOnlyList<ChatEmoticon>? ReadInline(string body, JsonElement extra)
+    private static List<ChatEmoticon>? ReadInline(string body, JsonElement extra)
     {
         var entries = Field(extra, "emots");
         if (entries.ValueKind != JsonValueKind.Object) return null;

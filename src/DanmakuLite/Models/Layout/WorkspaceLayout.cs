@@ -24,7 +24,10 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
 
     public bool IsValid() => IsValid(null);
 
-    internal bool IsValid(FeedGroup? expectedCustom)
+    internal bool IsValid(FeedGroup? expectedCustom) => Validate(Root, Floating, expectedCustom);
+
+    // 反序列化输入可能包含显式 null，验证通过后才按正常布局使用。
+    private static bool Validate(PaneNode? root, FloatingPane?[]? floating, FeedGroup? expectedCustom)
     {
         var seen = FeedGroup.None;
         bool Add(FeedGroup groups)
@@ -45,8 +48,8 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
             return Visit(node.First, depth + 1) && Visit(node.Second, depth + 1);
         }
 
-        if (Floating == null || !Visit(Root, 0) || (seen & FeedGroup.All) == 0) return false;
-        foreach (var pane in Floating)
+        if (floating == null || !Visit(root, 0) || (seen & FeedGroup.All) == 0) return false;
+        foreach (FloatingPane? pane in floating)
             if (pane == null || !pane.HasValidBounds() || !Add(pane.Groups)) return false;
         // 持久化的自定义组与面板必须一一对应，停靠和浮动的组都参与检查。
         if (expectedCustom != null && (seen & FeedGroup.Custom) != expectedCustom) return false;
@@ -146,7 +149,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     {
         if (!IsValid() || branch is not { Groups: FeedGroup.None } || !double.IsFinite(ratio)) return this;
         ratio = Math.Clamp(ratio, 0.1, 0.9);
-        if (branch.Ratio == ratio) return this;
+        if (branch.Ratio.Equals(ratio)) return this;
         var root = Root.Replace(branch, branch with { Ratio = ratio });
         return ReferenceEquals(root, Root) ? this : this with { Root = root! };
     }

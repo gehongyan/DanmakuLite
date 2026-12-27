@@ -17,12 +17,12 @@ internal partial class PaneSurface
     internal event Action? CancelDrag;
     internal event Action<FeedGroup, ContextMenu>? MenuRequested;
 
-    internal PaneSurface(MessagePane pane, bool floating, EventGroup[]? custom = null) : this(pane.Groups, pane.Content, floating, custom)
+    internal PaneSurface(MessagePane pane, bool floating, IReadOnlyList<EventGroup>? custom = null) : this(pane.Groups, pane.Content, floating, custom)
     {
         _pane = pane;
     }
 
-    internal PaneSurface(FeedGroup groups, FrameworkElement content, bool floating, EventGroup[]? custom = null)
+    internal PaneSurface(FeedGroup groups, FrameworkElement content, bool floating, IReadOnlyList<EventGroup>? custom = null)
     {
         InitializeComponent();
         Groups = groups;

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using DanmakuLite.Models.Settings;
 namespace DanmakuLite.Models.Layout;
 
@@ -10,7 +11,7 @@ internal sealed record ChatLayout
     public int Guard { get; init; } = 2;
     public int Entrance { get; init; } = 3;
     public int Interaction { get; init; } = 3;
-    public EventGroup[] Groups { get; init; } = [];
+    public ImmutableArray<EventGroup> Groups { get; init; } = [];
     public WorkspaceLayout? Workspace { get; init; }
 
     internal FeedGroup Route(LiveEventKind kind)
@@ -28,17 +29,16 @@ internal sealed record ChatLayout
 
     internal ChatLayout SaveGroup(EventGroup group)
     {
-        int index = Array.FindIndex(Groups, item => item.Id == group.Id);
-        if (index < 0)
-            return this with { Groups = [.. Groups, group], Workspace = Workspace?.WithGroup(group.Id) };
-        var updated = Groups.ToArray();
-        updated[index] = group;
-        return this with { Groups = updated };
+        for (int index = 0; index < Groups.Length; index++)
+        {
+            if (Groups[index].Id == group.Id) return this with { Groups = Groups.SetItem(index, group) };
+        }
+        return this with { Groups = Groups.Add(group), Workspace = Workspace?.WithGroup(group.Id) };
     }
 
     internal ChatLayout DeleteGroup(FeedGroup id) => this with
     {
-        Groups = Groups.Where(group => group.Id != id).ToArray(),
+        Groups = Groups.RemoveAll(group => group.Id == id),
         Workspace = Workspace?.WithoutGroup(id)
     };
 }

@@ -102,7 +102,7 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            if (entry == null || !CanEdit(entry) || _identifiers.IsRecalled(entry.Message.Id))
+            if (!CanEdit(entry) || _identifiers.IsRecalled(entry.Message.Id))
                 return false;
             if ((entry.PinOrder > 0) == pinned) return true;
 
@@ -120,8 +120,8 @@ public sealed class MessageTimeline
         }
     }
 
-    private bool CanEdit(TimelineEntry entry) =>
-        !entry.IsInvalidated && ReferenceEquals(entry.TimelineKey, _timelineKey);
+    private bool CanEdit(TimelineEntry? entry) =>
+        entry is { IsInvalidated: false } && ReferenceEquals(entry.TimelineKey, _timelineKey);
 
     private bool HasConflictingEntry(TimelineEntry entry)
     {

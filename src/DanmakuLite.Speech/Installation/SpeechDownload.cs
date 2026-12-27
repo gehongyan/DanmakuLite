@@ -36,7 +36,7 @@ internal sealed class SpeechDownload(string staging, long total, IProgress<int> 
             timeout.Token).ConfigureAwait(false);
 
         response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength is long size && size != file.Size)
+        if (response.Content.Headers.ContentLength is { } size && size != file.Size)
             throw SpeechFile.CorruptFile();
 
         await using Stream input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);

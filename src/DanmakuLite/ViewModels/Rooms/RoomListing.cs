@@ -66,7 +66,11 @@ internal sealed class RoomListing(string keyword = "")
         {
             var item = new RoomItem(room, settings.Stars.Contains(room.RoomId), room.RoomId == current);
             if (index == Items.Count) Items.Add(item);
-            else if (Items[index] != item) Items[index] = item;
+            else if (!item.Equals(Items[index]))
+            {
+                // 相同内容不替换集合项，避免列表重建当前行和重新请求头像。
+                Items[index] = item;
+            }
             index++;
         }
     }

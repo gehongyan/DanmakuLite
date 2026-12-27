@@ -40,7 +40,7 @@ internal sealed class LoginSession
         if (data.Length > 65536) throw new InvalidDataException(error);
         try
         {
-            var cookies = JsonSerializer.Deserialize<SessionCookie[]>(data);
+            var cookies = JsonSerializer.Deserialize<SessionCookie?[]>(data);
             if (cookies is null || cookies.Length > CookieNames.Length) throw new InvalidDataException(error);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in cookies)

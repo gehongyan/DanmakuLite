@@ -100,7 +100,7 @@ internal static class PortableFfmpeg
     private static async Task SaveAsync(HttpResponseMessage response, Stream zip, long size, CancellationToken ct)
     {
         if (response.StatusCode != HttpStatusCode.OK) throw new InvalidOperationException("暂时无法下载 FFmpeg，请稍后再试。");
-        if (response.Content.Headers.ContentLength is long length && length != size) throw CorruptPackage();
+        if (response.Content.Headers.ContentLength is { } length && length != size) throw CorruptPackage();
         await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await PackageTransfer.CopyExactlyAsync(input, zip, size, CorruptPackage, ct).ConfigureAwait(false);
     }

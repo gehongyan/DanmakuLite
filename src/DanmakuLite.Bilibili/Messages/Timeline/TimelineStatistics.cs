@@ -56,15 +56,27 @@ internal sealed class TimelineStatistics
         if (stat == LiveEventKind.Rank)
         {
             // 榜首不变时，其他名次仍可能变化。以只读快照交给界面，避免持锁绘制。
-            var ranking = message.Ranking?.Take(RankEntry.MaxRank) ?? [];
-            if (!_ranking.SequenceEqual(ranking))
-            {
-                _ranking = [.. ranking];
-                changed = true;
-            }
+            if (UpdateRanking(message.Ranking)) changed = true;
         }
         if (!changed) return;
         _values[stat] = message.Text;
         if (_visible?.Contains(stat) != false) Interlocked.Increment(ref _revision);
+    }
+
+    private bool UpdateRanking(IReadOnlyList<RankEntry>? current)
+    {
+        current ??= [];
+        int count = Math.Min(current.Count, RankEntry.MaxRank);
+        int index = 0;
+        if (_ranking.Count == count)
+        {
+            while (index < count && _ranking[index] == current[index]) index++;
+            if (index == count) return false;
+        }
+
+        RankEntry[] snapshot = new RankEntry[count];
+        for (int position = 0; position < count; position++) snapshot[position] = current[position];
+        _ranking = snapshot;
+        return true;
     }
 }

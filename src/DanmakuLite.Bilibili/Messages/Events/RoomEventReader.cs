@@ -262,7 +262,7 @@ internal readonly struct RoomEventReader(
     }
 
     private static string? PositiveId(JsonElement data, string key) =>
-        Number(data, key) is > 0 and long id ? id.ToString(CultureInfo.InvariantCulture) : null;
+        Number(data, key) is { } id && id > 0 ? id.ToString(CultureInfo.InvariantCulture) : null;
 
     private static bool IsUserId(JsonElement value) => value.ValueKind switch
     {

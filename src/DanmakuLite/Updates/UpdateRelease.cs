@@ -33,7 +33,7 @@ internal sealed class UpdateRelease
                 field.ValueKind == JsonValueKind.String ? field.GetString() : null;
 
             if (root.ValueKind != JsonValueKind.Object ||
-                !System.Version.TryParse(Read("version"), out var version) ||
+                !Version.TryParse(Read("version"), out var version) ||
                 version.Build < 0 || version.Revision >= 0 || version.ToString() != Read("version") ||
                 version.Major > 65535 || version.Minor > 65535 || version.Build > 65535 ||
                 !root.TryGetProperty("size", out var sizeField) || sizeField.ValueKind != JsonValueKind.Number ||

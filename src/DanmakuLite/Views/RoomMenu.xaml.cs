@@ -19,7 +19,7 @@ public partial class RoomMenu
     }
 
     // 窗口切房后会复用菜单，每次操作都从当前会话取正式房间号。
-    private string? RoomNumber => _currentRoom() is long id && id > 0 ? id.ToString(CultureInfo.InvariantCulture) : null;
+    private string? RoomNumber => _currentRoom() is { } id && id > 0 ? id.ToString(CultureInfo.InvariantCulture) : null;
     private string? RoomLink => RoomNumber is { } id ? $"https://live.bilibili.com/{id}" : null;
 
     internal void OpenRoom()

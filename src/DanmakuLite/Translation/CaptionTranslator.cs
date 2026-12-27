@@ -46,15 +46,21 @@ internal sealed class CaptionTranslator(HttpClient http)
         }
     }
 
+    private static string ReadLanguage(string? value)
+    {
+        if (value?.Trim() is not { Length: > 0 and <= 32 } language || language.Any(char.IsControl))
+            throw new InvalidOperationException("请选择不同的原文语言和目标语言。");
+        return language;
+    }
+
     public async Task<string> TranslateAsync(TranslationOptions options, string? apiKey, string text, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAI or TranslationMode.Baidu or TranslationMode.Google))
             throw new InvalidOperationException("请先选择字幕翻译服务。");
-        var source = options.Source?.Trim();
-        var target = options.Target?.Trim();
-        if (string.IsNullOrEmpty(source) || string.IsNullOrEmpty(target) || source.Length > 32 || target.Length > 32 ||
-            source.Any(char.IsControl) || target.Any(char.IsControl) || target is "自动检测" or "自动" ||
+        string source = ReadLanguage(options.Source);
+        string target = ReadLanguage(options.Target);
+        if (target is "自动检测" or "自动" ||
             source.Equals(target, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("请选择不同的原文语言和目标语言。");
         if (string.IsNullOrWhiteSpace(text) || text.Length > 4096)

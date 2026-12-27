@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using DanmakuLite.Bilibili.Messages.Senders;
 using System.Globalization;
 using System.Text.Json;
@@ -54,7 +55,7 @@ internal static class RoomStatisticReader
         if (displayField != null && Text(data, displayField).Trim() is { Length: > 0 and <= 24 } value &&
             value.Any(char.IsAsciiDigit) && value.All(c => char.IsAsciiDigit(c) || c is '.' or ',' or '+' or '万' or '亿'))
             return value;
-        return Number(data, field) is >= 0 and long count ? count.ToString(CultureInfo.InvariantCulture) : null;
+        return Number(data, field) is { } count && count >= 0 ? count.ToString(CultureInfo.InvariantCulture) : null;
     }
 
     private static IReadOnlyList<RankEntry>? Ranking(JsonElement users)
@@ -73,7 +74,7 @@ internal static class RoomStatisticReader
         return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
     }
 
-    private static IReadOnlyList<RankEntry>? Snapshot(IEnumerable<(long Rank, string? Name, bool Hidden)> users)
+    private static ReadOnlyCollection<RankEntry>? Snapshot(IEnumerable<(long Rank, string? Name, bool Hidden)> users)
     {
         // 名次可能乱序或有缺口。重复项优先保留匿名标识，不能用其他条目补全昵称。
         var names = new string?[RankEntry.MaxRank];

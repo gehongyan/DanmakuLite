@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Workspace;
@@ -11,7 +12,7 @@ namespace DanmakuLite.Views.Messages;
 internal partial class MessageTabs
 {
     private readonly Dictionary<FeedGroup, MessageTab> _tabs = [];
-    private EventGroup[] _custom = [];
+    private ImmutableArray<EventGroup> _custom = [];
 
     internal event Action<FeedGroup?>? Selected;
     internal MessageTab this[FeedGroup group] => _tabs[group];
@@ -34,8 +35,8 @@ internal partial class MessageTabs
 
     internal void Display(FeedGroup available, PanelCommands commands, FeedProjection feed)
     {
-        EventGroup[] groups = commands.Settings.ChatLayout.Groups;
-        if (!ReferenceEquals(_custom, groups))
+        ImmutableArray<EventGroup> groups = commands.Settings.ChatLayout.Groups;
+        if (_custom != groups)
         {
             UpdateCustomTabs(groups, commands);
             UpdateUnread(feed);
@@ -57,7 +58,7 @@ internal partial class MessageTabs
 
     internal void SelectAll() => All.IsChecked = true;
 
-    private void UpdateCustomTabs(EventGroup[] groups, PanelCommands commands)
+    private void UpdateCustomTabs(ImmutableArray<EventGroup> groups, PanelCommands commands)
     {
         foreach (EventGroup previous in _custom)
         {

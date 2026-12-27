@@ -26,7 +26,7 @@ internal static class EmoticonPackages
                 if (packages.ValueKind != JsonValueKind.Array) continue;
                 foreach (var package in packages.EnumerateArray())
                 {
-                    if (Number(package, "id") is not long id || !ids.Contains(id)) continue;
+                    if (Number(package, "id") is not { } id || !ids.Contains(id)) continue;
                     string title = Text(package, "text").Trim();
                     if (title.Length is > 0 and <= 128 && !title.Any(char.IsControl)) names.TryAdd(id, title);
                 }

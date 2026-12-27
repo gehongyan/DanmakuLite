@@ -55,7 +55,7 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
                 HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new InvalidOperationException("暂时无法下载安装包，请稍后再试。");
-            if (response.Content.Headers.ContentLength is long size && size != release.Size)
+            if (response.Content.Headers.ContentLength is { } size && size != release.Size)
                 throw CorruptPackage();
 
             await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
