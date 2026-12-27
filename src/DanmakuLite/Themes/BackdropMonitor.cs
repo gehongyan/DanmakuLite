@@ -59,12 +59,16 @@ internal sealed class BackdropMonitor
         }
 
         Color fill = brush.Color;
-        Point[] points = fill.A < BackdropSampler.MaxFillAlpha ? BackdropPoints.ForWindow(_window) : [];
+        System.Drawing.Color tint = System.Drawing.Color.FromArgb(fill.A, fill.R, fill.G, fill.B);
+        System.Drawing.Point[] points = fill.A < BackdropSampler.MaxFillAlpha
+            ? Array.ConvertAll(BackdropPoints.ForWindow(_window), p =>
+                new System.Drawing.Point((int)Math.Round(p.X), (int)Math.Round(p.Y)))
+            : [];
         int generation = _generation;
         _sampling = true;
         try
         {
-            byte[] samples = await Task.Run(() => BackdropSampler.Sample(bounds, fill, points));
+            byte[] samples = await Task.Run(() => BackdropSampler.Sample(bounds, tint, points));
             if (generation != _generation || !_timer.IsEnabled
                 || _window.Frame.Background is not SolidColorBrush current || current.Color != fill
                 || NativeMethods.GetWindowRect(hwnd, out WindowRect now) == 0 || !bounds.Equals(now))

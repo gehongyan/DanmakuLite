@@ -17,8 +17,7 @@ public sealed class DesktopIntegration : IDisposable
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Icon _icon;
-    private int _hotKeyId;
-    private HotKeyGesture? _gesture;
+    private readonly HotKeyRegistration _binding;
     private bool _moving;
     private bool _clampPending;
     private bool _disposed;
@@ -38,6 +37,7 @@ public sealed class DesktopIntegration : IDisposable
         _source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle())
             ?? throw new InvalidOperationException("无法取得主窗口句柄。");
 
+        _binding = new HotKeyRegistration(_source.Handle);
         _icon = LoadIcon();
         TrayMenuRenderer renderer = new();
         _menu = new Forms.ContextMenuStrip { Renderer = renderer };
@@ -82,52 +82,7 @@ public sealed class DesktopIntegration : IDisposable
     /// <summary>注册新的老板键，注册失败时保留已有组合。</summary>
     /// <param name="gesture">热键组合，空字符串表示注销。</param>
     /// <returns>新设置生效时返回 <see langword="true"/>。</returns>
-    public bool TrySetHotKey(string gesture)
-    {
-        if (_disposed)
-        {
-            return false;
-        }
-
-        if (gesture == string.Empty)
-        {
-            if (_hotKeyId != 0 && UnregisterHotKey(_source.Handle, _hotKeyId) == 0)
-            {
-                return false;
-            }
-
-            _hotKeyId = 0;
-            _gesture = null;
-            return true;
-        }
-
-        if (!HotKeyGesture.TryParse(gesture, out HotKeyGesture next))
-        {
-            return false;
-        }
-
-        if (_gesture == next)
-        {
-            return true;
-        }
-
-        // 两个 ID 轮换，确保新组合已注册成功后才释放旧组合。
-        int nextId = _hotKeyId == 1 ? 2 : 1;
-        if (RegisterHotKey(_source.Handle, nextId, next.NativeModifiers | ModNoRepeat, next.VirtualKey) == 0)
-        {
-            return false;
-        }
-
-        if (_hotKeyId != 0 && UnregisterHotKey(_source.Handle, _hotKeyId) == 0)
-        {
-            UnregisterHotKey(_source.Handle, nextId);
-            return false;
-        }
-
-        _hotKeyId = nextId;
-        _gesture = next;
-        return true;
-    }
+    public bool TrySetHotKey(string gesture) => !_disposed && _binding.TrySet(gesture);
 
     /// <summary>在窗口正常显示且未被拖动时，将窗口位置限制在可用工作区。</summary>
     public void KeepOnScreen()
@@ -186,7 +141,7 @@ public sealed class DesktopIntegration : IDisposable
     {
         switch (message)
         {
-            case WmHotKey when _hotKeyId != 0 && wParam == _hotKeyId:
+            case WmHotKey when _binding.Id != 0 && wParam == _binding.Id:
                 handled = true;
                 if (_menu.Visible)
                 {
@@ -318,11 +273,7 @@ public sealed class DesktopIntegration : IDisposable
         _window.Closed -= OnWindowClosed;
         if (!_source.IsDisposed)
         {
-            if (_hotKeyId != 0)
-            {
-                UnregisterHotKey(_source.Handle, _hotKeyId);
-            }
-
+            _binding.Dispose();
             _source.RemoveHook(WindowProc);
         }
         _tray.MouseClick -= OnTrayClick;

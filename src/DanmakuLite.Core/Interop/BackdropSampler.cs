@@ -1,3 +1,5 @@
+using System.Drawing;
+
 namespace DanmakuLite.Interop;
 
 internal static class BackdropSampler
@@ -29,7 +31,7 @@ internal static class BackdropSampler
         {
             foreach (Point point in points)
             {
-                int x = (int)Math.Round(point.X), y = (int)Math.Round(point.Y);
+                int x = point.X, y = point.Y;
                 if (x < bounds.Left || x >= bounds.Right || y < bounds.Top || y >= bounds.Bottom)
                 {
                     continue;

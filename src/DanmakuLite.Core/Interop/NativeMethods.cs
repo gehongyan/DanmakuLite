@@ -31,7 +31,7 @@ internal static partial class NativeMethods
     public const uint SwpFrameChanged = 0x0020;
     public const uint SwpNoOwnerZOrder = 0x0200;
 
-    // HWND 由 WPF 持有，此处只在 UI 线程借用。
+    // HWND 由窗口框架持有，此处只在 UI 线程借用。
     [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int RegisterHotKey(nint window, int id, uint modifiers, uint key);
 

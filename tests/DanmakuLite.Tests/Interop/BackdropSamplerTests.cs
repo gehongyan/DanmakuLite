@@ -1,5 +1,4 @@
-using System.Windows;
-using System.Windows.Media;
+using System.Drawing;
 using DanmakuLite.Interop;
 using DanmakuLite.Themes;
 
@@ -48,8 +47,8 @@ public sealed class BackdropSamplerTests
         WindowRect bounds = new()
         { Left = -500, Top = 20, Right = -200, Bottom = 140 };
         Point[] points = [new(-460, 42), new(-400, 56), new(-310, 75), new(-250, 80)];
-        Color fill = ThemePalette.Background(light);
-        fill.A = (byte)alpha;
+        System.Windows.Media.Color tint = ThemePalette.Background(light);
+        Color fill = Color.FromArgb(alpha, tint.R, tint.G, tint.B);
         uint Channel(byte tint) => (uint)((tint * alpha + background * (255 - alpha) + 127) / 255);
         uint mixed = Channel(fill.R) | Channel(fill.G) << 8 | Channel(fill.B) << 16;
         byte[] samples = BackdropSampler.Sample(bounds, fill, points, (x, y) =>
