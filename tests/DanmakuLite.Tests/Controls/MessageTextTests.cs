@@ -188,6 +188,29 @@ public sealed class MessageTextTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task HiddenNamesStayHiddenInEmoticonRunsAndTranslationTooltips() => host.RunAsync(() =>
+    {
+        LiveMessage message = new(MessageKind.Chat, "模拟观众", "欢迎模拟观众[花]", DateTimeOffset.UnixEpoch)
+        {
+            TextWithoutNames = "欢迎[花]",
+            Emoticons = [new ChatEmoticon("[花]", "https://i0.hdslb.com/bfs/live/flower.png")]
+        };
+        ChatLine line = new(new TimelineEntry(1, message));
+        MessageText block = new() { ShowNickname = false, DataContext = line };
+
+        Assert.Equal(["欢迎"], Runs(block));
+        line.SetTranslation("Welcome");
+        block.Translation = line.Translation;
+        Assert.Equal("欢迎[花]", block.ToolTip);
+        block.ShowNickname = true;
+        Assert.Equal(message.Text, block.ToolTip);
+
+        block.DataContext = null;
+        Assert.Null(block.ToolTip);
+        Assert.Empty(block.Inlines);
+    });
+
+    [Fact]
     public void MedalCssAlphaIsTheLastByte()
     {
         Assert.Equal(Color.FromArgb(0x99, 0xA7, 0x73, 0xF1), MedalBadge.ParseColor("#A773F199"));

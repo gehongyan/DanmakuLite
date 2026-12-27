@@ -1,3 +1,4 @@
+using System.Windows.Automation;
 using System.Windows.Documents;
 using DanmakuLite.ViewModels;
 
@@ -6,6 +7,8 @@ namespace DanmakuLite.Controls;
 /// <summary>按消息类型与显示选项组合行内文本、徽章和图片。</summary>
 public sealed class MessageText : TextBlock
 {
+    private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
+
     private static DependencyProperty DisplayOption(string name, bool enabled = true) => DependencyProperty.Register(
         name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) =>
             ((MessageText)sender).Rebuild()));
@@ -105,107 +108,133 @@ public sealed class MessageText : TextBlock
         FanMedal? medal = ShowMedals ? line.Medal : null;
         bool anchor = line.IsAnchor;
         bool wealth = ShowWealthLevel && line.WealthLevel > 0;
+        string nickname = ShowNickname ? line.Nickname : "";
+
         // SC 正文由模板单独显示，隐藏空的标题文字以免留下空行。
-        Visibility = line.Kind == MessageKind.SuperChat && !ShowNickname && medal == null && !anchor && !wealth
-            ? Visibility.Collapsed : Visibility.Visible;
-        if (Visibility == Visibility.Collapsed)
+        bool hideHeader = line.Kind == MessageKind.SuperChat
+            && nickname.Length == 0 && medal == null && !anchor && !wealth;
+        Visibility = hideHeader ? Visibility.Collapsed : Visibility.Visible;
+        if (hideHeader)
         {
             return;
         }
 
+        AddBadges(line, medal, anchor, wealth);
+        if (nickname.Length != 0)
+        {
+            AddNickname(nickname, line.Kind);
+        }
+        else if (line.IsEntrance)
+        {
+            Inlines.Add(new Run(anchor ? "进入了直播间" : "有观众进入了直播间"));
+            return;
+        }
+
+        switch (line.Kind)
+        {
+            case MessageKind.SuperChat:
+                return;
+            case MessageKind.Gift:
+                Inlines.Add(new Run(line.Text) { FontWeight = FontWeights.SemiBold });
+                return;
+            default:
+                AddMessage(line, ShowNickname ? line.Text : line.TextWithoutNames);
+                return;
+        }
+    }
+
+    private void AddBadges(ChatLine line, FanMedal? medal, bool anchor, bool wealth)
+    {
         if (anchor)
         {
-            AddBadge(MessageBadge.Anchor());
+            AddInline(MessageBadge.Anchor());
         }
 
         if (line.Kind == MessageKind.Interaction)
         {
-            AddBadge(MessageBadge.Event(line.EventLabel, line.Event));
+            AddInline(MessageBadge.Event(line.EventLabel, line.Event));
         }
 
         if (wealth)
         {
-            AddBadge(MessageBadge.Wealth(line.WealthLevel));
+            AddInline(MessageBadge.Wealth(line.WealthLevel));
         }
 
         if (medal != null)
         {
-            AddBadge(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
+            AddInline(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
         }
 
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
         {
-            if (line.GiftIconUrl is { } url)
-            {
-                EmoticonImage icon = new()
-                {
-                    Url = url,
-                    Label = "🎁",
-                    Width = 20,
-                    Height = 20,
-                    Margin = new Thickness(0, 0, 4, 0),
-                    FallbackFontSize = 14
-                };
-                System.Windows.Automation.AutomationProperties.SetName(icon, line.Text);
-                AddBadge(icon);
-            }
-            else
-            {
-                Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
-            }
+            AddGiftIcon(line);
         }
+
         if (line.Event == LiveEventKind.Mirror)
         {
             Run source = new("跨房  ") { FontWeight = FontWeights.SemiBold };
             source.SetResourceReference(ForegroundProperty, "Mint");
             Inlines.Add(source);
         }
-        if (ShowNickname && line.Nickname.Length != 0)
-        {
-            Run nickname = new(line.Nickname) { FontWeight = FontWeights.SemiBold };
-            if (line.Kind == MessageKind.Chat)
-            {
-                nickname.SetResourceReference(ForegroundProperty, "Muted");
-            }
+    }
 
-            Inlines.Add(nickname);
-            if (line.Kind == MessageKind.Gift)
-            {
-                Run verb = new(" 送出 ");
-                verb.SetResourceReference(ForegroundProperty, "Ink");
-                Inlines.Add(verb);
-            }
-            else if (line.Kind is MessageKind.Chat or MessageKind.Interaction)
-            {
-                Inlines.Add(new Run("  "));
-            }
-        }
-        if (line.IsEntrance && (!ShowNickname || line.Nickname.Length == 0))
+    private void AddGiftIcon(ChatLine line)
+    {
+        if (line.GiftIconUrl is not { } url)
         {
-            Inlines.Add(new Run(anchor ? "进入了直播间" : "有观众进入了直播间"));
-            return;
-        }
-        if (line.Kind == MessageKind.SuperChat)
-        {
+            Inlines.Add(new Run("🎁 ") { FontFamily = EmojiFont });
             return;
         }
 
-        if (line.Kind == MessageKind.Gift)
+        EmoticonImage icon = new()
         {
-            Inlines.Add(new Run(line.Text) { FontWeight = FontWeights.SemiBold });
-            return;
+            Url = url,
+            Label = "🎁",
+            Width = 20,
+            Height = 20,
+            Margin = new Thickness(0, 0, 4, 0),
+            FallbackFontSize = 14
+        };
+        AutomationProperties.SetName(icon, line.Text);
+        AddInline(icon);
+    }
+
+    private void AddNickname(string text, MessageKind kind)
+    {
+        Run nickname = new(text) { FontWeight = FontWeights.SemiBold };
+        if (kind == MessageKind.Chat)
+        {
+            nickname.SetResourceReference(ForegroundProperty, "Muted");
         }
+
+        Inlines.Add(nickname);
+        if (kind == MessageKind.Gift)
+        {
+            Run verb = new(" 送出 ");
+            verb.SetResourceReference(ForegroundProperty, "Ink");
+            Inlines.Add(verb);
+        }
+        else if (kind is MessageKind.Chat or MessageKind.Interaction)
+        {
+            Inlines.Add(new Run("  "));
+        }
+    }
+
+    private void AddMessage(ChatLine line, string text)
+    {
+        // 正文、表情替换和译文提示共用同一份文本，避免恢复已隐藏的姓名。
         if (line.Translation == null || line.ShowOriginal)
         {
-            if (!ShowEmoticons || line.Emoticons is not { Count: > 0 } emotes)
+            if (ShowEmoticons && line.Emoticons is { Count: > 0 } emotes)
             {
-                Inlines.Add(new Run(ShowNickname ? line.Text : line.TextWithoutNames));
+                AddEmoticons(text, emotes);
             }
             else
             {
-                AddEmoticons(line.Text, emotes);
+                Inlines.Add(new Run(text));
             }
         }
+
         if (line.Translation == null)
         {
             return;
@@ -217,17 +246,15 @@ public sealed class MessageText : TextBlock
         }
         else
         {
-            ToolTip = line.Text;
+            ToolTip = text;
         }
 
-        TranslationMark mark = new()
-        { Margin = new Thickness(0, 0, 4, 0) };
-        Inlines.Add(new InlineUIContainer(mark) { BaselineAlignment = BaselineAlignment.Center });
+        AddInline(new TranslationMark { Margin = new Thickness(0, 0, 4, 0) });
         Inlines.Add(new Run(line.Translation));
     }
 
-    private void AddBadge(UIElement badge) =>
-        Inlines.Add(new InlineUIContainer(badge) { BaselineAlignment = BaselineAlignment.Center });
+    private void AddInline(UIElement element) =>
+        Inlines.Add(new InlineUIContainer(element) { BaselineAlignment = BaselineAlignment.Center });
 
     private void AddEmoticons(string text, IReadOnlyList<ChatEmoticon> emotes)
     {
@@ -274,8 +301,8 @@ public sealed class MessageText : TextBlock
                 Margin = new Thickness(1, 0, 1, 0)
             };
             image.EnablePreview();
-            System.Windows.Automation.AutomationProperties.SetName(image, match.Label);
-            Inlines.Add(new InlineUIContainer(image) { BaselineAlignment = BaselineAlignment.Center });
+            AutomationProperties.SetName(image, match.Label);
+            AddInline(image);
             offset = next + match.Label.Length;
         }
         if (offset < text.Length)
