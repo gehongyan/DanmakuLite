@@ -2,7 +2,6 @@ using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using DanmakuLite.Updates;
 
 namespace DanmakuLite.Tests.Updates;
@@ -11,26 +10,16 @@ public sealed class UpdateFeedTests : IDisposable
 {
     private static readonly Uri Root = new("https://example.invalid/releases/windows/x64/");
     private static readonly Version Current = new(0, 2, 0);
-    private const string Package = "package";
+    private const string Package = SignedManifest.Package;
     private readonly string _directory = Path.Combine(AppContext.BaseDirectory, "更新测试 " + Guid.NewGuid().ToString("N"));
-    private readonly ECDsa _signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-    private string Key => Convert.ToBase64String(_signer.ExportSubjectPublicKeyInfo());
-
-    private string Manifest(string version = "0.2.1", long size = 7)
-    {
-        var sha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Package)));
-        var data = Encoding.UTF8.GetBytes($"DanmakuLite/win-x64\n{version}\n{size}\n{sha256}\n");
-        var signature = Convert.ToBase64String(_signer.SignData(data, HashAlgorithmName.SHA256,
-            DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
-        return JsonSerializer.Serialize(new { version, size, sha256, signature, url = "https://other.invalid/other.exe" });
-    }
+    private readonly SignedManifest _fixture = new();
 
     [Fact]
     public async Task AuthenticatedUpdateUsesOnlyTheConfiguredDirectoryAndExpectedFileName()
     {
-        var handler = new UpdateHandler(new StringContent(Manifest()), new StringContent(Package));
+        var handler = new UpdateHandler(new StringContent(_fixture.Manifest()), new StringContent(Package));
         using var client = new HttpClient(handler);
-        var feed = new UpdateFeed(client, Root, Key);
+        var feed = new UpdateFeed(client, Root, _fixture.Key);
         var release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
         Assert.Equal(new Version(0, 2, 1), release.Version);
         Assert.Equal(7L, release.Size);
@@ -48,8 +37,8 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData("0.1.99")]
     public async Task SameOrOlderReleasesCannotTriggerAnUpdate(string version)
     {
-        using var client = new HttpClient(new UpdateHandler(new StringContent(Manifest(version))));
-        Assert.Null(await new UpdateFeed(client, Root, Key).CheckAsync(Current, default));
+        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest(version))));
+        Assert.Null(await new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
     [Theory]
@@ -63,25 +52,25 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData("0.3.0", 33554433)]
     public async Task InvalidVersionOrSizeIsRejectedEvenIfSigned(string version, long size)
     {
-        using var client = new HttpClient(new UpdateHandler(new StringContent(Manifest(version, size))));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new UpdateFeed(client, Root, Key).CheckAsync(Current, default));
+        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest(version, size))));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
     [Fact]
     public async Task InvalidSignatureWrongPublisherAndTamperedMetadataAreRejected()
     {
         using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var original = Manifest();
+        var original = _fixture.Manifest();
         var wrongKey = Convert.ToBase64String(other.ExportSubjectPublicKeyInfo());
         foreach (var (body, key) in new[]
         {
             (original, wrongKey),
-            (original.Replace("0.2.1", "0.2.9"), Key),
-            (original.Replace("\"size\":7", "\"size\":8"), Key),
-            (original.Replace("\"signature\":\"", "\"signature\":\"!"), Key),
-            (original.Insert(1, "\"version\":\"0.2.0\","), Key),
-            ("{}", Key),
-            ("<html>", Key)
+            (original.Replace("0.2.1", "0.2.9"), _fixture.Key),
+            (original.Replace("\"size\":7", "\"size\":8"), _fixture.Key),
+            (original.Replace("\"signature\":\"", "\"signature\":\"!"), _fixture.Key),
+            (original.Insert(1, "\"version\":\"0.2.0\","), _fixture.Key),
+            ("{}", _fixture.Key),
+            ("<html>", _fixture.Key)
         })
         {
             using var client = new HttpClient(new UpdateHandler(new StringContent(body)));
@@ -92,11 +81,11 @@ public sealed class UpdateFeedTests : IDisposable
     [Fact]
     public async Task ManifestLimitAppliesWithoutContentLength()
     {
-        var manifest = new StringContent(Manifest() + new string(' ', 16384));
+        var manifest = new StringContent(_fixture.Manifest() + new string(' ', 16384));
         manifest.Headers.ContentLength = null;
         using var client = new HttpClient(new UpdateHandler(manifest));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new UpdateFeed(client, Root, Key).CheckAsync(Current, default));
+            new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
         Assert.Contains("过大", error.Message);
     }
 
@@ -108,8 +97,8 @@ public sealed class UpdateFeedTests : IDisposable
     {
         var package = new StringContent(content);
         package.Headers.ContentLength = null;
-        using var client = new HttpClient(new UpdateHandler(new StringContent(Manifest()), package));
-        var feed = new UpdateFeed(client, Root, Key);
+        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
+        var feed = new UpdateFeed(client, Root, _fixture.Key);
         var release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
         Directory.CreateDirectory(_directory);
         var previous = Path.Combine(_directory, release.FileName);
@@ -126,8 +115,8 @@ public sealed class UpdateFeedTests : IDisposable
     {
         using var stop = new CancellationTokenSource();
         var package = new StreamContent(new InterruptedDownload(Encoding.UTF8.GetBytes(Package), stop));
-        using var client = new HttpClient(new UpdateHandler(new StringContent(Manifest()), package));
-        var feed = new UpdateFeed(client, Root, Key);
+        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
+        var feed = new UpdateFeed(client, Root, _fixture.Key);
         var release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, stop.Token));
         if (cancelBeforeDownload) stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.DownloadAsync(release, _directory, stop.Token));
@@ -143,12 +132,12 @@ public sealed class UpdateFeedTests : IDisposable
     public void InsecureOrAmbiguousRootsAreRejected(string url)
     {
         using var client = new HttpClient(new UpdateHandler());
-        Assert.Throws<ArgumentException>(() => new UpdateFeed(client, new Uri(url), Key));
+        Assert.Throws<ArgumentException>(() => new UpdateFeed(client, new Uri(url), _fixture.Key));
     }
 
     public void Dispose()
     {
-        _signer.Dispose();
+        _fixture.Dispose();
         if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
     }
 }

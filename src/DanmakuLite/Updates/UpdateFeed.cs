@@ -81,15 +81,9 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
         await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             bufferSize: 65536, useAsync: true);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[64 * 1024];
-        int read;
-        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            if (output.Position + read > release.Size) throw CorruptPackage();
-            hash.AppendData(buffer, 0, read);
-            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-        }
-        if (output.Position != release.Size || Convert.ToHexStringLower(hash.GetHashAndReset()) != release.Sha256)
+        await PackageTransfer.CopyExactlyAsync(input, output, release.Size, CorruptPackage, ct, hash)
+            .ConfigureAwait(false);
+        if (Convert.ToHexStringLower(hash.GetHashAndReset()) != release.Sha256)
             throw CorruptPackage();
     }
 

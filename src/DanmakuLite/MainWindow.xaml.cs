@@ -11,7 +11,6 @@ using DanmakuLite.Models;
 using DanmakuLite.Shell;
 using DanmakuLite.Themes;
 using DanmakuLite.Translation;
-using DanmakuLite.Updates;
 using DanmakuLite.Views;
 
 namespace DanmakuLite;
@@ -25,10 +24,7 @@ public partial class MainWindow : Window
     private readonly CaptionSetup _captions;
     private readonly TranslationCoordinator _translations;
     private SpeechController Speech => _captions.Speech;
-    private readonly UpdateClient _updates = new();
-    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
-    private UpdateRelease? _available;
-    private bool _updating;
+    private readonly UpdateCoordinator _updates;
     private readonly BackdropMonitor _backdrop;
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(550) };
@@ -49,6 +45,7 @@ public partial class MainWindow : Window
     internal RoomSession? Session => _session;
     internal CancellationToken Lifetime => _lifetime.Token;
     internal bool ClosingDown => _exiting;
+    internal bool BusyForUpdate => Chat.Sending || Speech.Installing || _captions.Preparing;
     internal bool SettingsFromStrip => _settingsOrigin?.StripWidth != null;
     private bool _loginFromStrip;
     private bool _hotKeyActive;
@@ -70,6 +67,8 @@ public partial class MainWindow : Window
         _captions.PreparationChanged += UpdateSpeech;
         _translations = new TranslationCoordinator(this, _store, Speech);
         _translations.Changed += UpdateSpeech;
+        _updates = new UpdateCoordinator(this, _settings);
+        _updates.VersionChanged += UpdateShortcuts;
         _presence = new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance);
         long? CurrentRoom() => _page == Screen.Chat && !_exiting ? _session?.Room.RoomId : null;
         var roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText);
@@ -121,12 +120,6 @@ public partial class MainWindow : Window
         Rooms.RequestLogin += OpenLogin;
         Rooms.SessionExpired += SessionExpired;
         Rooms.FavoritesChanged += ScheduleSave;
-        Rooms.UpdateRequested += () =>
-        {
-            if (_updating || _available == null) return;
-            Navigate(Screen.Settings);
-            RunUpdate(manual: true);
-        };
         Chat.SendRequested += SendMessage;
         Chat.RetryRequested += Reconnect;
         Chat.LoginRequested += OpenLogin;
@@ -173,8 +166,6 @@ public partial class MainWindow : Window
         Settings.ExitRequested += Exit;
         Settings.RepositoryRequested += OpenUrl;
         Settings.LicensesRequested += () => new LicensesWindow { Owner = this }.ShowDialog();
-        Settings.UpdateRequested += () => RunUpdate(manual: true);
-        _updateTimer.Tick += (_, _) => RunUpdate(manual: false);
         ApplySettings();
         _translations.Configure();
     }
@@ -192,8 +183,7 @@ public partial class MainWindow : Window
         if (_settings.Version == 0) ScheduleSave();
         Navigate(Screen.Rooms);
         if (!_hotKeyActive) Toast("老板键不可用，请在设置中重新录制");
-        _updateTimer.Start();
-        RunUpdate(manual: false);
+        _updates.Start();
         await RestoreSessionAsync();
     }
 
@@ -744,7 +734,7 @@ public partial class MainWindow : Window
         UpdateReadShortcut();
         SetShortcut(ToolbarAction.AddPanel, Chat.Workspace.IsSplit ? "添加面板" : "添加标签", enabled: room);
         SetShortcut(ToolbarAction.Presets, $"切换到{_settings.AlternatePreset}模式");
-        SetShortcut(ToolbarAction.Settings, _available == null ? "设置" : $"设置 · 可更新至 v{_available.Version}");
+        SetShortcut(ToolbarAction.Settings, _updates.Version == null ? "设置" : $"设置 · 可更新至 v{_updates.Version}");
         SetShortcut(ToolbarAction.Hide, "隐藏到托盘");
         SetShortcut(ToolbarAction.Exit, "退出浮幕");
         ArrangeShortcuts();
@@ -990,71 +980,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void RunUpdate(bool manual)
-    {
-        if (_exiting || _updating || (!manual && !_settings.CheckForUpdates)) return;
-        _updating = true;
-        Rooms.ShowUpdate(_available?.Version, busy: true);
-        var token = _lifetime.Token;
-        string? status = null;
-        try
-        {
-            if (!manual || _available == null)
-            {
-                Settings.ShowUpdate("检查中…", busy: true);
-                var next = await _updates.CheckAsync(manual, token);
-                if (_exiting) return;
-                if (next == null)
-                {
-                    if (manual) status = "当前已是最新版本";
-                    return;
-                }
-                if (_available?.Version >= next.Version) return;
-                _available = next;
-                return;
-            }
-
-            var update = _available;
-            Settings.ShowUpdate("下载中…", "正在下载并校验完整安装包", busy: true);
-            var path = await _updates.DownloadAsync(update, token);
-            if (_exiting || !IsVisible || _page != Screen.Settings) return;
-            if (Chat.Sending || Speech.Installing || _captions.Preparing)
-            {
-                status = "请等待发送或安装完成后再更新";
-                return;
-            }
-            if (MessageBox.Show(this, $"安装浮幕 v{update.Version}？\n\n浮幕将退出，当前字幕和未发送的草稿会清空。登录、设置和模型会保留。",
-                "更新浮幕", MessageBoxButton.OKCancel, MessageBoxImage.Information, MessageBoxResult.Cancel) != MessageBoxResult.OK ||
-                _exiting) return;
-            UpdateClient.Launch(path, update);
-            Exit();
-        }
-        catch (Exception) when (token.IsCancellationRequested) { }
-        catch (Exception error) when (error is InvalidOperationException or IOException or Win32Exception
-            or UnauthorizedAccessException or CryptographicException)
-        {
-            if (manual)
-            {
-                status = error is InvalidOperationException ? error.Message : "无法启动更新，请检查安装包及文件权限";
-                _available = null;
-            }
-        }
-        finally
-        {
-            _updating = false;
-            if (!_exiting) ShowUpdateStatus(status);
-        }
-    }
-
-    private void ShowUpdateStatus(string? status)
-    {
-        var version = _available?.Version;
-        Rooms.ShowUpdate(version);
-        HeaderActions.SetUpdate(version != null);
-        UpdateShortcuts();
-        Settings.ShowUpdate(version == null ? "检查更新" : $"更新至 {version}", status);
-    }
-
     internal void Toast(string message)
     {
         if (!IsVisible || _exiting) return;
@@ -1107,7 +1032,6 @@ public partial class MainWindow : Window
         Chat.Workspace.CloseWindows();
         Chat.Composer.ClosePicker();
         _lifetime.Cancel();
-        _updateTimer.Stop();
         _updates.Dispose();
         Speech.CancelDownload();
         Speech.Stop();

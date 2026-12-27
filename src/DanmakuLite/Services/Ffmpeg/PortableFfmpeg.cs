@@ -101,7 +101,7 @@ internal static class PortableFfmpeg
         if (response.StatusCode != HttpStatusCode.OK) throw new InvalidOperationException("暂时无法下载 FFmpeg，请稍后再试。");
         if (response.Content.Headers.ContentLength is long length && length != size) throw CorruptPackage();
         await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await CopyExactlyAsync(input, zip, size, ct).ConfigureAwait(false);
+        await PackageTransfer.CopyExactlyAsync(input, zip, size, CorruptPackage, ct).ConfigureAwait(false);
     }
 
     private static async Task ExtractAsync(ZipArchiveEntry entry, string staging, string target, CancellationToken ct)
@@ -111,25 +111,13 @@ internal static class PortableFfmpeg
         try
         {
             await using (output)
-                await CopyExactlyAsync(input, output, entry.Length, ct).ConfigureAwait(false);
+                await PackageTransfer.CopyExactlyAsync(input, output, entry.Length, CorruptPackage, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             // 临时文件与目标同目录，最后一步原子发布。其他进程抢先完成时保留其文件。
             File.Move(staging, target, overwrite: false);
         }
         catch (IOException) when (Path.Exists(target)) { throw AlreadyExists(); }
         finally { File.Delete(staging); }
-    }
-
-    private static async Task CopyExactlyAsync(Stream input, Stream output, long size, CancellationToken ct)
-    {
-        var buffer = new byte[64 * 1024];
-        int read;
-        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            if (output.Position + read > size) throw CorruptPackage();
-            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-        }
-        if (output.Position != size) throw CorruptPackage();
     }
 
     private static InvalidOperationException CorruptPackage() => new("FFmpeg 安装包校验失败，请重新下载。");
