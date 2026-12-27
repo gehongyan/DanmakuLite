@@ -1,4 +1,3 @@
-using System.Globalization;
 using DanmakuLite.Models;
 using DanmakuLite.Services.Accounts;
 using DanmakuLite.Services.Rooms;
@@ -7,7 +6,7 @@ namespace DanmakuLite.Shell;
 
 // 选房与弹幕连接是两个独立的生命周期。在新房间确认之前继续显示原房间。
 internal sealed class RoomCoordinator(
-    MainWindow window,
+    IRoomHost window,
     AppSettings settings,
     AccountSession accounts,
     IRoomStream stream,
@@ -198,7 +197,7 @@ internal sealed class RoomCoordinator(
         Session = null;
         UpdatePresence();
         window.Chat.Attach(0, new MessageTimeline());
-        UpdateHeader(null);
+        window.UpdateHeader(null);
     }
 
     internal void Reconnect()
@@ -246,7 +245,7 @@ internal sealed class RoomCoordinator(
             {
                 if (!token.IsCancellationRequested && !window.ClosingDown)
                 {
-                    UpdateHeader(room);
+                    window.UpdateHeader(room);
                 }
             });
         }
@@ -301,11 +300,8 @@ internal sealed class RoomCoordinator(
     private void RenderConnection(RoomSession session, string label, string? detail, bool retry)
     {
         Room room = session.Room;
-        UpdateHeader(room);
-        window.StateLabel.Text = label;
-        string color = session.IsConnected && _connection != null ? "Mint" : "Muted";
-        window.Light.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, color);
-        window.StateLabel.SetResourceReference(TextBlock.ForegroundProperty, color);
+        window.UpdateHeader(room);
+        window.ShowConnection(label, session.IsConnected && _connection != null);
         UpdatePresence();
         window.Chat.Status(room.IsLive, accounts.Current != null, detail, retry);
         if (!room.IsLive && window.Speech.Listening)
@@ -322,17 +318,5 @@ internal sealed class RoomCoordinator(
             ? active.Room.RoomId : 0;
         presence.Update(settings.MaintainPresence
             && !window.ClosingDown, accounts.Current?.UserId ?? 0, roomId, Session);
-    }
-
-    private void UpdateHeader(Room? room)
-    {
-        window.Avatar.Url = room?.Avatar;
-        window.Avatar.NameText = room?.Name;
-        window.RoomName.Text = room?.Name ?? "";
-        window.Number.Text = room?.RoomId.ToString(CultureInfo.InvariantCulture) ?? "";
-        window.RoomDetails.SetRoom(room);
-        window.RoomButton.ToolTip = window.RoomDetails.Hint("点击切换直播间，右键查看更多操作");
-        window.AvatarButton.ToolTip = window.RoomDetails.Hint("点击打开直播间");
-        window.StripHandle.ToolTip = window.RoomDetails.Hint("拖动移动，右键打开菜单，双击或 Esc 还原");
     }
 }

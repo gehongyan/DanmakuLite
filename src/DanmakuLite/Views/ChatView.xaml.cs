@@ -4,6 +4,7 @@ using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Translation;
+using DanmakuLite.Shell;
 using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Workspace;
@@ -11,7 +12,7 @@ using DanmakuLite.Views.Workspace;
 namespace DanmakuLite.Views;
 
 /// <summary>管理当前房间的消息面板、阅读状态与发送区。</summary>
-public partial class ChatView
+public partial class ChatView : IRoomChat
 {
     internal MessageWorkspace Workspace { get; }
     internal IRoomRankSource? RankSource { get; set; }

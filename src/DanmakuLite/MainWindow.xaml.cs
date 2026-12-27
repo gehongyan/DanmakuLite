@@ -79,7 +79,7 @@ public partial class MainWindow
         _updates = new UpdateCoordinator(this, _settings);
         _shortcuts = new ShortcutCoordinator(this, _settings, _captions, _updates);
         RoomConnection = new RoomCoordinator(
-            this,
+            new WpfRoomHost(this),
             _settings,
             _accounts,
             stream ?? new BilibiliRoomStream(_client),
