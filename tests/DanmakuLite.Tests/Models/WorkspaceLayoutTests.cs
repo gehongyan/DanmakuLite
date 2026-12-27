@@ -1,3 +1,4 @@
+using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models.Layout;
 using System.Text.Json;
 using DanmakuLite.Models;
@@ -12,6 +13,30 @@ public sealed class WorkspaceLayoutTests
     {
         Chat = 1, Gift = 2, SuperChat = 2, Guard = 2, Entrance = 3, Interaction = 3
     };
+
+    [Fact]
+    public void LayoutEqualityComparesOrderedEventsAndFloatingPaneBoundsAfterReload()
+    {
+        FeedGroup custom = EventGroup.NextId([]);
+        EventGroup group = new(custom, "感谢", [LiveEventKind.Gift, LiveEventKind.SuperChat]);
+        FloatingPane window = new(custom, 120, 320);
+        WorkspaceLayout workspace = new(new PaneNode(FeedGroup.All), [window]);
+        ChatLayout layout = new() { Groups = [group], Workspace = workspace };
+
+        string json = JsonSerializer.Serialize(layout);
+        ChatLayout? restored = JsonSerializer.Deserialize<ChatLayout>(json);
+
+        Assert.NotNull(restored);
+        Assert.Equal(layout, restored);
+        Assert.Equal(layout.GetHashCode(), restored.GetHashCode());
+        Assert.NotEqual(layout, restored with { Columns = 3 });
+        Assert.NotEqual(layout, restored.SaveGroup(group with { KeepOriginal = false }));
+        Assert.NotEqual(layout, restored.SaveGroup(group with { Events = [LiveEventKind.SuperChat, LiveEventKind.Gift] }));
+        Assert.NotEqual(layout, restored with
+        {
+            Workspace = workspace with { Floating = [window with { Left = 121 }] }
+        });
+    }
 
     [Fact]
     public void PresetColumnsAreEquallyWideAndSkipUnusedSlots()

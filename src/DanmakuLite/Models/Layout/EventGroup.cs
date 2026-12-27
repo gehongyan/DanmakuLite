@@ -1,8 +1,21 @@
+using System.Collections;
+
 namespace DanmakuLite.Models.Layout;
 
 internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Events, bool KeepOriginal = true)
 {
     internal const int MaxNameLength = 12;
+
+    public bool Equals(EventGroup? other) =>
+        ReferenceEquals(this, other) ||
+        other is not null &&
+        Id == other.Id &&
+        Name == other.Name &&
+        KeepOriginal == other.KeepOriginal &&
+        StructuralComparisons.StructuralEqualityComparer.Equals(Events, other.Events);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(Id, Name, KeepOriginal, StructuralComparisons.StructuralEqualityComparer.GetHashCode(Events));
 
     internal static bool IsValidName(string name) =>
         name.Length is > 0 and <= MaxNameLength && !name.Any(char.IsControl);
