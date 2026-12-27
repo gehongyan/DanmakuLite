@@ -9,7 +9,7 @@ namespace DanmakuLite.Bilibili.Authentication;
 
 internal sealed class Wbi
 {
-    private readonly string _key;
+    private readonly byte[] _key;
     private readonly TimeProvider _clock;
     private readonly DateTimeOffset _fetchedAt;
 
@@ -29,7 +29,7 @@ internal sealed class Wbi
             key.Append(names[i]);
         }
 
-        _key = key.ToString();
+        _key = Encoding.UTF8.GetBytes(key.ToString());
         _clock = clock;
         _fetchedAt = clock.GetUtcNow();
 
@@ -61,7 +61,7 @@ internal sealed class Wbi
         {
             ["wts"] = timestamp.ToString(CultureInfo.InvariantCulture)
         };
-        foreach ((string? name, string? value) in parameters)
+        foreach ((string name, string value) in parameters)
         {
             if (name is "wts" or "w_rid")
             {
@@ -73,8 +73,24 @@ internal sealed class Wbi
 
         string query = string.Join("&", sorted.Select(pair =>
             $"{Uri.EscapeDataString(pair.Key)}={EncodeValue(pair.Value)}"));
-        byte[] digest = MD5.HashData(Encoding.UTF8.GetBytes(query + _key));
-        return $"{query}&w_rid={Convert.ToHexStringLower(digest)}";
+        return $"{query}&w_rid={ComputeRequestId(query)}";
+    }
+
+    private string ComputeRequestId(string query)
+    {
+        // WBI 的 w_rid 固定使用 MD5。查询串可能含 CSRF 令牌，避免再拼接一份带令牌的字符串。
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+        byte[] bytes = Encoding.UTF8.GetBytes(query);
+        try
+        {
+            hash.AppendData(bytes);
+            hash.AppendData(_key);
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 
     private static string EncodeValue(string value) =>

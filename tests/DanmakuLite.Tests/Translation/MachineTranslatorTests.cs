@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Tests.Translation;
@@ -39,8 +37,24 @@ public sealed class MachineTranslatorTests
         Assert.Equal(from, form["from"]);
         Assert.Equal(to, form["to"]);
         Assert.Matches("^[0-9]+$", form["salt"]);
-        byte[] bytes = Encoding.UTF8.GetBytes("123456789" + text + form["salt"] + secret);
-        Assert.Equal(Convert.ToHexStringLower(MD5.HashData(bytes)), form["sign"]);
+        Assert.Equal(BaiduSignature.Compute("123456789", text, form["salt"], secret), form["sign"]);
+    }
+
+    [Fact]
+    public void BaiduSignatureMatchesFixedRawUtf8Sample()
+    {
+        string signature = BaiduSignature.Compute("123456789", "花 + 星星 & 😀\nA=3%", "1234567890", "baidu-secret");
+        Assert.Equal("fe5fd0aaa17046c94e102048b36a0e85", signature);
+    }
+
+    [Theory]
+    [InlineData(256, "ac66970e85dcce31723858f0e856e06a")]
+    [InlineData(257, "e03d599de6843dc03e2047aa39b4dc84")]
+    [InlineData(6000, "f24e31158a502535bf0d4b8085e88abf")]
+    public void BaiduSignatureCoversTheEntireTextAcrossBufferSizes(int length, string expected)
+    {
+        string signature = BaiduSignature.Compute("123456789", new string('a', length), "1234567890", "baidu-secret");
+        Assert.Equal(expected, signature);
     }
 
     [Theory]

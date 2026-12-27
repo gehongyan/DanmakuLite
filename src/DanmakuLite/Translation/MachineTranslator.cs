@@ -37,7 +37,7 @@ internal static class MachineTranslator
             }
             // 百度通用翻译要求对未经过表单编码的原文计算签名，密钥不随请求发送。
             string salt = RandomNumberGenerator.GetInt32(1, int.MaxValue).ToString(CultureInfo.InvariantCulture);
-            string sign = Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(appId + text + salt + apiKey)));
+            string sign = BaiduSignature.Compute(appId, text, salt, apiKey);
             return new HttpRequestMessage(HttpMethod.Post, BaiduUrl)
             {
                 Content = new FormUrlEncodedContent(new Dictionary<string, string>
