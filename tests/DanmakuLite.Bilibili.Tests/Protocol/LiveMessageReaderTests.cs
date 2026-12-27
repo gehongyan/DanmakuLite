@@ -27,7 +27,8 @@ public sealed class LiveMessageReaderTests
         meta[13] = new { emoticon_unique = "sample" };
         meta[15] = new { user = new { uid = profileId, @base = new { name = "显示名", is_mystery = mystery } } };
         var packet = new { cmd = "DANMU_MSG:3:7", msg_id = "345", info = new object[] { meta, "赞", new object[] { 7, name } } };
-        Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7),
+        Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7)
+            { IsAnonymous = mystery },
             Assert.Single(Read(new { msg = packet })));
     }
 

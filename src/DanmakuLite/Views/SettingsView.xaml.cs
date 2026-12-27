@@ -59,6 +59,7 @@ public partial class SettingsView : UserControl
         OnTop.IsChecked = settings.OnTop;
         ShowTime.IsChecked = settings.ShowTime;
         ShowNickname.IsChecked = settings.ShowNickname;
+        ShowWealthLevel.IsChecked = settings.ShowWealthLevel;
         ShowMedals.IsChecked = settings.ShowMedals;
         ShowMedalLevel.IsChecked = settings.ShowMedalLevel;
         ShowGuardIcon.IsChecked = settings.ShowGuardIcon;
@@ -177,6 +178,7 @@ public partial class SettingsView : UserControl
         _settings.MaintainPresence = MaintainPresence.IsChecked == true;
         _settings.ShowTime = ShowTime.IsChecked == true;
         _settings.ShowNickname = ShowNickname.IsChecked == true;
+        _settings.ShowWealthLevel = ShowWealthLevel.IsChecked == true;
         _settings.ShowMedals = ShowMedals.IsChecked == true;
         _settings.ShowMedalLevel = ShowMedalLevel.IsChecked == true;
         _settings.ShowGuardIcon = ShowGuardIcon.IsChecked == true;

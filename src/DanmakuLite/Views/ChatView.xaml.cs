@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Translation;
 using DanmakuLite.ViewModels;
@@ -23,6 +24,8 @@ public partial class ChatView : UserControl
     private long _statisticsRevision = -1;
     private MessageKind? _filter;
     private long _room;
+    private long _anchorId;
+    private (bool Anchor, int Wealth) _entryBadges;
     private long _revision = -1;
     private long _last;
     private bool _paused;
@@ -113,9 +116,10 @@ public partial class ChatView : UserControl
     internal void Configure(AppSettings settings, bool compact, bool inputOnly = false)
     {
         Model.ShowTime = settings.ShowTime;
-        if (Model.ShowNickname != settings.ShowNickname)
+        if (Model.ShowNickname != settings.ShowNickname || Model.ShowWealthLevel != settings.ShowWealthLevel)
         {
             Model.ShowNickname = settings.ShowNickname;
+            Model.ShowWealthLevel = settings.ShowWealthLevel;
             _statisticsRevision = -1;
             RefreshStatistics();
             RefreshEntrance();
@@ -181,7 +185,7 @@ public partial class ChatView : UserControl
         SentIcon.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    public void Attach(long room, MessageTimeline timeline)
+    public void Attach(long room, MessageTimeline timeline, long anchorId = 0)
     {
         _incoming.Cancel();
         _chatLines.Clear();
@@ -190,6 +194,7 @@ public partial class ChatView : UserControl
         if (room == 0) _drafts.Clear();
         while (_drafts.Count > 50) _drafts.Remove(_drafts.Keys.First());
         _room = room;
+        _anchorId = anchorId;
         _live = false;
         EmojiPanel.ForgetSelection();
         _timeline = timeline;
@@ -571,13 +576,29 @@ public partial class ChatView : UserControl
             {
                 EntryBar.Visibility = Visibility.Collapsed;
                 EntryName.Text = EntryAction.Text = "";
+                EntryBadges.Children.Clear();
+                _entryBadges = default;
             }
             return;
         }
         var name = Model.ShowNickname && !string.IsNullOrWhiteSpace(latest.Nickname) ? latest.Nickname : "";
-        if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name) return;
+        bool anchor = ChatLine.IsFromAnchor(latest, _anchorId);
+        int wealth = Model.ShowWealthLevel && !latest.IsAnonymous ? latest.WealthLevel : 0;
+        bool unnamed = name.Length == 0 && !anchor;
+        // 紧凑窗口优先保留昵称，避免两枚标记和完整进场文案把名字挤成省略号。
+        var action = _compact && (anchor || wealth > 0)
+            ? unnamed ? "有观众进场" : "进场"
+            : unnamed ? "有观众进入了直播间" : "进入了直播间";
+        if (_entryBadges != (anchor, wealth))
+        {
+            _entryBadges = (anchor, wealth);
+            EntryBadges.Children.Clear();
+            if (anchor) EntryBadges.Children.Add(MessageBadge.Anchor());
+            if (wealth > 0) EntryBadges.Children.Add(MessageBadge.Wealth(wealth));
+        }
+        else if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name && EntryAction.Text == action) return;
         EntryName.Text = name;
-        EntryAction.Text = name.Length == 0 ? "有观众进入了直播间" : "进入了直播间";
+        EntryAction.Text = action;
         EntryBar.Visibility = Visibility.Visible;
     }
 
@@ -618,8 +639,8 @@ public partial class ChatView : UserControl
             {
                 if (entry.Sequence <= tail) continue;
                 var line = entry.Message.Kind == MessageKind.Chat
-                    ? _chatLines.GetValue(entry, static item => new ChatLine(item))
-                    : new ChatLine(entry);
+                    ? _chatLines.GetOrAdd(entry, static (item, anchorId) => new ChatLine(item, anchorId), _anchorId)
+                    : new ChatLine(entry, _anchorId);
                 if (line.IsEntranceGroup && expanded?.Contains(line.EntranceGroupId) == true) line.IsExpanded = true;
                 _lines.Add(line);
                 if (translateNew && _room > 0 && IsVisible) _incoming.Enqueue(line);

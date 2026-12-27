@@ -8,6 +8,24 @@ public class MessageTimelineTests
         new(kind, "昵称", "内容", DateTimeOffset.UnixEpoch, id);
 
     [Fact]
+    public void CombinedActivityDoesNotInheritTheFirstPersonsLevel()
+    {
+        foreach (var kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect })
+        {
+            var history = new MessageTimeline();
+            var first = new LiveMessage(MessageKind.Interaction, "小夏", "互动", DateTimeOffset.UnixEpoch, UserId: 21)
+                { Event = kind, WealthLevel = 28 };
+            history.Accept(first);
+            history.Accept(first with { UserId = 22, Nickname = "小秋", WealthLevel = 11 });
+            var row = Assert.Single(history.Read());
+            Assert.Equal(0, row.Message.UserId);
+            Assert.Equal(0, row.Message.WealthLevel);
+            if (kind != LiveEventKind.Like)
+                Assert.Equal([28, 11], row.Entrances!.Select(message => message.WealthLevel));
+        }
+    }
+
+    [Fact]
     public void RecallWorksBeforeAndAfterDelivery()
     {
         var history = new MessageTimeline();

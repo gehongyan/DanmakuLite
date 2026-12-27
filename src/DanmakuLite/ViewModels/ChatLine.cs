@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DanmakuLite.ViewModels;
 
-public sealed class ChatLine(TimelineEntry entry) : ObservableObject
+public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : ObservableObject
 {
     private string? _translation;
     private bool _isExpanded;
@@ -15,6 +15,17 @@ public sealed class ChatLine(TimelineEntry entry) : ObservableObject
     public long EntranceGroupId => entry.EntranceGroupId;
     public bool IsEntranceGroup => entry.Entrances != null;
     public bool IsEntranceDetail => !IsEntranceGroup && Event is LiveEventKind.Enter or LiveEventKind.EntryEffect;
+    public bool IsAnchor => !IsEntranceGroup && IsFromAnchor(entry.Message, anchorId);
+    public int WealthLevel => IsEntranceGroup || entry.Message.IsAnonymous ? 0 : entry.Message.WealthLevel;
+
+    // 只比较当前房间的主播与消息发送者，房管、中奖人和禁言对象都不是发起人。
+    internal static bool IsFromAnchor(LiveMessage message, long anchorId) =>
+        anchorId > 0 && message.UserId == anchorId && !message.IsAnonymous &&
+        message.Category is LiveEventKind.Chat or LiveEventKind.Mirror or LiveEventKind.Gift or LiveEventKind.SuperChat
+            or LiveEventKind.Guard or LiveEventKind.GuardRenew or LiveEventKind.Follow or LiveEventKind.Share
+            or LiveEventKind.Enter or LiveEventKind.EntryEffect or LiveEventKind.Like or LiveEventKind.Mvp
+            or LiveEventKind.LotteryStart or LiveEventKind.RedPacketStart or LiveEventKind.Effect or LiveEventKind.Activity;
+
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -23,7 +34,7 @@ public sealed class ChatLine(TimelineEntry entry) : ObservableObject
 
     // 收起时只读取摘要。展开后才为这组进场记录创建显示对象。
     public IReadOnlyList<ChatLine> Entrances => _entrances ??=
-        entry.Entrances?.Select(message => new ChatLine(new TimelineEntry(0, message))).ToArray() ?? [];
+        entry.Entrances?.Select(message => new ChatLine(new TimelineEntry(0, message), anchorId)).ToArray() ?? [];
     public string EntranceNames
     {
         get

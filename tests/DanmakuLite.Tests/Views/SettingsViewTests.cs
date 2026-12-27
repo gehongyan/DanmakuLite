@@ -15,7 +15,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
-    public Task MessageDisplayStartsWithOnlyTimeHiddenAndPreservesMedalDetails() => host.RunAsync(() =>
+    public Task MessageDisplayStartsWithTimeAndWealthHiddenAndPreservesMedalDetails() => host.RunAsync(() =>
     {
         var view = new SettingsView();
         var settings = new AppSettings();
@@ -28,8 +28,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.UpdateLayout();
         Assert.Equal(Visibility.Visible, view.MessageDisplayOptions.Visibility);
         var switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
-        Assert.Equal(12, switches.Length);
-        Assert.Same(view.ShowTime, Assert.Single(switches, item => item.IsChecked != true));
+        Assert.Equal(13, switches.Length);
+        Assert.Equal([view.ShowTime, view.ShowWealthLevel], switches.Where(item => item.IsChecked != true));
 
         int changes = 0;
         view.Changed += () => changes++;
@@ -46,6 +46,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Toggle(view.ShowMedals);
         Assert.False(view.ShowMedalLevel.IsEnabled);
         Assert.False(view.ShowGuardIcon.IsEnabled);
+        Toggle(view.ShowWealthLevel);
+        Assert.True(settings.ShowWealthLevel);
         Assert.True(settings.ShowTime);
         Assert.False(settings.ShowNickname);
         Assert.False(settings.ShowMedals);
@@ -66,7 +68,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Toggle(view.ShowBlindBox);
         Toggle(view.ShowSuperChatLabel);
         Toggle(view.ShowSuperChatPrice);
-        Assert.Equal(13, changes);
+        Assert.Equal(14, changes);
         Assert.False(settings.ShowGuardIcon);
         Assert.False(settings.ShowEmoticons);
         Assert.False(settings.ShowGiftIcon);
@@ -76,9 +78,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Assert.False(settings.ShowSuperChatLabel);
         Assert.False(settings.ShowSuperChatPrice);
         view.Open(new AppSettings(), null, true);
-        Assert.Same(view.ShowTime, Assert.Single(switches, item => item.IsChecked != true));
+        Assert.Equal([view.ShowTime, view.ShowWealthLevel], switches.Where(item => item.IsChecked != true));
         view.Open(settings, null, true);
-        Assert.Equal([view.ShowTime, view.ShowMedals], switches.Where(item => item.IsChecked == true));
+        Assert.Equal([view.ShowTime, view.ShowWealthLevel, view.ShowMedals], switches.Where(item => item.IsChecked == true));
     });
 
     [Fact]

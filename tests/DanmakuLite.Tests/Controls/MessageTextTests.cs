@@ -19,6 +19,51 @@ public sealed class MessageTextTests(WpfTestHost host)
     private static IEnumerable<string> Runs(MessageText block) => block.Inlines.OfType<Run>().Select(run => run.Text);
 
     [Fact]
+    public Task HostAndWealthPrecedeTheMedalAndAreIndependentOfNameVisibility() => host.RunAsync(() =>
+    {
+        var message = new LiveMessage(MessageKind.Chat, "小夏", "大家晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
+            { Medal = new FanMedal("晚间", 12), WealthLevel = 36 };
+        var block = new MessageText { DataContext = new ChatLine(new TimelineEntry(1, message), 18) };
+        IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
+            .Select(container => AutomationProperties.GetName(container.Child));
+        Assert.Equal(["主播", "晚间 · 12 级"], Badges());
+        block.ShowWealthLevel = true;
+        Assert.Equal(["主播", "消费等级 36 级", "晚间 · 12 级"], Badges());
+        block.ShowMedals = block.ShowNickname = false;
+        Assert.Equal(["主播", "消费等级 36 级"], Badges());
+        Assert.Equal(["大家晚上好"], Runs(block));
+        block.DataContext = new ChatLine(new TimelineEntry(2, message), 19);
+        Assert.Equal(["消费等级 36 级"], Badges());
+        block.DataContext = new ChatLine(new TimelineEntry(3, message with { IsAnonymous = true }), 18);
+        Assert.Empty(Badges());
+        block.DataContext = Line(message with { UserId = 0, WealthLevel = 0 });
+        Assert.Empty(Badges());
+    });
+
+    [Fact]
+    public Task ActivityStartsWithHostAndRecycledScHeaderOnlyKeepsVisibleBadges() => host.RunAsync(() =>
+    {
+        var message = new LiveMessage(MessageKind.Interaction, "小夏", "发放了红包", DateTimeOffset.UnixEpoch, UserId: 18)
+            { Event = LiveEventKind.RedPacketStart, WealthLevel = 25 };
+        var block = new MessageText { ShowWealthLevel = true, ShowNickname = false };
+        void Show(LiveMessage item) => block.DataContext = new ChatLine(new TimelineEntry(1, item), 18);
+        IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
+            .Select(container => AutomationProperties.GetName(container.Child));
+        Show(message);
+        Assert.Equal(["主播", "红包", "消费等级 25 级"], Badges());
+        Show(message with { Event = LiveEventKind.LotteryAward, WealthLevel = 0 });
+        Assert.Equal(["天选"], Badges());
+        Show(message with { Kind = MessageKind.SuperChat, Event = null, UserId = 19 });
+        Assert.Equal(["消费等级 25 级"], Badges());
+        Assert.Equal(Visibility.Visible, block.Visibility);
+        block.ShowWealthLevel = false;
+        Assert.Equal(Visibility.Collapsed, block.Visibility);
+        Show(message with { Kind = MessageKind.SuperChat, Event = null });
+        Assert.Equal(["主播"], Badges());
+        Assert.Equal(Visibility.Visible, block.Visibility);
+    });
+
+    [Fact]
     public Task MedalDetailsToggleIndependentlyIncludingAccessibleText() => host.RunAsync(() =>
     {
         var message = new LiveMessage(MessageKind.Chat, "听众", "你好", DateTimeOffset.UtcNow)

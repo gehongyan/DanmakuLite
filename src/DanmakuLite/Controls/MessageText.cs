@@ -5,15 +5,22 @@ namespace DanmakuLite.Controls;
 
 public sealed class MessageText : TextBlock
 {
-    private static DependencyProperty DisplayOption(string name) => DependencyProperty.Register(
-        name, typeof(bool), typeof(MessageText), new PropertyMetadata(true, (sender, _) => ((MessageText)sender).Rebuild()));
+    private static DependencyProperty DisplayOption(string name, bool enabled = true) => DependencyProperty.Register(
+        name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) => ((MessageText)sender).Rebuild()));
 
+    public static readonly DependencyProperty ShowWealthLevelProperty = DisplayOption(nameof(ShowWealthLevel), false);
     public static readonly DependencyProperty ShowMedalsProperty = DisplayOption(nameof(ShowMedals));
     public static readonly DependencyProperty ShowNicknameProperty = DisplayOption(nameof(ShowNickname));
     public static readonly DependencyProperty ShowMedalLevelProperty = DisplayOption(nameof(ShowMedalLevel));
     public static readonly DependencyProperty ShowGuardIconProperty = DisplayOption(nameof(ShowGuardIcon));
     public static readonly DependencyProperty ShowEmoticonsProperty = DisplayOption(nameof(ShowEmoticons));
     public static readonly DependencyProperty ShowGiftIconProperty = DisplayOption(nameof(ShowGiftIcon));
+
+    public bool ShowWealthLevel
+    {
+        get => (bool)GetValue(ShowWealthLevelProperty);
+        set => SetValue(ShowWealthLevelProperty, value);
+    }
 
     public bool ShowMedals
     {
@@ -73,13 +80,17 @@ public sealed class MessageText : TextBlock
         ToolTip = null;
         if (DataContext is not ChatLine line) return;
         var medal = ShowMedals ? line.Medal : null;
+        bool anchor = line.IsAnchor;
+        bool wealth = ShowWealthLevel && line.WealthLevel > 0;
         // SC 正文由模板单独显示，隐藏空的标题文字以免留下空行。
-        Visibility = line.Kind == MessageKind.SuperChat && !ShowNickname && medal == null
+        Visibility = line.Kind == MessageKind.SuperChat && !ShowNickname && medal == null && !anchor && !wealth
             ? Visibility.Collapsed : Visibility.Visible;
         if (Visibility == Visibility.Collapsed) return;
-        if (medal != null)
-            Inlines.Add(new InlineUIContainer(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon))
-                { BaselineAlignment = BaselineAlignment.Center });
+        if (anchor) AddBadge(MessageBadge.Anchor());
+        if (line.Kind == MessageKind.Interaction && !line.IsEntranceDetail)
+            AddBadge(MessageBadge.Event(line.EventLabel, line.Event));
+        if (wealth) AddBadge(MessageBadge.Wealth(line.WealthLevel));
+        if (medal != null) AddBadge(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
             Inlines.Add(new Run("🎁 ") { FontFamily = new FontFamily("Segoe UI Emoji") });
         if (line.Event == LiveEventKind.Mirror)
@@ -104,7 +115,7 @@ public sealed class MessageText : TextBlock
         }
         if (line.IsEntranceDetail)
         {
-            Inlines.Add(new Run("有观众进入了直播间"));
+            Inlines.Add(new Run(anchor ? "进入了直播间" : "有观众进入了直播间"));
             return;
         }
         if (line.Kind == MessageKind.SuperChat) return;
@@ -126,6 +137,9 @@ public sealed class MessageText : TextBlock
         Inlines.Add(new InlineUIContainer(mark) { BaselineAlignment = BaselineAlignment.Center });
         Inlines.Add(new Run(line.Translation));
     }
+
+    private void AddBadge(UIElement badge) =>
+        Inlines.Add(new InlineUIContainer(badge) { BaselineAlignment = BaselineAlignment.Center });
 
     private void AddEmoticons(string text, IReadOnlyList<ChatEmoticon> emotes)
     {

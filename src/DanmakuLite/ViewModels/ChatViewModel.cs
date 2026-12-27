@@ -7,6 +7,7 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty] private string _draft = "";
     [ObservableProperty] private bool _showTime;
     [ObservableProperty] private bool _showNickname = true;
+    [ObservableProperty] private bool _showWealthLevel;
     [ObservableProperty] private bool _showMedals = true;
     [ObservableProperty] private bool _showMedalLevel = true;
     [ObservableProperty] private bool _showGuardIcon = true;

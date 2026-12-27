@@ -22,5 +22,5 @@ internal sealed class GiftBroadcast
     public List<GiftItem> Gifts { get; } = [];
 
     [ProtoMember(15)]
-    public GiftSender? Sender { get; set; }
+    public SenderProfile? Sender { get; set; }
 }

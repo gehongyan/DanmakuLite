@@ -15,8 +15,30 @@ internal static class RoomEventReader
             if (Clean(text) is not { } body) return;
             id ??= Value(packet, "msg_id", 256) ?? PositiveId(packet, "msg_id");
             var key = string.IsNullOrEmpty(id) || id == "0" ? null : $"room-{kind}-{id}";
-            publish(new LiveMessage(MessageKind.Interaction, name ?? "", body, now, key)
-                { Event = kind, TextWithoutNames = withoutNames });
+            // 只有明确的发送者字段才能标识活动发起人。开奖名单、房管、PK 对手等不能用来推断发送者。
+            long senderId = 0;
+            SenderInfo sender = default;
+            FanMedal? medal = null;
+            if (kind is LiveEventKind.RedPacketStart or LiveEventKind.LotteryStart or LiveEventKind.Effect or LiveEventKind.Activity)
+            {
+                var user = Field(data, "sender_uinfo");
+                var profileId = Number(user, "uid");
+                senderId = Number(data, "sender_uid") ?? profileId ?? 0;
+                sender = SenderInfo.Read(data, user, senderId);
+                if (sender.IsAnonymous)
+                    name = kind == LiveEventKind.RedPacketStart ? "神秘人" : null;
+                else if (profileId == null || profileId == senderId)
+                {
+                    if (kind == LiveEventKind.Effect)
+                        name = Value(Field(user, "base"), "name", 64);
+                    if (senderId > 0) medal = FanMedal.Read(default, user, senderId);
+                }
+            }
+            publish(new LiveMessage(MessageKind.Interaction, name ?? "", body, now, key, UserId: senderId)
+            {
+                Event = kind, TextWithoutNames = withoutNames, IsAnonymous = sender.IsAnonymous,
+                WealthLevel = sender.WealthLevel, Medal = medal
+            });
         }
 
         switch (command)
@@ -73,13 +95,9 @@ internal static class RoomEventReader
                 break;
             case "EFFECT_DANMAKU_MSG":
                 var goods = Field(data, "goods_info");
-                var user = Field(data, "sender_uinfo");
-                var profile = Field(user, "base");
-                var name = Field(user, "anon").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null && !IsMystery(profile)
-                    ? Value(profile, "name", 64) : null;
                 var gift = Value(goods, "name", 128) is { } label
                     ? $"{Value(goods, "action", 32)}{label}{Value(goods, "num", 16)}" : null;
-                Emit(LiveEventKind.Effect, Join(gift, Value(goods, "text") ?? Value(data, "text")), name);
+                Emit(LiveEventKind.Effect, Join(gift, Value(goods, "text") ?? Value(data, "text")));
                 break;
             case "DANMU_ACTIVITY_CONFIG":
                 // mock_options、material_conf 只是动画配置，不能把示例弹幕重新投递。

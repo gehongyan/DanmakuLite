@@ -58,16 +58,46 @@ public sealed class RoomEventReaderTests
     }
 
     [Fact]
+    public void ActivityAttributionUsesOnlyTheSender()
+    {
+        var sender = new { uid = 15, @base = new { name = "小春" }, wealth = new { level = 24 } };
+        var effect = Assert.Single(Read("EFFECT_DANMAKU_MSG",
+            new { data = new { sender_uinfo = sender, text = "烟花", uid = 19 } }));
+        Assert.Equal(15, effect.UserId);
+        Assert.Equal(24, effect.WealthLevel);
+        Assert.Equal("小春", effect.Nickname);
+        foreach (var command in new[] { "POPULARITY_RED_POCKET_START", "POPULARITY_RED_POCKET_V2_START" })
+        {
+            var start = Assert.Single(Read(command,
+                new { data = new { lot_id = 9, sender_uid = "15", sender_name = "小春", uid = 19 } }));
+            Assert.Equal(15, start.UserId);
+        }
+        var lottery = Assert.Single(Read("ANCHOR_LOT_START",
+            new { data = new { id = 7, sender_uid = 15, award_name = "明信片" } }));
+        Assert.Equal(15, lottery.UserId);
+        var result = Assert.Single(Read("ANCHOR_LOT_AWARD",
+            new { data = new { id = 7, uid = 15, award_users = new[] { new { uid = 15, uname = "小春" } } } }));
+        Assert.Equal(0, result.UserId);
+        var admin = Assert.Single(Read("room_admin_entrance", new { uid = 15, uname = "小春" }));
+        Assert.Equal(0, admin.UserId);
+        Assert.Equal(0, Assert.Single(Read("ANCHOR_LOT_START",
+            new { data = new { id = 7, room_id = 15, uid = 15 } })).UserId);
+    }
+
+    [Fact]
     public void MysteryUsersAndMalformedFieldsCannotLeakIntoAnAnnouncement()
     {
         var sender = Assert.Single(Read("POPULARITY_RED_POCKET_V2_START",
-            new { data = new { lot_id = 4, sender_name = "不公开", is_mystery = true } }));
+            new { data = new { lot_id = 4, sender_uid = 15, sender_name = "不公开", is_mystery = true, wealth_level = 25 } }));
         Assert.DoesNotContain("不公开", sender.Nickname);
+        Assert.True(sender.IsAnonymous);
+        Assert.Equal(0, sender.WealthLevel);
         var effect = Assert.Single(Read("EFFECT_DANMAKU_MSG", new
         {
             data = new { goods_info = new { text = "烟花" }, sender_uinfo = new { anon = new { }, @base = new { name = "不公开" } } }
         }));
         Assert.Empty(effect.Nickname);
+        Assert.True(effect.IsAnonymous);
         Assert.Empty(Read("ROOM_ADMINS", new { uids = new object[] { new { } } }));
         Assert.Empty(Read("COMMON_NOTICE_DANMAKU", new { data = new { content_segments = new[] { new { text = new string('花', 513) } } } }));
         Assert.Empty(Read("NOTICE_MSG", new { msg_common = "文本\0" }));

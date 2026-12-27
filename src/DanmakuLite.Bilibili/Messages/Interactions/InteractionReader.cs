@@ -16,6 +16,7 @@ internal static class InteractionReader
         {
             "INTERACT_WORD" or "INTERACT_WORD_V2" => Word(packet, data, now),
             "USER_TOAST_MSG" or "USER_TOAST_MSG_V2" or "GUARD_BUY" => Guard(packet, data, now),
+            "ENTRY_EFFECT_MUST_RECEIVE" => UserAction("ENTRY_EFFECT", packet, data, now),
             "ENTRY_EFFECT" or "LIKE_INFO_V3_CLICK" or "USER_VIRTUAL_MVP" => UserAction(command, packet, data, now),
             _ => null
         };
@@ -45,10 +46,14 @@ internal static class InteractionReader
         if (stamp <= 0) stamp = trigger;
         string? id = uid > 0 && stamp > 0
             ? $"word-{type}-{uid}-{(trigger > 0 ? trigger : stamp)}" : PacketId(packet);
+        var sender = word == null ? SenderInfo.Read(data, user, uid) : SenderInfo.ReadProto(data, word.Sender, uid);
         return new(MessageKind.Interaction, name, text, SentAt(stamp, now), id, UserId: uid)
         {
             Event = kind,
-            Medal = word == null ? FanMedal.Read(Field(data, "fans_medal"), user, uid) : word.Medal?.Read()
+            IsAnonymous = sender.IsAnonymous,
+            WealthLevel = sender.WealthLevel,
+            Medal = sender.IsAnonymous ? null : word == null
+                ? FanMedal.Read(Field(data, "fans_medal"), user, uid) : word.Medal?.Read()
         };
     }
 
@@ -103,8 +108,13 @@ internal static class InteractionReader
         // GUARD_BUY 没有支付流水号，用三种推送共有的购买字段合并。
         var id = uid > 0 && stamp > 0 ? $"guard-{uid}-{role}-{stamp}-{count}"
             : OpaqueId("guard", Field(pay, "payflow_id")) ?? OpaqueId("guard", Field(data, "payflow_id")) ?? PacketId(packet);
+        var identity = SenderInfo.Read(data, sender, uid);
         return new(MessageKind.Interaction, name, verb + role + amount, SentAt(stamp, now), id, (int)count, UserId: uid)
-            { Event = renew ? LiveEventKind.GuardRenew : LiveEventKind.Guard };
+        {
+            Event = renew ? LiveEventKind.GuardRenew : LiveEventKind.Guard,
+            IsAnonymous = identity.IsAnonymous,
+            WealthLevel = identity.WealthLevel
+        };
     }
 
     private static LiveMessage? UserAction(string command, JsonElement packet, JsonElement data, DateTimeOffset now)
@@ -141,10 +151,15 @@ internal static class InteractionReader
                 id = OpaqueId("mvp", Field(data, "order_id")) ?? id;
                 break;
         }
+        var legacy = Field(data, "wealthy_info");
+        var level = Number(legacy, "uid") is > 0 and var owner && owner != uid ? null : Number(legacy, "level");
+        var sender = SenderInfo.Read(data, user, uid, level);
         return new(MessageKind.Interaction, name, text, SentAt(stamp, now), id, (int)count, UserId: uid)
         {
             Event = kind,
-            Medal = FanMedal.Read(Field(data, "fans_medal"), user, uid)
+            IsAnonymous = sender.IsAnonymous,
+            WealthLevel = sender.WealthLevel,
+            Medal = sender.IsAnonymous ? null : FanMedal.Read(Field(data, "fans_medal"), user, uid)
         };
     }
 
@@ -154,9 +169,7 @@ internal static class InteractionReader
     {
         var profile = Field(user, "base");
         var name = FirstLabel(Text(data, "uname"), Text(data, "username"), display);
-        if (name.Length > 0 || Field(data, "is_mystery").ValueKind == JsonValueKind.True ||
-            Field(user, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True ||
-            Field(profile, "is_mystery").ValueKind == JsonValueKind.True ||
+        if (name.Length > 0 || SenderInfo.IsHidden(data) || SenderInfo.IsHidden(user) || SenderInfo.IsHidden(profile) ||
             Number(data, "uid") is { } uid && uid != Number(user, "uid")) return name;
         return Clean(Text(profile, "name"));
     }

@@ -1,7 +1,6 @@
 <UserControl x:Class="DanmakuLite.Views.ChatView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:msg="clr-namespace:DanmakuLite.Bilibili.Messages;assembly=DanmakuLite.Bilibili"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:vm="clr-namespace:DanmakuLite.ViewModels">
@@ -40,6 +39,7 @@
         </Style>
         <Style x:Key="Message" TargetType="controls:MessageText">
             <Setter Property="ShowNickname" Value="{Binding DataContext.ShowNickname, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
+            <Setter Property="ShowWealthLevel" Value="{Binding DataContext.ShowWealthLevel, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
             <Setter Property="ShowMedals" Value="{Binding DataContext.ShowMedals, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
             <Setter Property="ShowMedalLevel" Value="{Binding DataContext.ShowMedalLevel, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
             <Setter Property="ShowGuardIcon" Value="{Binding DataContext.ShowGuardIcon, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
@@ -55,23 +55,8 @@
         <DataTemplate x:Key="Interaction">
             <DockPanel Margin="2,3,5,3">
                 <TextBlock Style="{StaticResource When}"/>
-                <Border x:Name="EventBox" Background="{DynamicResource AccentPanel}" CornerRadius="5"
-                        Padding="5,1" Margin="0,1,7,0" VerticalAlignment="Top">
-                    <TextBlock x:Name="EventName" Text="{Binding EventLabel}" Foreground="{DynamicResource Mint}"
-                               FontSize="11" FontWeight="SemiBold"/>
-                </Border>
                 <controls:MessageText Style="{StaticResource Message}"/>
             </DockPanel>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Event}" Value="{x:Static msg:LiveEventKind.Guard}">
-                    <Setter TargetName="EventBox" Property="Background" Value="{DynamicResource GoldPanel}"/>
-                    <Setter TargetName="EventName" Property="Foreground" Value="{DynamicResource Gold}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Event}" Value="{x:Static msg:LiveEventKind.GuardRenew}">
-                    <Setter TargetName="EventBox" Property="Background" Value="{DynamicResource GoldPanel}"/>
-                    <Setter TargetName="EventName" Property="Foreground" Value="{DynamicResource Gold}"/>
-                </DataTrigger>
-            </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="EntranceGroup">
             <StackPanel Margin="0,2,3,2">
@@ -190,7 +175,7 @@
             <Border Background="{DynamicResource GoldPanel}" CornerRadius="9" BorderBrush="{DynamicResource GoldLine}" BorderThickness="1" Padding="10,7" Margin="0,3,3,3">
                 <StackPanel>
                     <DockPanel TextElement.Foreground="{DynamicResource Gold}" TextElement.FontWeight="SemiBold">
-                        <Border Background="{DynamicResource Gold}" CornerRadius="4" VerticalAlignment="Center" Padding="5,1" Margin="0,0,7,4"
+                        <Border Background="{DynamicResource Gold}" CornerRadius="4" VerticalAlignment="Top" Padding="5,1" Margin="0,0,7,4"
                                 Visibility="{Binding DataContext.ShowSuperChatLabel, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource Visibility}}">
                             <TextBlock Text="SC" Foreground="{DynamicResource OnGold}" FontSize="11" FontWeight="Bold"/>
                         </Border>
@@ -252,6 +237,7 @@
                    TextElement.FontSize="{Binding TextSize}" HorizontalAlignment="Left" IsHitTestVisible="False">
             <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
                   Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
+            <StackPanel x:Name="EntryBadges" Orientation="Horizontal" VerticalAlignment="Center"/>
             <TextBlock x:Name="EntryAction" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="5,0,0,0"
                        Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
             <TextBlock x:Name="EntryName" Foreground="{DynamicResource Mint}" FontWeight="SemiBold"

@@ -281,11 +281,12 @@ public partial class MainWindow : Window
             var room = await _client.GetRoomAsync(id, selecting.Token);
             if (selecting.IsCancellationRequested) return;
             if (_session != null && Chat.Sending) { Rooms.SetBusy(false); Rooms.Error("请等待本次发送结束后再切换"); return; }
-            var history = _session?.Room.RoomId == room.RoomId ? _session.Timeline : null;
+            var history = _session?.Room.RoomId == room.RoomId && _session.Room.UserId == room.UserId
+                ? _session.Timeline : null;
             if (history == null) _speech.Stop();
             StopConnection();
             _session = new RoomSession(_client, room, history);
-            if (history == null) Chat.Attach(room.RoomId, _session.Timeline);
+            if (history == null) Chat.Attach(room.RoomId, _session.Timeline, room.UserId);
             _settings.Visit(room.RoomId);
             Rooms.SetBusy(false);
             Navigate(Screen.Chat);

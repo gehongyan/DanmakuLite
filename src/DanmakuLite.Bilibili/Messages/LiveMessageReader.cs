@@ -55,16 +55,19 @@ internal static class LiveMessageReader
                     Transaction = Text(Property(data, "tid"))
                 };
                 var giftUid = Number(Property(data, "uid"));
-                var badge = FanMedal.Read(Property(data, "medal_info"), Property(data, "sender_uinfo"), giftUid);
-                if (Gift(item, Text(Property(data, "uname")), giftUid, now, badge, box) is { } gift)
+                var payer = Property(data, "sender_uinfo");
+                var giftSender = SenderInfo.Read(data, payer, giftUid, Number(Property(data, "wealth_level")));
+                var badge = FanMedal.Read(Property(data, "medal_info"), payer, giftUid);
+                if (Gift(item, Text(Property(data, "uname")), giftUid, now, badge, box, giftSender) is { } gift)
                     publish(gift);
                 break;
             case "SEND_GIFT_V2":
                 if (ReadBroadcast(Text(Property(data, "pb"))) is not { } broadcast) break;
+                var batchSender = SenderInfo.ReadProto(data, broadcast.Sender, broadcast.UserId);
                 var medal = broadcast.Sender?.Medal?.Read() ?? broadcast.Medal?.Read();
                 foreach (var reward in broadcast.Gifts)
                 {
-                    if (Gift(reward, broadcast.Nickname, broadcast.UserId, now, medal, broadcast.Box) is { } message)
+                    if (Gift(reward, broadcast.Nickname, broadcast.UserId, now, medal, broadcast.Box, batchSender) is { } message)
                         publish(message);
                 }
                 break;
@@ -73,13 +76,17 @@ internal static class LiveMessageReader
                     Number(Property(data, "price")) is > 0 and var price &&
                     Text(Property(data, "message")) is { Length: > 0 and <= 512 } body)
                 {
-                    var sender = Text(Property(Property(data, "user_info"), "uname"));
+                    var sender = Property(data, "user_info");
                     var senderId = Number(Property(data, "uid"));
+                    var user = Property(data, "uinfo");
+                    var scSender = SenderInfo.Read(data, user, senderId);
                     var sent = SentAt(Number(Property(data, "start_time")), now);
-                    publish(new(MessageKind.SuperChat, Name(sender), body, sent, $"sc-{id}",
+                    publish(new(MessageKind.SuperChat, Name(Text(Property(sender, "uname"))), body, sent, $"sc-{id}",
                         Price: price, UserId: senderId)
                     {
-                        Medal = FanMedal.Read(Property(data, "medal_info"), Property(data, "uinfo"), senderId)
+                        IsAnonymous = scSender.IsAnonymous,
+                        WealthLevel = scSender.WealthLevel,
+                        Medal = scSender.IsAnonymous ? null : FanMedal.Read(Property(data, "medal_info"), user, senderId)
                     });
                 }
                 break;
@@ -92,7 +99,7 @@ internal static class LiveMessageReader
                         publish(new(MessageKind.SuperChatDelete, "", "", now, $"sc-{removed}"));
                 }
                 break;
-            case "INTERACT_WORD" or "INTERACT_WORD_V2" or "ENTRY_EFFECT" or "USER_TOAST_MSG" or
+            case "INTERACT_WORD" or "INTERACT_WORD_V2" or "ENTRY_EFFECT" or "ENTRY_EFFECT_MUST_RECEIVE" or "USER_TOAST_MSG" or
                 "USER_TOAST_MSG_V2" or "GUARD_BUY" or "LIKE_INFO_V3_CLICK" or "USER_VIRTUAL_MVP":
                 InteractionReader.Read(command, packet, now, publish);
                 break;
@@ -115,13 +122,15 @@ internal static class LiveMessageReader
         var uid = Number(At(sender, 0));
         var nickname = Text(At(sender, 1));
         var details = At(metadata, 15);
+        var user = Property(details, "user");
+        // info[16][0] 是荣耀等级，info[4][0] 是用户经验等级。
+        var identity = SenderInfo.Read(details, user, uid, Number(At(At(info, 16), 0)));
 
         // Preserve the platform's masked name. Only use a matching public profile as a fallback.
         if (string.IsNullOrEmpty(nickname) && uid > 0)
         {
-            var user = Property(details, "user");
             var profile = Property(user, "base");
-            if (Number(Property(user, "uid")) == uid &&
+            if (!identity.IsAnonymous && Number(Property(user, "uid")) == uid &&
                 Property(user, "anon").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined &&
                 Property(profile, "is_mystery").ValueKind == JsonValueKind.False)
                 nickname = Text(Property(profile, "name"));
@@ -136,7 +145,9 @@ internal static class LiveMessageReader
         return new(MessageKind.Chat, Name(nickname), body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
         {
             Emoticons = ChatEmoticon.Read(body, emote, details),
-            Medal = FanMedal.Read(At(info, 3), Property(details, "user"), uid)
+            IsAnonymous = identity.IsAnonymous,
+            WealthLevel = identity.WealthLevel,
+            Medal = identity.IsAnonymous ? null : FanMedal.Read(At(info, 3), user, uid)
         };
     }
 
@@ -147,7 +158,7 @@ internal static class LiveMessageReader
     }
 
     private static LiveMessage? Gift(GiftItem item, string? nickname, long uid, DateTimeOffset now, FanMedal? medal,
-        BlindBox? box)
+        BlindBox? box, SenderInfo sender)
     {
         if (item.Name?.Trim() is not { Length: > 0 and <= 128 } label ||
             item.Count is <= 0 or > int.MaxValue) return null;
@@ -163,7 +174,9 @@ internal static class LiveMessageReader
         return new(MessageKind.Gift, Name(nickname), label, SentAt(item.Timestamp, now), id,
             (int)item.Count, price, uid)
         {
-            Medal = medal,
+            IsAnonymous = sender.IsAnonymous,
+            WealthLevel = sender.WealthLevel,
+            Medal = sender.IsAnonymous ? null : medal,
             BoxName = boxName,
             BoxUnitPrice = gold && boxName != null && box is { UnitPrice: > 0 } ? box.UnitPrice / 1000m : null
         };

@@ -12,4 +12,5 @@ internal sealed class InteractionWord
     [ProtoMember(7)] public long Timestamp { get; set; }
     [ProtoMember(9)] public InteractionMedal? Medal { get; set; }
     [ProtoMember(15)] public long TriggerTime { get; set; }
+    [ProtoMember(22)] public SenderProfile? Sender { get; set; }
 }

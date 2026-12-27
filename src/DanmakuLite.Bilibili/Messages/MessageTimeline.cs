@@ -188,7 +188,8 @@ public sealed class MessageTimeline
         int count = (int)Math.Min(int.MaxValue, (long)previous.Count + message.Count);
         return previous with
         {
-            Nickname = "", UserId = 0, Medal = null, Count = count, TextWithoutNames = null,
+            Nickname = "", UserId = 0, Medal = null, WealthLevel = 0, IsAnonymous = false,
+            Count = count, TextWithoutNames = null,
             Text = message.Event == LiveEventKind.Like ? $"收到 {count} 个赞" : $"{count} 次进场"
         };
     }

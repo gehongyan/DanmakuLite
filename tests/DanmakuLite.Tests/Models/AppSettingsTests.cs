@@ -1,9 +1,22 @@
+using System.Text.Json;
 using DanmakuLite.Models;
 
 namespace DanmakuLite.Tests.Models;
 
 public class AppSettingsTests
 {
+    [Fact]
+    public void WealthLevelIsOptInForExistingSettingsAndPersistsIndependently()
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""")!;
+        Assert.False(settings.ShowWealthLevel);
+        settings.ShowWealthLevel = true;
+        var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        Assert.True(restored.ShowWealthLevel);
+        Assert.False(restored.ShowNickname);
+        Assert.False(restored.ShowMedals);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(88)]

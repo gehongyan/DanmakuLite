@@ -16,6 +16,7 @@ internal sealed class AppSettings
     public int FontSize { get; set; } = 14;
     public bool ShowTime { get; set; }
     public bool ShowNickname { get; set; } = true;
+    public bool ShowWealthLevel { get; set; }
     public bool ShowMedals { get; set; } = true;
     public bool ShowMedalLevel { get; set; } = true;
     public bool ShowGuardIcon { get; set; } = true;

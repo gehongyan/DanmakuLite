@@ -392,6 +392,35 @@ public class ChatViewTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task RoomOwnerAndWealthFollowTheCurrentRoomAndSurviveFilters() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        var message = new LiveMessage(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
+            { WealthLevel = 32, Medal = new FanMedal("晚间", 6) };
+        timeline.Accept(message);
+        timeline.Accept(message with { UserId = 101 });
+        var view = CreateView();
+        view.Attach(101, timeline, 18);
+        view.UpdateLayout();
+        Assert.Equal([true, false], Lines(view).Select(line => line.IsAnchor));
+        Assert.DoesNotContain(Texts(view.Feed), item => item.Text == "Lv.32");
+        var settings = new AppSettings { ShowWealthLevel = true };
+        view.Configure(settings, compact: false);
+        view.UpdateLayout();
+        Assert.Equal(2, Texts(view.Feed).Count(item => item.Text == "Lv.32"));
+        Assert.Single(Texts(view.Feed), item => item.Text == "主播");
+        SelectTab(view, MessageKind.Interaction);
+        SelectTab(view, MessageKind.Chat);
+        Assert.Equal([true, false], Lines(view).Select(line => line.IsAnchor));
+        settings.ShowWealthLevel = false;
+        view.Configure(settings, compact: false);
+        view.Attach(202, timeline, 101);
+        view.UpdateLayout();
+        Assert.Equal([false, true], Lines(view).Select(line => line.IsAnchor));
+        Assert.DoesNotContain(Texts(view.Feed), item => item.Text == "Lv.32");
+    });
+
+    [Fact]
     public Task NicknameSettingImmediatelyAffectsExistingInteractionsAndRank() => host.RunAsync(() =>
     {
         var timeline = new MessageTimeline();

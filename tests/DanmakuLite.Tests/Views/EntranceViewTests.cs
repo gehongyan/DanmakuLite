@@ -62,6 +62,42 @@ public sealed class EntranceViewTests(WpfTestHost host)
     private static ItemsControl Details(ChatView view) =>
         Assert.Single(Elements<ItemsControl>(view.Feed), item => item.Name == "EntryDetails");
 
+    [Fact]
+    public Task SingleEntranceAndExpandedRowsKeepTheirOwnSenderBadges() => host.RunAsync(() =>
+    {
+        var timeline = new MessageTimeline();
+        var settings = new AppSettings();
+        settings.SetEventVisible(LiveEventKind.Enter, true);
+        var view = new ChatView();
+        view.Configure(settings, compact: false);
+        view.Attach(101, timeline, 18);
+        view.Status(live: true, loggedIn: true);
+        var sender = Entrance("小夏") with { UserId = 18, WealthLevel = 25 };
+        timeline.Accept(sender);
+        view.Refresh();
+        Assert.Single(view.EntryBadges.Children.OfType<MessageBadge>());
+        settings.ShowWealthLevel = true;
+        view.Configure(settings, compact: false);
+        Assert.Equal(2, view.EntryBadges.Children.Count);
+        view.Configure(settings, compact: true);
+        Layout(view, 240);
+        Assert.Equal("进场", view.EntryAction.Text);
+        Assert.True(view.EntryName.ActualWidth >= 2 * view.EntryName.FontSize);
+        view.Configure(settings, compact: false);
+        Assert.Equal("进入了直播间", view.EntryAction.Text);
+        timeline.Accept(sender with { UserId = 19, WealthLevel = 12 });
+        view.Refresh();
+        Assert.Equal("消费等级 12 级", Assert.Single(view.EntryBadges.Children.OfType<MessageBadge>()).ToolTip);
+        SelectTab(view, MessageKind.Interaction);
+        Assert.Empty(view.EntryBadges.Children.OfType<MessageBadge>());
+        Assert.False(Assert.Single(view.Feed.Items.Cast<ChatLine>()).IsAnchor);
+        Toggle(view);
+        var details = Details(view);
+        Assert.Equal([true, false], details.Items.Cast<ChatLine>().Select(line => line.IsAnchor));
+        Assert.Equal(["主播", "Lv.25", "Lv.12"], Elements<MessageBadge>(details)
+            .Select(badge => Assert.IsType<TextBlock>(badge.Child).Text));
+    });
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

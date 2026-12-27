@@ -11,6 +11,8 @@ public sealed record LiveMessage(
     long UserId = 0)
 {
     public IReadOnlyList<ChatEmoticon>? Emoticons { get; init; }
+    public bool IsAnonymous { get; init; }
+    public int WealthLevel { get; init; }
     public FanMedal? Medal { get; init; }
     public LiveEventKind? Event { get; init; }
     public string? TextWithoutNames { get; init; }
