@@ -52,7 +52,10 @@ public sealed class CaptionPaneTests(WpfTestHost host)
         Task stream = Task.CompletedTask;
         try
         {
-            await host.RunAsync(() => stream = speech.ListenAsync(10));
+            await host.RunAsync(() =>
+            {
+                stream = speech.ListenAsync(10);
+            });
             await host.RunAsync(() =>
             {
                 var pane = new CaptionPane();

@@ -23,7 +23,10 @@ public sealed class CaptionStripTests(WpfTestHost host)
         Task stream = Task.CompletedTask;
         try
         {
-            await host.RunAsync(() => stream = speech.ListenAsync(100));
+            await host.RunAsync(() =>
+            {
+                stream = speech.ListenAsync(100);
+            });
             await host.RunAsync(() =>
             {
                 CaptionStrip bar = new();

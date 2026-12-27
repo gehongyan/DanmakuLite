@@ -17,7 +17,7 @@ public sealed class LoginViewTests(WpfTestHost host)
         (_, _) => Task.CompletedTask);
 
     [Fact]
-    public Task OnlyTheNewestLoginCanExportItsSessionAfterVerification() => host.RunAsync(async () =>
+    public Task OnlyTheNewestLoginCanExportItsSessionAfterVerification() => host.RunTaskAsync(async () =>
     {
         LoginView view = new();
         List<Account> accounts = [];
@@ -54,7 +54,7 @@ public sealed class LoginViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task StopClearsTheCodeAndIgnoresALatePollingError() => host.RunAsync(async () =>
+    public Task StopClearsTheCodeAndIgnoresALatePollingError() => host.RunTaskAsync(async () =>
     {
         LoginView view = new();
         TaskCompletionSource<QrState> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,7 +74,7 @@ public sealed class LoginViewTests(WpfTestHost host)
     [InlineData(QrState.Expired, "二维码已失效")]
     [InlineData(QrState.Confirmed, "暂时无法登录")]
     public Task MissingIdentityNeverPublishesACredential(QrState state, string message) =>
-        host.RunAsync(async () =>
+        host.RunTaskAsync(async () =>
         {
             LoginView view = new();
             int exports = 0;
