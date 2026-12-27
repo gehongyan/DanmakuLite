@@ -9,6 +9,12 @@ public sealed class MessageText : TextBlock
 {
     private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
 
+    // 虚拟化容器重用时，普通文字弹幕可以沿用行内元素。显示选项或正文结构变化时重新生成。
+    private Run? _bodyRun;
+    private Run? _nicknameRun;
+    private MessageBadge? _wealthBadge;
+    private InlineUIContainer? _medalSlot;
+
     private static DependencyProperty DisplayOption(string name, bool enabled = true) => DependencyProperty.Register(
         name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) =>
             ((MessageText)sender).Rebuild()));
@@ -93,11 +99,55 @@ public sealed class MessageText : TextBlock
     public MessageText()
     {
         TextWrapping = TextWrapping.Wrap;
-        DataContextChanged += (_, _) => Rebuild();
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is not ChatLine line || !TryUpdateChat(line))
+            {
+                Rebuild();
+            }
+        };
+    }
+
+    private bool IsPlainChat(ChatLine line) =>
+        line.Kind == MessageKind.Chat && !line.IsAnchor && line.Event != LiveEventKind.Mirror
+        && line.Translation == null && (!ShowEmoticons || line.Emoticons is not { Count: > 0 });
+
+    private bool TryUpdateChat(ChatLine line)
+    {
+        if (_bodyRun == null || !IsPlainChat(line))
+        {
+            return false;
+        }
+
+        FanMedal? medal = ShowMedals ? line.Medal : null;
+        if ((medal != null) != (_medalSlot != null)
+            || (ShowWealthLevel && line.WealthLevel > 0) != (_wealthBadge != null)
+            || (ShowNickname && line.Nickname.Length > 0) != (_nicknameRun != null))
+        {
+            return false;
+        }
+
+        if (medal != null && _medalSlot != null
+            && (_medalSlot.Child is not MedalBadge badge || !badge.TryUpdate(medal)))
+        {
+            _medalSlot.Child = new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon);
+        }
+
+        _wealthBadge?.SetWealthLevel(line.WealthLevel);
+        if (_nicknameRun != null)
+        {
+            _nicknameRun.Text = line.Nickname;
+        }
+
+        _bodyRun.Text = ShowNickname ? line.Text : line.TextWithoutNames;
+        return true;
     }
 
     private void Rebuild()
     {
+        _bodyRun = _nicknameRun = null;
+        _medalSlot = null;
+        _wealthBadge = null;
         Inlines.Clear();
         ToolTip = null;
         if (DataContext is not ChatLine line)
@@ -157,12 +207,13 @@ public sealed class MessageText : TextBlock
 
         if (wealth)
         {
-            AddInline(MessageBadge.Wealth(line.WealthLevel));
+            _wealthBadge = MessageBadge.Wealth(line.WealthLevel);
+            AddInline(_wealthBadge);
         }
 
         if (medal != null)
         {
-            AddInline(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
+            _medalSlot = AddInline(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
         }
 
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
@@ -207,6 +258,7 @@ public sealed class MessageText : TextBlock
             nickname.SetResourceReference(ForegroundProperty, "Muted");
         }
 
+        _nicknameRun = nickname;
         Inlines.Add(nickname);
         if (kind == MessageKind.Gift)
         {
@@ -231,7 +283,12 @@ public sealed class MessageText : TextBlock
             }
             else
             {
-                Inlines.Add(new Run(text));
+                Run body = new(text);
+                Inlines.Add(body);
+                if (IsPlainChat(line))
+                {
+                    _bodyRun = body;
+                }
             }
         }
 
@@ -253,8 +310,12 @@ public sealed class MessageText : TextBlock
         Inlines.Add(new Run(line.Translation));
     }
 
-    private void AddInline(UIElement element) =>
-        Inlines.Add(new InlineUIContainer(element) { BaselineAlignment = BaselineAlignment.Center });
+    private InlineUIContainer AddInline(UIElement element)
+    {
+        InlineUIContainer inline = new(element) { BaselineAlignment = BaselineAlignment.Center };
+        Inlines.Add(inline);
+        return inline;
+    }
 
     private void AddEmoticons(string text, IReadOnlyList<ChatEmoticon> emotes)
     {

@@ -4,9 +4,12 @@ namespace DanmakuLite.Controls;
 
 internal sealed class MessageBadge : Border
 {
-    private MessageBadge(string text, string foreground, string background, string? description = null)
+    private readonly TextBlock _label;
+    private int _wealthLevel = -1;
+
+    private MessageBadge(string text, string foreground, string background)
     {
-        TextBlock label = new()
+        _label = new TextBlock
         {
             Text = text,
             FontSize = 11,
@@ -14,28 +17,42 @@ internal sealed class MessageBadge : Border
             TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center
         };
-        label.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        _label.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         SetResourceReference(BackgroundProperty, background);
-        Child = label;
+        Child = _label;
         CornerRadius = new CornerRadius(5);
         Margin = new Thickness(0, 0, 5, 0);
         Padding = new Thickness(5, 1, 5, 1);
         VerticalAlignment = VerticalAlignment.Center;
-        ToolTip = description;
-        AutomationProperties.SetName(this, description ?? text);
+        AutomationProperties.SetName(this, text);
     }
 
     internal static MessageBadge Anchor() => new("主播", "OnMint", "Mint");
 
     internal static MessageBadge Wealth(int level)
     {
-        MessageBadge badge = new($"Lv.{level}", "Gold", "GoldPanel", $"消费等级 {level} 级")
+        MessageBadge badge = new("", "Gold", "GoldPanel")
         {
             BorderThickness = new Thickness(1),
             Padding = new Thickness(4, 0, 4, 0)
         };
         badge.SetResourceReference(BorderBrushProperty, "GoldLine");
+        badge.SetWealthLevel(level);
         return badge;
+    }
+
+    internal void SetWealthLevel(int level)
+    {
+        if (_wealthLevel == level)
+        {
+            return;
+        }
+
+        _wealthLevel = level;
+        _label.Text = $"Lv.{level}";
+        string description = $"消费等级 {level} 级";
+        ToolTip = description;
+        AutomationProperties.SetName(this, description);
     }
 
     internal static MessageBadge Event(string label, LiveEventKind? kind) =>

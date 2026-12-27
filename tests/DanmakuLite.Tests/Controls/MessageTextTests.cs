@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
@@ -17,6 +18,92 @@ public sealed class MessageTextTests(WpfTestHost host)
 {
     private static ChatLine Line(LiveMessage message) => new(new TimelineEntry(1, message));
     private static IEnumerable<string> Runs(MessageText block) => block.Inlines.OfType<Run>().Select(run => run.Text);
+
+    [Fact]
+    public Task RecycledChatUpdatesTextAndBadgesWithoutLeakingSenderDetails() => host.RunAsync(() =>
+    {
+        FanMedal first = new("星光", 12, ColorStart: "#33445599", ColorEnd: "#558877EE");
+        LiveMessage message = new(MessageKind.Chat, "旧昵称", "旧消息", DateTimeOffset.UnixEpoch)
+        {
+            Medal = first,
+            WealthLevel = 24
+        };
+        MessageText block = new() { ShowWealthLevel = true, DataContext = Line(message) };
+        UIElement[] Badges() => block.Inlines.OfType<InlineUIContainer>().Select(inline => inline.Child).ToArray();
+        UIElement[] before = Badges();
+        Inline body = block.Inlines.LastInline;
+        Inline nickname = block.Inlines.OfType<Run>().First();
+        LiveMessage next = message with
+        {
+            Medal = first with { Name = "晚风", Level = 33 },
+            WealthLevel = 18,
+            Nickname = "新昵称",
+            Text = "新消息",
+            TextWithoutNames = "隐藏后的消息"
+        };
+        block.DataContext = Line(next);
+        Assert.Same(nickname, block.Inlines.OfType<Run>().First());
+        Assert.Same(body, block.Inlines.LastInline);
+        Assert.Equal(before, Badges());
+        Assert.Equal(["新昵称", "  ", "新消息"], Runs(block));
+        Assert.Equal(["消费等级 18 级", "晚风 · 33 级"], Badges().Select(AutomationProperties.GetName));
+        Assert.Equal("晚风 · 33 级", Assert.IsType<MedalBadge>(before[1]).ToolTip);
+
+        block.DataContext = Line(next with { Medal = first with { ColorStart = "#775533AA" } });
+        Assert.NotSame(before[1], Badges()[1]);
+        block.ShowNickname = false;
+        block.ShowMedals = false;
+        block.DataContext = Line(next with { WealthLevel = 0 });
+        Assert.Empty(Badges());
+        Assert.Equal(["隐藏后的消息"], Runs(block));
+        block.DataContext = null;
+        Assert.Empty(block.Inlines);
+    });
+
+    [Fact]
+    public Task RecycledRowLooksLikeANewRowAcrossContentChanges() => host.RunAsync(() =>
+    {
+        static byte[] Render(MessageText row)
+        {
+            const int width = 290, height = 130;
+            row.Measure(new Size(width, height));
+            row.Arrange(new Rect(0, 0, width, height));
+            row.UpdateLayout();
+            RenderTargetBitmap target = new(width, height, 96, 96, PixelFormats.Pbgra32);
+            target.Render(row);
+            byte[] pixels = new byte[width * height * 4];
+            target.CopyPixels(pixels, width * 4, 0);
+            return pixels;
+        }
+
+        MessageText recycled = new() { ShowWealthLevel = true };
+        LiveMessage original = new(MessageKind.Chat, "观众甲", "晚上好", DateTimeOffset.UnixEpoch)
+        {
+            WealthLevel = 10,
+            Medal = new FanMedal("晚风", 21)
+        };
+        LiveMessage[] messages =
+        [
+            original,
+            original with { Nickname = "新观众", Text = "另一条较长的文字弹幕", WealthLevel = 22 },
+            original with { Medal = new FanMedal("星光", 7), WealthLevel = 3 },
+            original with { Medal = new FanMedal("晚风", 3, 2, ColorStart: "#21457799") },
+            original with { Medal = null, WealthLevel = 0 },
+            original with { Event = LiveEventKind.Mirror },
+            original with { Kind = MessageKind.Gift, Text = "鲜花" },
+            original with { Kind = MessageKind.SuperChat },
+            original
+        ];
+        foreach (LiveMessage message in messages)
+        {
+            ChatLine line = Line(message);
+            recycled.DataContext = line;
+            MessageText fresh = new() { ShowWealthLevel = true, DataContext = line };
+            byte[] expected = Render(fresh);
+            Assert.Contains(expected, value => value != 0);
+            Assert.True(expected.AsSpan().SequenceEqual(Render(recycled)), $"复用后渲染不一致，类型 {message.Kind}");
+        }
+    });
 
     [Fact]
     public Task HostAndWealthPrecedeTheMedalAndAreIndependentOfNameVisibility() => host.RunAsync(() =>
