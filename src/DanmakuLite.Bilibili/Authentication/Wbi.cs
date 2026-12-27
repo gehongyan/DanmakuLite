@@ -10,6 +10,7 @@ namespace DanmakuLite.Bilibili.Authentication;
 internal sealed class Wbi
 {
     private readonly string _key;
+    private readonly TimeProvider _clock;
     private readonly DateTimeOffset _fetchedAt;
 
     private static ReadOnlySpan<byte> Order =>
@@ -18,7 +19,7 @@ internal sealed class Wbi
             27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13
         ];
 
-    internal Wbi(JsonElement profile, DateTimeOffset fetchedAt)
+    internal Wbi(JsonElement profile, TimeProvider clock)
     {
         JsonElement images = Field(profile, "wbi_img");
         string names = ImageKey("img_url") + ImageKey("sub_url");
@@ -29,7 +30,8 @@ internal sealed class Wbi
         }
 
         _key = key.ToString();
-        _fetchedAt = fetchedAt;
+        _clock = clock;
+        _fetchedAt = clock.GetUtcNow();
 
         string ImageKey(string field)
         {
@@ -43,12 +45,18 @@ internal sealed class Wbi
         }
     }
 
-    internal bool IsFresh(DateTimeOffset now) =>
-        now >= _fetchedAt && now - _fetchedAt < TimeSpan.FromMinutes(10);
-
-    // WBI signs the URL query only. POST body fields are not included.
-    internal string Sign(long timestamp, params ReadOnlySpan<(string Name, string Value)> parameters)
+    internal bool IsFresh()
     {
+        TimeSpan age = _clock.GetUtcNow() - _fetchedAt;
+        return age >= TimeSpan.Zero && age < TimeSpan.FromMinutes(10);
+    }
+
+    internal string Sign(params ReadOnlySpan<(string Name, string Value)> parameters) => Sign(out _, parameters);
+
+    // WBI 只签名查询参数。发送弹幕时请求体中的 rnd 必须与查询参数 wts 使用同一时间。
+    internal string Sign(out long timestamp, params ReadOnlySpan<(string Name, string Value)> parameters)
+    {
+        timestamp = _clock.GetUtcNow().ToUnixTimeSeconds();
         SortedDictionary<string, string> sorted = new(StringComparer.Ordinal)
         {
             ["wts"] = timestamp.ToString(CultureInfo.InvariantCulture)

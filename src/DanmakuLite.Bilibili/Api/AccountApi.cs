@@ -5,7 +5,7 @@ using static DanmakuLite.Bilibili.Api.ApiFields;
 namespace DanmakuLite.Bilibili.Api;
 
 // 扫码过程使用独立的临时会话。刷新二维码、切换账号和轮询完成都在同一把锁内提交状态。
-internal sealed class AccountApi(BilibiliTransport transport)
+internal sealed class AccountApi(BilibiliTransport transport, TimeProvider clock)
 {
     private const string Passport = "https://passport.bilibili.com/x/passport-login/web/qrcode/";
     private const string Navigation = "https://api.bilibili.com/x/web-interface/nav";
@@ -144,7 +144,7 @@ internal sealed class AccountApi(BilibiliTransport transport)
     internal async ValueTask<Wbi> GetSignerAsync(LoginSession session, CancellationToken ct)
     {
         Wbi? signer = session.Signer;
-        if (signer != null && signer.IsFresh(DateTimeOffset.UtcNow))
+        if (signer != null && signer.IsFresh())
         {
             return signer;
         }
@@ -169,7 +169,7 @@ internal sealed class AccountApi(BilibiliTransport transport)
             EnsureIdentity(session, userId);
         }
 
-        Wbi signer = new(profile, DateTimeOffset.UtcNow);
+        Wbi signer = new(profile, clock);
         session.Signer = signer;
         return (userId, signer);
     }

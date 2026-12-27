@@ -1,14 +1,17 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Protocol;
 
 namespace DanmakuLite.Bilibili.Tests.Api;
 
-public sealed partial class LiveApiTests
+public sealed class LiveApiTests
 {
+    // 固定导航样例与时刻，直接校验完整查询串，避免在测试中再实现一套签名。
+    private const long Timestamp = 1702204169;
+    private const string ConnectQuery =
+        "?id=567&type=0&web_location=444.8&wts=1702204169&w_rid=584e831c018da2867cf6a03cb5490f1b";
+    private const string SendQuery = "?web_location=444.8&wts=1702204169&w_rid=2562f12c1d79cf1a932887ce7598694b";
+
     private const string Navigation = """
         {"code":0,"data":{"mid":789,"isLogin":true,"wbi_img":{
            "img_url":"https://i0.hdslb.com/images/0123456789abcdef0123456789abcdef.png",
@@ -25,7 +28,7 @@ public sealed partial class LiveApiTests
         {
             Assert.NotNull(req.RequestUri);
             Assert.Equal("/xlive/web-room/v1/index/getDanmuInfo", req.RequestUri.AbsolutePath);
-            AssertSignedQuery(req.RequestUri, "id=567&type=0&web_location=444.8");
+            Assert.Equal(ConnectQuery, req.RequestUri.Query);
             Assert.Equal("https://live.bilibili.com/567", req.Headers.Referrer?.AbsoluteUri);
             return Task.FromResult(ApiHandler.Reply("""
                 {"code":0,"data":{"token":"test-ticket","host_list":[
@@ -38,7 +41,7 @@ public sealed partial class LiveApiTests
                 """));
         });
 
-        using BilibiliClient client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
         DanmakuConnection connection = await client.GetDanmakuConnectionAsync(567, default);
         Assert.Equal(567, connection.RoomId);
         Assert.Equal(789, connection.UserId);
@@ -121,7 +124,7 @@ public sealed partial class LiveApiTests
             Assert.Equal(HttpMethod.Post, req.Method);
             Assert.NotNull(req.RequestUri);
             Assert.Equal("https://api.live.bilibili.com/msg/send", req.RequestUri.GetLeftPart(UriPartial.Path));
-            string timestamp = AssertSignedQuery(req.RequestUri, "web_location=444.8");
+            Assert.Equal(SendQuery, req.RequestUri.Query);
             Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer?.AbsoluteUri);
             Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
             Assert.NotNull(req.Content);
@@ -132,14 +135,14 @@ public sealed partial class LiveApiTests
             Assert.Equal("321", form["roomid"]);
             Assert.Equal("你好 &+🎉", form["msg"]);
             Assert.DoesNotContain("dm_type", form.Keys);
-            Assert.Equal(timestamp, form["rnd"]);
+            Assert.Equal("1702204169", form["rnd"]);
             Assert.DoesNotContain("w_rid", form.Keys);
             Assert.DoesNotContain("wts", form.Keys);
             Assert.Equal("test-csrf", form["csrf"]);
             Assert.Equal("test-csrf", form["csrf_token"]);
             return ApiHandler.Reply("""{"code":0,"message":"","data":{}}""");
         });
-        using BilibiliClient client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
         await client.GetDanmakuConnectionAsync(321, default);
         int beforeSend = handler.RequestCount;
         await client.SendAsync(321, "你好 &+🎉", default);
@@ -202,7 +205,7 @@ public sealed partial class LiveApiTests
             Assert.Equal(HttpMethod.Post, req.Method);
             Assert.NotNull(req.RequestUri);
             Assert.Equal("/msg/send", req.RequestUri.AbsolutePath);
-            string timestamp = AssertSignedQuery(req.RequestUri, "web_location=444.8");
+            Assert.Equal(SendQuery, req.RequestUri.Query);
             Assert.NotNull(req.Content);
             string body = await req.Content.ReadAsStringAsync(ct);
             Dictionary<string, string> form = body.Split('&').Select(pair => pair.Split('=', 2))
@@ -210,12 +213,12 @@ public sealed partial class LiveApiTests
             Assert.Equal("321", form["roomid"]);
             Assert.Equal(unique, form["msg"]);
             Assert.Equal("1", form["dm_type"]);
-            Assert.Equal(timestamp, form["rnd"]);
+            Assert.Equal("1702204169", form["rnd"]);
             Assert.Equal("refreshed", form["csrf"]);
             Assert.Equal("refreshed", form["csrf_token"]);
             return ApiHandler.Reply("""{"code":0}""");
         });
-        using BilibiliClient client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
         LiveEmoticon item = Assert.Single(await client.GetEmoticonsAsync(321, default));
         await client.SendEmoticonAsync(321, item, default);
         Assert.Equal(3, handler.RequestCount);
@@ -258,14 +261,14 @@ public sealed partial class LiveApiTests
             Assert.Equal(HttpMethod.Post, req.Method);
             Assert.NotNull(req.RequestUri);
             Assert.Equal("/msg/send", req.RequestUri.AbsolutePath);
-            AssertSignedQuery(req.RequestUri, "web_location=444.8");
+            Assert.Equal(SendQuery, req.RequestUri.Query);
             Assert.NotNull(req.Content);
             string body = await req.Content.ReadAsStringAsync(ct);
             Assert.Contains("csrf=refreshed", body);
             Assert.Contains("csrf_token=refreshed", body);
             return ApiHandler.Reply("""{"code":0}""");
         });
-        using BilibiliClient client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
         await client.SendAsync(321, "你好", default);
         Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
         Assert.Equal("https://api.bilibili.com/x/web-interface/nav", handler.Requests[0].Uri.AbsoluteUri);
@@ -341,21 +344,5 @@ public sealed partial class LiveApiTests
             client.GetLiveFollowingsAsync(default));
         Assert.Equal(403, error.Code);
         await Assert.ThrowsAsync<HttpRequestException>(() => client.GetLiveFollowingsAsync(default));
-    }
-
-    [GeneratedRegex(@"&wts=([0-9]{10})&w_rid=")]
-    private static partial Regex TimestampPattern();
-
-    private static string AssertSignedQuery(Uri uri, string parameters)
-    {
-        Match match = TimestampPattern().Match(uri.Query);
-        Assert.True(match.Success, uri.Query);
-        string timestamp = match.Groups[1].Value;
-        string query = $"{parameters}&wts={timestamp}";
-        // Precomputed from the two image names in the Navigation fixture.
-        const string key = "f0226871f3afb3e4bc5229b3dce8c7ad";
-        byte[] digest = MD5.HashData(Encoding.UTF8.GetBytes(query + key));
-        Assert.Equal($"?{query}&w_rid={Convert.ToHexStringLower(digest)}", uri.Query);
-        return timestamp;
     }
 }

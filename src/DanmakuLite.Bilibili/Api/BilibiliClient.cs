@@ -20,10 +20,10 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
     /// <summary>创建未登录的直播客户端。</summary>
     public BilibiliClient() : this(null) { }
 
-    internal BilibiliClient(HttpMessageHandler? handler)
+    internal BilibiliClient(HttpMessageHandler? handler, TimeProvider? timeProvider = null)
     {
         _transport = new BilibiliTransport(handler);
-        _account = new AccountApi(_transport);
+        _account = new AccountApi(_transport, timeProvider ?? TimeProvider.System);
         _danmaku = new DanmakuApi(_transport, _account);
         _rooms = new RoomApi(_transport);
         _voice = new LiveVoice(handler);

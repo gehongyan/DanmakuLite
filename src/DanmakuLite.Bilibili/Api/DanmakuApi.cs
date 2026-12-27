@@ -13,8 +13,8 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         LoginSession session = account.Current;
-        (long userId, Wbi? signer) = await account.RefreshSignerAsync(session, ct).ConfigureAwait(false);
-        string query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        (long userId, Wbi signer) = await account.RefreshSignerAsync(session, ct).ConfigureAwait(false);
+        string query = signer.Sign(
             ("id", roomId.ToString(CultureInfo.InvariantCulture)), ("type", "0"), ("web_location", LiveLocation));
         JsonElement reply = await transport.RequestAsync(
             session,
@@ -115,8 +115,7 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
             throw BilibiliException.FromCode(-101);
         }
 
-        long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        string query = signer.Sign(timestamp, ("web_location", LiveLocation));
+        string query = signer.Sign(out long timestamp, ("web_location", LiveLocation));
         Dictionary<string, string> form = new()
         {
             ["roomid"] = roomId.ToString(CultureInfo.InvariantCulture),

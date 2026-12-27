@@ -9,7 +9,7 @@ namespace DanmakuLite.Bilibili.Audio;
 internal sealed class LiveVoice(HttpMessageHandler? handler)
 {
     internal static string PlayQuery(Wbi signer, long roomId, string location) =>
-        signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        signer.Sign(
             ("room_id", roomId.ToString(CultureInfo.InvariantCulture)), ("web_location", location),
             ("protocol", "0"), ("format", "0"), ("codec", "0"), ("platform", "web"),
             ("qn", "80"), ("only_audio", "1"), ("supported_drms", "0"));

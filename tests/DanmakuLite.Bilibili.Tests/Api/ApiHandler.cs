@@ -24,9 +24,9 @@ internal sealed class ApiHandler : HttpMessageHandler
         return gate;
     }
 
-    internal BilibiliClient SignedIn()
+    internal BilibiliClient SignedIn(TimeProvider? clock = null)
     {
-        BilibiliClient client = new(this);
+        BilibiliClient client = new(this, clock);
         client.ImportSession("""
             [
               {"Name":"SESSDATA","Value":"test-session"},

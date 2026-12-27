@@ -28,7 +28,7 @@ internal static partial class RoomSearchApi
             session.Cookies.Add(new Cookie("buvid3", id, "/", ".bilibili.com") { Secure = true });
         }
 
-        string query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("search_type", "live"),
+        string query = signer.Sign(("search_type", "live"),
             ("keyword", keyword), ("page", page.ToString(CultureInfo.InvariantCulture)));
         JsonElement root = await transport.RequestAsync(session, Search + query, ct, Referer).ConfigureAwait(false);
         return ReadPage(Field(root, "data"), page);

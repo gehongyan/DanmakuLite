@@ -25,7 +25,7 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         Wbi? signer = _session.Signer;
-        if (signer is null || !signer.IsFresh(DateTimeOffset.UtcNow))
+        if (signer is null || !signer.IsFresh())
         {
             RequireLogin(ct);
             (long UserId, Wbi Signer) refreshed = await account.RefreshSignerAsync(_session, ct).ConfigureAwait(false);
@@ -59,7 +59,7 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
     {
         RequireLogin(ct);
         // 网页先初始化当前用户在房间内的身份。这一步也可能触发进场，不能放进心跳循环。
-        string userQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        string userQuery = signer.Sign(
             ("room_id", _room), ("from", "0"), ("not_mock_enter_effect", "1"), ("web_location", "0.0"));
         JsonElement user = await transport.RequestAsync(_session, RoomApi + "getInfoByUser?" + userQuery, ct, _referer)
             .ConfigureAwait(false);
@@ -76,7 +76,7 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
         }
 
         // 初始化可能更新 Cookie。使用最新的令牌，房号按网页请求的数字类型发送。
-        string entryQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("csrf", csrf));
+        string entryQuery = signer.Sign(("csrf", csrf));
         string json = JsonSerializer.Serialize(new { room_id = roomId, platform = "pc" });
         JsonElement entry = await transport.RequestAsync(
             _session,
