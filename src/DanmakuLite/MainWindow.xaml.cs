@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Windows.Controls.Primitives;
@@ -9,7 +8,7 @@ using System.Windows.Threading;
 using DanmakuLite.Effects;
 using DanmakuLite.Interop;
 using DanmakuLite.Models;
-using DanmakuLite.Speech;
+using DanmakuLite.Shell;
 using DanmakuLite.Themes;
 using DanmakuLite.Translation;
 using DanmakuLite.Updates;
@@ -19,15 +18,13 @@ namespace DanmakuLite;
 
 public partial class MainWindow : Window
 {
-    private readonly LocalStore _store = new();
+    private readonly LocalStore _store;
     private readonly AppSettings _settings;
     private readonly BilibiliClient _client = new();
     private readonly PresenceMonitor _presence;
-    private readonly SpeechController _speech;
-    private SpeechModel _model;
-    private TranslationProfile _translation;
-    private readonly HttpClient _localTranslation = TranslationClient(useProxy: false);
-    private readonly HttpClient _onlineTranslation = TranslationClient(useProxy: true);
+    private readonly CaptionSetup _captions;
+    private readonly TranslationCoordinator _translations;
+    private SpeechController Speech => _captions.Speech;
     private readonly UpdateClient _updates = new();
     private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
     private UpdateRelease? _available;
@@ -43,31 +40,36 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _connection;
     private CancellationTokenSource? _selecting;
     private CancellationTokenSource? _restoring;
-    private CancellationTokenSource? _preparingFfmpeg;
-    private string? _decoderPath;
     private Screen _page;
     private Screen _loginFrom;
     private bool _compact;
     private bool _inputOnly;
     private SettingsWindowPlacement? _settingsOrigin;
-    private bool SettingsFromStrip => _settingsOrigin?.StripWidth != null;
+    internal Screen Page => _page;
+    internal RoomSession? Session => _session;
+    internal CancellationToken Lifetime => _lifetime.Token;
+    internal bool ClosingDown => _exiting;
+    internal bool SettingsFromStrip => _settingsOrigin?.StripWidth != null;
     private bool _loginFromStrip;
     private bool _hotKeyActive;
     private bool _arranging;
     private bool _exiting;
 
-    public MainWindow()
+    public MainWindow() : this(new LocalStore())
     {
+    }
+
+    internal MainWindow(LocalStore store)
+    {
+        _store = store;
         _settings = _store.ReadSettings();
         _backdrop = new BackdropMonitor(this);
         _backdrop.Changed += ApplyAppearance;
-        _translation = _store.ReadTranslation();
-        _model = new SpeechModel(_settings.SpeechLanguage);
-        _speech = new SpeechController(() => _model.IsInstalled,
-            (progress, ct) => Task.Run(() => _model.InstallAsync(progress, ct), ct),
-            (room, report, ct) => _client.StreamVoiceAsync(room,
-                (pcm, token) => _model.RecognizeAsync(pcm, report, token), ct, _decoderPath));
         InitializeComponent();
+        _captions = new CaptionSetup(this, _settings, _client);
+        _captions.PreparationChanged += UpdateSpeech;
+        _translations = new TranslationCoordinator(this, _store, Speech);
+        _translations.Changed += UpdateSpeech;
         _presence = new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance);
         long? CurrentRoom() => _page == Screen.Chat && !_exiting ? _session?.Room.RoomId : null;
         var roomMenu = new RoomMenu(CurrentRoom, OpenUrl, CopyText);
@@ -84,7 +86,6 @@ public partial class MainWindow : Window
         Chat.Workspace.Commands.Notice += Toast;
         Captions.ContextMenu = new ContextMenu();
         Captions.ContextMenuOpening += (_, _) => Chat.Workspace.Commands.PopulateTool(FeedGroup.Captions, Captions.ContextMenu);
-        Chat.Workspace.ToggleCaptions += ToggleCaptions;
         Chat.Workspace.PanelsChanged += () =>
         {
             // 等待分栏的 SizeChanged 返回，再切换字幕条与独立字幕面板。
@@ -154,21 +155,12 @@ public partial class MainWindow : Window
             UpdateShortcuts();
             ScheduleSave();
         };
-        _speech.Changed += UpdateSpeech;
+        Speech.Changed += UpdateSpeech;
         Captions.LayoutRequested += () =>
         {
             UpdateSpeech();
             if (Captions.Expanded)
                 Dispatcher.InvokeAsync(() => _desktop?.KeepOnScreen(), DispatcherPriority.Loaded);
-        };
-        Settings.SpeechRequested += SpeechRequested;
-        Settings.FfmpegRequested += async () => await PrepareFfmpegAsync(startCaptions: false);
-        Settings.TranslationRequested += OpenTranslation;
-        Settings.ManualModelRequested += ShowModelHelp;
-        Settings.LanguageChanged += language =>
-        {
-            _model = new SpeechModel(language);
-            _speech.RefreshModel();
         };
         Deactivated += (_, _) => Settings.CancelRecording();
         Settings.RegisterKey += key =>
@@ -184,7 +176,7 @@ public partial class MainWindow : Window
         Settings.UpdateRequested += () => RunUpdate(manual: true);
         _updateTimer.Tick += (_, _) => RunUpdate(manual: false);
         ApplySettings();
-        ConfigureTranslation();
+        _translations.Configure();
     }
 
     private async void WindowLoaded(object sender, RoutedEventArgs e)
@@ -277,7 +269,7 @@ public partial class MainWindow : Window
 
     private void SessionExpired()
     {
-        _speech.Stop();
+        Speech.Stop();
         if (_account == null) return;
         _account = null;
         StopConnection();
@@ -335,7 +327,7 @@ public partial class MainWindow : Window
             if (_session != null && Chat.Sending) { Rooms.SetBusy(false); Rooms.Error("请等待本次发送结束后再切换"); return; }
             var history = _session?.Room.RoomId == room.RoomId && _session.Room.UserId == room.UserId
                 ? _session.Timeline : null;
-            if (history == null) _speech.Stop();
+            if (history == null) Speech.Stop();
             StopConnection();
             _session = new RoomSession(_client, room, history);
             if (history == null) Chat.Attach(room.RoomId, _session.Timeline, room.UserId);
@@ -360,7 +352,7 @@ public partial class MainWindow : Window
 
     private void ForgetRoom()
     {
-        _speech.Stop();
+        Speech.Stop();
         StopConnection();
         _session = null;
         UpdatePresence();
@@ -407,7 +399,7 @@ public partial class MainWindow : Window
             SetLiveColor(session.IsConnected);
             UpdatePresence();
             Chat.Status(room.IsLive, _account != null, detail, retry);
-            if (!room.IsLive && _speech.Listening) _speech.Stop();
+            if (!room.IsLive && Speech.Listening) Speech.Stop();
             UpdateSpeech();
         }
         try
@@ -456,225 +448,33 @@ public partial class MainWindow : Window
         StateLabel.SetResourceReference(TextBlock.ForegroundProperty, key);
     }
 
-    private async void ToggleCaptions()
-    {
-        if (_preparingFfmpeg != null) { _preparingFfmpeg.Cancel(); return; }
-        if (_session == null || !_speech.Installed)
-        {
-            Navigate(Screen.Settings);
-            Settings.SpeechAction.BringIntoView();
-            Settings.SpeechAction.Focus();
-            return;
-        }
-        if (_speech.Listening) { _speech.Stop(); return; }
-        if (_session?.Room.IsLive != true) { Toast("开播后可开启字幕"); return; }
-        await PrepareFfmpegAsync(startCaptions: true);
-    }
-
-    private bool ConfirmFfmpeg(FfmpegSource source, string? failure)
-    {
-        if (source == FfmpegSource.Portable && PortableFfmpeg.InstallDirectory == null)
-            throw new InvalidOperationException("没有可用的本机安装目录，请手动选择 ffmpeg.exe。");
-        string description = source switch
-        {
-            FfmpegSource.WinGet => "使用 WinGet 从 winget 源为当前用户安装 Gyan.FFmpeg.Essentials？\n\n由 WinGet 管理安装目录和命令链接，不升级已有版本。",
-            FfmpegSource.Chocolatey => "使用 Chocolatey 从社区源安装 ffmpeg？\n\n确认后将接受软件包许可并运行社区安装脚本，由 Chocolatey 管理安装位置。浮幕不会主动请求管理员权限。",
-            _ => $"从 GitHub 上的 GyanD/codexffmpeg 下载 FFmpeg {PortableFfmpeg.Version} Essentials？\n\n约 114 MiB。校验 SHA-256 后仅提取 ffmpeg.exe，不修改 PATH。\n\n安装目录\n{PortableFfmpeg.InstallDirectory}"
-        };
-        return MessageBox.Show(this, (failure ?? "字幕需要 FFmpeg，本机尚未检测到。") + "\n\n" + description,
-            "安装 FFmpeg", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
-    }
-
-    private async Task PrepareFfmpegAsync(bool startCaptions)
-    {
-        if (_preparingFfmpeg != null) { _preparingFfmpeg.Cancel(); return; }
-        if (_speech.Listening || _speech.Installing || _exiting) return;
-        var session = _session;
-        var page = _page;
-        var model = _model;
-        var preferred = _settings.FfmpegPath;
-        bool Current() => !_exiting && IsVisible && _page == page && !_speech.Installing && !_speech.Listening &&
-            preferred == _settings.FfmpegPath &&
-            (!startCaptions || session == _session && session?.Room.IsLive == true && _model == model && _speech.Installed);
-        using var pending = _preparingFfmpeg = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        Settings.ShowFfmpegProgress("正在检查 FFmpeg…");
-        UpdateSpeech();
-        bool installing = false;
-        void Started(FfmpegSource source)
-        {
-            installing = true;
-            string status = source == FfmpegSource.Portable ? "正在下载并校验 FFmpeg…" : $"正在通过 {source} 安装 FFmpeg…";
-            Settings.ShowFfmpegProgress(status);
-            UpdateSpeech();
-            if (page == Screen.Chat) Toast(status + " 再点字幕可取消");
-        }
-        try
-        {
-            _decoderPath = await new FfmpegSetup().EnsureAsync(preferred,
-                (source, error) => Current() && ConfirmFfmpeg(source, error) && Current(), Started, pending.Token);
-        }
-        catch (OperationCanceledException) when (pending.IsCancellationRequested) { return; }
-        catch (InvalidOperationException error)
-        {
-            if (Current())
-            {
-                if (_page != Screen.Settings) Navigate(Screen.Settings);
-                Settings.ChooseFfmpeg.BringIntoView();
-                Toast(error.Message);
-            }
-            return;
-        }
-        finally
-        {
-            _preparingFfmpeg = null;
-            if (!_exiting)
-            {
-                Settings.ShowFfmpegProgress(null);
-                UpdateSpeech();
-                if (pending.IsCancellationRequested) Toast("已取消安装 FFmpeg");
-            }
-        }
-        if (_decoderPath == null || !Current() || pending.IsCancellationRequested) return;
-        if (installing) Dismiss();
-        if (!startCaptions) { Toast("FFmpeg 已就绪"); return; }
-        if (page == Screen.Settings) Navigate(Screen.Chat, SettingsFromStrip);
-        await _speech.ListenAsync(session!.Room.RoomId);
-    }
-
-    private static HttpClient TranslationClient(bool useProxy) => new(new SocketsHttpHandler
-    {
-        UseProxy = useProxy, AllowAutoRedirect = false, UseCookies = false,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(10)
-    }) { Timeout = Timeout.InfiniteTimeSpan };
-
-    private CaptionTranslator TranslatorFor(TranslationOptions options)
-    {
-        bool local = options.Mode == TranslationMode.Ollama || options.Mode == TranslationMode.OpenAI &&
-            Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var endpoint) && endpoint.IsLoopback;
-        return new CaptionTranslator(local ? _localTranslation : _onlineTranslation);
-    }
-
-    private void OpenTranslation(TranslationArea area)
-    {
-        var dialog = new TranslationWindow(_translation, area, TranslatorFor) { Owner = this };
-        if (dialog.ShowDialog() != true || _exiting) return;
-        try
-        {
-            var previous = _translation;
-            var next = previous.Change(area, dialog.Result, dialog.NewApiKey, dialog.NewBaiduSecret, dialog.NewGoogleKey);
-            var affected = Enum.GetValues<TranslationArea>().Where(other => area != other && !previous.SameService(next, other))
-                .Select(other => other switch
-                {
-                    TranslationArea.Captions => "主播字幕",
-                    TranslationArea.Draft => "待发弹幕",
-                    _ => "接收弹幕"
-                }).ToArray();
-            if (affected.Length != 0 && MessageBox.Show(this,
-                $"「{string.Join("、", affected)}」也在使用此服务。保存会同步修改这些区域的服务设置，清除必需的密钥会关闭相应翻译。\n\n确认保存？",
-                "更新共用翻译服务", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
-                != MessageBoxResult.OK) return;
-            _store.SaveTranslation(next);
-            _translation = next;
-            ConfigureTranslation(previous);
-        }
-        catch (InvalidOperationException error) { Toast(error.Message); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
-        {
-            Toast("无法加密保存翻译设置，请检查用户目录权限");
-        }
-    }
-
-    private void ConfigureTranslation(TranslationProfile? previous = null)
-    {
-        foreach (var area in Enum.GetValues<TranslationArea>())
-        {
-            var options = _translation.For(area);
-            Settings.ShowTranslation(area, options);
-            if (previous != null && previous.SameService(_translation, area) &&
-                (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal)) continue;
-            var key = _translation.KeyFor(options.Mode);
-            var translator = TranslatorFor(options);
-            Func<string, CancellationToken, Task<string>>? translate = options.Mode == TranslationMode.Off
-                ? null : (line, ct) => translator.TranslateAsync(options, key, line, ct);
-            switch (area)
-            {
-                case TranslationArea.Captions:
-                    _speech.ConfigureTranslation(translate, keepHistory: options.Mode != TranslationMode.Baidu);
-                    break;
-                case TranslationArea.Incoming:
-                    Chat.ConfigureIncomingTranslation(translate, options.ShowOriginal);
-                    break;
-                case TranslationArea.Draft:
-                    Chat.Composer.ConfigureDraftTranslation(translate, options.Mode == TranslationMode.Google);
-                    break;
-            }
-        }
-        UpdateSpeech();
-    }
-
-    private void ShowModelHelp()
-    {
-        if (_speech.Listening || _speech.Installing) return;
-        var dialog = new ModelHelpWindow(_model) { Owner = this };
-        if (_speech.Error is { } failure && !_speech.StreamError) dialog.Hint.Text = failure + " 可按上方步骤手动安装。";
-        dialog.ShowDialog();
-        if (!_exiting) _speech.RefreshModel();
-    }
-
-    private async void SpeechRequested()
-    {
-        if (_preparingFfmpeg != null) return;
-        if (_speech.Installing) { _speech.CancelDownload(); return; }
-        if (!_speech.Installed)
-        {
-            var info = _model.InstallInfo;
-            if (MessageBox.Show(this,
-                $"下载并安装「{_model.DisplayName}」？\n\n含本机识别组件，首次下载{info.DownloadSize}，安装后{info.InstalledSize}。\n已有的完整文件将复用。\n\n安装目录\n{info.Folder}",
-                "下载语音模型", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
-                != MessageBoxResult.OK || _exiting) return;
-            await _speech.InstallAsync();
-            if (!_exiting && _speech.Installed) Toast("语音模型已就绪");
-            else if (!_exiting && _speech.Error != null && IsVisible && _page == Screen.Settings)
-                ShowModelHelp();
-            else if (!_exiting && _speech.Error != null) Toast("语音模型下载失败，可在设置中查看手动安装步骤");
-            return;
-        }
-        if (_speech.Listening)
-        {
-            _speech.Stop();
-            if (SettingsFromStrip) Navigate(Screen.Chat, inputOnly: true);
-            return;
-        }
-        if (_session?.Room.IsLive == true) await PrepareFfmpegAsync(startCaptions: true);
-    }
-
     private void UpdateSpeech()
     {
         if (_exiting) return;
-        if (_page == Screen.Settings) Settings.ShowSpeech(_speech, _session?.Room.IsLive == true);
-        string label = _preparingFfmpeg != null ? "取消安装 FFmpeg" :
-            _session == null ? "字幕设置" : _speech.Listening ? "关闭字幕" :
-            !_speech.Installed ? "安装字幕模型" : "开启字幕";
-        SetShortcut(ToolbarAction.Captions, label, _speech.Listening);
+        if (_page == Screen.Settings) Settings.ShowSpeech(Speech, _session?.Room.IsLive == true);
+        string label = _captions.Preparing ? "取消安装 FFmpeg" :
+            _session == null ? "字幕设置" : Speech.Listening ? "关闭字幕" :
+            !Speech.Installed ? "安装字幕模型" : "开启字幕";
+        SetShortcut(ToolbarAction.Captions, label, Speech.Listening);
         var pane = _page == Screen.Chat && !_inputOnly ? Chat.Workspace.Captions : null;
-        pane?.Display(_speech, label, _translation.Captions.Mode);
-        var layout = new CaptionLayout(_inputOnly, _compact, pane == null && _speech.Listening,
-            pane == null && _speech.StreamError, Chat.ExtraRowsHeight);
+        pane?.Display(Speech, label, _translations.Profile.Captions.Mode);
+        var layout = new CaptionLayout(_inputOnly, _compact, pane == null && Speech.Listening,
+            pane == null && Speech.StreamError, Chat.ExtraRowsHeight);
         bool visible = _page == Screen.Chat && layout.Visible;
-        if (_inputOnly && Captions.Visibility == Visibility.Visible && !visible && _speech.StreamError)
-            Toast(_speech.Error ?? "语音转写已停止");
-        Captions.Prepare(_speech, visible);
+        if (_inputOnly && Captions.Visibility == Visibility.Visible && !visible && Speech.StreamError)
+            Toast(Speech.Error ?? "语音转写已停止");
+        Captions.Prepare(Speech, visible);
         if (_page == Screen.Chat && !_inputOnly) ResizeForCaptions(layout.MinimumHeight(Captions.Expanded));
 
-        bool google = Captions.ShowGoogleCredit(_translation.Captions.Mode);
+        bool google = Captions.ShowGoogleCredit(_translations.Profile.Captions.Mode);
         GoogleBadge.Visibility = VisibleWhen(google ||
-            _page == Screen.Chat && !_inputOnly && _translation.Incoming.Mode == TranslationMode.Google);
+            _page == Screen.Chat && !_inputOnly && _translations.Profile.Incoming.Mode == TranslationMode.Google);
         Chat.Margin = google && _inputOnly && !Captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
         double listHeight = Captions.Expanded
             ? layout.ListHeight(Height, GoogleBadge.Visibility == Visibility.Visible, Chat.Alert.Visibility == Visibility.Visible)
             : 0;
         if (_inputOnly) ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
-        Captions.Display(layout, _translation.Captions, Width, listHeight);
+        Captions.Display(layout, _translations.Profile.Captions, Width, listHeight);
     }
 
     private void ResizeForCaptions(double minimum)
@@ -747,7 +547,7 @@ public partial class MainWindow : Window
         Navigate(Screen.Login);
     }
 
-    private void Navigate(Screen destination, bool inputOnly = false)
+    internal void Navigate(Screen destination, bool inputOnly = false)
     {
         if (_page == Screen.Login) Login.Stop();
         if (_page == Screen.Rooms && destination != Screen.Rooms)
@@ -805,7 +605,7 @@ public partial class MainWindow : Window
                 Settings.Open(_settings, _account, _hotKeyActive);
                 if (enteringSettings) Settings.ScrollToTop();
                 UpdatePresence();
-                Settings.ShowSpeech(_speech, _session?.Room.IsLive == true);
+                Settings.ShowSpeech(Speech, _session?.Room.IsLive == true);
                 break;
             case Screen.Chat:
                 Chat.Focus();
@@ -963,7 +763,7 @@ public partial class MainWindow : Window
                 if (_session != null) Navigate(Screen.Chat, inputOnly: true);
                 break;
             case ToolbarAction.Captions:
-                ToggleCaptions();
+                _captions.Toggle();
                 break;
             case ToolbarAction.Composer:
                 _settings.ShowComposer = !_settings.ShowComposer;
@@ -1218,7 +1018,7 @@ public partial class MainWindow : Window
             Settings.ShowUpdate("下载中…", "正在下载并校验完整安装包", busy: true);
             var path = await _updates.DownloadAsync(update, token);
             if (_exiting || !IsVisible || _page != Screen.Settings) return;
-            if (Chat.Sending || _speech.Installing || _preparingFfmpeg != null)
+            if (Chat.Sending || Speech.Installing || _captions.Preparing)
             {
                 status = "请等待发送或安装完成后再更新";
                 return;
@@ -1255,7 +1055,7 @@ public partial class MainWindow : Window
         Settings.ShowUpdate(version == null ? "检查更新" : $"更新至 {version}", status);
     }
 
-    private void Toast(string message)
+    internal void Toast(string message)
     {
         if (!IsVisible || _exiting) return;
         Dismiss();
@@ -1264,7 +1064,7 @@ public partial class MainWindow : Window
         _noticeTimer.Start();
     }
 
-    private void Dismiss()
+    internal void Dismiss()
     {
         _noticeTimer.Stop();
         Chat.Composer.ShowSendConfirmation(false);
@@ -1287,7 +1087,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Exit()
+    internal void Exit()
     {
         _exiting = true;
         Close();
@@ -1309,10 +1109,9 @@ public partial class MainWindow : Window
         _lifetime.Cancel();
         _updateTimer.Stop();
         _updates.Dispose();
-        _speech.CancelDownload();
-        _speech.Stop();
-        _localTranslation.Dispose();
-        _onlineTranslation.Dispose();
+        Speech.CancelDownload();
+        Speech.Stop();
+        _translations.Dispose();
         _selecting?.Cancel();
         _restoring?.Cancel();
         StopConnection();
