@@ -4,6 +4,7 @@ obj/
 .idea/
 *.user
 *.suo
+*_wpftmp.csproj
 TestResults/
 artifacts/
 *.binlog
