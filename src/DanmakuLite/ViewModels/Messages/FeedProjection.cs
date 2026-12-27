@@ -57,7 +57,7 @@ internal sealed class FeedProjection
             }
 
             ChatLine line = LineFor(entry);
-            if (!line.IsUnread)
+            if (!IsPending(line))
             {
                 continue;
             }
@@ -79,9 +79,12 @@ internal sealed class FeedProjection
         // 弱键让被时间线淘汰的消息和译文一起释放。
         ChatLine line = _lines.GetOrAdd(entry, static (item, id) => new ChatLine(item, id), AnchorId);
         line.ReadMode = entry.Message.Category is { } kind ? Subscriptions.ModeFor(kind) : ReadMode.OnDisplay;
-        line.InUnreadFilter = Subscriptions.OnlyUnread;
         return line;
     }
+
+    // 筛选只改变待处理范围。被隐藏的即读消息保留原状态，批量已读也不能误处理它们。
+    private bool IsPending(ChatLine line) =>
+        line.IsUnread && (!Subscriptions.OnlyUnread || line.CanMarkRead);
 
     internal bool Refresh(PaneFeed[] panes, bool split, LiveMessage? preview, bool displaying)
     {
@@ -123,7 +126,7 @@ internal sealed class FeedProjection
                 Distribute(panes, route, line, previewOnly, displaying);
             }
 
-            if (line.IsUnread)
+            if (IsPending(line))
             {
                 CountUnread(route);
             }
@@ -137,7 +140,7 @@ internal sealed class FeedProjection
     {
         bool waiting = false;
         bool pinned = Subscriptions.ShowPins && line.IsPinned;
-        bool include = !previewOnly && (!Subscriptions.OnlyUnread || line.IsUnread);
+        bool include = !previewOnly && (!Subscriptions.OnlyUnread || IsPending(line));
         foreach (PaneFeed pane in panes)
         {
             if ((pane.Groups & route) == 0)
@@ -169,7 +172,7 @@ internal sealed class FeedProjection
             Waiting++;
         }
 
-        if (!line.IsUnread)
+        if (!IsPending(line))
         {
             return;
         }

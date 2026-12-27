@@ -320,11 +320,17 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.Equal(["sc", "gift"], right.Pinned.Select(line => line.Id));
         Assert.All(right.Pinned, line => Assert.True(line.IsMarkedRead));
-        ChatLine notice = Assert.Single(right.Feed.Items.Cast<ChatLine>());
+        Assert.Empty(right.Feed.Items);
+        Assert.Equal(0, view.Tabs[FeedGroup.SuperChat].Unread);
+        view.ToggleUnreadFilter();
+        Layout(view);
+        Assert.Equal(3, right.Feed.Items.Count);
+        ChatLine notice = Assert.Single(right.Feed.Items.Cast<ChatLine>(), line => !line.IsPinned);
         Assert.Equal(LiveEventKind.SuperChatRecall, notice.Event);
         Assert.Contains("晚上好", notice.Text);
+        Assert.False(notice.CanMarkRead);
         Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
-        Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.SuperChat].Unread);
         view.Attach(102, new MessageTimeline());
         Layout(view);
         Assert.All(view.Workspace.Panes, pane => Assert.Empty(pane.Pinned));
@@ -680,8 +686,8 @@ public sealed class PresetChatTests(WpfTestHost host)
     {
         AppSettings settings = new()
         { OnlyUnread = true };
-        settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
-        settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         MessageTimeline timeline = new(1);
         ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "first"));
@@ -706,7 +712,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.Configure(settings, compact: false);
         Layout(view);
         Assert.True(settings.OnlyUnread);
-        Assert.Equal(ReadMode.OnDisplay, settings.GetReadMode(LiveEventKind.Gift));
+        Assert.Equal(ReadMode.Manual, settings.GetReadMode(LiveEventKind.Gift));
         Assert.Empty(view.Workspace.For(FeedGroup.Gift).Feed.Items);
         view.ToggleUnreadFilter();
         Layout(view);
@@ -715,7 +721,41 @@ public sealed class PresetChatTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task FilterHidesReadAndSilentRowsAndAllowsPendingDisplayRowsToBeReadInPlace() => host.RunAsync(() =>
+    public Task NewDisplayRowsStayHiddenWithoutBeingReadByTheFilter() => host.RunAsync(() =>
+    {
+        AppSettings settings = new() { OnlyUnread = true };
+        settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Silent);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
+        timeline.Accept(Message(MessageKind.Chat, "chat"));
+        timeline.Accept(Message(MessageKind.Gift, "gift"));
+        timeline.Accept(Message(MessageKind.SuperChat, "silent"));
+        Layout(view);
+        Assert.Equal("gift", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
+        Assert.Single(Descendants<Button>(view.Feed), button => button.Name == "MarkRead");
+        Assert.Equal(1, view.Tabs.All.Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Chat].Unread);
+
+        view.MarkAllRead();
+        Layout(view);
+        Assert.Empty(view.Feed.Items);
+        Assert.False(view.CanMarkCurrentRead);
+        Assert.Equal(["gift"], timeline.Read().Where(item => item.IsMarkedRead).Select(item => item.Message.Id));
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        view.ToggleUnreadFilter();
+        Layout(view);
+        Assert.Equal(1, view.Tabs[FeedGroup.Chat].Unread);
+        view.Tabs.SelectAll();
+        Layout(view);
+        Assert.Equal(3, view.Feed.Items.Count);
+        Assert.Equal(0, view.Tabs.All.Unread);
+        Assert.Equal([false, true, false], view.Feed.Items.Cast<ChatLine>().Select(line => line.CanMarkRead));
+    });
+
+    [Fact]
+    public Task FilterOnlyCountsAndMarksManualRowsInSplitPanes() => host.RunAsync(() =>
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
@@ -731,13 +771,14 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.ToggleUnreadFilter();
         timeline.Accept(Message(MessageKind.Chat, "new"));
         Layout(view);
-        Assert.Equal(2, view.Tabs.All.Unread);
-        Assert.Equal("new", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
+        Assert.Equal(1, view.Tabs.All.Unread);
+        Assert.Empty(view.Feed.Items);
+        Assert.Equal(0, view.Workspace.For(FeedGroup.Chat).UnreadCount);
         ListBox gifts = view.Workspace.For(FeedGroup.Gift).Feed;
         Assert.Equal("gift", Assert.Single(gifts.Items.Cast<ChatLine>()).Id);
         Click(Descendants<Button>(gifts).Single(button => button.Name == "MarkRead"));
         Assert.Empty(gifts.Items);
-        Assert.Equal(1, view.Tabs.All.Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
         view.TogglePause();
         view.MarkCurrentRead();
         Assert.Empty(view.Feed.Items);
@@ -746,6 +787,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.Equal(2, view.Feed.Items.Count);
         Assert.Equal(2, gifts.Items.Count);
+        Assert.All(view.Feed.Items.Cast<ChatLine>(), line => Assert.False(line.CanMarkRead || line.IsMarkedRead));
         Assert.True(gifts.Items.Cast<ChatLine>().Single(line => line.Id == "gift").IsMarkedRead);
         Click(Descendants<Button>(gifts).Single(button => button.Name == "MarkRead"));
         Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);

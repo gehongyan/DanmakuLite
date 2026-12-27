@@ -30,9 +30,8 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     internal FeedGroup Group => entry.Message.Category is { } category
         ? LiveEventOptions.Feed(category) : FeedGroup.Interaction;
     internal ReadMode ReadMode { get; set; } = ReadMode.OnDisplay;
-    internal bool InUnreadFilter { get; set; }
     /// <summary>当前视图是否提供手动标记已读的操作。</summary>
-    public bool CanMarkRead => ReadMode == ReadMode.Manual || InUnreadFilter && ReadMode == ReadMode.OnDisplay;
+    public bool CanMarkRead => ReadMode == ReadMode.Manual;
     internal bool IsUnread => ReadMode switch
     {
         ReadMode.Silent => false,

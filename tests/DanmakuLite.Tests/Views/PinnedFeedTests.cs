@@ -123,8 +123,9 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         PinnedStrip strip = Assert.IsType<PinnedStrip>(pane.Content.Children[0]);
         Click(Find(strip, "MarkRead", sc));
         Layout(view, 760);
-        // 仅看未读时，原 SC 和它的撤回提示分别计数。
-        Assert.Equal(2, view.Tabs[FeedGroup.SuperChat].Unread);
+        // 撤回提示为即读，筛选时只计重新标记未读的原 SC。
+        Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
+        Assert.Same(sc, Assert.Single(pane.Feed.Items.Cast<ChatLine>()));
         Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
         Button pin = Find(pane.Feed, "PinMessage", sc);
         Assert.Equal(Visibility.Visible, pin.Visibility);

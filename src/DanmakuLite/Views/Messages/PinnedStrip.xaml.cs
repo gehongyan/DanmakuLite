@@ -53,7 +53,7 @@ internal partial class PinnedStrip
 
         if (!changed && !modelChanged)
         {
-            // 手动已读开关和仅看未读筛选可能变化，不必重建文本或滚动容器。
+            // 手动已读开关可能变化，不必重建文本或滚动容器。
             foreach (HeaderedContentControl row in PinnedRows.Children)
             {
                 if (row.DataContext is ChatLine line && (bool)row.Tag != line.CanMarkRead)

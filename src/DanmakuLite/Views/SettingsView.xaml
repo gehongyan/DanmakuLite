@@ -546,7 +546,7 @@
                         <CheckBox x:Name="OnlyUnread" Content="仅看未读" Height="32">
                             <CheckBox.ToolTip>
                                 <TextBlock TextWrapping="Wrap" MaxWidth="270"
-                                           Text="隐藏静默和已读消息。「显示即已读」的消息也会保留，直到点「已读」或一键已读。关闭筛选后恢复原来的已读方式。"/>
+                                           Text="只显示尚未处理的手动已读消息。即读和静默消息暂时隐藏，退出筛选后照常显示。置顶区保留。"/>
                             </CheckBox.ToolTip>
                         </CheckBox>
                         <CheckBox x:Name="KeepImportantUnread" Content="保留未读礼物、SC 和大航海" Height="32"
