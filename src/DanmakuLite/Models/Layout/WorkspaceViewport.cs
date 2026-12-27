@@ -1,0 +1,53 @@
+using System.Numerics;
+
+namespace DanmakuLite.Models;
+
+// 只根据可用空间和订阅做布局决策，不在窗口连续缩放时构造临时面板树。
+internal readonly record struct WorkspaceViewport(double Width, double Height, FeedGroup Available)
+{
+    internal const double Divider = 6;
+    private const double PaneWidth = 244;
+    private const double PaneHeight = 100;
+
+    internal bool CanSplit => Width >= 560 && Height >= PaneHeight;
+
+    internal WorkspaceMode Select(int columns, WorkspaceLayout? saved, bool single, bool hasOwner)
+    {
+        bool oneCategory = (Available & ~FeedGroup.All) == 0 && BitOperations.IsPow2((uint)Available);
+        if (single || !CanSplit || columns < 2 || Available == FeedGroup.None || oneCategory)
+            return WorkspaceMode.Single;
+
+        if (saved != null && Fits(saved) && (hasOwner || !HasFloatingPanels(saved)))
+            return WorkspaceMode.Saved;
+
+        if ((Available & FeedGroup.Messages) == 0) return WorkspaceMode.Single;
+        return columns >= 3 && Width >= 840 ? WorkspaceMode.ThreeColumns : WorkspaceMode.TwoColumns;
+    }
+
+    internal bool Fits(WorkspaceLayout layout, FeedGroup extra = FeedGroup.None)
+    {
+        Size required = Minimum(layout.Root, Available | extra);
+        return !required.IsEmpty && Width >= required.Width && Height >= required.Height;
+    }
+
+    private bool HasFloatingPanels(WorkspaceLayout layout)
+    {
+        foreach (FloatingPane pane in layout.Floating)
+            if ((pane.Groups & Available) != 0) return true;
+        return false;
+    }
+
+    internal static Size Minimum(PaneNode node, FeedGroup available)
+    {
+        if (node.Groups != FeedGroup.None)
+            return (node.Groups & available) == 0 ? Size.Empty : new Size(PaneWidth, PaneHeight);
+
+        Size first = Minimum(node.First!, available);
+        Size second = Minimum(node.Second!, available);
+        if (first.IsEmpty) return second;
+        if (second.IsEmpty) return first;
+        return node.Vertical
+            ? new Size(Math.Max(first.Width, second.Width), first.Height + Divider + second.Height)
+            : new Size(first.Width + Divider + second.Width, Math.Max(first.Height, second.Height));
+    }
+}

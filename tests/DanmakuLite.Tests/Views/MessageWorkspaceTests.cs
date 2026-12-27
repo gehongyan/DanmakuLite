@@ -165,6 +165,28 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task ResizingATemporarySplitDoesNotReplaceTheSavedWorkspace() => host.RunAsync(() =>
+    {
+        AppSettings settings = new() { ChatLayout = new() };
+        ChatView view = Create(settings, new());
+        Arrange(view, 920);
+        Assert.True(view.Workspace.AddPanel(FeedGroup.Gift));
+        WorkspaceLayout saved = settings.ChatLayout.Workspace!;
+
+        Arrange(view, 640);
+        PaneSplit fallback = Assert.IsType<PaneSplit>(view.PaneHost.Children[0]);
+        GridSplitter divider = Assert.IsType<GridSplitter>(fallback.Children[2]);
+        fallback.ColumnDefinitions[0].Width = new GridLength(1.4, GridUnitType.Star);
+        fallback.UpdateLayout();
+        divider.RaiseEvent(new DragCompletedEventArgs(60, 0, false) { RoutedEvent = Thumb.DragCompletedEvent });
+
+        Assert.Same(saved, settings.ChatLayout.Workspace);
+        Arrange(view, 920);
+        Assert.True(view.Workspace.IsSeparatePanel(FeedGroup.Gift));
+        Assert.Equal(3, view.Workspace.Panes.Count);
+    });
+
+    [Fact]
     public Task DroppingAtEdgesSplitsAndDividerSavesTheResizedTree() => host.RunAsync(() =>
     {
         var settings = new AppSettings { ChatLayout = new() };

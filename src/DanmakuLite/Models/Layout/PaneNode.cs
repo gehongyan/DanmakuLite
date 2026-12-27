@@ -7,22 +7,6 @@ internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNo
     internal bool HasAny(FeedGroup groups) =>
         (Groups & groups) != 0 || First?.HasAny(groups) == true || Second?.HasAny(groups) == true;
 
-    // 投影只用于计算实际需要的空间。保留完整树，以便重新开启分类后恢复原位置。
-    internal PaneNode? Visible(FeedGroup available)
-    {
-        if (Groups != FeedGroup.None)
-        {
-            var visible = Groups & available;
-            return visible == FeedGroup.None ? null : visible == Groups ? this : new PaneNode(visible);
-        }
-        var first = First?.Visible(available);
-        var second = Second?.Visible(available);
-        if (first == null) return second;
-        if (second == null) return first;
-        return ReferenceEquals(first, First) && ReferenceEquals(second, Second)
-            ? this : this with { First = first, Second = second };
-    }
-
     internal PaneNode? Find(FeedGroup groups)
     {
         if (Groups != FeedGroup.None) return Groups.HasFlag(groups) ? this : null;
