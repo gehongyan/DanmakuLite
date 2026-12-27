@@ -4,7 +4,6 @@ using DanmakuLite.Views.Captions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using DanmakuLite.Services;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
 
@@ -49,7 +48,7 @@ public sealed class CaptionPaneTests(WpfTestHost host)
             for (int i = 1; i <= 100; i++) emit($"原文 {i}", true);
             return Task.Delay(Timeout.Infinite, ct);
         });
-        speech.ConfigureTranslation((text, _) => Task.FromResult("译文"), keepHistory: google);
+        speech.ConfigureTranslation((_, _) => Task.FromResult("译文"), keepHistory: google);
         Task stream = Task.CompletedTask;
         try
         {

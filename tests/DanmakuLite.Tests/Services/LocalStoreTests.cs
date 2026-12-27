@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
-using DanmakuLite.Services;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Tests.Services;
@@ -46,7 +45,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.Equal("example-baidu", profile.KeyFor(profile.Captions.Mode));
         Assert.Throws<InvalidOperationException>(() => profile.Change(area, options with { BaiduAppId = "67890" }, null));
         Assert.Throws<InvalidOperationException>(() => profile.Change(area, options with { Endpoint = "https://example.com" }, null));
-        profile = profile.Change(area, options with { Mode = TranslationMode.OpenAI }, null, "");
+        profile = profile.Change(area, options with { Mode = TranslationMode.OpenAi }, null, "");
         Assert.Equal("example-compatible", profile.KeyFor(profile.Captions.Mode));
         Assert.Empty(profile.BaiduSecret!);
         Assert.Equal("example-google", profile.KeyFor(TranslationMode.Google));

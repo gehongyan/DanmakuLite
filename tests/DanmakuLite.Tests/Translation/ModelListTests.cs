@@ -6,7 +6,7 @@ namespace DanmakuLite.Tests.Translation;
 
 public sealed class ModelListTests
 {
-    private static readonly TranslationOptions Cloud = new(TranslationMode.OpenAI, Endpoint: "https://example.invalid/sub/v1/");
+    private static readonly TranslationOptions Cloud = new(TranslationMode.OpenAi, Endpoint: "https://example.invalid/sub/v1/");
 
     private static HttpResponseMessage Reply(string body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body) };

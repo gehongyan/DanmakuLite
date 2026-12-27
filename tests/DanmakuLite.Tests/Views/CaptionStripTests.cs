@@ -3,9 +3,7 @@ using DanmakuLite.Views.Captions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using DanmakuLite.Services;
 using DanmakuLite.Translation;
-using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
 

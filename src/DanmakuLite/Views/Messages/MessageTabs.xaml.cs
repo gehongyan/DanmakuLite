@@ -4,8 +4,6 @@ using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Workspace;
 using DanmakuLite.Themes;
 using DanmakuLite.Controls;
-using DanmakuLite.Models;
-using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views.Messages;
 

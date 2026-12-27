@@ -5,9 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
-using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
-using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
 

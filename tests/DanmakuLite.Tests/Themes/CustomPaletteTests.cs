@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using DanmakuLite.Models;
-using DanmakuLite.Services;
 using DanmakuLite.Tests.Views;
 using DanmakuLite.Themes;
 using DanmakuLite.Views;
@@ -23,20 +22,24 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     public Task EveryStyleHasAReadableDarkAndLightVariant() => host.RunAsync(() =>
     {
         var target = new Grid();
+        ReadOnlySpan<bool> backgrounds = [false, true];
+        ReadOnlySpan<string> colorKeys = ["Ink", "Muted", "Mint", "Gold"];
         foreach (var preset in ColorPreset.All)
-            foreach (bool light in new[] { false, true })
+        {
+            foreach (bool light in backgrounds)
             {
                 var colors = preset.For(light);
                 ThemePalette.Apply(target, light, colors);
                 double background = ThemePalette.Luminance(ThemePalette.Background(light, colors));
                 Assert.Equal(light, background > 0.5);
-                foreach (var key in new[] { "Ink", "Muted", "Mint", "Gold" })
+                foreach (string key in colorKeys)
                 {
                     double text = ThemePalette.Luminance(BrushColor(target, key));
                     Assert.True((Math.Max(text, background) + 0.05) / (Math.Min(text, background) + 0.05) >= 3,
                         $"{preset.Name} {light} {key}");
                 }
             }
+        }
     });
 
     [Fact]

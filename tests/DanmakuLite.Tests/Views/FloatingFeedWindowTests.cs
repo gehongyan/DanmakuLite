@@ -6,8 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using DanmakuLite.Effects;
-using DanmakuLite.Models;
-using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
 

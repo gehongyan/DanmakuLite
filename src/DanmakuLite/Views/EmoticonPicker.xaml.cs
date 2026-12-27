@@ -1,9 +1,7 @@
 using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Effects;
-using DanmakuLite.Models;
 using DanmakuLite.Themes;
-using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views;
 

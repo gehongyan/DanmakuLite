@@ -1,5 +1,4 @@
 using DanmakuLite.Models.Settings;
-using DanmakuLite.Models;
 
 namespace DanmakuLite.Views;
 

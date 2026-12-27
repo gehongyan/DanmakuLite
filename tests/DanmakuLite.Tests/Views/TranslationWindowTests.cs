@@ -11,7 +11,7 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class TranslationWindowTests(WpfTestHost host)
 {
-    private static readonly TranslationOptions Saved = new(TranslationMode.OpenAI, Model: "sample-model");
+    private static readonly TranslationOptions Saved = new(TranslationMode.OpenAi, Model: "sample-model");
 
     private static TranslationWindow Create(TranslationOptions? options = null, string? apiKey = "saved-openai",
         string? baiduSecret = null, string? googleKey = null)

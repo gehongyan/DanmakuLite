@@ -14,7 +14,7 @@ internal sealed class CaptionTranslator(HttpClient http)
     public async Task<IReadOnlyList<string>> ListModelsAsync(TranslationOptions options, string? apiKey, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAI))
+        if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAi))
             throw new InvalidOperationException("当前翻译服务不支持选择模型。");
         bool local = options.Mode == TranslationMode.Ollama;
         Uri endpoint = local
@@ -56,7 +56,7 @@ internal sealed class CaptionTranslator(HttpClient http)
     public async Task<string> TranslateAsync(TranslationOptions options, string? apiKey, string text, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAI or TranslationMode.Baidu or TranslationMode.Google))
+        if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAi or TranslationMode.Baidu or TranslationMode.Google))
             throw new InvalidOperationException("请先选择字幕翻译服务。");
         string source = ReadLanguage(options.Source);
         string target = ReadLanguage(options.Target);

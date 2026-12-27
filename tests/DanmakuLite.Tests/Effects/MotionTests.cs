@@ -1,5 +1,4 @@
 using DanmakuLite.Models.Layout;
-using DanmakuLite.Models;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;

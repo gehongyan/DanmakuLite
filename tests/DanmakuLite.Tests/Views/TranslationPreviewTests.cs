@@ -2,7 +2,6 @@ using System.Windows.Controls.Primitives;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
-using System.Windows.Controls;
 using DanmakuLite.Tests.Translation;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
@@ -14,7 +13,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
 {
     private static readonly TranslationProfile Saved = new()
     {
-        Captions = new(TranslationMode.OpenAI),
+        Captions = new(TranslationMode.OpenAi),
         Incoming = new(TranslationMode.Ollama, "日语"),
         Draft = new(TranslationMode.Baidu, "中文", "英语"),
         Endpoint = "https://previous.invalid/v1", ApiKey = "previous-key", Model = "previous-model",
@@ -99,7 +98,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.True(view.TestTranslationAsync().IsCompletedSuccessfully);
             Assert.Contains("こんにちは", view.Sample.Text);
             Assert.Equal("欢迎", view.TestResult.Text);
-            view.OpenAI.IsChecked = true;
+            view.OpenAi.IsChecked = true;
             Assert.Equal("previous-model", view.Model.Text);
             Assert.Equal(Visibility.Collapsed, view.TestPreview.Visibility);
             view.Ollama.IsChecked = true;

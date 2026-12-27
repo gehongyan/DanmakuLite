@@ -1,7 +1,7 @@
+using System.Globalization;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
-using DanmakuLite.Models;
 
 namespace DanmakuLite.ViewModels;
 
@@ -72,7 +72,8 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     public string TextWithoutNames => entry.Message.TextWithoutNames ?? Text;
     public FanMedal? Medal => entry.Message.Medal;
     public IReadOnlyList<ChatEmoticon>? Emoticons => entry.Message.Emoticons;
-    public string Time => entry.Message.SentAt.ToLocalTime().ToString(IsEntrance ? "HH:mm:ss " : "HH:mm ");
+    public string Time => entry.Message.SentAt.ToLocalTime()
+        .ToString(IsEntrance ? "HH:mm:ss " : "HH:mm ", CultureInfo.InvariantCulture);
     public string Price => $"¥ {entry.Message.Price:0.##}";
     public string? GiftIconUrl => entry.Message.GiftIconUrl;
     public string? GiftPrice => entry.Message.Price > 0 ? $"¥ {entry.Message.Price:0.###}" : null;

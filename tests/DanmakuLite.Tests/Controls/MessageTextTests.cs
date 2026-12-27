@@ -132,7 +132,7 @@ public sealed class MessageTextTests(WpfTestHost host)
         var message = new LiveMessage(MessageKind.SuperChat, "听众", "晚上好", DateTimeOffset.UtcNow);
         var block = new MessageText { DataContext = Line(message), ShowNickname = false };
         Assert.Equal(Visibility.Collapsed, block.Visibility);
-        Assert.Empty(block.Inlines.Cast<Inline>());
+        Assert.Empty(block.Inlines);
         block.DataContext = Line(message with { Medal = new FanMedal("听歌", 12) });
         Assert.Equal(Visibility.Visible, block.Visibility);
         Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);

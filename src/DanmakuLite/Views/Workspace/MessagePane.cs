@@ -3,7 +3,6 @@ using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Messages;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
-using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views.Workspace;

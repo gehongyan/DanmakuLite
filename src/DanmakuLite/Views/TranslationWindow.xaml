@@ -64,7 +64,7 @@
                     <UniformGrid x:Name="Modes" Columns="5" TextElement.FontSize="12" RadioButton.Checked="ModeChanged">
                         <RadioButton x:Name="Off" Style="{StaticResource SegmentChoice}" Content="关闭"/>
                         <RadioButton x:Name="Ollama" Style="{StaticResource SegmentChoice}" Content="本机 Ollama"/>
-                        <RadioButton x:Name="OpenAI" Style="{StaticResource SegmentChoice}" Content="OpenAI 兼容"/>
+                        <RadioButton x:Name="OpenAi" Style="{StaticResource SegmentChoice}" Content="OpenAI 兼容"/>
                         <RadioButton x:Name="Baidu" Style="{StaticResource SegmentChoice}" Content="百度翻译" ToolTip="百度通用翻译"/>
                         <RadioButton x:Name="Google" Style="{StaticResource SegmentChoice}" Content="Google Cloud" ToolTip="Google Cloud Translation Basic v2"/>
                     </UniformGrid>

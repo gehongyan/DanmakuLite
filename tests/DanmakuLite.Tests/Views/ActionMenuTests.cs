@@ -8,7 +8,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
-using DanmakuLite.Themes;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -24,7 +23,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
     }
 
     private static T Part<T>(MenuItem item, string name) where T : FrameworkElement =>
-        Assert.IsAssignableFrom<T>(item.Template.FindName(name, item));
+        Assert.IsType<T>(item.Template.FindName(name, item), exactMatch: false);
 
     [Fact]
     public Task RoomMessageAndShortcutMenusUseTheSameRowsAndPreserveCommandStates() => host.RunAsync(() =>
@@ -36,7 +35,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         var messages = new MessageMenu();
         messages.Prepare(new LiveMessage(MessageKind.Chat, "春", "你好", DateTimeOffset.UnixEpoch), true);
         var room = new RoomMenu(() => 101, _ => { }, (_, _) => { });
-        foreach (var menu in new ContextMenu[] { room, messages, bar.Menu })
+        foreach (var menu in new[] { room, messages, bar.Menu })
         {
             Arrange(menu);
             Assert.Same(menu.FindResource("ActionMenu"), menu.Style);
@@ -90,7 +89,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         var view = new ChatView();
         var id = EventGroup.NextId([]);
         var kinds = Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode).ToArray();
-        view.Workspace.Commands.SaveGroup(new EventGroup(id, "全部事件", kinds, true), false);
+        view.Workspace.Commands.SaveGroup(new EventGroup(id, "全部事件", kinds), false);
         view.Workspace.Commands.PopulateCategory(id, menu);
         Arrange(menu);
         var scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Border>(VisualTreeHelper.GetChild(menu, 0)).Child);

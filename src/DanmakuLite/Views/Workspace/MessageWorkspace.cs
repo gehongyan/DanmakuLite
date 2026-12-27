@@ -3,7 +3,6 @@ using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Captions;
 using DanmakuLite.Views.Messages;
-using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views.Workspace;

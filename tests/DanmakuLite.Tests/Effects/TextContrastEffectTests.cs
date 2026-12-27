@@ -48,7 +48,8 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
         Assert.InRange(full[3 * 4 + 3], 220, 235);
         Assert.InRange(full[10 * 4 + 3], 90, 100);
 
-        foreach (double opacity in new[] { 0.47, 0.15, 0.05, 1.0 })
+        ReadOnlySpan<double> opacities = [0.47, 0.15, 0.05, 1.0];
+        foreach (double opacity in opacities)
         {
             var row = RenderRow(layer, opacity, light);
             // 预乘颜色和透明度必须一起缩放，避免低不透明度下残留黑边或白边。

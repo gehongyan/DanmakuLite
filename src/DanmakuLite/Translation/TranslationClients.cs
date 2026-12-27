@@ -22,7 +22,7 @@ internal sealed class TranslationClients : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         bool local = options.Mode == TranslationMode.Ollama ||
-            options.Mode == TranslationMode.OpenAI &&
+            options.Mode == TranslationMode.OpenAi &&
             Uri.TryCreate(options.Endpoint, UriKind.Absolute, out Uri? endpoint) && endpoint.IsLoopback;
         if (local) return _direct ??= new CaptionTranslator(_local = CreateClient(useProxy: false));
         return _online ??= new CaptionTranslator(_remote = CreateClient(useProxy: true));

@@ -2,7 +2,6 @@ using DanmakuLite.Views.Messages;
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
-using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
 

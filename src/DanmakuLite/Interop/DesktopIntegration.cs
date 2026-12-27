@@ -1,10 +1,7 @@
-using System;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using static DanmakuLite.Interop.NativeMethods;

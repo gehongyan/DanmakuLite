@@ -12,7 +12,7 @@ public sealed class TranslationProfileTests
         Assert.Equal("qwen3:1.7b", local.OllamaModel);
         var profile = original.Change(TranslationArea.Captions, local, null)
             .Change(TranslationArea.Incoming, local, null)
-            .Change(TranslationArea.Draft, local with { Mode = TranslationMode.OpenAI }, "example");
+            .Change(TranslationArea.Draft, local with { Mode = TranslationMode.OpenAi }, "example");
         var changed = profile.Change(TranslationArea.Incoming, local with { OllamaModel = "other:latest" }, null);
         Assert.False(profile.SameService(changed, TranslationArea.Captions));
         Assert.False(profile.SameService(changed, TranslationArea.Incoming));
@@ -31,7 +31,7 @@ public sealed class TranslationProfileTests
             Assert.False(profile.For(area).ShowOriginal);
         }
         var caption = new TranslationOptions(TranslationMode.Ollama, "英语", "繁体中文", ShowOriginal: true);
-        var incoming = new TranslationOptions(TranslationMode.Google, "日语", "简体中文");
+        var incoming = new TranslationOptions(TranslationMode.Google, "日语");
         var draft = new TranslationOptions(TranslationMode.Google, "中文", "日语");
         var next = profile.Change(TranslationArea.Captions, caption, null)
             .Change(TranslationArea.Incoming, incoming, null, newGoogleKey: "example-google")

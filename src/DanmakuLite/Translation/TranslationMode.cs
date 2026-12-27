@@ -2,9 +2,9 @@ namespace DanmakuLite.Translation;
 
 internal enum TranslationMode
 {
-    Off,
-    Ollama,
-    OpenAI,
-    Baidu,
-    Google
+    Off = 0,
+    Ollama = 1,
+    OpenAi = 2,
+    Baidu = 3,
+    Google = 4
 }

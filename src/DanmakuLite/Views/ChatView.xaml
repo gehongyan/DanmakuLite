@@ -185,7 +185,7 @@
                 </MultiDataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
-        <messages:ChatTemplateSelector x:Key="ChatTemplates"
+        <messages:ChatTemplateSelector x:Key="{x:Type messages:ChatTemplateSelector}"
                                        Chat="{StaticResource Chat}"
                                        Gift="{StaticResource Gift}"
                                        SuperChat="{StaticResource SuperChat}"

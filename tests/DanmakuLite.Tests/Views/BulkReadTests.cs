@@ -364,7 +364,7 @@ public sealed class BulkReadTests(WpfTestHost host)
             var layout = WorkspaceLayout.Create(settings.ChatLayout, 2);
             view.Workspace.Edit(layout.Float(FeedGroup.Gift, 20, 20));
             var floating = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
-            var content = Assert.IsAssignableFrom<FrameworkElement>(floating.Content);
+            var content = Assert.IsType<FrameworkElement>(floating.Content, exactMatch: false);
             content.Measure(new Size(320, 400));
             content.Arrange(new Rect(0, 0, 320, 400));
             content.UpdateLayout();

@@ -1,10 +1,8 @@
 using DanmakuLite.Models.Layout;
-using DanmakuLite.Views.Messages;
 using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 
@@ -40,7 +38,8 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
         Assert.Equal([FeedGroup.Gift, FeedGroup.Interaction], workspace.Panes.Select(p => p.Groups));
         var split = Assert.IsType<PaneSplit>(grid.Children[0]);
         var splitter = Assert.IsType<GridSplitter>(split.Children[2]);
-        foreach (double ratio in new[] { .55, .45 })
+        ReadOnlySpan<double> ratios = [.55, .45];
+        foreach (double ratio in ratios)
         {
             split.ColumnDefinitions[0].Width = new GridLength(ratio, GridUnitType.Star);
             split.ColumnDefinitions[2].Width = new GridLength(1 - ratio, GridUnitType.Star);

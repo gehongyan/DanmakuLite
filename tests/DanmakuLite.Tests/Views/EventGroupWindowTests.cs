@@ -3,7 +3,6 @@ using DanmakuLite.Models.Settings;
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
-using DanmakuLite.Models;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -28,7 +27,8 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
             Click(editor.SelectAll);
             Assert.True(editor.Save.IsEnabled);
             Assert.Equal(Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode), editor.Selection);
-            foreach (var name in new[] { "  ", " sc ", "礼物" })
+            ReadOnlySpan<string> invalidNames = ["  ", " sc ", "礼物"];
+            foreach (string name in invalidNames)
             {
                 editor.NameInput.Text = name;
                 Assert.False(editor.Save.IsEnabled);

@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using DanmakuLite.Controls;
-using DanmakuLite.Services;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -23,7 +22,7 @@ public sealed class CaptionListTests(WpfTestHost host)
             emit = report;
             return Task.Delay(Timeout.Infinite, ct);
         });
-        speech.ConfigureTranslation((text, _) => Task.FromResult("译文"), keepHistory);
+        speech.ConfigureTranslation((_, _) => Task.FromResult("译文"), keepHistory);
         CaptionList view = null!;
         Task stream = Task.CompletedTask;
         try

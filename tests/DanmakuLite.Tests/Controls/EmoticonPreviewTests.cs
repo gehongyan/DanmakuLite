@@ -7,7 +7,6 @@ using System.Windows.Media.Imaging;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Controls;
 using DanmakuLite.Tests.Views;
-using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Controls;

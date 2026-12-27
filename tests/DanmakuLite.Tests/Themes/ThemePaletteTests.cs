@@ -46,7 +46,7 @@ public sealed class ThemePaletteTests(WpfTestHost host)
             if (fill != 0) return;
             var tab = picker.GeneralTab.TranslatePoint(new Point(8, 10), picker);
             image.CopyPixels(new Int32Rect((int)tab.X, (int)tab.Y, 1, 1), pixel, 4, 0);
-            Assert.InRange((int)pixel[3], 252, 255);
+            Assert.InRange(pixel[3], 252, 255);
         });
 
     [Fact]

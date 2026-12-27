@@ -3,7 +3,6 @@ using DanmakuLite.Models.Settings;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using DanmakuLite.Models;
 
 namespace DanmakuLite.Services.Persistence;
 

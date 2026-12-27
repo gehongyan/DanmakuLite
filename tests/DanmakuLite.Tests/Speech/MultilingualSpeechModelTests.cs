@@ -47,7 +47,7 @@ public sealed class MultilingualSpeechModelTests : IDisposable
     public async Task OneCacheServesAllMultilingualModesButCorruptionIsDetectedBeforeAudioIsRead()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_cache, "sensevoice-int8-2.0.4"));
-        foreach (var (name, size) in new (string, int)[]
+        foreach (var (name, size) in new[]
         {
             ("tokens.txt", 315894), ("model.int8.onnx", 239233841),
             ("onnxruntime.dll", 17799168), ("sherpa-onnx-c-api.dll", 5864960)

@@ -1,7 +1,6 @@
 using DanmakuLite.Speech.Recognition;
 using System.Buffers.Binary;
 using System.IO;
-using DanmakuLite.Speech;
 
 namespace DanmakuLite.Tests.Speech;
 

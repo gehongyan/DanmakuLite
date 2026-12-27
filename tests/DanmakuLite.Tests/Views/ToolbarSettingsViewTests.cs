@@ -1,11 +1,9 @@
-using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Views.Toolbar;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
-using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -186,7 +184,8 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
         var first = Row(view, 0);
         var grip = (Thumb)first.Children[0];
         double distance = first.ActualHeight * 2;
-        foreach (bool cancel in new[] { true, false })
+        ReadOnlySpan<bool> cancellationCases = [true, false];
+        foreach (bool cancel in cancellationCases)
         {
             grip.RaiseEvent(new DragStartedEventArgs(5, 9) { RoutedEvent = Thumb.DragStartedEvent });
             grip.RaiseEvent(new DragDeltaEventArgs(0, distance) { RoutedEvent = Thumb.DragDeltaEvent });

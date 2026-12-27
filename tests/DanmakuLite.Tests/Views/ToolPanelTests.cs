@@ -8,7 +8,6 @@ using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
-using DanmakuLite.Services;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
 

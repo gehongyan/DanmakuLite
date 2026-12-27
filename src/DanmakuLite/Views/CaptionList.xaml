@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     xmlns:captions="clr-namespace:DanmakuLite.Views.Captions"
-    xmlns:views="clr-namespace:DanmakuLite.Views" Focusable="False">
+    Focusable="False">
     <UserControl.Resources>
         <captions:CaptionTranslationConverter x:Key="CaptionTranslation"/>
     </UserControl.Resources>

@@ -2,7 +2,6 @@ using DanmakuLite.Services.Rooms;
 using System.IO;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
-using DanmakuLite.Services;
 using DanmakuLite.Tests.Views;
 
 namespace DanmakuLite.Tests.Services;

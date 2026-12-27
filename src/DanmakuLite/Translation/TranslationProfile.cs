@@ -28,7 +28,7 @@ internal sealed class TranslationProfile
 
     public string? KeyFor(TranslationMode mode) => mode switch
     {
-        TranslationMode.OpenAI => ApiKey,
+        TranslationMode.OpenAi => ApiKey,
         TranslationMode.Baidu => BaiduSecret,
         TranslationMode.Google => GoogleKey,
         _ => null
@@ -41,7 +41,7 @@ internal sealed class TranslationProfile
         return current.Mode == next.Mode && current.Source == next.Source && current.Target == next.Target &&
             KeyFor(current.Mode) == other.KeyFor(current.Mode) &&
             (current.Mode != TranslationMode.Ollama || OllamaModel == other.OllamaModel) &&
-            (current.Mode != TranslationMode.OpenAI || Endpoint == other.Endpoint && Model == other.Model) &&
+            (current.Mode != TranslationMode.OpenAi || Endpoint == other.Endpoint && Model == other.Model) &&
             (current.Mode != TranslationMode.Baidu || BaiduAppId == other.BaiduAppId);
     }
 
@@ -51,7 +51,7 @@ internal sealed class TranslationProfile
         // 旧密钥与服务地址一起保存。切换服务时绝不把旧密钥转发到新地址。
         if (newKey == null && next.Endpoint != Endpoint && !string.IsNullOrEmpty(ApiKey))
             throw new InvalidOperationException("服务地址已变更，请重新输入或清除密钥。");
-        if (next.Mode == TranslationMode.OpenAI) ChatTranslator.ChatEndpoint(next.Endpoint);
+        if (next.Mode == TranslationMode.OpenAi) ChatTranslator.ChatEndpoint(next.Endpoint);
         if (newBaiduSecret == null && next.BaiduAppId != BaiduAppId && !string.IsNullOrEmpty(BaiduSecret))
             throw new InvalidOperationException("百度 App ID 已变更，请重新输入或清除密钥。");
         TranslationRoute ChangeRoute(TranslationArea target, TranslationRoute old)

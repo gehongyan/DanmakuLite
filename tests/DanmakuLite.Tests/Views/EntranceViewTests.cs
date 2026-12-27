@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Views.Captions;
@@ -429,7 +430,9 @@ public sealed class EntranceViewTests(WpfTestHost host)
             Assert.Single(Badges<MedalBadge>(message)).ToolTip));
         var timestamps = Elements<TextBlock>(view.Feed)
             .Where(item => item.DataContext is ChatLine line && item.Text == line.Time).ToArray();
-        var expected = Enumerable.Range(0, 2).Select(i => DateTimeOffset.UnixEpoch.AddSeconds(i).ToLocalTime().ToString("HH:mm:ss "));
+        var expected = Enumerable.Range(0, 2)
+            .Select(i => DateTimeOffset.UnixEpoch.AddSeconds(i).ToLocalTime()
+                .ToString("HH:mm:ss ", CultureInfo.InvariantCulture));
         Assert.Equal(expected, timestamps.Select(item => item.Text));
         Assert.All(timestamps, item => Assert.Equal(Visibility.Visible, item.Visibility));
 

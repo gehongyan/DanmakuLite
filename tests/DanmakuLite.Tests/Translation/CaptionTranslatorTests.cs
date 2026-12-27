@@ -6,7 +6,7 @@ namespace DanmakuLite.Tests.Translation;
 
 public sealed class CaptionTranslatorTests
 {
-    private static readonly TranslationOptions Cloud = new(TranslationMode.OpenAI, "日语", "简体中文",
+    private static readonly TranslationOptions Cloud = new(TranslationMode.OpenAi, "日语", "简体中文",
         "https://example.invalid/v1/", "test-model");
 
     [Theory]

@@ -1,7 +1,6 @@
 using DanmakuLite.Models.Layout;
 using AutomationProperties = System.Windows.Automation.AutomationProperties;
 using System.Windows.Controls.Primitives;
-using DanmakuLite.Models;
 
 namespace DanmakuLite.Views.Workspace;
 

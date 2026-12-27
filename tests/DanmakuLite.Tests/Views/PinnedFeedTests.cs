@@ -140,7 +140,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
             var initial = WorkspaceLayout.Create(new(), 2);
             view.Workspace.Edit(initial.Float(FeedGroup.Chat, 50, 50));
             var window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
-            var content = Assert.IsAssignableFrom<FrameworkElement>(window.Content);
+            var content = Assert.IsType<FrameworkElement>(window.Content, exactMatch: false);
             Layout(content);
             var pane = view.Workspace.For(FeedGroup.Chat);
             var line = Assert.Single(pane.Feed.Items.Cast<ChatLine>());

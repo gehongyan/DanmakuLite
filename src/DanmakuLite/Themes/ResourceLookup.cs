@@ -3,6 +3,9 @@ namespace DanmakuLite.Themes;
 // 必需资源在创建控件时一次性校验，不让错误模板延迟到消息到达时才暴露。
 internal static class ResourceLookup
 {
+    internal static T Require<T>(this ResourceDictionary resources) where T : class =>
+        RequireValue<T>(typeof(T).Name, resources[typeof(T)]);
+
     internal static T Require<T>(this ResourceDictionary resources, string key) where T : class =>
         RequireValue<T>(key, resources[key]);
 

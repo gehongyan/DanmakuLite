@@ -66,7 +66,7 @@ public partial class TranslationWindow
         var mode = options.Mode switch
         {
             TranslationMode.Ollama => Ollama,
-            TranslationMode.OpenAI => OpenAI,
+            TranslationMode.OpenAi => OpenAi,
             TranslationMode.Baidu => Baidu,
             TranslationMode.Google => Google,
             _ => Off
@@ -124,8 +124,8 @@ public partial class TranslationWindow
         ResetTest();
         CancelListing();
         Local.Visibility = LocalModel.Visibility = Ollama.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        Remote.Visibility = Model.Visibility = OpenAI.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        ModelSettings.Visibility = OpenAI.IsChecked == true || Ollama.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        Remote.Visibility = Model.Visibility = OpenAi.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ModelSettings.Visibility = OpenAi.IsChecked == true || Ollama.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         Test.Visibility = Off.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         UpdateModelHint();
         BaiduSettings.Visibility = Baidu.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -133,7 +133,7 @@ public partial class TranslationWindow
         OffHint.Visibility = Off.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         Languages.IsEnabled = Off.IsChecked != true;
         ShowOriginal.IsEnabled = Languages.IsEnabled;
-        RemoteNote.Visibility = OpenAI.IsChecked == true || Baidu.IsChecked == true || Google.IsChecked == true
+        RemoteNote.Visibility = OpenAi.IsChecked == true || Baidu.IsChecked == true || Google.IsChecked == true
             ? Visibility.Visible : Visibility.Collapsed;
         Languages.Opacity = Languages.IsEnabled ? 1 : 0.5;
         UpdateLanguages();
@@ -202,14 +202,14 @@ public partial class TranslationWindow
 
     private TranslationMode Mode => Baidu.IsChecked == true ? TranslationMode.Baidu :
         Google.IsChecked == true ? TranslationMode.Google :
-        OpenAI.IsChecked == true ? TranslationMode.OpenAI :
+        OpenAi.IsChecked == true ? TranslationMode.OpenAi :
         Ollama.IsChecked == true ? TranslationMode.Ollama : TranslationMode.Off;
 
     internal bool TrySave()
     {
         if (_download != null || !TryRead(out var next, out var key)) return false;
         Result = next;
-        NewApiKey = Mode == TranslationMode.OpenAI ? key : null;
+        NewApiKey = Mode == TranslationMode.OpenAi ? key : null;
         NewBaiduSecret = Mode == TranslationMode.Baidu ? key : null;
         NewGoogleKey = Mode == TranslationMode.Google ? key : null;
         return true;
@@ -221,7 +221,7 @@ public partial class TranslationWindow
         next = _original with { Mode = Mode, Source = Selected(Sources), Target = Selected(Targets), ShowOriginal = ShowOriginal.IsChecked == true };
         var field = next.Mode switch
         {
-            TranslationMode.OpenAI => ApiKey,
+            TranslationMode.OpenAi => ApiKey,
             TranslationMode.Baidu => BaiduSecret,
             TranslationMode.Google => GoogleKey,
             _ => null
@@ -247,7 +247,7 @@ public partial class TranslationWindow
         {
             next = next with { OllamaModel = LocalModel.Text.Trim() };
         }
-        else if (next.Mode == TranslationMode.OpenAI)
+        else if (next.Mode == TranslationMode.OpenAi)
         {
             next = next with { Endpoint = Endpoint.Text.Trim(), Model = Model.Text.Trim() };
             try { _ = ChatTranslator.ChatEndpoint(next.Endpoint); }
@@ -267,7 +267,7 @@ public partial class TranslationWindow
             if (next.Source == "粤语" || next.Target == "粤语") return Fail("Google Cloud 暂不支持粤语，请调整语言。");
             if (key == null && !HasGoogleKey) return Fail("请输入 Google Cloud API 密钥。");
         }
-        if (!modelsOnly && next.Mode is TranslationMode.Ollama or TranslationMode.OpenAI)
+        if (!modelsOnly && next.Mode is TranslationMode.Ollama or TranslationMode.OpenAi)
         {
             var model = next.Mode == TranslationMode.Ollama ? next.OllamaModel : next.Model;
             if (model.Length is 0 or > 256 || model.Any(char.IsControl)) return Fail("请填写有效的模型名称。");
@@ -325,7 +325,7 @@ public partial class TranslationWindow
 
     internal async Task LoadModelsAsync()
     {
-        if (_listing != null || _download != null || Mode is not (TranslationMode.OpenAI or TranslationMode.Ollama)) return;
+        if (_listing != null || _download != null || Mode is not (TranslationMode.OpenAi or TranslationMode.Ollama)) return;
         ResetTest();
         var picker = ActivePicker;
         if (!TryRead(out var options, out var key, modelsOnly: true))

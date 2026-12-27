@@ -1,5 +1,3 @@
-using System.Windows;
-
 namespace DanmakuLite;
 
 public partial class App

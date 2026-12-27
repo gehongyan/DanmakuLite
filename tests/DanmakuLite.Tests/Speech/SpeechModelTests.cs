@@ -43,7 +43,7 @@ public sealed class SpeechModelTests : IDisposable
     {
         var folder = Path.Combine(_cache, "zh-14m-2.0.4");
         Directory.CreateDirectory(folder);
-        foreach (var (name, size) in new (string, int)[]
+        foreach (var (name, size) in new[]
         {
             ("tokens.txt", 48697), ("encoder-epoch-99-avg-1.int8.onnx", 21621684),
             ("decoder-epoch-99-avg-1.int8.onnx", 1888682), ("joiner-epoch-99-avg-1.int8.onnx", 1795562),

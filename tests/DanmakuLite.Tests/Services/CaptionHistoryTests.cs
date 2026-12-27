@@ -1,6 +1,5 @@
 using DanmakuLite.Services.Captions;
 using System.Collections.Specialized;
-using DanmakuLite.Services;
 
 namespace DanmakuLite.Tests.Services;
 

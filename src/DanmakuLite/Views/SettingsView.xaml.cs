@@ -1,4 +1,3 @@
-using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Services.Ffmpeg;
@@ -337,7 +336,7 @@ public partial class SettingsView
         };
         string service = options.Mode switch
         {
-            TranslationMode.OpenAI => "兼容 API",
+            TranslationMode.OpenAi => "兼容 API",
             TranslationMode.Ollama => "本机",
             TranslationMode.Baidu => "百度",
             TranslationMode.Google => "Google Cloud",

@@ -3,7 +3,6 @@ using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using System.Windows.Automation;
 using System.Windows.Interop;
-using DanmakuLite.Models;
 using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;

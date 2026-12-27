@@ -76,7 +76,7 @@ public sealed class PresetChatTests(WpfTestHost host)
 
         Layout(view, 336);
         Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
-        Layout(view, 720);
+        Layout(view);
         Assert.Equal(Visibility.Collapsed, view.Tabs.Visibility);
         settings.ChatLayout = new ChatLayout { Columns = 1 };
         view.Configure(settings, compact: false);
@@ -232,7 +232,8 @@ public sealed class PresetChatTests(WpfTestHost host)
         settings.SwitchPreset("主播");
         var timeline = new MessageTimeline();
         var view = Open(settings, timeline);
-        foreach (var id in new[] { "first", "middle", "last" }) timeline.Accept(Message(MessageKind.Chat, id));
+        ReadOnlySpan<string> chatIds = ["first", "middle", "last"];
+        foreach (string id in chatIds) timeline.Accept(Message(MessageKind.Chat, id));
         Layout(view);
         var original = Assert.IsType<ChatLine>(view.Feed.Items[1]);
         Click(Descendants<Button>(view.Feed).Single(button => button.Name == "PinMessage" &&
@@ -263,7 +264,8 @@ public sealed class PresetChatTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.SuperChat, "sc"));
         Layout(view);
         var right = view.Workspace.For(FeedGroup.Gift);
-        foreach (var id in new[] { "gift", "sc" })
+        ReadOnlySpan<string> messageIds = ["gift", "sc"];
+        foreach (string id in messageIds)
         {
             Click(Descendants<Button>(right.Feed).Single(button =>
                 button.Name == "PinMessage" && button.DataContext is ChatLine line && line.Id == id));

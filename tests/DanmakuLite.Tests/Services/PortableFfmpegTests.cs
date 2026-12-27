@@ -4,7 +4,6 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
-using DanmakuLite.Services;
 using DanmakuLite.Tests.Translation;
 using DanmakuLite.Tests.Updates;
 

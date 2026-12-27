@@ -12,11 +12,11 @@ public sealed class TranslationClientsTests
         CaptionTranslator remote = clients.Get(new(TranslationMode.Google));
 
         Assert.NotSame(local, remote);
-        Assert.Same(local, clients.Get(new(TranslationMode.OpenAI, Endpoint: "http://127.0.0.1:1234/v1")));
-        Assert.Same(local, clients.Get(new(TranslationMode.OpenAI, Endpoint: "http://[::1]/v1")));
-        Assert.Same(remote, clients.Get(new(TranslationMode.OpenAI)));
+        Assert.Same(local, clients.Get(new(TranslationMode.OpenAi, Endpoint: "http://127.0.0.1:1234/v1")));
+        Assert.Same(local, clients.Get(new(TranslationMode.OpenAi, Endpoint: "http://[::1]/v1")));
+        Assert.Same(remote, clients.Get(new(TranslationMode.OpenAi)));
         Assert.Same(remote, clients.Get(new(TranslationMode.Baidu)));
-        Assert.Null(clients.Bind(new(TranslationMode.Off), null));
+        Assert.Null(clients.Bind(new(), null));
     }
 
     [Fact]

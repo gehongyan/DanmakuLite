@@ -1,9 +1,7 @@
-using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Persistence;
 using System.IO;
 using DanmakuLite.Models;
-using DanmakuLite.Services;
 
 namespace DanmakuLite.Tests.Services;
 

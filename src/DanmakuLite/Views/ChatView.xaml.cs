@@ -69,7 +69,7 @@ public partial class ChatView
     {
         InitializeComponent();
         Model = DataContext as ChatViewModel ?? throw new InvalidOperationException("缺少聊天视图模型。");
-        Templates = Resources.Require<ChatTemplateSelector>("ChatTemplates");
+        Templates = Resources.Require<ChatTemplateSelector>();
         Workspace = new MessageWorkspace(PaneHost, Model, Templates, RefreshPanes);
         InitializeWorkspace();
         Composer.SendRequested += item => SendRequested?.Invoke(item);

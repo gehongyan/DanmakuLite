@@ -1,5 +1,4 @@
 using DanmakuLite.Speech.Recognition;
-using DanmakuLite.Speech;
 
 namespace DanmakuLite.Tests.Speech;
 

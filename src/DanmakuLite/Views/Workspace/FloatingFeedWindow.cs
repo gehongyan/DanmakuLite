@@ -6,7 +6,6 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using DanmakuLite.Effects;
 using DanmakuLite.Interop;
-using DanmakuLite.Models;
 using DanmakuLite.Themes;
 using static DanmakuLite.Interop.NativeMethods;
 using FormsScreen = System.Windows.Forms.Screen;

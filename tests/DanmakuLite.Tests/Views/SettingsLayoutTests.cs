@@ -101,7 +101,8 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
         var tab = (RadioButton)view.EventsPanel.EventGroups.Children[1];
         tab.IsChecked = true;
         view.Changed += () => throw new InvalidOperationException("调整窗口大小不应更改设置");
-        foreach (int width in new[] { 798, 318, 679, 680, 334, 798 })
+        ReadOnlySpan<int> widths = [798, 318, 679, 680, 334, 798];
+        foreach (int width in widths)
         {
             Layout(view, width, 398);
             if (width >= 680)

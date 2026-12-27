@@ -6,7 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using DanmakuLite.Effects;
 using DanmakuLite.Models;
-using DanmakuLite.Services;
 using DanmakuLite.Speech;
 using DanmakuLite.Views;
 
