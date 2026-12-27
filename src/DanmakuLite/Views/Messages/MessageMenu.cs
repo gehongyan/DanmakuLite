@@ -1,5 +1,6 @@
 using System.Windows.Automation;
 using DanmakuLite.ViewModels;
+using DanmakuLite.ViewModels.Messages;
 
 namespace DanmakuLite.Views.Messages;
 
@@ -95,17 +96,7 @@ internal sealed class MessageMenu : ContextMenu
 
     internal bool Prepare(LiveMessage? message, bool showNickname)
     {
-        _text = message?.Kind is MessageKind.Chat or MessageKind.SuperChat
-            ? showNickname ? message.Text : message.TextWithoutNames ?? message.Text : null;
-        if (string.IsNullOrWhiteSpace(_text))
-        {
-            _text = null;
-        }
-
-        bool identify = showNickname && message is { IsAnonymous: false };
-        _name = identify && !string.IsNullOrWhiteSpace(message?.Nickname) ? message.Nickname : null;
-        _profile = identify && message is { UserId: > 0 }
-            ? FormattableString.Invariant($"https://space.bilibili.com/{message.UserId}") : null;
+        (_text, _name, _profile) = MessageActions.For(message, showNickname);
         _copyText.Visibility = _text != null ? Visibility.Visible : Visibility.Collapsed;
         _copyName.Visibility = _name != null ? Visibility.Visible : Visibility.Collapsed;
         _copyLink.Visibility = _openProfile.Visibility = _profile != null ? Visibility.Visible : Visibility.Collapsed;

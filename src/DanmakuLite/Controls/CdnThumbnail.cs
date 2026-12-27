@@ -1,8 +1,6 @@
 using System.IO;
-using System.Net;
-using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
+using DanmakuLite.Services.Images;
 
 namespace DanmakuLite.Controls;
 
@@ -14,19 +12,9 @@ public abstract class CdnThumbnail : FrameworkElement
         nameof(Url), typeof(string), typeof(CdnThumbnail),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, OnSourceChanged));
 
-    private const int MaxBytes = 2 * 1024 * 1024;
     private const int MaxEntries = 64;
     private protected const int ThumbnailSize = 96;
     private const int PreviewSize = 320;
-    private static readonly SemaphoreSlim Slots = new(3, 3);
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        ConnectTimeout = TimeSpan.FromSeconds(4),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-    });
-
     private static readonly Dictionary<(string Url, int Size), BitmapSource> Images = [];
     private static readonly Queue<(string Url, int Size)> ImageKeys = [];
     private static int _cachedPixels;
@@ -129,42 +117,7 @@ public abstract class CdnThumbnail : FrameworkElement
         }
     }
 
-    internal static Uri? ParseUrl(string? value, bool upgradeHttp = false)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value.Length > 2048)
-        {
-            return null;
-        }
-
-        if (value.StartsWith("//", StringComparison.Ordinal))
-        {
-            value = "https:" + value;
-        }
-
-        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-            || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.HostNameType != UriHostNameType.Dns)
-        {
-            return null;
-        }
-
-        if (!uri.IdnHost.EndsWith(".hdslb.com", StringComparison.OrdinalIgnoreCase)
-            && !uri.IdnHost.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        if (uri.Scheme == Uri.UriSchemeHttps)
-        {
-            return uri;
-        }
-        // 部分表情仍返回 HTTP 地址，只在通过 CDN 校验后升级，绝不发送明文请求。
-        if (upgradeHttp && uri.Scheme == Uri.UriSchemeHttp)
-        {
-            return new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
-        }
-
-        return null;
-    }
+    internal static Uri? ParseUrl(string? value, bool upgradeHttp = false) => CdnImages.ParseUrl(value, upgradeHttp);
 
     private protected static BitmapSource? CachedThumbnail(Uri uri)
     {
@@ -184,17 +137,28 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private static async Task<BitmapSource?> LoadAsync(Uri uri, int size, CancellationToken token)
     {
-        try
+        BitmapSource? Cached()
         {
-            return await DownloadAsync(uri, size, token).ConfigureAwait(false);
+            lock (Images)
+            {
+                return Images.GetValueOrDefault((uri.AbsoluteUri, size));
+            }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or IOException
-            or NotSupportedException or FormatException or InvalidOperationException or ArgumentException
-            or COMException or OverflowException)
+
+        if (Cached() is { } cached)
         {
-            // 下载或解码失败时保留文字，不记录图片地址。
-            return null;
+            return cached;
         }
+
+        BitmapSource? image = await CdnImages.FetchAsync(uri, Cached, stream => Decode(stream, size), token)
+            .ConfigureAwait(false);
+        if (image != null && !token.IsCancellationRequested)
+        {
+            CacheImage(uri, size, image);
+            return image;
+        }
+
+        return null;
     }
 
     internal static void CacheImage(Uri uri, int size, BitmapSource image)
@@ -217,69 +181,6 @@ public abstract class CdnThumbnail : FrameworkElement
                 _cachedPixels -= removed.PixelWidth * removed.PixelHeight;
                 Images.Remove(oldest);
             }
-        }
-    }
-
-    private static async Task<BitmapSource?> DownloadAsync(Uri uri, int size, CancellationToken token)
-    {
-        (string AbsoluteUri, int size) key = (uri.AbsoluteUri, size);
-        lock (Images)
-        {
-            if (Images.TryGetValue(key, out BitmapSource? cached))
-            {
-                return cached;
-            }
-        }
-
-        await Slots.WaitAsync(token).ConfigureAwait(false);
-        try
-        {
-            lock (Images)
-            {
-                if (Images.TryGetValue(key, out BitmapSource? cached))
-                {
-                    return cached;
-                }
-            }
-
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(8));
-            CancellationToken ct = timeout.Token;
-            using HttpResponseMessage response = await Client.GetAsync(
-                uri,
-                HttpCompletionOption.ResponseHeadersRead,
-                ct)
-                .ConfigureAwait(false);
-            if (response.StatusCode != HttpStatusCode.OK
-                || response.Content.Headers.ContentLength is <= 0 or > MaxBytes
-                || response.Content.Headers.ContentType?.MediaType?.StartsWith(
-                    "image/",
-                    StringComparison.OrdinalIgnoreCase) != true)
-            {
-                return null;
-            }
-
-            await response.Content.LoadIntoBufferAsync(MaxBytes, ct).ConfigureAwait(false);
-            using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            // 网络读取同步完成时也不在 UI 线程解码，且整个解码过程都在流的有效期内。
-            if (!Thread.CurrentThread.IsThreadPoolThread)
-            {
-                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
-            }
-
-            ct.ThrowIfCancellationRequested();
-            BitmapSource? image = Decode(stream, size);
-            if (image == null || ct.IsCancellationRequested)
-            {
-                return null;
-            }
-
-            CacheImage(uri, size, image);
-            return image;
-        }
-        finally
-        {
-            Slots.Release();
         }
     }
 
