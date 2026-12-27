@@ -128,13 +128,15 @@ public sealed class RoomConnectionTests(WpfTestHost host)
         {
             listening = session.RunAsync(status => states.Add(status.State), stop.Token, changes.Add);
         });
+        Assert.NotNull(listening);
+        Assert.NotNull(send);
 
         await host.RunAsync(() =>
         {
             Assert.True(session.IsConnected);
             session.SeedMissingStatistics();
             Assert.Equal(1, stream.SnapshotCount);
-            send!(new LiveMessage(MessageKind.Interaction, "", "", DateTimeOffset.UnixEpoch)
+            send(new LiveMessage(MessageKind.Interaction, "", "", DateTimeOffset.UnixEpoch)
             {
                 Event = LiveEventKind.RoomChange,
                 RoomTitle = "新标题"
@@ -144,10 +146,10 @@ public sealed class RoomConnectionTests(WpfTestHost host)
         {
             Assert.Equal("新标题", Assert.Single(changes).Title);
             stop.Cancel();
-            send!(new LiveMessage(MessageKind.Chat, "观众", "过期消息", DateTimeOffset.UnixEpoch));
+            send(new LiveMessage(MessageKind.Chat, "观众", "过期消息", DateTimeOffset.UnixEpoch));
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listening!.WaitAsync(TimeSpan.FromSeconds(3)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listening.WaitAsync(TimeSpan.FromSeconds(3)));
         Assert.Empty(session.Timeline.Read());
         Assert.Equal([RoomConnectionState.Connecting, RoomConnectionState.Connected], states);
         Assert.False(session.IsConnected);

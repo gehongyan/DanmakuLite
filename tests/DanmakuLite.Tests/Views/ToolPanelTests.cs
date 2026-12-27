@@ -94,7 +94,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
             Assert.Equal(split, view.Workspace.IsSplit);
             if (id == FeedGroup.Rank)
             {
-                Assert.Equal(2, view.Workspace.Ranking!.Rows.Items.Count);
+                Assert.NotNull(view.Workspace.Ranking);
+                Assert.Equal(2, view.Workspace.Ranking.Rows.Items.Count);
                 Assert.Equal("看过 42", view.StatisticsText.Text);
                 Assert.Null(Assert.Single(view.StatisticsText.Children.Cast<TextBlock>()).ContextMenu);
                 if (!split)
@@ -149,7 +150,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
         Assert.True(settings.IsEventVisible(LiveEventKind.Rank));
         Assert.False(settings.IsEventVisible(LiveEventKind.HighEnergy));
         Assert.Equal(1, subscriptions);
-        Assert.Equal("等待高能榜推送", view.Workspace.Ranking!.Hint.Text);
+        Assert.NotNull(view.Workspace.Ranking);
+        Assert.Equal("等待高能榜推送", view.Workspace.Ranking.Hint.Text);
         Assert.NotNull(view.Workspace.Captions);
         Assert.False(Tool(view, FeedGroup.Captions).IsEnabled);
         Assert.False(Tool(view, FeedGroup.Rank).IsEnabled);
@@ -211,7 +213,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
         Push(timeline, new(1, "夏"), new(2, "秋"));
         Click(Tool(view, FeedGroup.Rank));
         Assert.Equal("看过 42", view.StatisticsText.Text);
-        Assert.Equal(2, view.Workspace.Ranking!.Rows.Items.Count);
+        Assert.NotNull(view.Workspace.Ranking);
+        Assert.Equal(2, view.Workspace.Ranking.Rows.Items.Count);
         Select(view, FeedGroup.Rank, "仅在统计栏显示榜首");
         Assert.True(settings.IsEventVisible(LiveEventKind.Rank));
         Assert.Null(view.Workspace.Ranking);
@@ -222,7 +225,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
         Assert.False(settings.IsEventVisible(LiveEventKind.Rank));
         Assert.Null(view.Workspace.Ranking);
         Assert.Equal("看过 42", view.StatisticsText.Text);
-        Assert.False(settings.ChatLayout.Workspace!.Contains(FeedGroup.Rank));
+        Assert.NotNull(settings.ChatLayout.Workspace);
+        Assert.False(settings.ChatLayout.Workspace.Contains(FeedGroup.Rank));
     });
 
     [Fact]
@@ -244,7 +248,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
         Arrange(view, 1100);
         Assert.Same(saved, settings.ChatLayout.Workspace);
         Assert.NotNull(view.Workspace.Captions);
-        Assert.Equal(2, view.Workspace.Ranking!.Rows.Items.Count);
+        Assert.NotNull(view.Workspace.Ranking);
+        Assert.Equal(2, view.Workspace.Ranking.Rows.Items.Count);
         Assert.Equal(Visibility.Collapsed, view.StatisticsBar.Visibility);
     });
 
@@ -262,7 +267,8 @@ public sealed class ToolPanelTests(WpfTestHost host)
             Click(Tool(view, FeedGroup.Rank));
             Push(timeline, new RankEntry(1, "夏"));
             view.Refresh();
-            view.Workspace.Edit(settings.ChatLayout.Workspace!.Float(FeedGroup.Rank, 20, 20));
+            Assert.NotNull(settings.ChatLayout.Workspace);
+            view.Workspace.Edit(settings.ChatLayout.Workspace.Float(FeedGroup.Rank, 20, 20));
             Assert.Equal("高能榜", Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>()).Title);
             RankPane panel = Assert.IsType<RankPane>(view.Workspace.Ranking);
             Assert.Single(panel.Rows.Items);

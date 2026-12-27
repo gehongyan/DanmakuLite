@@ -43,7 +43,8 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 MenuItem item = Assert.Single(menu.Items.OfType<MenuItem>(), i => Equals(i.Header, "拆为独立窗口"));
                 item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
-                Assert.Equal(FeedGroup.Gift, Assert.Single(settings.ChatLayout.Workspace!.Floating).Groups);
+                Assert.NotNull(settings.ChatLayout.Workspace);
+                Assert.Equal(FeedGroup.Gift, Assert.Single(settings.ChatLayout.Workspace.Floating).Groups);
                 Assert.False(workspace.CanFloatPanel(FeedGroup.Gift));
                 Assert.False(workspace.FloatPanel(FeedGroup.Gift));
                 Assert.Single(workspace.For(FeedGroup.Gift).Feed.Items);
@@ -54,9 +55,12 @@ public sealed class FloatPanelTests(WpfTestHost host)
             });
             await host.RunAsync(() =>
             {
-                Assert.Empty(owner!.OwnedWindows);
-                Assert.Empty(settings.ChatLayout.Workspace!.Floating);
-                MessageWorkspace workspace = view!.Workspace;
+                Assert.NotNull(owner);
+                Assert.Empty(owner.OwnedWindows);
+                Assert.NotNull(settings.ChatLayout.Workspace);
+                Assert.Empty(settings.ChatLayout.Workspace.Floating);
+                Assert.NotNull(view);
+                MessageWorkspace workspace = view.Workspace;
                 Assert.Same(workspace.For(FeedGroup.SuperChat), workspace.For(FeedGroup.Gift));
                 Assert.Equal(1, workspace.Panes.Sum(p => p.Feed.Items.Count));
                 Assert.True(workspace.CanFloatPanel(FeedGroup.Gift));
@@ -90,7 +94,8 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 MessageWorkspace workspace = view.Workspace;
                 Assert.False(workspace.CanAddPanel(group));
                 Assert.True(workspace.FloatPanel(group));
-                Assert.Equal(group, Assert.Single(settings.ChatLayout.Workspace!.Floating).Groups);
+                Assert.NotNull(settings.ChatLayout.Workspace);
+                Assert.Equal(group, Assert.Single(settings.ChatLayout.Workspace.Floating).Groups);
                 Assert.False(workspace.CanFloatPanel(group));
                 FloatingFeedWindow window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
                 Assert.Equal(rank ? "高能榜" : "字幕", window.Title);
@@ -98,10 +103,13 @@ public sealed class FloatPanelTests(WpfTestHost host)
             });
             await host.RunAsync(() =>
             {
-                Assert.Empty(owner!.OwnedWindows);
-                Assert.False(settings.ChatLayout.Workspace!.Contains(group));
+                Assert.NotNull(owner);
+                Assert.Empty(owner.OwnedWindows);
+                Assert.NotNull(settings.ChatLayout.Workspace);
+                Assert.False(settings.ChatLayout.Workspace.Contains(group));
                 Assert.Equal(rank, settings.IsEventVisible(LiveEventKind.Rank));
-                Assert.Null(view!.Workspace.Captions);
+                Assert.NotNull(view);
+                Assert.Null(view.Workspace.Captions);
                 Assert.Null(view.Workspace.Ranking);
             });
         }

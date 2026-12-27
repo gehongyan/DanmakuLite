@@ -139,10 +139,9 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     {
         TaskCompletionSource<string> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task pending = Task.CompletedTask;
-        ChatView view = null!;
+        ChatView view = await host.CreateAsync(static () => Create());
         await host.RunAsync(() =>
         {
-            view = Create();
             CancellationToken token = CancellationToken.None;
             view.Composer.ConfigureDraftTranslation((_, ct) =>
 {

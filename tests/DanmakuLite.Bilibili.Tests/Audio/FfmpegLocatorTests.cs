@@ -62,7 +62,9 @@ public sealed class FfmpegLocatorTests : IDisposable
     {
         string installed = AddFile("installed");
         string shim = AddFile("shims");
-        string[] locations = [Path.Combine(_root.FullName, "missing"), Path.GetDirectoryName(installed)!];
+        string? location = Path.GetDirectoryName(installed);
+        Assert.NotNull(location);
+        string[] locations = [Path.Combine(_root.FullName, "missing"), location];
         string?[] paths = [Path.GetDirectoryName(shim)];
         Assert.Equal(installed, FfmpegLocator.Find(null, locations, paths));
         File.Delete(installed);

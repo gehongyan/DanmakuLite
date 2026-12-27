@@ -236,7 +236,7 @@ public sealed class SpeechControllerTests
     [Fact]
     public async Task ReviewingDoesNotStopRecognitionAndStoppingClearsTheHistory()
     {
-        Action<string, bool> report = null!;
+        Action<string, bool>? report = null;
         SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, receive, ct) =>
         {
             report = receive;
@@ -249,6 +249,7 @@ public sealed class SpeechControllerTests
             speech.Changed += Reported;
             try
             {
+                Assert.NotNull(report);
                 report(text, final);
                 await updated.Task.WaitAsync(TimeSpan.FromSeconds(5));
             }

@@ -46,7 +46,8 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
             split.ColumnDefinitions[2].Width = new GridLength(1 - ratio, GridUnitType.Star);
             split.UpdateLayout();
             splitter.RaiseEvent(new DragCompletedEventArgs(20, 0, false) { RoutedEvent = Thumb.DragCompletedEvent });
-            Assert.Equal(ratio, settings.Workspace!.Root.Second!.Ratio, 2);
+            Assert.NotNull(settings.Workspace?.Root.Second);
+            Assert.Equal(ratio, settings.Workspace.Root.Second.Ratio, 2);
             Assert.Equal(layout.Root.Ratio, settings.Workspace.Root.Ratio);
             Assert.True(settings.Workspace.IsValid());
         }
@@ -74,7 +75,8 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
         Assert.Equal(["⠿", "礼物", "SC"], surface.Handles.Children.OfType<Thumb>().Select(t => (string)t.DataContext));
         workspace.Edit(layout.Dock(FeedGroup.Gift, surface.Groups, DockPosition.Top));
         Assert.Equal([FeedGroup.Gift, FeedGroup.SuperChat], workspace.Panes.Select(p => p.Groups));
-        Assert.True(settings.Workspace!.IsValid());
+        Assert.NotNull(settings.Workspace);
+        Assert.True(settings.Workspace.IsValid());
         workspace.Configure(settings, false, false);
         Assert.Equal([FeedGroup.Chat, FeedGroup.Gift, FeedGroup.SuperChat | FeedGroup.Guard | Activity],
             workspace.Panes.Select(p => p.Groups));

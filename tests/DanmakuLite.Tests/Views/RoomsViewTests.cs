@@ -224,27 +224,27 @@ public sealed class RoomsViewTests(WpfTestHost host)
         TaskCompletionSource<RoomPage> stale = client.QueuePending();
         client.QueuePage(false, 201);
         client.QueueFollowingPage(true, 2, [102]);
-        RoomsView view = null!;
-        await host.RunAsync(() =>
+        RoomsView view = await host.CreateAsync(() =>
         {
-            view = Open(client, new Account(1, "甲", null));
+            RoomsView current = Open(client, new Account(1, "甲", null));
             Assert.Equal([1, 2], client.FollowingPages);
-            Assert.DoesNotContain("加载中", view.CountLabel.Text);
-            Assert.True(view.Query.IsEnabled);
-            Layout(view);
-            Button choose = Assert.Single(Elements<Button>(view.Matches), button => button.Content is DockPanel);
+            Assert.DoesNotContain("加载中", current.CountLabel.Text);
+            Assert.True(current.Query.IsEnabled);
+            Layout(current);
+            Button choose = Assert.Single(Elements<Button>(current.Matches), button => button.Content is DockPanel);
             Assert.True(choose.IsEnabled);
             long selected = 0;
-            view.Selected += id => selected = id;
+            current.Selected += id => selected = id;
             Click(choose);
             Assert.Equal(101, selected);
 
             CancellationToken request = client.LastRequest;
-            view.Query.Text = "主播";
+            current.Query.Text = "主播";
             Assert.True(request.IsCancellationRequested);
-            Assert.Equal([201L], Ids(view));
-            view.Query.Clear();
+            Assert.Equal([201L], Ids(current));
+            current.Query.Clear();
             Assert.Equal([1, 2, 2], client.FollowingPages);
+            return current;
         });
         stale.SetResult(ScriptedRoomDirectory.Page(false, 199));
         await host.RunAsync(() => Assert.Equal([101L, 102L], Ids(view)));
@@ -281,15 +281,15 @@ public sealed class RoomsViewTests(WpfTestHost host)
         TaskCompletionSource<RoomPage> stale = client.QueuePending();
         client.QueuePage(false, 202);
         TaskCompletionSource<RoomPage> cleared = client.QueuePending();
-        RoomsView view = null!;
-        await host.RunAsync(() =>
+        RoomsView view = await host.CreateAsync(() =>
         {
-            view = Open(client, new Account(1, "甲", null));
-            view.Query.Text = "主播1";
+            RoomsView current = Open(client, new Account(1, "甲", null));
+            current.Query.Text = "主播1";
             CancellationToken request = client.LastRequest;
-            view.Query.Text = "主播2";
+            current.Query.Text = "主播2";
             Assert.True(request.IsCancellationRequested);
-            Assert.Equal([202L], Ids(view));
+            Assert.Equal([202L], Ids(current));
+            return current;
         });
         stale.SetResult(ScriptedRoomDirectory.Page(true, 199));
         await host.RunAsync(() =>
@@ -333,19 +333,19 @@ public sealed class RoomsViewTests(WpfTestHost host)
         client.QueueFollowingPage(true, 2, [101]);
         TaskCompletionSource<RoomPage> stale = client.QueuePending();
         client.QueuePage(false, 909);
-        RoomsView view = null!;
-        await host.RunAsync(() =>
+        RoomsView view = await host.CreateAsync(() =>
         {
             Account account = new(1, "甲", null);
-            view = Open(client, account);
+            RoomsView current = Open(client, account);
             CancellationToken request = client.LastRequest;
             if (!changeAccount)
             {
-                view.StopLoading();
+                current.StopLoading();
                 Assert.True(request.IsCancellationRequested);
             }
-            view.Open(client, new AppSettings(), changeAccount ? new Account(2, "乙", null) : account, 0, false);
+            current.Open(client, new AppSettings(), changeAccount ? new Account(2, "乙", null) : account, 0, false);
             Assert.True(request.IsCancellationRequested);
+            return current;
         });
         stale.SetResult(ScriptedRoomDirectory.Page(false, 102));
         await host.RunAsync(() =>

@@ -141,13 +141,15 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         Assert.True(workspace.CanAddPanel(FeedGroup.SuperChat));
         Assert.Null(settings.ChatLayout.Workspace);
         Assert.True(workspace.AddPanel(FeedGroup.SuperChat));
-        WorkspaceLayout saved = settings.ChatLayout.Workspace!;
-        Assert.False(saved.Root.Second!.Vertical);
-        Assert.Equal(FeedGroup.SuperChat, saved.Root.Second.Second!.Groups);
+        WorkspaceLayout? saved = settings.ChatLayout.Workspace;
+        Assert.NotNull(saved);
+        Assert.NotNull(saved.Root.Second);
+        Assert.False(saved.Root.Second.Vertical);
+        Assert.Equal(FeedGroup.SuperChat, saved.Root.Second.Second?.Groups);
         Assert.True(workspace.IsSeparatePanel(FeedGroup.SuperChat));
         Assert.False(workspace.AddPanel(FeedGroup.SuperChat));
         Assert.True(workspace.AddPanel(FeedGroup.Gift));
-        Assert.True(settings.ChatLayout.Workspace!.Root.Second!.First!.Vertical);
+        Assert.True(settings.ChatLayout.Workspace?.Root.Second?.First?.Vertical);
         Assert.Equal(4, workspace.Panes.Count);
         Assert.Equal(4, workspace.Panes.Sum(p => p.Feed.Items.Count));
         Assert.Single(workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>());
@@ -167,7 +169,8 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         Assert.Equal(FeedGroup.All & ~(FeedGroup.Guard | FeedGroup.Interaction), workspace.AvailablePanels);
         Assert.False(workspace.AddPanel(FeedGroup.Guard));
         Assert.True(workspace.AddPanel(FeedGroup.Gift));
-        WorkspaceLayout saved = settings.ChatLayout.Workspace!;
+        WorkspaceLayout? saved = settings.ChatLayout.Workspace;
+        Assert.NotNull(saved);
         Assert.True(saved.IsValid());
         Arrange(view, 610);
         Assert.False(workspace.AddPanel(FeedGroup.SuperChat));
@@ -186,7 +189,8 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         ChatView view = Create(settings, new());
         Arrange(view, 920);
         Assert.True(view.Workspace.AddPanel(FeedGroup.Gift));
-        WorkspaceLayout saved = settings.ChatLayout.Workspace!;
+        WorkspaceLayout? saved = settings.ChatLayout.Workspace;
+        Assert.NotNull(saved);
 
         Arrange(view, 640);
         PaneSplit fallback = Assert.IsType<PaneSplit>(view.PaneHost.Children[0]);
@@ -217,7 +221,8 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         view.Workspace.Edit(initial.Dock(FeedGroup.Gift, right.Groups, position));
         Arrange(view, 680);
         Assert.Equal(3, view.Workspace.Panes.Count);
-        Assert.True(settings.ChatLayout.Workspace!.Root.Second!.Vertical);
+        Assert.NotNull(settings.ChatLayout.Workspace?.Root.Second);
+        Assert.True(settings.ChatLayout.Workspace.Root.Second.Vertical);
         PaneSplit grid = Assert.IsType<PaneSplit>(view.PaneHost.Children[0]);
         GridSplitter splitter = Assert.IsType<GridSplitter>(grid.Children[2]);
         grid.ColumnDefinitions[0].Width = new GridLength(2, GridUnitType.Star);
@@ -268,7 +273,8 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             WorkspaceLayout initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
             workspace.Edit(initial.Float(FeedGroup.Gift | FeedGroup.SuperChat, 20, 20));
             Assert.True(workspace.AddPanel(FeedGroup.Gift));
-            Assert.Equal(FeedGroup.SuperChat, Assert.Single(settings.ChatLayout.Workspace!.Floating).Groups);
+            Assert.NotNull(settings.ChatLayout.Workspace);
+            Assert.Equal(FeedGroup.SuperChat, Assert.Single(settings.ChatLayout.Workspace.Floating).Groups);
             Assert.Equal("SC", Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>()).Title);
             Assert.True(workspace.IsSeparatePanel(FeedGroup.SuperChat));
             Assert.False(workspace.AddPanel(FeedGroup.SuperChat));
@@ -308,8 +314,10 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             });
             await host.RunAsync(() =>
             {
-                Assert.Empty(owner!.OwnedWindows);
-                Assert.Equal(2, view!.Workspace.Panes.Count);
+                Assert.NotNull(owner);
+                Assert.Empty(owner.OwnedWindows);
+                Assert.NotNull(view);
+                Assert.Equal(2, view.Workspace.Panes.Count);
                 Assert.Same(view.Workspace.For(FeedGroup.SuperChat), view.Workspace.For(FeedGroup.Gift));
                 Assert.Equal(4, view.Workspace.Panes.Sum(p => p.Feed.Items.Count));
                 Assert.Equal(3, view.Tabs.All.Unread);

@@ -60,7 +60,8 @@ public sealed class PresenceMonitorTests(WpfTestHost host)
         });
         await host.RunAsync(() =>
         {
-            monitor!.Stop();
+            Assert.NotNull(monitor);
+            monitor.Stop();
             Assert.DoesNotContain("心跳 10", statuses);
             Assert.Equal("心跳 20", statuses.Last());
         });

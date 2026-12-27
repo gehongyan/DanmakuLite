@@ -98,7 +98,8 @@ public sealed class PanelCommandsTests(WpfTestHost host)
         Assert.Equal("↓  1 条新消息", view.Jump.Content);
         view.TogglePause();
 
-        workspace.Edit(settings.ChatLayout.Workspace!.Dock(id, FeedGroup.Gift, DockPosition.Center));
+        Assert.NotNull(settings.ChatLayout.Workspace);
+        workspace.Edit(settings.ChatLayout.Workspace.Dock(id, FeedGroup.Gift, DockPosition.Center));
         Layout(view);
         Assert.Same(workspace.For(FeedGroup.Gift), workspace.For(id));
         Assert.Equal(3, workspace.For(id).Feed.Items.Count);
@@ -142,7 +143,8 @@ public sealed class PanelCommandsTests(WpfTestHost host)
         workspace.Commands.DeleteGroup(b);
         Layout(view);
         Assert.Empty(settings.ChatLayout.Groups);
-        Assert.True(settings.ChatLayout.Workspace!.IsValid());
+        Assert.NotNull(settings.ChatLayout.Workspace);
+        Assert.True(settings.ChatLayout.Workspace.IsValid());
         Assert.True(settings.IsEventVisible(LiveEventKind.Gift));
         Assert.Equal(3, workspace.Panes.Sum(pane => pane.Feed.Items.Count));
     });

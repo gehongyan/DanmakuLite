@@ -16,25 +16,30 @@ public sealed class CaptionListTests(WpfTestHost host)
     [InlineData(false)]
     public async Task RevisionsAndTranslationsShareOneRowAndResetDetachesTheList(bool keepHistory)
     {
-        Action<string, bool> emit = null!;
+        Action<string, bool>? receiver = null;
+        void Emit(string text, bool final)
+        {
+            Assert.NotNull(receiver);
+            receiver(text, final);
+        }
+
         SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
-            emit = report;
+            receiver = report;
             return Task.Delay(Timeout.Infinite, ct);
         });
         speech.ConfigureTranslation((_, _) => Task.FromResult("译文"), keepHistory);
-        CaptionList view = null!;
+        CaptionList view = await host.CreateAsync(static () => new CaptionList());
         Task stream = Task.CompletedTask;
         try
         {
             await host.RunAsync(() =>
             {
-                view = new CaptionList();
                 stream = speech.ListenAsync(10);
                 view.Display(speech);
                 Assert.Equal(Visibility.Visible, view.Empty.Visibility);
-                emit("识", false);
-                emit("识别中", false);
+                Emit("识", false);
+                Emit("识别中", false);
             });
             await host.RunAsync(() =>
             {
@@ -43,7 +48,7 @@ public sealed class CaptionListTests(WpfTestHost host)
                 Assert.Equal(Visibility.Collapsed, view.Empty.Visibility);
                 Assert.Single(view.Rows.Items.Cast<CaptionLine>());
                 Assert.Equal(["识别中"], Texts(view.Rows));
-                emit("原文", true);
+                Emit("原文", true);
             });
             await host.RunAsync(() =>
             {
@@ -51,7 +56,7 @@ public sealed class CaptionListTests(WpfTestHost host)
                 Layout(view);
                 Assert.Single(view.Rows.Items.Cast<CaptionLine>());
                 Assert.Equal(["原文", "译文"], Texts(view.Rows));
-                emit("下一句", false);
+                Emit("下一句", false);
             });
             await host.RunAsync(() =>
             {

@@ -48,6 +48,13 @@ public sealed class WpfTestHost : IAsyncLifetime
         await application.Dispatcher.InvokeAsync(action).Task.WaitAsync(Timeout);
     }
 
+    // 单独命名并限制返回类型，避免将启动常驻任务的操作误判为需要等待任务结束。
+    internal async Task<T> CreateAsync<T>(Func<T> factory) where T : FrameworkElement
+    {
+        Application application = await _ready.Task;
+        return await application.Dispatcher.InvokeAsync(factory).Task.WaitAsync(Timeout);
+    }
+
     public async Task RunTaskAsync(Func<Task> action)
     {
         Application application = await _ready.Task;
