@@ -9,7 +9,16 @@ namespace DanmakuLite.Services.Persistence;
 
 internal sealed class LocalStore
 {
+    // 三份文件均为少量设置或凭据。读取和写入共用上限，避免生成下次无法读取的文件。
+    internal const int MaxFileBytes = 4 * 1024 * 1024;
+    private static readonly JsonSerializerOptions TranslationJsonOptions = new()
+    {
+        AllowDuplicateProperties = false,
+        RespectNullableAnnotations = true
+    };
+
     private readonly string _folder;
+    internal bool SettingsUnavailable { get; private set; }
 
     public LocalStore()
         : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DanmakuLite"))
@@ -24,24 +33,35 @@ internal sealed class LocalStore
 
     public AppSettings ReadSettings()
     {
-        if (!File.Exists(SettingsPath)) return new();
+        SettingsUnavailable = false;
 
         try
         {
             return SettingsReader.Read(
-                File.ReadAllBytes(SettingsPath),
+                ReadFile(SettingsPath),
                 SystemParameters.VirtualScreenWidth,
                 SystemParameters.VirtualScreenHeight);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
-            // 已有设置无法读取时，不把它当作首次启动自动上报。
+            return new();
+        }
+        catch (JsonException)
+        {
+            // 文件内容无法解析时关闭在线上报，允许用户重新设置。
+            return new() { MaintainPresence = false };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // 文件可能只是被占用。禁止保存计时器或退出流程用默认值覆盖尚未读取的设置。
+            SettingsUnavailable = true;
             return new() { MaintainPresence = false };
         }
     }
 
     public void SaveSettings(AppSettings settings)
     {
+        if (SettingsUnavailable) throw new IOException("尚未读取原设置，已停止写入。");
         settings.Version = Math.Max(1, settings.Version);
         Write(SettingsPath, JsonSerializer.SerializeToUtf8Bytes(settings));
     }
@@ -61,8 +81,8 @@ internal sealed class LocalStore
         try
         {
             TranslationProfile? profile = ReadProtected(
-                TranslationPath, static bytes => JsonSerializer.Deserialize<TranslationProfile>(bytes));
-            if (profile is { Captions: not null, Incoming: not null, Draft: not null } &&
+                TranslationPath, static bytes => JsonSerializer.Deserialize<TranslationProfile>(bytes, TranslationJsonOptions));
+            if (profile != null &&
                 Enum.IsDefined(profile.Captions.Mode) && Enum.IsDefined(profile.Incoming.Mode) &&
                 Enum.IsDefined(profile.Draft.Mode))
                 return profile;
@@ -81,7 +101,7 @@ internal sealed class LocalStore
 
     private static T ReadProtected<T>(string path, Func<ReadOnlySpan<byte>, T> deserialize)
     {
-        byte[] bytes = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
+        byte[] bytes = ProtectedData.Unprotect(ReadFile(path), null, DataProtectionScope.CurrentUser);
         try
         {
             return deserialize(bytes);
@@ -96,6 +116,7 @@ internal sealed class LocalStore
     {
         try
         {
+            CheckSize(bytes.Length);
             Write(path, ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser));
         }
         finally
@@ -104,13 +125,33 @@ internal sealed class LocalStore
         }
     }
 
+    private static byte[] ReadFile(string path)
+    {
+        using FileStream source = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        long size = source.Length;
+        CheckSize(size);
+        byte[] bytes = new byte[(int)size];
+        source.ReadExactly(bytes);
+        return bytes;
+    }
+
+    private static void CheckSize(long size)
+    {
+        if (size > MaxFileBytes) throw new IOException("本地配置文件过大。");
+    }
+
     private void Write(string path, byte[] bytes)
     {
+        CheckSize(bytes.Length);
         Directory.CreateDirectory(_folder);
         string staging = $"{path}.{Guid.NewGuid():N}.tmp";
+        FileStream target = new(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
-            File.WriteAllBytes(staging, bytes);
+            using (target)
+            {
+                target.Write(bytes);
+            }
             File.Move(staging, path, overwrite: true);
         }
         finally

@@ -754,7 +754,9 @@ public partial class MainWindow
         try { _store.SaveSettings(_settings); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Toast("设置保存失败，请检查目录权限");
+            Toast(_store.SettingsUnavailable
+                ? "未能读取原设置，已暂停保存。请检查设置文件后重启浮幕"
+                : "设置保存失败，请检查目录权限");
         }
     }
 
