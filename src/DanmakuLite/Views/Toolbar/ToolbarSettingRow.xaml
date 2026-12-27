@@ -1,0 +1,67 @@
+<Grid x:Class="DanmakuLite.Views.Toolbar.ToolbarSettingRow" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:settings="clr-namespace:DanmakuLite.Models.Settings">
+    <Grid.Resources>
+        <Style x:Key="Grip" TargetType="Thumb">
+            <Setter Property="Cursor" Value="SizeNS"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Area" Background="Transparent" CornerRadius="5">
+                            <Path Fill="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Data="M0,0 h2 v2 h-2 z M5,0 h2 v2 h-2 z M0,5 h2 v2 h-2 z M5,5 h2 v2 h-2 z M0,10 h2 v2 h-2 z M5,10 h2 v2 h-2 z"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource Input}"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MoveButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="25"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+    </Grid.Resources>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="20"/>
+        <ColumnDefinition/>
+        <ColumnDefinition Width="25"/>
+        <ColumnDefinition Width="25"/>
+        <ColumnDefinition x:Name="ChoicesColumn" Width="114"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+        <RowDefinition Height="34"/>
+        <RowDefinition x:Name="ChoicesRow" Height="0"/>
+    </Grid.RowDefinitions>
+
+    <Thumb x:Name="DragHandle" Style="{StaticResource Grip}" ToolTip="拖动调整顺序"
+           Focusable="True" PreviewKeyDown="HandleKeyDown"/>
+    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                IsHitTestVisible="False">
+        <TextBlock x:Name="Glyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                   FontSize="14" Width="22" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Label" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Button x:Name="MoveUp" Grid.Row="0" Grid.Column="2" ToolTip="上移" Content="&#xE70E;"
+            Style="{StaticResource MoveButton}"/>
+    <Button x:Name="MoveDown" Grid.Row="0" Grid.Column="3" ToolTip="下移" Content="&#xE70D;"
+            Style="{StaticResource MoveButton}"/>
+    <Border x:Name="Modes" Grid.Row="0" Grid.Column="4" VerticalAlignment="Center" Margin="4,0,0,0"
+            CornerRadius="8" Padding="2" Background="{DynamicResource Input}">
+        <UniformGrid x:Name="Choices" Columns="3">
+            <RadioButton Tag="{x:Static settings:ToolbarVisibility.Visible}" Content="显示"
+                         Style="{DynamicResource SegmentChoice}" Click="ChoiceClicked"/>
+            <RadioButton Tag="{x:Static settings:ToolbarVisibility.OnHover}" Content="悬停"
+                         Style="{DynamicResource SegmentChoice}" Click="ChoiceClicked"/>
+            <RadioButton Tag="{x:Static settings:ToolbarVisibility.Overflow}" Content="收纳"
+                         Style="{DynamicResource SegmentChoice}" Click="ChoiceClicked"/>
+        </UniformGrid>
+    </Border>
+</Grid>

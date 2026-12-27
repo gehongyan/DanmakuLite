@@ -129,6 +129,36 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
         Assert.Equal(4, changes);
     });
 
+    [Fact]
+    public Task ResizingDuringDragCancelsTheDropAndReusesTheRows() => host.RunAsync(() =>
+    {
+        AppSettings settings = new();
+        ToolbarItem[] original = settings.Toolbar;
+        ToolbarSettingsView view = new();
+        view.Open(settings);
+        Arrange(view, 340);
+        ToolbarSettingRow first = Assert.IsType<ToolbarSettingRow>(Row(view, 0));
+        Thumb grip = first.DragHandle;
+        double distance = first.ActualHeight * 2;
+        grip.RaiseEvent(new DragStartedEventArgs(5, 9) { RoutedEvent = Thumb.DragStartedEvent });
+        grip.RaiseEvent(new DragDeltaEventArgs(0, distance) { RoutedEvent = Thumb.DragDeltaEvent });
+        Assert.NotNull(Row(view, 2).Background);
+
+        Arrange(view, 250);
+        grip.RaiseEvent(new DragCompletedEventArgs(0, distance, false) { RoutedEvent = Thumb.DragCompletedEvent });
+
+        Assert.Same(original, settings.Toolbar);
+        Assert.Null(Row(view, 2).Background);
+        Assert.Same(first, Row(view, 0));
+        Assert.Equal(1, Grid.GetRow(first.Modes));
+
+        Arrange(view, 340);
+        Assert.Equal(0, Grid.GetRow(first.Modes));
+        Click(first.MoveDown);
+        Assert.Same(first, Row(view, 0));
+        Assert.Equal(original[1].Label, first.Label.Text);
+    });
+
     [Theory]
     [InlineData(184)]
     [InlineData(290)]

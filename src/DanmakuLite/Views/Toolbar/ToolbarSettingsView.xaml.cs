@@ -1,6 +1,4 @@
 using DanmakuLite.Models.Settings;
-using DanmakuLite.Themes;
-using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
 
@@ -30,17 +28,51 @@ internal partial class ToolbarSettingsView
         bool narrow = e.NewSize.Width < 300;
         if (!e.WidthChanged || e.NewSize.Width <= 0 || _narrow == narrow) return;
         _narrow = narrow;
-        RenderRows();
+        CancelDrag();
+        foreach (ToolbarSettingRow row in ShortcutRows.Children) row.SetNarrow(narrow);
     }
+
+    private void CancelDrag()
+    {
+        if (_dragFrom < 0) return;
+        ToolbarSettingRow row = RowAt(_dragFrom);
+        ClearDropHint();
+        _dragFrom = _dragTo = -1;
+        if (row.DragHandle.IsDragging) row.DragHandle.CancelDrag();
+    }
+
+    private ToolbarSettingRow RowAt(int index) => (ToolbarSettingRow)ShortcutRows.Children[index];
 
     private void RenderRows()
     {
         if (_settings == null) return;
-        _dragFrom = _dragTo = -1;
-        ShortcutRows.Children.Clear();
-        var items = _settings.Toolbar;
-        for (int i = 0; i < items.Length; i++) ShortcutRows.Children.Add(CreateRow(items[i], i, items.Length));
+        CancelDrag();
+        ToolbarItem[] items = _settings.Toolbar;
+        UIElementCollection rows = ShortcutRows.Children;
+        if (rows.Count > items.Length) rows.RemoveRange(items.Length, rows.Count - items.Length);
+        for (int i = 0; i < items.Length; i++)
+        {
+            if (rows.Count == i) rows.Add(CreateRow(i));
+            RowAt(i).Display(items[i], canMoveUp: i > 0, canMoveDown: i + 1 < items.Length);
+        }
         RefreshSummary();
+    }
+
+    private ToolbarSettingRow CreateRow(int index)
+    {
+        ToolbarSettingRow row = new();
+        row.SetNarrow(_narrow);
+        row.DragHandle.DragStarted += (_, e) =>
+        {
+            _dragFrom = _dragTo = index;
+            _grabY = e.VerticalOffset;
+        };
+        row.DragHandle.DragDelta += DragOverRow;
+        row.DragHandle.DragCompleted += FinishDrag;
+        row.MoveUp.Click += (_, _) => Move(index, index - 1);
+        row.MoveDown.Click += (_, _) => Move(index, index + 1);
+        row.ModeSelected += mode => SetVisibility(index, mode);
+        return row;
     }
 
     private void RefreshSummary()
@@ -53,84 +85,10 @@ internal partial class ToolbarSettingsView
         ResetShortcuts.IsEnabled = !items.SequenceEqual(_settings.DefaultToolbar);
     }
 
-    private Grid CreateRow(ToolbarItem item, int index, int count)
-    {
-        var row = new Grid { Tag = item.Action };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(25) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(_narrow ? 0 : 114) });
-        row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
-        if (_narrow) row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
-
-        var grip = new Thumb { Style = Resources.Require<Style>("Grip"), ToolTip = "拖动调整顺序", Focusable = true };
-        AutomationProperties.SetName(grip, $"拖动{item.Label}");
-        grip.DragStarted += (_, e) => { _dragFrom = _dragTo = index; _grabY = e.VerticalOffset; };
-        grip.DragDelta += DragOverRow;
-        grip.DragCompleted += FinishDrag;
-        grip.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) grip.CancelDrag(); };
-        row.Children.Add(grip);
-
-        var name = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false
-        };
-        var icon = new TextBlock
-        {
-            Text = ShortcutBar.Glyph(item.Action), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-            FontSize = 14, Width = 22, VerticalAlignment = VerticalAlignment.Center
-        };
-        icon.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        name.Children.Add(icon);
-        name.Children.Add(new TextBlock { Text = item.Label, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(name, 1);
-        row.Children.Add(name);
-
-        void AddArrow(int direction, string icon, string label)
-        {
-            var button = new Button
-            {
-                Content = icon, ToolTip = label, Style = Resources.Require<Style>("MoveButton"),
-                IsEnabled = index + direction >= 0 && index + direction < count
-            };
-            AutomationProperties.SetName(button, label + item.Label);
-            button.Click += (_, _) => Move(index, index + direction);
-            Grid.SetColumn(button, direction < 0 ? 2 : 3);
-            row.Children.Add(button);
-        }
-        AddArrow(-1, "\uE70E", "上移");
-        AddArrow(1, "\uE70D", "下移");
-
-        var choices = new UniformGrid { Columns = 3 };
-        void AddChoice(ToolbarVisibility mode, string label)
-        {
-            var option = new RadioButton { Content = label, Tag = mode, IsChecked = item.Visibility == mode };
-            option.SetResourceReference(StyleProperty, "SegmentChoice");
-            AutomationProperties.SetName(option, $"{item.Label} · {label}");
-            option.Click += (_, _) => SetVisibility(index, mode);
-            choices.Children.Add(option);
-        }
-        AddChoice(ToolbarVisibility.Visible, "显示");
-        AddChoice(ToolbarVisibility.OnHover, "悬停");
-        AddChoice(ToolbarVisibility.Overflow, "收纳");
-        var modes = new Border
-        {
-            Child = choices, CornerRadius = new CornerRadius(8), Padding = new Thickness(2),
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(_narrow ? 0 : 4, 0, 0, 0)
-        };
-        modes.SetResourceReference(Border.BackgroundProperty, "Input");
-        Grid.SetColumn(modes, _narrow ? 0 : 4);
-        Grid.SetColumnSpan(modes, _narrow ? 4 : 1);
-        Grid.SetRow(modes, _narrow ? 1 : 0);
-        row.Children.Add(modes);
-        return row;
-    }
-
     private void SetVisibility(int index, ToolbarVisibility visibility)
     {
-        if (_settings == null || _settings.Toolbar[index].Visibility == visibility) return;
+        if (_settings == null || (uint)index >= (uint)_settings.Toolbar.Length) return;
+        if (_settings.Toolbar[index].Visibility == visibility) return;
         ToolbarItem[] items = [.. _settings.Toolbar];
         items[index] = items[index] with { Visibility = visibility };
         _settings.Toolbar = items;
@@ -147,7 +105,7 @@ internal partial class ToolbarSettingsView
         ClearDropHint();
         _dragTo = target;
         if (_dragTo == _dragFrom) return;
-        var destination = (Grid)ShortcutRows.Children[_dragTo];
+        ToolbarSettingRow destination = RowAt(_dragTo);
         destination.SetResourceReference(Panel.BackgroundProperty, "AccentPanel");
         destination.BringIntoView();
     }
@@ -167,14 +125,16 @@ internal partial class ToolbarSettingsView
 
     private void Move(int from, int to)
     {
-        if (_settings == null || from < 0 || from == to || to < 0 || to >= _settings.Toolbar.Length) return;
+        if (_settings == null || from == to) return;
+        int count = _settings.Toolbar.Length;
+        if ((uint)from >= (uint)count || (uint)to >= (uint)count) return;
         var items = _settings.Toolbar.ToList();
         var item = items[from];
         items.RemoveAt(from);
         items.Insert(to, item);
         _settings.Toolbar = [.. items];
         RenderRows();
-        ((Grid)ShortcutRows.Children[to]).BringIntoView();
+        RowAt(to).BringIntoView();
         Changed?.Invoke();
     }
 
