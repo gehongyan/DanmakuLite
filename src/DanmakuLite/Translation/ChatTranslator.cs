@@ -35,14 +35,15 @@ internal static class ChatTranslator
     internal static AuthenticationHeaderValue? Authorization(string? apiKey)
     {
         if (string.IsNullOrWhiteSpace(apiKey)) return null;
-        if (apiKey.Length > 4096 || apiKey.Any(c => c is < '!' or > '~'))
+        if (!TranslationValidation.IsKey(apiKey))
             throw new InvalidOperationException("翻译 API Key 格式不正确。");
         return new AuthenticationHeaderValue("Bearer", apiKey);
     }
 
     private static string ReadModel(string? value)
     {
-        if (value?.Trim() is not { Length: > 0 and <= 256 } model || model.Any(char.IsControl))
+        string? model = value?.Trim();
+        if (!TranslationValidation.IsModel(model))
             throw new InvalidOperationException("请填写有效的翻译模型名称。");
         return model;
     }

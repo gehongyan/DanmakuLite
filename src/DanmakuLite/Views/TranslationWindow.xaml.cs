@@ -220,8 +220,22 @@ public partial class TranslationWindow
     // 加载列表、试译和保存共用地址与密钥校验。仅保存会修改窗口的返回值。
     private bool TryRead(out TranslationOptions next, out string? key, bool modelsOnly = false)
     {
-        next = _original with { Mode = Mode, Source = Selected(Sources), Target = Selected(Targets), ShowOriginal = ShowOriginal.IsChecked == true };
-        var field = next.Mode switch
+        next = _original with
+        {
+            Mode = Mode,
+            Source = Selected(Sources),
+            Target = Selected(Targets),
+            ShowOriginal = ShowOriginal.IsChecked == true
+        };
+        next = next.Mode switch
+        {
+            TranslationMode.OpenAi => next with { Endpoint = Endpoint.Text.Trim(), Model = Model.Text.Trim() },
+            TranslationMode.Ollama => next with { OllamaModel = LocalModel.Text.Trim() },
+            TranslationMode.Baidu => next with { BaiduAppId = BaiduAppId.Text.Trim() },
+            _ => next
+        };
+
+        PasswordBox? field = next.Mode switch
         {
             TranslationMode.OpenAi => ApiKey,
             TranslationMode.Baidu => BaiduSecret,
@@ -229,52 +243,19 @@ public partial class TranslationWindow
             _ => null
         };
         key = null;
-        if (field != null)
+        if (field != null && _cleared.Contains(field))
         {
-            if (_cleared.Contains(field))
-            {
-                key = "";
-                if (field != ApiKey) next = _original with { Mode = TranslationMode.Off };
-            }
-            else if (field.Password is { Length: > 0 } entered)
-            {
-                key = entered.Trim();
-                if (key.Length is 0 or > 4096 || key.Any(c => c is < '!' or > '~')) return Fail("请检查密钥格式。");
-            }
+            key = "";
+            if (field != ApiKey) next = _original with { Mode = TranslationMode.Off };
         }
-        if (!modelsOnly && next.Mode != TranslationMode.Off && next.Source == next.Target)
-            return Fail("请选择不同的原文和目标语言。");
+        else if (field?.Password is { Length: > 0 } entered)
+        {
+            key = entered.Trim();
+            if (key.Length == 0) return Fail("请检查密钥格式。");
+        }
 
-        if (next.Mode == TranslationMode.Ollama)
-        {
-            next = next with { OllamaModel = LocalModel.Text.Trim() };
-        }
-        else if (next.Mode == TranslationMode.OpenAi)
-        {
-            next = next with { Endpoint = Endpoint.Text.Trim(), Model = Model.Text.Trim() };
-            try { _ = ChatTranslator.ChatEndpoint(next.Endpoint); }
-            catch (InvalidOperationException error) { return Fail(error.Message); }
-            catch (UriFormatException) { return Fail("请填写有效的 API 地址，例如 https://api.openai.com/v1。"); }
-            if (key == null && HasSavedKey && EndpointModified) return Fail("地址已修改，请输入新密钥或点「清除密钥」。");
-        }
-        else if (next.Mode == TranslationMode.Baidu)
-        {
-            next = next with { BaiduAppId = BaiduAppId.Text.Trim() };
-            if (next.BaiduAppId.Length is 0 or > 64 || !next.BaiduAppId.All(char.IsAsciiDigit))
-                return Fail("请填写有效的百度翻译 App ID，仅可输入数字。");
-            if (key == null && (!HasBaiduSecret || BaiduIdModified)) return Fail("请为当前 App ID 输入百度翻译密钥。");
-        }
-        else if (next.Mode == TranslationMode.Google)
-        {
-            if (next.Source == "粤语" || next.Target == "粤语") return Fail("Google Cloud 暂不支持粤语，请调整语言。");
-            if (key == null && !HasGoogleKey) return Fail("请输入 Google Cloud API 密钥。");
-        }
-        if (!modelsOnly && next.Mode is TranslationMode.Ollama or TranslationMode.OpenAi)
-        {
-            var model = next.Mode == TranslationMode.Ollama ? next.OllamaModel : next.Model;
-            if (model.Length is 0 or > 256 || model.Any(char.IsControl)) return Fail("请填写有效的模型名称。");
-        }
-        return true;
+        string? error = TranslationValidation.CheckEdit(_profile, next, key, modelsOnly);
+        return error == null || Fail(error);
     }
 
     private bool Fail(string message)

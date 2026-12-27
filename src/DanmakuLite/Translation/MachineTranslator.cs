@@ -15,7 +15,7 @@ internal static class MachineTranslator
 
     internal static HttpRequestMessage CreateRequest(TranslationOptions options, string? apiKey, string text)
     {
-        if (string.IsNullOrEmpty(apiKey) || apiKey.Length > 4096 || apiKey.Any(c => c is < '!' or > '~'))
+        if (!TranslationValidation.IsKey(apiKey))
             throw new InvalidOperationException("请填写当前翻译服务的有效密钥。");
         bool baidu = options.Mode == TranslationMode.Baidu;
         string source = Code(options.Source.Trim(), baidu);
@@ -23,7 +23,7 @@ internal static class MachineTranslator
         if (baidu)
         {
             var appId = options.BaiduAppId;
-            if (appId is not { Length: > 0 and <= 64 } || !appId.All(char.IsAsciiDigit))
+            if (!TranslationValidation.IsBaiduAppId(appId))
                 throw new InvalidOperationException("请填写数字格式的百度翻译 APP ID。");
             if (Encoding.UTF8.GetByteCount(text) > 6000)
                 throw new InvalidOperationException("字幕超过百度翻译的单次长度限制。");
