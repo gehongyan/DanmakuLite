@@ -50,6 +50,7 @@ internal sealed class MessageBadge : Border
 
         _wealthLevel = level;
         _label.Text = $"Lv.{level}";
+        InvalidateMeasure();
         string description = $"消费等级 {level} 级";
         ToolTip = description;
         AutomationProperties.SetName(this, description);

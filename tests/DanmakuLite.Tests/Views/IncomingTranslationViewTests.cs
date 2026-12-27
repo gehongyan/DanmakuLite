@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Documents;
-using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.ViewModels;
@@ -27,9 +26,12 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
         view.Arrange(new Rect(0, 0, 240, 290));
         view.UpdateLayout();
         ChatLine line = Assert.IsType<ChatLine>(Assert.Single(view.Feed.Items.Cast<object>()));
-        MessageText message = Assert.IsType<MessageText>(FindMessage(view.Feed));
+        ChatBody body = Assert.IsType<ChatBody>(VisualTreeProbe.Find<ChatBody>(view.Feed));
+        Assert.EndsWith("hello", body.DrawnText);
         line.SetTranslation("你好", showOriginal);
         view.UpdateLayout();
+        Assert.Null(body.DrawnText);
+        MessageText message = Assert.IsType<MessageText>(VisualTreeProbe.Find<MessageText>(body));
         UIElement[] visuals = message.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
         Assert.IsType<MedalBadge>(visuals[0]);
         Assert.IsType<TranslationMark>(visuals[1]);
@@ -46,26 +48,9 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
         view.ConfigureIncomingTranslation(null, showOriginal: false);
         view.UpdateLayout();
         Assert.Null(line.Translation);
-        Assert.Null(message.ToolTip);
-        Assert.Equal("hello", Assert.IsType<Run>(message.Inlines.LastInline).Text);
-        Assert.Single(message.Inlines.OfType<InlineUIContainer>());
+        Assert.Null(VisualTreeProbe.Find<MessageText>(body));
+        Assert.Null(body.ToolTip);
+        Assert.EndsWith("hello", body.DrawnText);
+        Assert.NotNull(VisualTreeProbe.Find<MedalBadge>(body));
     });
-
-    private static MessageText? FindMessage(DependencyObject root)
-    {
-        if (root is MessageText message)
-        {
-            return message;
-        }
-
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            if (FindMessage(VisualTreeHelper.GetChild(root, i)) is { } child)
-            {
-                return child;
-            }
-        }
-
-        return null;
-    }
 }

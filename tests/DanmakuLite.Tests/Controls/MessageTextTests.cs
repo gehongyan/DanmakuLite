@@ -161,23 +161,24 @@ public sealed class MessageTextTests(WpfTestHost host)
         };
         MessageText block = new()
         { DataContext = Line(message), ShowNickname = false };
-        StackPanel Row(string description)
+        MedalBadge Row(string description)
         {
             MedalBadge badge = Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>())
                 .Child);
             Assert.Equal(description, badge.ToolTip);
             Assert.Equal(description, AutomationProperties.GetName(badge));
-            StackPanel row = Assert.Single(badge.Children.OfType<StackPanel>());
-            Assert.Equal("听歌", Assert.Single(row.Children.OfType<TextBlock>()).Text);
-            return row;
+            Assert.Equal("听歌", badge.NameText);
+            return badge;
         }
-        Assert.Equal(3, Row("听歌 · 12 级 · 舰长").Children.Count);
+        Assert.Equal("12", Row("听歌 · 12 级 · 舰长").LevelText);
         block.ShowMedalLevel = false;
-        Assert.IsType<EmoticonImage>(Row("听歌 · 舰长").Children[0]);
+        Assert.IsType<EmoticonImage>(Row("听歌 · 舰长").Child);
+        Assert.Null(Row("听歌 · 舰长").LevelText);
         block.ShowGuardIcon = false;
-        Assert.Single(Row("听歌").Children.Cast<UIElement>());
+        Assert.Null(Row("听歌").Child);
+        Assert.Empty(Row("听歌").GuardText);
         block.ShowMedalLevel = true;
-        Assert.IsType<Border>(Row("听歌 · 12 级").Children[1]);
+        Assert.Equal("12", Row("听歌 · 12 级").LevelText);
         block.ShowMedals = false;
         Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
         Assert.Equal(["你好"], Runs(block));
@@ -311,15 +312,14 @@ public sealed class MessageTextTests(WpfTestHost host)
     {
         const string url = "https://i0.hdslb.com/guard.png";
         MedalBadge badge = new(new FanMedal("晚间", 32, 3, url));
-        StackPanel row = Assert.Single(badge.Children.OfType<StackPanel>());
-        EmoticonImage guard = Assert.IsType<EmoticonImage>(row.Children[0]);
+        EmoticonImage guard = Assert.IsType<EmoticonImage>(badge.Child);
         Assert.Equal(url, guard.Url);
         Assert.Equal("舰长", guard.Label);
-        Assert.Equal("晚间", Assert.IsType<TextBlock>(row.Children[1]).Text);
-        Assert.Equal("32", Assert.IsType<TextBlock>(Assert.IsType<Border>(row.Children[2]).Child).Text);
+        Assert.Equal("晚间", badge.NameText);
+        Assert.Equal("32", badge.LevelText);
         MedalBadge fallback = new(new FanMedal("晚间", 32, 3));
-        StackPanel fallbackRow = Assert.Single(fallback.Children.OfType<StackPanel>());
-        Assert.Equal("舰长", Assert.IsType<TextBlock>(fallbackRow.Children[0]).Text);
+        Assert.Null(fallback.Child);
+        Assert.Equal("舰长", fallback.GuardText);
     });
 
     [Fact]
@@ -391,31 +391,16 @@ public sealed class MessageTextTests(WpfTestHost host)
         chat.Measure(new Size(336, 380));
         chat.Arrange(new Rect(0, 0, 336, 380));
         chat.UpdateLayout();
-        static MessageText? FindText(DependencyObject element)
-        {
-            if (element is MessageText text)
-            {
-                return text;
-            }
-
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
-            {
-                if (FindText(VisualTreeHelper.GetChild(element, i)) is { } found)
-                {
-                    return found;
-                }
-            }
-
-            return null;
-        }
-        MessageText block = Assert.IsType<MessageText>(FindText(chat.Feed));
-        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+        ChatBody body = Assert.IsType<ChatBody>(VisualTreeProbe.Find<ChatBody>(chat.Feed));
+        Assert.NotNull(VisualTreeProbe.Find<MedalBadge>(body));
+        Assert.EndsWith("早上好", body.DrawnText);
         chat.Configure(new AppSettings { ShowMedals = false }, false);
         chat.UpdateLayout();
-        Assert.False(block.ShowMedals);
-        Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
+        Assert.False(body.Options?.ShowMedals);
+        Assert.Null(VisualTreeProbe.Find<MedalBadge>(body));
         chat.Configure(new AppSettings(), false);
         chat.UpdateLayout();
-        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+        Assert.NotNull(VisualTreeProbe.Find<MedalBadge>(body));
+        Assert.EndsWith("早上好", body.DrawnText);
     });
 }

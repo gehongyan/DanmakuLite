@@ -568,7 +568,9 @@ public class ChatViewTests(WpfTestHost host)
         Border label = Assert.IsType<Border>(texts.Single(item => item.Text == "SC").Parent);
         SuperChatHeader header = Assert.IsType<SuperChatHeader>(label.Parent);
         MessageText[] messages = texts.OfType<MessageText>().ToArray();
-        Assert.Equal(3, messages.Length);
+        Assert.Equal(2, messages.Length);
+        ChatBody chat = Assert.IsType<ChatBody>(VisualTreeProbe.Find<ChatBody>(view.Feed));
+        Assert.StartsWith("小夏", chat.DrawnText);
         Assert.All(time, item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         Assert.All(new FrameworkElement[] { count, price, label }, item =>
             Assert.Equal(Visibility.Visible, item.Visibility));
@@ -587,6 +589,8 @@ public class ChatViewTests(WpfTestHost host)
         };
         view.Configure(settings, false);
         view.UpdateLayout();
+        Assert.Equal("晚上好", chat.DrawnText);
+        Assert.False(chat.Options?.ShowMedals);
         Assert.All(messages, item =>
         {
             Assert.False(item.ShowNickname || item.ShowMedals || item.ShowMedalLevel || item.ShowGuardIcon);

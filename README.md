@@ -2,7 +2,9 @@
 
 一个可以置顶的 Windows 桌面弹幕姬。把直播间的弹幕、礼物和醒目留言（SC）放在手边，缩成迷你模式后只留输入框和一行可选字幕。
 
-**[下载最新版](https://github.com/gehongyan/DanmakuLite/releases/latest)** · [使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
+**[国内镜像下载 v0.3.0 · Windows x64][mirror]** · [GitHub 最新版][releases]
+
+[使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
 
 <p>
   <img src="design/native-chat.png" alt="深色弹幕窗中的模拟弹幕、粉丝牌、礼物和醒目留言" width="336">
@@ -14,7 +16,7 @@
 ## 开始使用
 
 1. 在 **Windows x64** 上安装 [.NET 10 桌面运行时（Desktop Runtime x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)。缺少运行时时，安装程序会提示打开下载页。
-2. 从 [GitHub Releases](https://github.com/gehongyan/DanmakuLite/releases/latest) 下载文件名以 `-win-x64-Setup.exe` 结尾的安装包，按向导安装。
+2. 从[国内镜像][mirror]或 [GitHub Releases][releases] 下载 Windows x64 安装包，按向导安装。
 3. 输入房间号、直播链接或主播名。扫码登录后可以浏览关注、发弹幕和使用当前房间已解锁的表情。
 
 浮幕是独立开发的非官方客户端，与哔哩哔哩无隶属关系。直播间权限、平台接口和网络环境都可能影响可用性。
@@ -133,3 +135,6 @@ dotnet publish src/DanmakuLite/DanmakuLite.csproj -c Release -r win-x64 --self-c
 项目自有代码采用 [MIT 许可证](LICENSE)。协议实现参考了 [@laplace.live/ws](https://github.com/laplace-live/ws)。依赖和按需下载的模型分别遵循各自的许可条款，详见[第三方声明](THIRD-PARTY-NOTICES.txt)和[语音组件与模型许可](src/DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt)，也可在「设置 → 开源许可」离线查阅。
 
 平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
+
+[mirror]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.3.0-win-x64-Setup.exe
+[releases]: https://github.com/gehongyan/DanmakuLite/releases/latest

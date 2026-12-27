@@ -73,7 +73,10 @@
         <DataTemplate x:Key="Chat" DataType="{x:Type vm:ChatLine}">
             <DockPanel Margin="2,3,5,3">
                 <TextBlock Style="{StaticResource When}"/>
-                <controls:MessageText Style="{StaticResource Message}" Translation="{Binding Translation}"/>
+                <controls:ChatBody Options="{StaticResource ChatOptions}"
+                                   NicknameBrush="{DynamicResource Muted}"
+                                   RichStyle="{StaticResource Message}"
+                                   Translation="{Binding Translation}"/>
             </DockPanel>
         </DataTemplate>
         <DataTemplate x:Key="Interaction" DataType="{x:Type vm:ChatLine}">
