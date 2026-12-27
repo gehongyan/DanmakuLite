@@ -67,8 +67,8 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
 
     internal static IEnumerable<Uri> Sources(JsonElement data, long roomId)
     {
-        if (Number(data, "room_id") != roomId || Number(data, "live_status") != 1 ||
-            Enabled(data, "encrypted") || Enabled(data, "is_hidden") || Enabled(data, "is_locked"))
+        if (Number(data, "room_id") != roomId || Number(data, "live_status") != 1
+            || Enabled(data, "encrypted") || Enabled(data, "is_hidden") || Enabled(data, "is_locked"))
         {
             yield break;
         }
@@ -117,12 +117,12 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
 
     private static Uri? MediaUri(string host, string path, string extra)
     {
-        if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? origin) || origin.Scheme != Uri.UriSchemeHttps ||
-            !origin.IsDefaultPort || origin.UserInfo.Length != 0 || origin.PathAndQuery != "/" ||
-            origin.Fragment.Length != 0 || origin.HostNameType != UriHostNameType.Dns ||
-            !(origin.IdnHost.EndsWith(".bilivideo.com", StringComparison.OrdinalIgnoreCase) ||
-              origin.IdnHost.EndsWith(".bilivideo.cn", StringComparison.OrdinalIgnoreCase)) ||
-            !path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) || path.Contains('\\'))
+        if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? origin) || origin.Scheme != Uri.UriSchemeHttps
+            || !origin.IsDefaultPort || origin.UserInfo.Length != 0 || origin.PathAndQuery != "/"
+            || origin.Fragment.Length != 0 || origin.HostNameType != UriHostNameType.Dns
+            || !(origin.IdnHost.EndsWith(".bilivideo.com", StringComparison.OrdinalIgnoreCase)
+              || origin.IdnHost.EndsWith(".bilivideo.cn", StringComparison.OrdinalIgnoreCase))
+            || !path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) || path.Contains('\\'))
         {
             return null;
         }
@@ -134,9 +134,9 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
             suffix = "?" + suffix;
         }
 
-        return Uri.TryCreate(origin, path + suffix, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps &&
-               uri.Host == origin.Host && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
-               uri.Fragment.Length == 0 && uri.AbsolutePath.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)
+        return Uri.TryCreate(origin, path + suffix, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps
+               && uri.Host == origin.Host && uri.IsDefaultPort && uri.UserInfo.Length == 0
+               && uri.Fragment.Length == 0 && uri.AbsolutePath.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)
             ? uri : null;
     }
 }

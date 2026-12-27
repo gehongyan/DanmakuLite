@@ -42,8 +42,8 @@ internal static partial class RoomSearchApi
         }
 
         JsonElement result = Field(data, "result");
-        if (result.ValueKind == JsonValueKind.Null ||
-            result.ValueKind == JsonValueKind.Undefined && Number(data, "numResults") == 0)
+        if (result.ValueKind == JsonValueKind.Null
+            || result.ValueKind == JsonValueKind.Undefined && Number(data, "numResults") == 0)
         {
             return new RoomPage([], false);
         }
@@ -91,8 +91,8 @@ internal static partial class RoomSearchApi
                     continue;
                 }
 
-                bool live = Number(row, "live_status") is { } status ? status == 1 :
-                    Field(row, "is_live").ValueKind == JsonValueKind.True || Number(row, "is_live") == 1;
+                bool live = Number(row, "live_status") is { } status ? status == 1
+                    : Field(row, "is_live").ValueKind == JsonValueKind.True || Number(row, "is_live") == 1;
                 items.Add(new Room(id, uid, PlainText(Text(row, "uname")), PlainText(Text(row, "title")),
                     live, ImageUrl(Text(row, "uface")) ?? Avatar(row)));
             }

@@ -30,10 +30,10 @@ internal static class PresetReader
             }
 
             Type type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-            if (type == typeof(bool) && node.Scalar<bool>() == null ||
-                type == typeof(string) && node.Text() == null ||
-                (type == typeof(int) || type.IsEnum) && node.Scalar<int>() == null ||
-                type == typeof(double) && (node.Scalar<double>() is not { } size || !double.IsFinite(size)))
+            if (type == typeof(bool) && node.Scalar<bool>() == null
+                || type == typeof(string) && node.Text() == null
+                || (type == typeof(int) || type.IsEnum) && node.Scalar<int>() == null
+                || type == typeof(double) && (node.Scalar<double>() is not { } size || !double.IsFinite(size)))
             {
                 json.Remove(property.Name);
             }
@@ -48,11 +48,11 @@ internal static class PresetReader
         {
             foreach (JsonNode? node in saved)
             {
-                if (node is not JsonObject data ||
-                    data[nameof(ToolbarItem.Action)].Scalar<int>() is not { } action ||
-                    data[nameof(ToolbarItem.Visibility)].Scalar<int>() is not { } visibility ||
-                    !Enum.IsDefined((ToolbarAction)action) || !Enum.IsDefined((ToolbarVisibility)visibility) ||
-                    !seen.Add((ToolbarAction)action))
+                if (node is not JsonObject data
+                    || data[nameof(ToolbarItem.Action)].Scalar<int>() is not { } action
+                    || data[nameof(ToolbarItem.Visibility)].Scalar<int>() is not { } visibility
+                    || !Enum.IsDefined((ToolbarAction)action) || !Enum.IsDefined((ToolbarVisibility)visibility)
+                    || !seen.Add((ToolbarAction)action))
                 {
                     continue;
                 }

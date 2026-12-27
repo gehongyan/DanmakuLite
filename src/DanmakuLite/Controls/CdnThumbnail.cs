@@ -141,14 +141,14 @@ public abstract class CdnThumbnail : FrameworkElement
             value = "https:" + value;
         }
 
-        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ||
-            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.HostNameType != UriHostNameType.Dns)
+        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+            || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.HostNameType != UriHostNameType.Dns)
         {
             return null;
         }
 
-        if (!uri.IdnHost.EndsWith(".hdslb.com", StringComparison.OrdinalIgnoreCase) &&
-            !uri.IdnHost.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase))
+        if (!uri.IdnHost.EndsWith(".hdslb.com", StringComparison.OrdinalIgnoreCase)
+            && !uri.IdnHost.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -250,9 +250,9 @@ public abstract class CdnThumbnail : FrameworkElement
                 HttpCompletionOption.ResponseHeadersRead,
                 ct)
                 .ConfigureAwait(false);
-            if (response.StatusCode != HttpStatusCode.OK ||
-                response.Content.Headers.ContentLength is <= 0 or > MaxBytes ||
-                response.Content.Headers.ContentType?.MediaType?.StartsWith(
+            if (response.StatusCode != HttpStatusCode.OK
+                || response.Content.Headers.ContentLength is <= 0 or > MaxBytes
+                || response.Content.Headers.ContentType?.MediaType?.StartsWith(
                     "image/",
                     StringComparison.OrdinalIgnoreCase) != true)
             {
@@ -285,8 +285,8 @@ public abstract class CdnThumbnail : FrameworkElement
 
     internal static BitmapSource? Decode(Stream stream, int size)
     {
-        BitmapFrame frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation |
-            BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+        BitmapFrame frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation
+            | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
         int width = frame.PixelWidth;
         int height = frame.PixelHeight;
         if (width is <= 0 or > 4096 || height is <= 0 or > 4096 || width * height > 4_194_304)

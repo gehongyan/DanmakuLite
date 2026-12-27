@@ -20,8 +20,8 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
 {
     internal static FanMedal? Read(JsonElement badge, JsonElement user, long senderId)
     {
-        if (Field(user, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True ||
-            Field(Field(user, "base"), "is_mystery").ValueKind == JsonValueKind.True)
+        if (Field(user, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True
+            || Field(Field(user, "base"), "is_mystery").ValueKind == JsonValueKind.True)
         {
             return null;
         }
@@ -32,10 +32,10 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
         if ((uid is null || uid == senderId) && ReadObject(medal, "") is { } worn)
         {
             // 只有同一块灯牌才能从旧数组补齐档位。明确的 0 也有意义，不能覆盖。
-            if (Field(medal, "guard_level").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null) ||
-                badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() <= 10 ||
-                badge[1].ValueKind != JsonValueKind.String || badge[1].GetString()?.Trim() != worn.Name ||
-                At(0) != worn.Level)
+            if (Field(medal, "guard_level").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)
+                || badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() <= 10
+                || badge[1].ValueKind != JsonValueKind.String || badge[1].GetString()?.Trim() != worn.Name
+                || At(0) != worn.Level)
             {
                 return worn;
             }
@@ -58,8 +58,8 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
             return ReadObject(badge, "medal_");
         }
 
-        if (badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() < 2 ||
-            badge[1].ValueKind != JsonValueKind.String)
+        if (badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() < 2
+            || badge[1].ValueKind != JsonValueKind.String)
         {
             return null;
         }
@@ -104,8 +104,8 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
         long start = 0, long end = 0, long border = 0, string? colorStart = null, string? colorEnd = null,
         string? colorBorder = null, string? colorText = null, string? colorLevel = null)
     {
-        if (level is <= 0 or > int.MaxValue || name?.Trim() is not { Length: > 0 and <= 24 } label ||
-            label.Any(char.IsControl))
+        if (level is <= 0 or > int.MaxValue || name?.Trim() is not { Length: > 0 and <= 24 } label
+            || label.Any(char.IsControl))
         {
             return null;
         }

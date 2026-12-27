@@ -51,8 +51,8 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
 
     // 只比较当前房间的主播与消息发送者，房管、中奖人和禁言对象都不是发起人。
     internal static bool IsFromAnchor(LiveMessage message, long anchorId) =>
-        anchorId > 0 && message.UserId == anchorId && !message.IsAnonymous &&
-        message.Category is LiveEventKind.Chat or LiveEventKind.EmoticonChat or LiveEventKind.GuardChat
+        anchorId > 0 && message.UserId == anchorId && !message.IsAnonymous
+        && message.Category is LiveEventKind.Chat or LiveEventKind.EmoticonChat or LiveEventKind.GuardChat
             or LiveEventKind.GuardEmoticonChat or LiveEventKind.Mirror or LiveEventKind.Gift or LiveEventKind.SuperChat
             or LiveEventKind.Guard or LiveEventKind.GuardRenew or LiveEventKind.Follow or LiveEventKind.Share
             or LiveEventKind.Enter
@@ -66,8 +66,8 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
             or LiveEventKind.Activity;
 
     /// <summary>用于显示的昵称，无发起人的互动允许留空。</summary>
-    public string Nickname => !string.IsNullOrWhiteSpace(entry.Message.Nickname) ? entry.Message.Nickname :
-        Kind == MessageKind.Interaction ? "" : "匿名用户";
+    public string Nickname => !string.IsNullOrWhiteSpace(entry.Message.Nickname) ? entry.Message.Nickname
+        : Kind == MessageKind.Interaction ? "" : "匿名用户";
     /// <summary>事件徽标的简短文字。</summary>
     public string EventLabel => Event switch
     {

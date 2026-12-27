@@ -28,9 +28,9 @@ internal static class ChatMessageReader
         if (string.IsNullOrEmpty(nickname) && uid > 0)
         {
             JsonElement profile = Field(user, "base");
-            if (!identity.IsAnonymous && Number(Field(user, "uid")) == uid &&
-                Field(user, "anon").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined &&
-                Field(profile, "is_mystery").ValueKind == JsonValueKind.False)
+            if (!identity.IsAnonymous && Number(Field(user, "uid")) == uid
+                && Field(user, "anon").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+                && Field(profile, "is_mystery").ValueKind == JsonValueKind.False)
             {
                 nickname = Text(Field(profile, "name"));
             }

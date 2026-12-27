@@ -74,11 +74,11 @@ public partial class PaletteWindow
             return;
         }
 
-        if (!TryRead(WindowColor, out Color background) ||
-            !TryRead(TextColor, out Color foreground) ||
-            !TryRead(SecondaryColor, out Color secondary) ||
-            !TryRead(AccentColor, out Color accent) ||
-            !TryRead(HighlightColor, out Color highlight))
+        if (!TryRead(WindowColor, out Color background)
+            || !TryRead(TextColor, out Color foreground)
+            || !TryRead(SecondaryColor, out Color secondary)
+            || !TryRead(AccentColor, out Color accent)
+            || !TryRead(HighlightColor, out Color highlight))
         {
             return;
         }

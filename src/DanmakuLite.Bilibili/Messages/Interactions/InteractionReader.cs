@@ -222,8 +222,8 @@ internal static class InteractionReader
     {
         JsonElement profile = Field(user, "base");
         string name = FirstLabel(Text(data, "uname"), Text(data, "username"), display);
-        if (name.Length > 0 || SenderInfo.IsHidden(data) || SenderInfo.IsHidden(user) || SenderInfo.IsHidden(profile) ||
-            Number(data, "uid") is { } uid && uid != Number(user, "uid"))
+        if (name.Length > 0 || SenderInfo.IsHidden(data) || SenderInfo.IsHidden(user) || SenderInfo.IsHidden(profile)
+            || Number(data, "uid") is { } uid && uid != Number(user, "uid"))
         {
             return name;
         }

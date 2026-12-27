@@ -42,8 +42,8 @@ internal sealed class RoomListing(string keyword = "")
         {
             _expectedLive = page.LiveCount ?? _expectedLive;
             // 优先使用平台的在播总数。缺少统计时只跟进全在播页，无新增直播时停止自动翻页。
-            NeedsMoreLive = page.HasMore && LiveCount > before &&
-                (_expectedLive is { } total && total >= LiveCount
+            NeedsMoreLive = page.HasMore && LiveCount > before
+                && (_expectedLive is { } total && total >= LiveCount
                     ? LiveCount < total
                     : page.Items.All(room => room.IsLive));
             _deferOffline = LiveCount > 0 && _rooms.Count > LiveCount;

@@ -95,9 +95,9 @@ public static class FfmpegLocator
     }
 
     private static bool IsLocalPath(string path) =>
-        Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) &&
-        !path.StartsWith("//", StringComparison.Ordinal) &&
-        (!OperatingSystem.IsWindows() || (char.IsAsciiLetter(path[0]) && path[1] == ':'));
+        Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal)
+        && !path.StartsWith("//", StringComparison.Ordinal)
+        && (!OperatingSystem.IsWindows() || (char.IsAsciiLetter(path[0]) && path[1] == ':'));
 
     private static string? Resolve(string path)
     {

@@ -84,9 +84,9 @@ internal sealed class OllamaPullProgress(IProgress<int> progress)
 
         JsonElement total = Field(row, "total");
         JsonElement completed = Field(row, "completed");
-        if (total.ValueKind != JsonValueKind.Number || !total.TryGetInt64(out long size) || size <= 0 ||
-            completed.ValueKind != JsonValueKind.Number || !completed.TryGetInt64(out long bytes) ||
-            bytes < 0 || bytes > size)
+        if (total.ValueKind != JsonValueKind.Number || !total.TryGetInt64(out long size) || size <= 0
+            || completed.ValueKind != JsonValueKind.Number || !completed.TryGetInt64(out long bytes)
+            || bytes < 0 || bytes > size)
         {
             return false;
         }

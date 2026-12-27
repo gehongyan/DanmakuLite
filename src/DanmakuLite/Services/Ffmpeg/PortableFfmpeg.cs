@@ -122,8 +122,8 @@ internal static class PortableFfmpeg
         {
             // GitHub 的发布附件使用临时签名链接。仅允许跳转一次，且必须仍是官方的 HTTPS 资源域。
             Uri? uri = response.Headers.Location;
-            if (uri is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "" } ||
-                uri.Host is not ("release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
+            if (uri is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "" }
+                || uri.Host is not ("release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
             {
                 throw new InvalidOperationException("FFmpeg 下载地址异常，已停止安装。");
             }

@@ -85,8 +85,8 @@ internal sealed class TranslationCoordinator : IDisposable
         {
             TranslationOptions options = Profile.For(area);
             _window.Settings.ShowTranslation(area, options);
-            if (previous != null && previous.SameService(Profile, area) &&
-                (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal))
+            if (previous != null && previous.SameService(Profile, area)
+                && (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal))
             {
                 continue;
             }

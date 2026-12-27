@@ -93,8 +93,8 @@ public sealed class MessageTimeline
     }
 
     private bool IsVisible(LiveMessage message) =>
-        _visible == null || message.Category is not { } kind ||
-        _visible.Contains(kind) && (kind != LiveEventKind.GuardEntry || _entrances.IncludesGuard(message));
+        _visible == null || message.Category is not { } kind
+        || _visible.Contains(kind) && (kind != LiveEventKind.GuardEntry || _entrances.IncludesGuard(message));
 
     /// <summary>更新超出回看范围后仍要保留的未读事件类型。</summary>
     /// <param name="events">礼物、醒目留言及大航海购买和续费中需要保留的事件。</param>
@@ -155,9 +155,9 @@ public sealed class MessageTimeline
             return false;
         }
 
-        return _pins.Find(id) != null ||
-            _retained.Find(id) is { } saved && !ReferenceEquals(saved, entry) ||
-            _rows.Any(row => row.Message.Id == id && !ReferenceEquals(row, entry));
+        return _pins.Find(id) != null
+            || _retained.Find(id) is { } saved && !ReferenceEquals(saved, entry)
+            || _rows.Any(row => row.Message.Id == id && !ReferenceEquals(row, entry));
     }
 
     private void Invalidate(TimelineEntry entry)
@@ -361,8 +361,8 @@ public sealed class MessageTimeline
         }
 
         // SC 撤回是独立的通知，原留言仍可阅读、置顶和标记已读。
-        LiveMessage? original = (_pins.Find(target) ?? _retained.Find(target) ??
-            _rows.FirstOrDefault(row => row.Message.Id == target))?.Message;
+        LiveMessage? original = (_pins.Find(target) ?? _retained.Find(target)
+            ?? _rows.FirstOrDefault(row => row.Message.Id == target))?.Message;
         if (original != null && original.Kind != MessageKind.SuperChat)
         {
             return null;
@@ -618,8 +618,8 @@ public sealed class MessageTimeline
                 return _rows.ToArray();
             }
 
-            return _retained.WithRecent(_rows).Where(e => (includeEntrances || !e.IsEntrance) &&
-                (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)).ToArray();
+            return _retained.WithRecent(_rows).Where(e => (includeEntrances || !e.IsEntrance)
+                && (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)).ToArray();
         }
     }
 

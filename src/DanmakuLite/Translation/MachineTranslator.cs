@@ -89,10 +89,10 @@ internal static class MachineTranslator
 
         if (mode == TranslationMode.Google)
         {
-            if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object ||
-                !data.TryGetProperty("translations", out JsonElement items) || items.ValueKind != JsonValueKind.Array ||
-                items.GetArrayLength() != 1 || items[0].ValueKind != JsonValueKind.Object ||
-                !items[0].TryGetProperty("translatedText", out JsonElement text)
+            if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object
+                || !data.TryGetProperty("translations", out JsonElement items) || items.ValueKind != JsonValueKind.Array
+                || items.GetArrayLength() != 1 || items[0].ValueKind != JsonValueKind.Object
+                || !items[0].TryGetProperty("translatedText", out JsonElement text)
                 || text.ValueKind != JsonValueKind.String)
             {
                 return null;
@@ -120,8 +120,8 @@ internal static class MachineTranslator
         List<string> lines = new();
         foreach (JsonElement row in result.EnumerateArray())
         {
-            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("dst", out JsonElement dst) ||
-                dst.ValueKind != JsonValueKind.String)
+            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("dst", out JsonElement dst)
+                || dst.ValueKind != JsonValueKind.String)
             {
                 return null;
             }

@@ -72,9 +72,9 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         Assert.Equal(Visibility.Hidden, pin.Visibility);
         ListBoxItem container = Assert.IsType<ListBoxItem>(pane.Feed.ItemContainerGenerator.ContainerFromItem(gift));
         Assert.Contains(container.Template.Triggers.OfType<Trigger>(),
-            trigger => trigger.Property == UIElement.IsMouseOverProperty && Equals(trigger.Value, true) &&
-                trigger.Setters.OfType<Setter>().Any(setter => setter.TargetName == "PinMessage" &&
-                    setter.Property == UIElement.VisibilityProperty && Equals(setter.Value, Visibility.Visible)));
+            trigger => trigger.Property == UIElement.IsMouseOverProperty && Equals(trigger.Value, true)
+                && trigger.Setters.OfType<Setter>().Any(setter => setter.TargetName == "PinMessage"
+                    && setter.Property == UIElement.VisibilityProperty && Equals(setter.Value, Visibility.Visible)));
         Click(pin);
         Layout(view);
         Assert.True(pane.Paused);

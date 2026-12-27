@@ -87,8 +87,8 @@ internal sealed class RoomCoordinator(
 
     private void Enter(Room room)
     {
-        MessageTimeline? history = Session is { } previous &&
-            previous.Room.RoomId == room.RoomId && previous.Room.UserId == room.UserId
+        MessageTimeline? history = Session is { } previous
+            && previous.Room.RoomId == room.RoomId && previous.Room.UserId == room.UserId
             ? previous.Timeline : null;
         if (history == null)
         {

@@ -65,9 +65,9 @@ public sealed class LiveMessageReaderTests
     {
         // Fixed wire sample so changes to protobuf tag numbers cannot change the fixture in lockstep.
         byte[] bytes = Convert.FromHexString(
-            "08071203E794B2" +
-            "521C1203E88AB1180228AC4D4204676F6C644A047469643150FFA3A7DA06" +
-            "521D1203E6989F18032864420673696C7665724A047469643250FEA3A7DA06");
+            "08071203E794B2"
+            + "521C1203E88AB1180228AC4D4204676F6C644A047469643150FFA3A7DA06"
+            + "521D1203E6989F18032864420673696C7665724A047469643250FEA3A7DA06");
         List<LiveMessage> batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         var data = new
         {
@@ -122,10 +122,10 @@ public sealed class LiveMessageReaderTests
     {
         // gift_item[10].gift_info[35] 中的静态图[1]与动图[5]，第二件礼物仅动图地址有效。
         byte[] bytes = Convert.FromHexString(
-            "52201203E88AB118019A02160A142F2F69302E6864736C622E636F6D2F312E706E67" +
-            "523C1203E6989F18019A02320A1A68747470733A2F2F696E76616C69642E746573742F32" +
-            "2E706E672A142F2F69302E6864736C622E636F6D2F322E676966" +
-            "52201203E69C8818019A02160A142F2F696E76616C69642E746573742F332E706E67");
+            "52201203E88AB118019A02160A142F2F69302E6864736C622E636F6D2F312E706E67"
+            + "523C1203E6989F18019A02320A1A68747470733A2F2F696E76616C69642E746573742F32"
+            + "2E706E672A142F2F69302E6864736C622E636F6D2F322E676966"
+            + "52201203E69C8818019A02160A142F2F696E76616C69642E746573742F332E706E67");
         List<LiveMessage> gifts = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         Assert.Equal(["花", "星", "月"], gifts.Select(gift => gift.Text));
         Assert.Equal(["https://i0.hdslb.com/1.png", "https://i0.hdslb.com/2.gif", null],
@@ -137,9 +137,9 @@ public sealed class LiveMessageReaderTests
     {
         // Broadcast field 9 is shared by both rewards (field 10). Their total_coin differs from their value.
         byte[] bytes = Convert.FromHexString(
-            "08071203E794B24A111A0CE6838AE5969CE79BB2E79B92308827" +
-            "52191203E88AB1180228AC4D3888274204676F6C644A0474696431" +
-            "52181203E6989F180328643888274204676F6C644A0474696432");
+            "08071203E794B24A111A0CE6838AE5969CE79BB2E79B92308827"
+            + "52191203E88AB1180228AC4D3888274204676F6C644A0474696431"
+            + "52181203E6989F180328643888274204676F6C644A0474696432");
         List<LiveMessage> batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         var data = new
         {

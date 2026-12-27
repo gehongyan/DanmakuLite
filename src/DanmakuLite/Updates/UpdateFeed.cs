@@ -9,8 +9,8 @@ namespace DanmakuLite.Updates;
 internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
 {
     private const int MaxManifestBytes = 16 * 1024;
-    private readonly Uri _root = root.IsAbsoluteUri && root.Scheme == Uri.UriSchemeHttps &&
-        root.AbsolutePath.EndsWith('/')
+    private readonly Uri _root = root.IsAbsoluteUri && root.Scheme == Uri.UriSchemeHttps
+        && root.AbsolutePath.EndsWith('/')
         && root.UserInfo.Length == 0
         && root.Query.Length == 0
         && root.Fragment.Length == 0
@@ -47,8 +47,8 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
             UpdateRelease release = UpdateRelease.Verify(buffer.AsMemory(0, length), publicKey);
             return release.Version > current ? release : null;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested &&
-            ex is HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && ex is HttpRequestException or IOException or OperationCanceledException)
         {
             throw new InvalidOperationException("检查更新失败，请检查网络后重试。", ex);
         }
@@ -90,8 +90,8 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
                 File.Delete(staging);
             }
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested &&
-            ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             throw new InvalidOperationException("下载安装包失败，请检查网络和目录写入权限后重试。", ex);
         }

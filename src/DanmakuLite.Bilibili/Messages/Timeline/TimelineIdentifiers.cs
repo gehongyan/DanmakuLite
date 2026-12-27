@@ -57,8 +57,8 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
 
     internal void SetPurchaseRead(string id, TimelineEntry entry, bool read)
     {
-        if (_purchases.TryGetValue(id, out (WeakReference<TimelineEntry> Entry, bool Read) purchase) &&
-            purchase.Entry.TryGetTarget(out TimelineEntry? original) && ReferenceEquals(original, entry))
+        if (_purchases.TryGetValue(id, out (WeakReference<TimelineEntry> Entry, bool Read) purchase)
+            && purchase.Entry.TryGetTarget(out TimelineEntry? original) && ReferenceEquals(original, entry))
         {
             _purchases[id] = (purchase.Entry, read);
         }

@@ -70,8 +70,8 @@ public sealed class ModelListTests
     [Fact]
     public async Task EmptyAndLargeCatalogsAreSupported()
     {
-        using HttpClient http = ModelClient(request => request.RequestUri!.IsLoopback ? Reply("""{"models":[]}""") :
-            Reply("""{"data":["another",{"id":"custom"}]}""" + new string(' ', 70_000)));
+        using HttpClient http = ModelClient(request => request.RequestUri!.IsLoopback ? Reply("""{"models":[]}""")
+            : Reply("""{"data":["another",{"id":"custom"}]}""" + new string(' ', 70_000)));
         CaptionTranslator client = new(http);
         Assert.Empty(await client.ListModelsAsync(Cloud with { Mode = TranslationMode.Ollama }, null, default));
         Assert.Equal(["another", "custom"], await client.ListModelsAsync(Cloud, null, default));

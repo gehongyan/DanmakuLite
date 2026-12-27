@@ -7,12 +7,12 @@ internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Eve
     internal const int MaxNameLength = 12;
 
     public bool Equals(EventGroup? other) =>
-        ReferenceEquals(this, other) ||
-        other is not null &&
-        Id == other.Id &&
-        Name == other.Name &&
-        KeepOriginal == other.KeepOriginal &&
-        StructuralComparisons.StructuralEqualityComparer.Equals(Events, other.Events);
+        ReferenceEquals(this, other)
+        || other is not null
+        && Id == other.Id
+        && Name == other.Name
+        && KeepOriginal == other.KeepOriginal
+        && StructuralComparisons.StructuralEqualityComparer.Equals(Events, other.Events);
 
     public override int GetHashCode() =>
         HashCode.Combine(Id, Name, KeepOriginal, StructuralComparisons.StructuralEqualityComparer.GetHashCode(Events));

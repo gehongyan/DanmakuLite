@@ -44,9 +44,9 @@ public partial class EventSettingRow
 
     private void ModeClick(object sender, RoutedEventArgs e)
     {
-        ReadMode? mode = ReferenceEquals(e.OriginalSource, FollowPreset) ? null :
-            ReferenceEquals(e.OriginalSource, Silent) ? ReadMode.Silent :
-            ReferenceEquals(e.OriginalSource, Manual) ? ReadMode.Manual : ReadMode.OnDisplay;
+        ReadMode? mode = ReferenceEquals(e.OriginalSource, FollowPreset) ? null
+            : ReferenceEquals(e.OriginalSource, Silent) ? ReadMode.Silent
+            : ReferenceEquals(e.OriginalSource, Manual) ? ReadMode.Manual : ReadMode.OnDisplay;
         ModeSelected?.Invoke(Kind, mode);
     }
 }

@@ -24,8 +24,8 @@ public sealed class SpeechModelInstallInfoTests(WpfTestHost host)
         string[] lines = info.ManualInstructions.ReplaceLineEndings("\n").Split('\n');
         string[] addresses = lines.Where(line => line.StartsWith("https://", StringComparison.Ordinal)).ToArray();
         Assert.Equal(links, addresses.Length);
-        Assert.Equal("https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/" +
-                     "org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg", addresses[0]);
+        Assert.Equal("https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/"
+                     + "org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg", addresses[0]);
         Assert.Contains("runtimes/win-x64/native/", info.ManualInstructions);
         Assert.Contains("sherpa-onnx-c-api.dll", lines);
         Assert.Contains("onnxruntime.dll", lines);

@@ -16,17 +16,17 @@ internal sealed record ChatLayout
 
     // 切换预设、重新读取设置都会构造新集合。内容相同就复用面板和滚动位置。
     public bool Equals(ChatLayout? other) =>
-        ReferenceEquals(this, other) ||
-        other is not null &&
-        Columns == other.Columns &&
-        Chat == other.Chat &&
-        Gift == other.Gift &&
-        SuperChat == other.SuperChat &&
-        Guard == other.Guard &&
-        Entrance == other.Entrance &&
-        Interaction == other.Interaction &&
-        Workspace == other.Workspace &&
-        Groups.AsSpan().SequenceEqual(other.Groups.AsSpan());
+        ReferenceEquals(this, other)
+        || other is not null
+        && Columns == other.Columns
+        && Chat == other.Chat
+        && Gift == other.Gift
+        && SuperChat == other.SuperChat
+        && Guard == other.Guard
+        && Entrance == other.Entrance
+        && Interaction == other.Interaction
+        && Workspace == other.Workspace
+        && Groups.AsSpan().SequenceEqual(other.Groups.AsSpan());
 
     public override int GetHashCode()
     {

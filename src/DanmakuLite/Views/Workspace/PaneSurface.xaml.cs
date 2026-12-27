@@ -78,8 +78,8 @@ internal partial class PaneSurface
         {
             DataContext = label,
             Focusable = false,
-            ToolTip = (group & FeedGroup.Tools) != 0 ? $"拖动{name}到边缘拆分，窗外浮动 · 点击管理面板" :
-                $"拖动{name}到中央合并，边缘拆分，窗外浮动" + (label == "⠿" ? "" : " · 点击管理订阅")
+            ToolTip = (group & FeedGroup.Tools) != 0 ? $"拖动{name}到边缘拆分，窗外浮动 · 点击管理面板"
+                : $"拖动{name}到中央合并，边缘拆分，窗外浮动" + (label == "⠿" ? "" : " · 点击管理订阅")
         };
         if (System.Numerics.BitOperations.IsPow2((uint)group))
         {

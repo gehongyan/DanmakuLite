@@ -80,8 +80,9 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         ToolbarItem[] order = ToolbarItem.Defaults("主播");
         foreach ((Screen screen, int count, int reserve) in new[] { (Screen.Chat, 3, 111), (Screen.Rooms, 1, 168) })
         {
-            ToolbarAction[] pinned = order.Where(item => item.Visibility == ToolbarVisibility.Visible &&
-                (screen == Screen.Chat || item.Action != ToolbarAction.AddPanel)).Select(item => item.Action).ToArray();
+            ToolbarAction[] pinned = order.Where(item => item.Visibility == ToolbarVisibility.Visible
+                && (screen == Screen.Chat || item.Action != ToolbarAction.AddPanel))
+                .Select(item => item.Action).ToArray();
             Layout(bar, order, screen, 240);
             Button[] buttons = Visible(bar);
             Assert.Equal(count + 1, buttons.Length);

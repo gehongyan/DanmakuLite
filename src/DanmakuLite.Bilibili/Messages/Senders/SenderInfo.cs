@@ -54,8 +54,8 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
     }
 
     internal static bool IsHidden(JsonElement value) =>
-        Field(value, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True ||
-        Field(value, "is_mystery").ValueKind == JsonValueKind.True || Number(value, "is_mystery") == 1;
+        Field(value, "anon").ValueKind is JsonValueKind.Object or JsonValueKind.True
+        || Field(value, "is_mystery").ValueKind == JsonValueKind.True || Number(value, "is_mystery") == 1;
 
     private static int ValidLevel(long? level) => level is > 0 and <= 999 ? (int)level : 0;
 }

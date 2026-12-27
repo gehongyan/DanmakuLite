@@ -85,8 +85,8 @@ internal partial class CaptionStrip
     }
 
     internal bool ShowGoogleCredit(TranslationMode mode) =>
-        Visibility == Visibility.Visible && mode == TranslationMode.Google && _speech != null &&
-        (Expanded ? CaptionList.HasTranslations(_speech) : _speech.Translation != null);
+        Visibility == Visibility.Visible && mode == TranslationMode.Google && _speech != null
+        && (Expanded ? CaptionList.HasTranslations(_speech) : _speech.Translation != null);
 
     internal void Display(CaptionLayout layout, TranslationRoute route, double windowWidth, double listHeight)
     {
@@ -142,8 +142,8 @@ internal partial class CaptionStrip
             pair += Environment.NewLine + message;
         }
 
-        CaptionDetails.Text = !speech.Listening ? text : pair + Environment.NewLine +
-            (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
+        CaptionDetails.Text = !speech.Listening ? text : pair + Environment.NewLine
+            + (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
         CaptionText.Foreground = this.RequireResource<Brush>(speech.Error == null ? "Ink" : "Gold");
         CaptionText.MaxHeight = layout.SingleLine ? 18 : 36;
         if (translated != null)
@@ -151,8 +151,8 @@ internal partial class CaptionStrip
             bool both = route.ShowOriginal && !layout.SingleLine;
             CaptionLayout line = layout with { Compact = both || layout.SingleLine };
             CaptionText.TextWrapping = line.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
-            CaptionText.Text = line.Fit(translated, width - 44) +
-                (both ? Environment.NewLine + line.Fit(original, width - 44) : "");
+            CaptionText.Text = line.Fit(translated, width - 44)
+                + (both ? Environment.NewLine + line.Fit(original, width - 44) : "");
         }
         else
         {

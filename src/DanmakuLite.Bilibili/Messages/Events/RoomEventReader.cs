@@ -40,8 +40,8 @@ internal readonly struct RoomEventReader(
                 Emit(LiveEventKind.Notice, Segments(Field(data, "content_segments")));
                 break;
             case "NOTICE_MSG":
-                string? message = Value(packet, "msg_self") ?? Value(packet, "msg_common") ??
-                    Value(data, "msg_self") ?? Value(data, "msg_common");
+                string? message = Value(packet, "msg_self") ?? Value(packet, "msg_common")
+                    ?? Value(data, "msg_self") ?? Value(data, "msg_common");
                 Emit(LiveEventKind.Notice, PlainText(message));
                 break;
             case "EFFECT_DANMAKU_MSG":
@@ -60,8 +60,8 @@ internal readonly struct RoomEventReader(
             case "ROOM_BLOCK_MSG" or "ROOM_ADMINS" or "room_admin_entrance" or "ROOM_ADMIN_REVOKE":
                 Moderation(command);
                 break;
-            case "PK_BATTLE_PRE" or "PK_BATTLE_PRE_NEW" or "PK_BATTLE_START" or "PK_BATTLE_START_NEW" or
-                "PK_BATTLE_END" or "PK_BATTLE_SETTLE" or "PK_BATTLE_SETTLE_NEW" or "PK_BATTLE_SETTLE_V2":
+            case "PK_BATTLE_PRE" or "PK_BATTLE_PRE_NEW" or "PK_BATTLE_START" or "PK_BATTLE_START_NEW"
+                or "PK_BATTLE_END" or "PK_BATTLE_SETTLE" or "PK_BATTLE_SETTLE_NEW" or "PK_BATTLE_SETTLE_V2":
                 Battle(command);
                 break;
             case "PK_BATTLE_MATCH_TIMEOUT":
@@ -279,8 +279,8 @@ internal readonly struct RoomEventReader(
         long senderId = 0;
         SenderInfo sender = default;
         FanMedal? medal = null;
-        if (kind is LiveEventKind.RedPacketStart or LiveEventKind.LotteryStart or LiveEventKind.Effect or
-            LiveEventKind.Activity)
+        if (kind is LiveEventKind.RedPacketStart or LiveEventKind.LotteryStart or LiveEventKind.Effect
+            or LiveEventKind.Activity)
         {
             JsonElement user = Field(data, "sender_uinfo");
             long? profileId = Number(user, "uid");

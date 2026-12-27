@@ -38,11 +38,11 @@ internal sealed class TranslationProfile
     {
         TranslationOptions current = For(area);
         TranslationOptions next = other.For(area);
-        return current.Mode == next.Mode && current.Source == next.Source && current.Target == next.Target &&
-            KeyFor(current.Mode) == other.KeyFor(current.Mode) &&
-            (current.Mode != TranslationMode.Ollama || OllamaModel == other.OllamaModel) &&
-            (current.Mode != TranslationMode.OpenAi || Endpoint == other.Endpoint && Model == other.Model) &&
-            (current.Mode != TranslationMode.Baidu || BaiduAppId == other.BaiduAppId);
+        return current.Mode == next.Mode && current.Source == next.Source && current.Target == next.Target
+            && KeyFor(current.Mode) == other.KeyFor(current.Mode)
+            && (current.Mode != TranslationMode.Ollama || OllamaModel == other.OllamaModel)
+            && (current.Mode != TranslationMode.OpenAi || Endpoint == other.Endpoint && Model == other.Model)
+            && (current.Mode != TranslationMode.Baidu || BaiduAppId == other.BaiduAppId);
     }
 
     public TranslationProfile Change(TranslationArea area, TranslationOptions next, string? newKey,
@@ -71,8 +71,8 @@ internal sealed class TranslationProfile
                 return new TranslationRoute(next.Mode, next.Source, next.Target, next.ShowOriginal);
             }
 
-            if (old.Mode == TranslationMode.Google && newGoogleKey == "" ||
-                old.Mode == TranslationMode.Baidu && newBaiduSecret == "")
+            if (old.Mode == TranslationMode.Google && newGoogleKey == ""
+                || old.Mode == TranslationMode.Baidu && newBaiduSecret == "")
             {
                 return old with { Mode = TranslationMode.Off };
             }

@@ -105,8 +105,8 @@ public sealed class LiveEmoticon(string package, string name, string unique, str
                 string id = Text(item, "emoticon_unique");
                 string label = Text(item, "emoji").Trim();
                 // 装扮表情的标识可能含空格。交给 FormUrlEncodedContent 按原值编码。
-                if (id.Length > 256 || string.IsNullOrWhiteSpace(id) || id.Any(char.IsControl) ||
-                    label.Length is 0 or > 128 || label.Any(char.IsControl) || !seen.Add(id))
+                if (id.Length > 256 || string.IsNullOrWhiteSpace(id) || id.Any(char.IsControl)
+                    || label.Length is 0 or > 128 || label.Any(char.IsControl) || !seen.Add(id))
                 {
                     continue;
                 }

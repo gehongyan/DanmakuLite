@@ -20,8 +20,8 @@ public static class RoomSearch
 
         if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
-            if (uri.Scheme is not ("https" or "http") || uri.Host != "live.bilibili.com" ||
-                uri.UserInfo.Length != 0 || !uri.IsDefaultPort)
+            if (uri.Scheme is not ("https" or "http") || uri.Host != "live.bilibili.com"
+                || uri.UserInfo.Length != 0 || !uri.IsDefaultPort)
             {
                 return false;
             }

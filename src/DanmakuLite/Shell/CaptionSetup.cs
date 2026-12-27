@@ -120,9 +120,9 @@ internal sealed class CaptionSetup
                 && _window.IsVisible
                 && _window.Page == page
                 && !Speech.Installing
-                && !Speech.Listening &&
-            preferred == _settings.FfmpegPath &&
-            (!startCaptions
+                && !Speech.Listening
+            && preferred == _settings.FfmpegPath
+            && (!startCaptions
                 || session == _window.Session && session?.Room.IsLive == true && _model == model && Speech.Installed);
         using CancellationTokenSource pending =
             _pending = CancellationTokenSource.CreateLinkedTokenSource(_window.Lifetime);

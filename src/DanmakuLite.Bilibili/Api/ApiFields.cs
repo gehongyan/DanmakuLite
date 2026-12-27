@@ -19,8 +19,8 @@ internal static class ApiFields
             return number;
         }
 
-        if (field.ValueKind == JsonValueKind.String &&
-            long.TryParse(field.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+        if (field.ValueKind == JsonValueKind.String
+            && long.TryParse(field.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
         {
             return number;
         }
@@ -42,10 +42,10 @@ internal static class ApiFields
             url = "https:" + url;
         }
 
-        return Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
-               uri.Scheme is "https" or "http" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
-               (uri.Host.EndsWith(".hdslb.com", StringComparison.OrdinalIgnoreCase) ||
-                uri.Host.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase))
+        return Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+               && uri.Scheme is "https" or "http" && uri.IsDefaultPort && uri.UserInfo.Length == 0
+               && (uri.Host.EndsWith(".hdslb.com", StringComparison.OrdinalIgnoreCase)
+                || uri.Host.EndsWith(".biliimg.com", StringComparison.OrdinalIgnoreCase))
             ? "https://" + uri.Host + uri.AbsolutePath
             : null;
     }

@@ -253,8 +253,8 @@ public sealed class PresetChatTests(WpfTestHost host)
 
         Layout(view);
         ChatLine original = Assert.IsType<ChatLine>(view.Feed.Items[1]);
-        Click(Descendants<Button>(view.Feed).Single(button => button.Name == "PinMessage" &&
-            button.DataContext is ChatLine { Id: "middle" }));
+        Click(Descendants<Button>(view.Feed).Single(button => button.Name == "PinMessage"
+            && button.DataContext is ChatLine { Id: "middle" }));
         Layout(view);
         Assert.Equal(["first", "middle", "last"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
         Assert.Same(original, view.Feed.Items[1]);

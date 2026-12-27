@@ -5,10 +5,10 @@ namespace DanmakuLite.Models.Layout;
 internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
 {
     public bool Equals(WorkspaceLayout? other) =>
-        ReferenceEquals(this, other) ||
-        other is not null &&
-        Root == other.Root &&
-        StructuralComparisons.StructuralEqualityComparer.Equals(Floating, other.Floating);
+        ReferenceEquals(this, other)
+        || other is not null
+        && Root == other.Root
+        && StructuralComparisons.StructuralEqualityComparer.Equals(Floating, other.Floating);
 
     public override int GetHashCode() =>
         HashCode.Combine(Root, StructuralComparisons.StructuralEqualityComparer.GetHashCode(Floating));

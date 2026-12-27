@@ -170,10 +170,10 @@ internal sealed class ShortcutBar : StackPanel
         _commands[ToolbarAction.MarkCurrentRead].Visibility =
             screen == Screen.Chat && split ? Visibility.Collapsed : Visibility.Visible;
         bool Show(ToolbarItem item) =>
-            (item.Action != ToolbarAction.AddPanel || screen == Screen.Chat) &&
-            (item.Action != ToolbarAction.MarkCurrentRead || screen == Screen.Chat && !split) &&
-            (screen is Screen.Chat or Screen.Rooms || item.Action is ToolbarAction.Hide or ToolbarAction.Exit) &&
-            (item.Visibility == ToolbarVisibility.Visible || item.Visibility == ToolbarVisibility.OnHover && hover);
+            (item.Action != ToolbarAction.AddPanel || screen == Screen.Chat)
+            && (item.Action != ToolbarAction.MarkCurrentRead || screen == Screen.Chat && !split)
+            && (screen is Screen.Chat or Screen.Rooms || item.Action is ToolbarAction.Hide or ToolbarAction.Exit)
+            && (item.Visibility == ToolbarVisibility.Visible || item.Visibility == ToolbarVisibility.OnHover && hover);
         bool overflow = order.Count(Show) > slots;
         if (overflow)
         {

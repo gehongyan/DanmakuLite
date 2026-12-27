@@ -16,8 +16,8 @@ internal sealed class EntranceTracker(TimeProvider clock)
     public LiveMessage? Recent(TimeSpan lifetime, LiveEventKind? kind)
     {
         return (kind ?? _latest) is { } selected
-            && _recent.TryGetValue(selected, out (LiveMessage Message, long Received, long Sequence) recent) &&
-            clock.GetElapsedTime(recent.Received) < lifetime ? recent.Message : null;
+            && _recent.TryGetValue(selected, out (LiveMessage Message, long Received, long Sequence) recent)
+            && clock.GetElapsedTime(recent.Received) < lifetime ? recent.Message : null;
     }
 
     public LiveMessage? Recent(TimeSpan lifetime, bool enter, bool effect, bool guard)
@@ -26,8 +26,8 @@ internal sealed class EntranceTracker(TimeProvider clock)
         LiveEventKind? selected = null;
         foreach ((LiveEventKind kind, (LiveMessage Message, long Received, long Sequence) item) in _recent)
         {
-            if (item.Sequence <= newest || kind == LiveEventKind.Enter && !enter ||
-                kind == LiveEventKind.EntryEffect && !effect || kind == LiveEventKind.GuardEntry && !guard)
+            if (item.Sequence <= newest || kind == LiveEventKind.Enter && !enter
+                || kind == LiveEventKind.EntryEffect && !effect || kind == LiveEventKind.GuardEntry && !guard)
             {
                 continue;
             }

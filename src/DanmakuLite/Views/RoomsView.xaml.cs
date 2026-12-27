@@ -279,8 +279,8 @@ public partial class RoomsView
         }
 
         ObservableCollection<RoomItem> items = _listing.Items;
-        CountLabel.Text = _listing.IsSearch ? $"全站搜索  ·  {items.Count} 个结果" :
-            $"关注已加载 {items.Count}  ·  直播中 {_listing.LiveCount}";
+        CountLabel.Text = _listing.IsSearch ? $"全站搜索  ·  {items.Count} 个结果"
+            : $"关注已加载 {items.Count}  ·  直播中 {_listing.LiveCount}";
         if (loading && !background)
         {
             CountLabel.Text += "  ·  加载中…";
@@ -305,9 +305,9 @@ public partial class RoomsView
 
         _scroll = scroll;
         // 只响应向下滚动。追加列表或改变窗口高度时，不能自动把后续页全部拉完。
-        if (LoadMore.Visibility == Visibility.Visible && e.VerticalChange > 0 &&
-            e.ExtentHeightChange == 0 && e.ViewportHeightChange == 0 &&
-            scroll.ScrollableHeight - e.VerticalOffset <= 80)
+        if (LoadMore.Visibility == Visibility.Visible && e.VerticalChange > 0
+            && e.ExtentHeightChange == 0 && e.ViewportHeightChange == 0
+            && scroll.ScrollableHeight - e.VerticalOffset <= 80)
         {
             LoadPage();
         }
@@ -315,8 +315,8 @@ public partial class RoomsView
 
     private void MatchesMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (LoadMore.Visibility == Visibility.Visible && e.Delta < 0 && _scroll != null &&
-            _scroll.VerticalOffset >= _scroll.ScrollableHeight)
+        if (LoadMore.Visibility == Visibility.Visible && e.Delta < 0 && _scroll != null
+            && _scroll.VerticalOffset >= _scroll.ScrollableHeight)
         {
             LoadPage();
         }

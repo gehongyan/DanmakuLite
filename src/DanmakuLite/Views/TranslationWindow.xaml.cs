@@ -207,10 +207,10 @@ public partial class TranslationWindow
     private void UpdateKeyHint()
     {
         const string keep = "已保存，留空保留原密钥";
-        Update(ApiKey, KeyHint, !HasSavedKey ? "无需鉴权的服务可留空" :
-            EndpointModified ? "地址已修改，请输入新密钥或点「清除密钥」" : keep);
-        Update(BaiduSecret, BaiduHint, !HasBaiduSecret ? "请输入百度翻译密钥" :
-            BaiduIdModified ? "App ID 已修改，请重新输入百度翻译密钥" : keep);
+        Update(ApiKey, KeyHint, !HasSavedKey ? "无需鉴权的服务可留空"
+            : EndpointModified ? "地址已修改，请输入新密钥或点「清除密钥」" : keep);
+        Update(BaiduSecret, BaiduHint, !HasBaiduSecret ? "请输入百度翻译密钥"
+            : BaiduIdModified ? "App ID 已修改，请重新输入百度翻译密钥" : keep);
         Update(GoogleKey, GoogleHint, HasGoogleKey ? keep : "请输入 Google Cloud API 密钥");
 
         void Update(PasswordBox field, TextBlock hint, string text)
@@ -222,8 +222,8 @@ public partial class TranslationWindow
             }
 
             hint.Visibility = secret.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            hint.Text = !_cleared.Contains(field) ? text :
-                field == ApiKey ? "保存后清除密钥" : "保存后清除该服务的密钥并关闭翻译";
+            hint.Text = !_cleared.Contains(field) ? text
+                : field == ApiKey ? "保存后清除密钥" : "保存后清除该服务的密钥并关闭翻译";
         }
     }
 
@@ -235,10 +235,10 @@ public partial class TranslationWindow
         }
     }
 
-    private TranslationMode Mode => Baidu.IsChecked == true ? TranslationMode.Baidu :
-        Google.IsChecked == true ? TranslationMode.Google :
-        OpenAi.IsChecked == true ? TranslationMode.OpenAi :
-        Ollama.IsChecked == true ? TranslationMode.Ollama : TranslationMode.Off;
+    private TranslationMode Mode => Baidu.IsChecked == true ? TranslationMode.Baidu
+        : Google.IsChecked == true ? TranslationMode.Google
+        : OpenAi.IsChecked == true ? TranslationMode.OpenAi
+        : Ollama.IsChecked == true ? TranslationMode.Ollama : TranslationMode.Off;
 
     internal bool TrySave()
     {
@@ -510,8 +510,8 @@ public partial class TranslationWindow
             return;
         }
         const string location = @"默认保存到 %USERPROFILE%\.ollama\models，可由 Ollama 服务的 OLLAMA_MODELS 设置覆盖。";
-        if (Ollama.IsChecked != true || !confirm("将通过本机 Ollama 下载字幕翻译模型 qwen3:1.7b，约 1.4 GB。\n\n" +
-            location + "\n\n确认开始下载吗？"))
+        if (Ollama.IsChecked != true || !confirm("将通过本机 Ollama 下载字幕翻译模型 qwen3:1.7b，约 1.4 GB。\n\n"
+            + location + "\n\n确认开始下载吗？"))
         {
             return;
         }
@@ -554,8 +554,8 @@ public partial class TranslationWindow
         catch (Exception)
         {
             DownloadStatus.Text = "下载失败，可重试";
-            DownloadHelp.Text = "请启动本机 Ollama，检查网络和磁盘空间后重试。也可在终端手动运行\n" +
-                "ollama pull qwen3:1.7b\n" + location;
+            DownloadHelp.Text = "请启动本机 Ollama，检查网络和磁盘空间后重试。也可在终端手动运行\n"
+                + "ollama pull qwen3:1.7b\n" + location;
             DownloadHelp.Visibility = Visibility.Visible;
             DownloadHelp.BringIntoView();
         }

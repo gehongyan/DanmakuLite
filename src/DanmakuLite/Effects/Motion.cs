@@ -55,8 +55,8 @@ internal static class Motion
     private static void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
     {
         FrameworkElement element = (FrameworkElement)sender;
-        bool play = args.NewValue is true && SystemParameters.ClientAreaAnimation &&
-            !SystemParameters.HighContrast && !SystemParameters.IsRemoteSession && RenderCapability.Tier > 0;
+        bool play = args.NewValue is true && SystemParameters.ClientAreaAnimation
+            && !SystemParameters.HighContrast && !SystemParameters.IsRemoteSession && RenderCapability.Tier > 0;
 
         if (GetReveal(element) == RevealKind.Underline)
         {

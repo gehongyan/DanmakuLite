@@ -55,8 +55,8 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             bool enabled = tab || workspace.CanAddPanel(id);
             MenuItem item = Command(name, () => AddTool(id), enabled, id == FeedGroup.Rank ? "\uE9D2" : "\uE7F0");
             item.Tag = id;
-            item.InputGestureText = tab ? "切换标签" : separate ? "已独立" : !enabled ? "空间不足" :
-                id == FeedGroup.Rank && !Settings.IsEventVisible(LiveEventKind.Rank) ? "开启高能榜统计" : "添加";
+            item.InputGestureText = tab ? "切换标签" : separate ? "已独立" : !enabled ? "空间不足"
+                : id == FeedGroup.Rank && !Settings.IsEventVisible(LiveEventKind.Rank) ? "开启高能榜统计" : "添加";
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
@@ -116,8 +116,8 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             FeedGroup.Room => "\uE80F",
             _ => "\uE8B7"
         };
-        item.InputGestureText = events.Length == 0 ? "已移入分组" : count == 0 ? "未订阅" :
-            tab && direct
+        item.InputGestureText = events.Length == 0 ? "已移入分组" : count == 0 ? "未订阅"
+            : tab && direct
                 ? "切换标签"
                 : separate ? "已独立" : direct && !item.IsEnabled ? "空间不足" : $"{count}/{events.Length} 项";
         if (!direct)

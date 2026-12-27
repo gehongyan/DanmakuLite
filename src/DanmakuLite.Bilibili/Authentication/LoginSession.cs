@@ -60,8 +60,8 @@ internal sealed class LoginSession
             HashSet<string> seen = new(StringComparer.Ordinal);
             foreach (SessionCookie? item in cookies)
             {
-                if (item is null || !CookieNames.Contains(item.Name) || !seen.Add(item.Name) ||
-                    string.IsNullOrWhiteSpace(item.Value) || item.Value.Any(char.IsControl))
+                if (item is null || !CookieNames.Contains(item.Name) || !seen.Add(item.Name)
+                    || string.IsNullOrWhiteSpace(item.Value) || item.Value.Any(char.IsControl))
                 {
                     throw new InvalidDataException(error);
                 }

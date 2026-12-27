@@ -383,9 +383,9 @@ public partial class MainWindow
             Settings.ShowSpeech(Speech, Session?.Room.IsLive == true);
         }
 
-        string label = _captions.Preparing ? "取消安装 FFmpeg" :
-            Session == null ? "字幕设置" : Speech.Listening ? "关闭字幕" :
-            !Speech.Installed ? "安装字幕模型" : "开启字幕";
+        string label = _captions.Preparing ? "取消安装 FFmpeg"
+            : Session == null ? "字幕设置" : Speech.Listening ? "关闭字幕"
+            : !Speech.Installed ? "安装字幕模型" : "开启字幕";
         _shortcuts.UpdateCaptions(label);
         CaptionPane? pane = _page == Screen.Chat && !_inputOnly ? Chat.Workspace.Captions : null;
         pane?.Display(Speech, label, _translations.Profile.Captions.Mode);
@@ -404,8 +404,8 @@ public partial class MainWindow
         }
 
         bool google = Captions.ShowGoogleCredit(_translations.Profile.Captions.Mode);
-        GoogleBadge.Visibility = VisibleWhen(google ||
-            _page == Screen.Chat && !_inputOnly && _translations.Profile.Incoming.Mode == TranslationMode.Google);
+        GoogleBadge.Visibility = VisibleWhen(google
+            || _page == Screen.Chat && !_inputOnly && _translations.Profile.Incoming.Mode == TranslationMode.Google);
         Chat.Margin = google && _inputOnly && !Captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
         double listHeight = Captions.Expanded
             ? layout.ListHeight(
@@ -792,8 +792,8 @@ public partial class MainWindow
 
     private void WindowMoved(object? sender, EventArgs e)
     {
-        if (_desktop == null || !IsVisible || WindowState != WindowState.Normal || _exiting ||
-            _arranging || _settingsOrigin != null)
+        if (_desktop == null || !IsVisible || WindowState != WindowState.Normal || _exiting
+            || _arranging || _settingsOrigin != null)
         {
             return;
         }
@@ -817,8 +817,8 @@ public partial class MainWindow
 
     private void DragWindow(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount != 1 || e.LeftButton != MouseButtonState.Pressed || Mouse.Captured != null ||
-            !WindowDrag.CanStart(this, e.OriginalSource as DependencyObject))
+        if (e.ClickCount != 1 || e.LeftButton != MouseButtonState.Pressed || Mouse.Captured != null
+            || !WindowDrag.CanStart(this, e.OriginalSource as DependencyObject))
         {
             return;
         }

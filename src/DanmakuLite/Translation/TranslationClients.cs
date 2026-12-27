@@ -25,9 +25,9 @@ internal sealed class TranslationClients : IDisposable
     internal CaptionTranslator Get(TranslationOptions options)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        bool local = options.Mode == TranslationMode.Ollama ||
-            options.Mode == TranslationMode.OpenAi &&
-            Uri.TryCreate(options.Endpoint, UriKind.Absolute, out Uri? endpoint) && endpoint.IsLoopback;
+        bool local = options.Mode == TranslationMode.Ollama
+            || options.Mode == TranslationMode.OpenAi
+            && Uri.TryCreate(options.Endpoint, UriKind.Absolute, out Uri? endpoint) && endpoint.IsLoopback;
         if (local)
         {
             return _direct ??= new CaptionTranslator(_local = CreateClient(useProxy: false));

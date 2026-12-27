@@ -35,8 +35,8 @@ internal sealed class FeedSubscriptions
     internal ReadMode ModeFor(LiveEventKind kind) => _modes.GetValueOrDefault(kind, ReadMode.OnDisplay);
 
     internal FeedGroup Route(LiveEventKind? kind) =>
-        kind is { } key ? _routes.GetValueOrDefault(key) :
-        _showInteractions ? FeedGroup.Interaction : FeedGroup.None;
+        kind is { } key ? _routes.GetValueOrDefault(key)
+        : _showInteractions ? FeedGroup.Interaction : FeedGroup.None;
 
     internal bool UsesPreview(LiveEventKind kind) => _visible.Contains(kind) && ModeFor(kind) != ReadMode.Manual;
 
@@ -81,8 +81,8 @@ internal sealed class FeedSubscriptions
             CanFilterUnread |= visible && mode != ReadMode.Silent;
         }
 
-        SilentEntrances = ModeFor(LiveEventKind.Enter) == ReadMode.Silent &&
-            ModeFor(LiveEventKind.EntryEffect) == ReadMode.Silent
+        SilentEntrances = ModeFor(LiveEventKind.Enter) == ReadMode.Silent
+            && ModeFor(LiveEventKind.EntryEffect) == ReadMode.Silent
             && ModeFor(LiveEventKind.GuardEntry) == ReadMode.Silent;
 
         // 全部静默时暂停筛选，切回有未读的模式后沿用原选择。

@@ -62,9 +62,9 @@ public partial class ChatView
 
     // 按开启的选项预留，避免每条进场提示出现、消失都改变窗口尺寸。
     internal double ExtraRowsHeight =>
-        (Subscriptions.HasStatistics ? StatisticsPanel.RowHeight + 8 : 0) +
-        (Subscriptions.UsesPreview(LiveEventKind.Enter) || Subscriptions.UsesPreview(LiveEventKind.EntryEffect) ||
-         Subscriptions.UsesPreview(LiveEventKind.GuardEntry) ? 30 : 0);
+        (Subscriptions.HasStatistics ? StatisticsPanel.RowHeight + 8 : 0)
+        + (Subscriptions.UsesPreview(LiveEventKind.Enter) || Subscriptions.UsesPreview(LiveEventKind.EntryEffect)
+         || Subscriptions.UsesPreview(LiveEventKind.GuardEntry) ? 30 : 0);
 
     /// <summary>创建可在单栏、分栏和迷你模式间切换的聊天视图。</summary>
     public ChatView()
@@ -213,8 +213,8 @@ public partial class ChatView
         UpdateTabVisibility();
         Composer.SetInputOnly(inputOnly);
         Messages.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
-        Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8) :
-            compact ? new Thickness(9, 4, 10, 8) : new Thickness(13, 8, 14, 12);
+        Composer.Margin = inputOnly ? new Thickness(21, 8, 8, 8)
+            : compact ? new Thickness(9, 4, 10, 8) : new Thickness(13, 8, 14, 12);
         EntryBar.Margin = compact ? new Thickness(9, 1, 10, 0) : new Thickness(13, 2, 14, 0);
         UpdateAlert();
         _clock.IsEnabled = IsVisible && !inputOnly;
@@ -408,8 +408,8 @@ public partial class ChatView
         }
         else if (pin)
         {
-            PinFailed?.Invoke(line.Entry.IsInvalidated ? "这条消息已失效" :
-                $"最多可置顶 {MessageTimeline.PinLimit} 条，请先取消一些置顶");
+            PinFailed?.Invoke(line.Entry.IsInvalidated ? "这条消息已失效"
+                : $"最多可置顶 {MessageTimeline.PinLimit} 条，请先取消一些置顶");
         }
 
         RefreshPanes();
@@ -657,8 +657,8 @@ public partial class ChatView
 
         Jump.Content = _feed.Waiting > 0 ? $"↓  {_feed.Waiting} 条新消息" : "↓  回到最新";
         Jump.Visibility = paused ? Visibility.Visible : Visibility.Collapsed;
-        bool empty = !Workspace.IsSplit && Workspace.Captions == null && Workspace.Ranking == null &&
-            Feed.Items.Count == 0 && panes[0].Pinned.Count == 0;
+        bool empty = !Workspace.IsSplit && Workspace.Captions == null && Workspace.Ranking == null
+            && Feed.Items.Count == 0 && panes[0].Pinned.Count == 0;
         EmptyHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
     }
 

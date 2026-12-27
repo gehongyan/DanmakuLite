@@ -81,14 +81,14 @@ public partial class EmoticonPicker
             ChargeTab.Visibility = _charge.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             _packs = EmoticonPack.From(items);
             SearchHint.Text = $"搜索 {_packs.Length} 个表情包或表情";
-            if (GeneralTab.IsChecked == true && _general.Length == 0 ||
-                RoomTab.IsChecked == true && _exclusive.Length == 0 ||
-                ChargeTab.IsChecked == true && _charge.Length == 0 ||
-                PersonalTab.IsChecked == true && _packs.Length == 0)
+            if (GeneralTab.IsChecked == true && _general.Length == 0
+                || RoomTab.IsChecked == true && _exclusive.Length == 0
+                || ChargeTab.IsChecked == true && _charge.Length == 0
+                || PersonalTab.IsChecked == true && _packs.Length == 0)
             {
                 _lastPackId = null;
-                RadioButton available = _general.Length > 0 ? GeneralTab : _exclusive.Length > 0 ? RoomTab :
-                    _charge.Length > 0 ? ChargeTab : PersonalTab;
+                RadioButton available = _general.Length > 0 ? GeneralTab : _exclusive.Length > 0 ? RoomTab
+                    : _charge.Length > 0 ? ChargeTab : PersonalTab;
                 available.IsChecked = true;
             }
             ShowCategory();
@@ -212,8 +212,8 @@ public partial class EmoticonPicker
             return;
         }
         IEnumerable<LiveEmoticon> matches = _packs.SelectMany(p => p.Items).Where(item =>
-            item.Package.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            item.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+            item.Package.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
         ShowRows(matches, "没有匹配的表情");
     }
 

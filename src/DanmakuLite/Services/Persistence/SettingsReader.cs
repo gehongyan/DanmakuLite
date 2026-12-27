@@ -153,8 +153,10 @@ internal static class SettingsReader
 
         foreach ((string key, JsonNode? value) in visits.ToArray())
         {
-            if (!long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out long roomId) ||
-                roomId <= 0 || key != roomId.ToString(CultureInfo.InvariantCulture) || value.Scalar<int>() is not > 0)
+            if (!long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out long roomId)
+                || roomId <= 0
+                || key != roomId.ToString(CultureInfo.InvariantCulture)
+                || value.Scalar<int>() is not > 0)
             {
                 visits.Remove(key);
             }

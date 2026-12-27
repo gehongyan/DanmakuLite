@@ -47,7 +47,8 @@ public class AppSettingsTests
         AppSettings settings = new();
         settings.SwitchPreset("主播");
         LiveEventKind[] events = Enum.GetValues<LiveEventKind>();
-        LiveEventKind[] manual = [LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard,
+        LiveEventKind[] manual = [
+                LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard,
             LiveEventKind.GuardRenew,
             LiveEventKind.GuardChat,
             LiveEventKind.GuardEmoticonChat,
@@ -319,10 +320,10 @@ public class AppSettingsTests
         void AssertMessageDefaults()
         {
             Assert.False(settings.ShowTime);
-            Assert.True(settings.ShowNickname && settings.ShowWealthLevel && settings.ShowMedals &&
-                settings.ShowMedalLevel && settings.ShowGuardIcon && settings.ShowEmoticons);
-            Assert.True(settings.ShowGiftIcon && settings.ShowGiftCount && settings.ShowGiftPrice &&
-                settings.ShowBlindBox && settings.ShowSuperChatLabel && settings.ShowSuperChatPrice);
+            Assert.True(settings.ShowNickname && settings.ShowWealthLevel && settings.ShowMedals
+                && settings.ShowMedalLevel && settings.ShowGuardIcon && settings.ShowEmoticons);
+            Assert.True(settings.ShowGiftIcon && settings.ShowGiftCount && settings.ShowGiftPrice
+                && settings.ShowBlindBox && settings.ShowSuperChatLabel && settings.ShowSuperChatPrice);
         }
 
         settings.SwitchPreset("主播");
@@ -332,10 +333,10 @@ public class AppSettingsTests
         settings.SwitchPreset("观众");
         AssertWindow();
         Assert.True(settings.ShowTime);
-        Assert.False(settings.ShowNickname || settings.ShowWealthLevel || settings.ShowMedals ||
-            settings.ShowMedalLevel || settings.ShowGuardIcon || settings.ShowEmoticons);
-        Assert.False(settings.ShowGiftIcon || settings.ShowGiftCount || settings.ShowGiftPrice ||
-            settings.ShowBlindBox || settings.ShowSuperChatLabel || settings.ShowSuperChatPrice);
+        Assert.False(settings.ShowNickname || settings.ShowWealthLevel || settings.ShowMedals
+            || settings.ShowMedalLevel || settings.ShowGuardIcon || settings.ShowEmoticons);
+        Assert.False(settings.ShowGiftIcon || settings.ShowGiftCount || settings.ShowGiftPrice
+            || settings.ShowBlindBox || settings.ShowSuperChatLabel || settings.ShowSuperChatPrice);
         settings.ResetPreset();
         AssertWindow();
         AssertMessageDefaults();

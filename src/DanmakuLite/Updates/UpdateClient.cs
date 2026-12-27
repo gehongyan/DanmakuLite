@@ -88,8 +88,8 @@ internal sealed class UpdateClient : IDisposable
     {
         // 保持只读句柄直到创建安装进程，阻止校验后被改写或替换。
         using FileStream file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (update.Version <= AppVersion.Current || file.Length != update.Size ||
-            Convert.ToHexStringLower(SHA256.HashData(file)) != update.Sha256)
+        if (update.Version <= AppVersion.Current || file.Length != update.Size
+            || Convert.ToHexStringLower(SHA256.HashData(file)) != update.Sha256)
         {
             throw new InvalidOperationException("安装包已变化，请重新下载。");
         }

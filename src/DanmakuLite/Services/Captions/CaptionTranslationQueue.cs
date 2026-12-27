@@ -26,8 +26,8 @@ internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>
 
     // 仅实时显示的译文不能进入回看列表。即使相邻两句原文相同，也要按句子编号区分。
     internal string? LiveOnly =>
-        !_keepHistory && !history.Reviewing && history.Lines.Count > 0 &&
-        _latest != null && history.Lines[^1].Id == _latest.Id ? Current : null;
+        !_keepHistory && !history.Reviewing && history.Lines.Count > 0
+        && _latest != null && history.Lines[^1].Id == _latest.Id ? Current : null;
 
     internal void Configure(Func<string, CancellationToken, Task<string>>? translate, bool keepHistory)
     {

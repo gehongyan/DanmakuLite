@@ -17,12 +17,12 @@ internal static class ChatTranslator
 
     internal static Uri OpenAiEndpoint(string endpoint, string route)
     {
-        if (string.IsNullOrWhiteSpace(endpoint) || endpoint.Length > 2048 ||
-            endpoint.IndexOfAny(['?', '#', '@', '\\']) >= 0
-            || endpoint.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)) ||
-            !Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || !uri.IsWellFormedOriginalString() ||
-            uri.Host.Length == 0 || uri.Port == 0 || uri.UserInfo.Length != 0 ||
-            (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && IsLocal(uri))))
+        if (string.IsNullOrWhiteSpace(endpoint) || endpoint.Length > 2048
+            || endpoint.IndexOfAny(['?', '#', '@', '\\']) >= 0
+            || endpoint.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
+            || !Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || !uri.IsWellFormedOriginalString()
+            || uri.Host.Length == 0 || uri.Port == 0 || uri.UserInfo.Length != 0
+            || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && IsLocal(uri))))
         {
             throw new InvalidOperationException("请输入 HTTPS 接口根地址，仅本机可使用 HTTP。地址不能包含账号、参数或片段。");
         }
@@ -35,8 +35,8 @@ internal static class ChatTranslator
 
         return new Uri(address + "/" + route);
 
-        static bool IsLocal(Uri uri) => uri.IdnHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-            IPAddress.TryParse(uri.IdnHost, out IPAddress? ip) && IPAddress.IsLoopback(ip);
+        static bool IsLocal(Uri uri) => uri.IdnHost.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || IPAddress.TryParse(uri.IdnHost, out IPAddress? ip) && IPAddress.IsLoopback(ip);
     }
 
     internal static AuthenticationHeaderValue? Authorization(string? apiKey)
@@ -108,8 +108,8 @@ internal static class ChatTranslator
             result = choices[0];
         }
         JsonElement reason = Field(result, local ? "done_reason" : "finish_reason");
-        if (reason.ValueKind == JsonValueKind.String && !reason.ValueEquals("stop") ||
-            local && Field(result, "done").ValueKind == JsonValueKind.False)
+        if (reason.ValueKind == JsonValueKind.String && !reason.ValueEquals("stop")
+            || local && Field(result, "done").ValueKind == JsonValueKind.False)
         {
             throw InvalidReply();
         }

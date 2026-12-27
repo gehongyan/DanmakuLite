@@ -65,8 +65,8 @@ internal static class LiveMessageReader
             case "SUPER_CHAT_MESSAGE_DELETE":
                 SuperChatReader.ReadDeletions(Field(packet, "data"), now, publish);
                 break;
-            case "INTERACT_WORD" or "INTERACT_WORD_V2" or "ENTRY_EFFECT" or "ENTRY_EFFECT_MUST_RECEIVE" or
-                "USER_TOAST_MSG" or "USER_TOAST_MSG_V2" or "GUARD_BUY" or "LIKE_INFO_V3_CLICK" or "USER_VIRTUAL_MVP":
+            case "INTERACT_WORD" or "INTERACT_WORD_V2" or "ENTRY_EFFECT" or "ENTRY_EFFECT_MUST_RECEIVE"
+                or "USER_TOAST_MSG" or "USER_TOAST_MSG_V2" or "GUARD_BUY" or "LIKE_INFO_V3_CLICK" or "USER_VIRTUAL_MVP":
                 InteractionReader.Read(command, packet, now, publish);
                 break;
             // 连击和日语翻译各有对应的原始消息，避免重复展示。

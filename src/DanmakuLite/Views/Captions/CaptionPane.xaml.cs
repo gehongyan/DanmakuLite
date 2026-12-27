@@ -38,8 +38,8 @@ internal partial class CaptionPane
             Status.Visibility = IdleHint.Visibility = Visibility.Visible;
             Status.Text = speech.Installing ? $"正在安装 · {speech.Percent}%" : speech.Error != null ? "字幕已停止" : "字幕未开启";
             Status.ToolTip = null;
-            IdleHint.Text = speech.Error ?? (speech.Installing ? "正在下载并安装字幕模型…" :
-                speech.Installed ? "开启后在本机实时转写主播语音" : "安装本机语音模型后即可开启字幕");
+            IdleHint.Text = speech.Error ?? (speech.Installing ? "正在下载并安装字幕模型…"
+                : speech.Installed ? "开启后在本机实时转写主播语音" : "安装本机语音模型后即可开启字幕");
             IdleHint.ToolTip = speech.Error;
             return;
         }

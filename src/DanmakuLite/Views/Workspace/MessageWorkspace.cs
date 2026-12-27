@@ -186,8 +186,8 @@ internal sealed class MessageWorkspace
 
     private WorkspaceLayout? FloatingLayout(FeedGroup group)
     {
-        if (!IsSplit || !System.Numerics.BitOperations.IsPow2((uint)group) ||
-            IsFallback || Window.GetWindow(_host) is not { } owner)
+        if (!IsSplit || !System.Numerics.BitOperations.IsPow2((uint)group)
+            || IsFallback || Window.GetWindow(_host) is not { } owner)
         {
             return null;
         }
@@ -269,8 +269,8 @@ internal sealed class MessageWorkspace
             return null;
         }
         // 已保存的布局暂时放不下时，不能用自动回退的分栏覆盖它。
-        if (!IsSplit || !System.Numerics.BitOperations.IsPow2((uint)group) ||
-            IsFallback)
+        if (!IsSplit || !System.Numerics.BitOperations.IsPow2((uint)group)
+            || IsFallback)
         {
             return null;
         }
@@ -581,8 +581,8 @@ internal sealed class MessageWorkspace
             }
             else
             {
-                surface.Preview(position, !Viewport.Fits(next) ? "空间不足，请拉大窗口" :
-                position == DockPosition.Center ? "合并到此处" : "拆分到此处");
+                surface.Preview(position, !Viewport.Fits(next) ? "空间不足，请拉大窗口"
+                : position == DockPosition.Center ? "合并到此处" : "拆分到此处");
             }
 
             return;

@@ -99,8 +99,8 @@ internal sealed class MedalBadge : Grid
 
     internal static Color? ParseColor(string? value)
     {
-        if (value is not { Length: 7 or 9 } || value[0] != '#' ||
-            !uint.TryParse(
+        if (value is not { Length: 7 or 9 } || value[0] != '#'
+            || !uint.TryParse(
                 value.AsSpan(1),
                 NumberStyles.AllowHexSpecifier,
                 CultureInfo.InvariantCulture,

@@ -160,9 +160,9 @@ internal sealed class DanmakuProtocol
             try
             {
                 using JsonDocument reply = JsonDocument.Parse(payload);
-                if (reply.RootElement.ValueKind != JsonValueKind.Object ||
-                    !reply.RootElement.TryGetProperty("code", out JsonElement field) ||
-                    field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out code))
+                if (reply.RootElement.ValueKind != JsonValueKind.Object
+                    || !reply.RootElement.TryGetProperty("code", out JsonElement field)
+                    || field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out code))
                 {
                     throw new InvalidDataException("无法识别直播间连接响应。");
                 }

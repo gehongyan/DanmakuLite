@@ -33,9 +33,9 @@ internal sealed record ToolbarItem(ToolbarAction Action, ToolbarVisibility Visib
     internal static ToolbarItem[] Defaults(string source)
     {
         // 收纳的按钮也占据相同的排序位置，重新显示时不会跳到队尾。
-        bool Visible(ToolbarAction action) => action is ToolbarAction.Pin or ToolbarAction.AddPanel or
-            ToolbarAction.Settings or ToolbarAction.Hide ||
-            (source == DisplayPreset.Streamer
+        bool Visible(ToolbarAction action) => action is ToolbarAction.Pin or ToolbarAction.AddPanel
+            or ToolbarAction.Settings or ToolbarAction.Hide
+            || (source == DisplayPreset.Streamer
                 ? action is ToolbarAction.Pause or ToolbarAction.OnlyUnread or ToolbarAction.MarkRead
                 : action is ToolbarAction.Mini or ToolbarAction.Captions);
         return [.. DefaultOrder.Select(action =>

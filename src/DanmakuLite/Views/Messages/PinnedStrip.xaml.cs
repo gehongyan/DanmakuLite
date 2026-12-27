@@ -169,8 +169,8 @@ internal partial class PinnedStrip
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ChatViewModel.ShowTime) or nameof(ChatViewModel.ShowNickname) or
-            nameof(ChatViewModel.ShowGiftIcon)
+        if (e.PropertyName is nameof(ChatViewModel.ShowTime) or nameof(ChatViewModel.ShowNickname)
+            or nameof(ChatViewModel.ShowGiftIcon)
             or nameof(ChatViewModel.ShowGiftCount)
             or nameof(ChatViewModel.ShowGiftPrice)
             or

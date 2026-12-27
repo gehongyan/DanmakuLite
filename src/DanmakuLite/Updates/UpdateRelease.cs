@@ -30,18 +30,18 @@ internal sealed class UpdateRelease
                 AllowDuplicateProperties = false
             });
             JsonElement root = document.RootElement;
-            string? Read(string name) => root.TryGetProperty(name, out JsonElement field) &&
-                field.ValueKind == JsonValueKind.String ? field.GetString() : null;
+            string? Read(string name) => root.TryGetProperty(name, out JsonElement field)
+                && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
 
-            if (root.ValueKind != JsonValueKind.Object ||
-                !Version.TryParse(Read("version"), out Version? version) ||
-                version.Build < 0 || version.Revision >= 0 || version.ToString() != Read("version") ||
-                version.Major > 65535 || version.Minor > 65535 || version.Build > 65535 ||
-                !root.TryGetProperty("size", out JsonElement sizeField)
-                || sizeField.ValueKind != JsonValueKind.Number ||
-                !sizeField.TryGetInt64(out long size) || size is <= 0 or > MaxPackageBytes ||
-                Read("sha256") is not { Length: 64 } hash || !hash.All(char.IsAsciiHexDigitLower) ||
-                Read("signature") is not { } signature)
+            if (root.ValueKind != JsonValueKind.Object
+                || !Version.TryParse(Read("version"), out Version? version)
+                || version.Build < 0 || version.Revision >= 0 || version.ToString() != Read("version")
+                || version.Major > 65535 || version.Minor > 65535 || version.Build > 65535
+                || !root.TryGetProperty("size", out JsonElement sizeField)
+                || sizeField.ValueKind != JsonValueKind.Number
+                || !sizeField.TryGetInt64(out long size) || size is <= 0 or > MaxPackageBytes
+                || Read("sha256") is not { Length: 64 } hash || !hash.All(char.IsAsciiHexDigitLower)
+                || Read("signature") is not { } signature)
             {
                 throw new InvalidOperationException("更新清单格式不正确。");
             }
@@ -52,8 +52,8 @@ internal sealed class UpdateRelease
             using ECDsa verifier = ECDsa.Create();
             verifier.ImportSubjectPublicKeyInfo(key, out int read);
             if (read != key.Length
-                || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
-                !verifier.VerifyData(Encoding.UTF8.GetBytes(payload), Convert.FromBase64String(signature),
+                || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value
+                || !verifier.VerifyData(Encoding.UTF8.GetBytes(payload), Convert.FromBase64String(signature),
                     HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
             {
                 throw new InvalidOperationException("更新清单签名校验失败。");

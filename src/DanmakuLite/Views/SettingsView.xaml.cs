@@ -422,9 +422,9 @@ public partial class SettingsView
         _settings.Opacity = (int)OpacitySlider.Value;
         _settings.ForegroundOpacity = (int)ForegroundSlider.Value;
         _settings.HighContrast = HighContrast.IsChecked == true;
-        _settings.Theme = SystemMode.IsChecked == true ? WindowTheme.FollowSystem :
-            BackgroundMode.IsChecked == true ? WindowTheme.FollowBackground :
-            LightMode.IsChecked == true ? WindowTheme.Light : WindowTheme.Dark;
+        _settings.Theme = SystemMode.IsChecked == true ? WindowTheme.FollowSystem
+            : BackgroundMode.IsChecked == true ? WindowTheme.FollowBackground
+            : LightMode.IsChecked == true ? WindowTheme.Light : WindowTheme.Dark;
         UpdatePreview();
         _settings.FontSize = (int)FontSlider.Value;
         Changed?.Invoke();
@@ -441,8 +441,8 @@ public partial class SettingsView
         RepositoryRequested?.Invoke(AppVersion.RepositoryUrl);
     private void LicensesClick(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
     private void TranslationClick(object sender, RoutedEventArgs e) => TranslationRequested?.Invoke(
-        ReferenceEquals(sender, IncomingAction) ? TranslationArea.Incoming :
-        ReferenceEquals(sender, DraftAction) ? TranslationArea.Draft : TranslationArea.Captions);
+        ReferenceEquals(sender, IncomingAction) ? TranslationArea.Incoming
+        : ReferenceEquals(sender, DraftAction) ? TranslationArea.Draft : TranslationArea.Captions);
 
     internal void ShowTranslation(TranslationArea area, TranslationOptions options)
     {

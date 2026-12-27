@@ -83,9 +83,9 @@ public sealed record ChatEmoticon(string Label, string Url)
         foreach (JsonProperty entry in entries.EnumerateObject().Take(64))
         {
             string label = entry.Name;
-            if (label.Length is < 3 or > 128 || label[0] != '[' || label[^1] != ']' ||
-                label.AsSpan(1, label.Length - 2).ContainsAny('[', ']') || label.Any(char.IsControl) ||
-                !body.Contains(label, StringComparison.Ordinal) || matches.Any(item => item.Label == label))
+            if (label.Length is < 3 or > 128 || label[0] != '[' || label[^1] != ']'
+                || label.AsSpan(1, label.Length - 2).ContainsAny('[', ']') || label.Any(char.IsControl)
+                || !body.Contains(label, StringComparison.Ordinal) || matches.Any(item => item.Label == label))
             {
                 continue;
             }

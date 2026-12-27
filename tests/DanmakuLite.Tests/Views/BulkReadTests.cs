@@ -93,8 +93,8 @@ public sealed class BulkReadTests(WpfTestHost host)
             LiveMessage message = kind switch
             {
                 LiveEventKind.Chat => Message(MessageKind.Chat),
-                LiveEventKind.Mirror or LiveEventKind.GuardChat or LiveEventKind.EmoticonChat or
-                    LiveEventKind.GuardEmoticonChat => Message(MessageKind.Chat, kind),
+                LiveEventKind.Mirror or LiveEventKind.GuardChat or LiveEventKind.EmoticonChat
+                    or LiveEventKind.GuardEmoticonChat => Message(MessageKind.Chat, kind),
                 LiveEventKind.Gift => Message(MessageKind.Gift),
                 LiveEventKind.SuperChat => Message(MessageKind.SuperChat),
                 _ => Message(MessageKind.Interaction, kind)

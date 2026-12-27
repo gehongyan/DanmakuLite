@@ -149,8 +149,8 @@ public sealed class DesktopIntegration : IDisposable
         }
 
         Rectangle target = current.ConstrainTo(area);
-        if (target.Left == current.Left && target.Top == current.Top &&
-            target.Right == current.Right && target.Bottom == current.Bottom)
+        if (target.Left == current.Left && target.Top == current.Top
+            && target.Right == current.Right && target.Bottom == current.Bottom)
         {
             return;
         }
@@ -195,8 +195,8 @@ public sealed class DesktopIntegration : IDisposable
                 break;
             case WmNcHitTest:
                 handled = true;
-                if (ResizeEnabled && _window.WindowState == WindowState.Normal &&
-                    GetWindowRect(hwnd, out WindowRect bounds) != 0)
+                if (ResizeEnabled && _window.WindowState == WindowState.Normal
+                    && GetWindowRect(hwnd, out WindowRect bounds) != 0)
                 {
                     return (int)bounds.HitTest(lParam, VisualTreeHelper.GetDpi(_window), HorizontalResizeOnly);
                 }

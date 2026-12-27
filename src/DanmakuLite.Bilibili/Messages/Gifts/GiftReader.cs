@@ -68,8 +68,8 @@ internal static class GiftReader
         BlindBox? box,
         SenderInfo sender)
     {
-        if (item.Name?.Trim() is not { Length: > 0 and <= 128 } label ||
-            item.Count is <= 0 or > int.MaxValue)
+        if (item.Name?.Trim() is not { Length: > 0 and <= 128 } label
+            || item.Count is <= 0 or > int.MaxValue)
         {
             return null;
         }

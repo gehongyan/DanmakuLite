@@ -34,9 +34,9 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
             string host = Text(item, "host");
             long? port = Field(item, "wss_port").ValueKind == JsonValueKind.Undefined
                 ? 443 : Number(item, "wss_port");
-            if (port is not (>= 1 and <= 65535) || Uri.CheckHostName(host) != UriHostNameType.Dns ||
-                !Uri.TryCreate($"wss://{host}:{port}/sub", UriKind.Absolute, out Uri? server) ||
-                !DanmakuConnection.IsChatServer(server))
+            if (port is not (>= 1 and <= 65535) || Uri.CheckHostName(host) != UriHostNameType.Dns
+                || !Uri.TryCreate($"wss://{host}:{port}/sub", UriKind.Absolute, out Uri? server)
+                || !DanmakuConnection.IsChatServer(server))
             {
                 continue;
             }
@@ -137,8 +137,8 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
         JsonElement reply = await transport.RequestAsync(session, LiveApi + "/msg/send?" + query, ct,
             $"https://live.bilibili.com/{roomId}", new FormUrlEncodedContent(form)).ConfigureAwait(false);
         // 风控响应有时仍为零返回码，需要同时检查两个消息字段。
-        if (Text(reply, "message") is not ("" or "0" or "success" or "OK") ||
-            Text(reply, "msg") is not ("" or "0" or "success" or "OK"))
+        if (Text(reply, "message") is not ("" or "0" or "success" or "OK")
+            || Text(reply, "msg") is not ("" or "0" or "success" or "OK"))
         {
             throw new BilibiliException(-1, "弹幕未获确认，请检查内容或直播间发言限制。");
         }

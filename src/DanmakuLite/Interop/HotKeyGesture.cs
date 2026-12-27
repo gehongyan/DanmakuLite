@@ -8,9 +8,9 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
 
     internal uint VirtualKey => (uint)KeyInterop.VirtualKeyFromKey(Key);
     internal uint NativeModifiers =>
-        (Modifiers.HasFlag(ModifierKeys.Control) ? ModControl : 0) |
-        (Modifiers.HasFlag(ModifierKeys.Alt) ? ModAlt : 0) |
-        (Modifiers.HasFlag(ModifierKeys.Shift) ? ModShift : 0);
+        (Modifiers.HasFlag(ModifierKeys.Control) ? ModControl : 0)
+        | (Modifiers.HasFlag(ModifierKeys.Alt) ? ModAlt : 0)
+        | (Modifiers.HasFlag(ModifierKeys.Shift) ? ModShift : 0);
 
     internal static bool TryCreate(Key key, ModifierKeys modifiers, out HotKeyGesture gesture)
     {
@@ -28,17 +28,17 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
                 return false;
             }
 
-            if (key is not (>= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9 or
-                >= Key.NumPad0 and <= Key.Divide or >= Key.PageUp and <= Key.Down or
-                >= Key.Oem1 and <= Key.Oem102 or Key.Back or Key.Enter or Key.Space or
-                Key.Insert or Key.Delete or Key.Pause))
+            if (key is not (>= Key.A and <= Key.Z or >= Key.D0 and <= Key.D9
+                or >= Key.NumPad0 and <= Key.Divide or >= Key.PageUp and <= Key.Down
+                or >= Key.Oem1 and <= Key.Oem102 or Key.Back or Key.Enter or Key.Space
+                or Key.Insert or Key.Delete or Key.Pause))
             {
                 return false;
             }
         }
-        if (modifiers.HasFlag(ModifierKeys.Alt) && key == Key.F4 ||
-            modifiers == ModifierKeys.Alt && key == Key.Space ||
-            modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt) && key == Key.Delete)
+        if (modifiers.HasFlag(ModifierKeys.Alt) && key == Key.F4
+            || modifiers == ModifierKeys.Alt && key == Key.Space
+            || modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt) && key == Key.Delete)
         {
             return false;
         }
@@ -85,8 +85,8 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
             return TryCreate(Key.D0 + (name[0] - '0'), modifiers, out gesture);
         }
         // 禁止把数字或逗号分隔的组合当成枚举值解析。
-        return name.Length != 0 && char.IsAsciiLetter(name[0]) && !name.Contains(',') &&
-            Enum.TryParse(name, true, out Key key) && TryCreate(key, modifiers, out gesture);
+        return name.Length != 0 && char.IsAsciiLetter(name[0]) && !name.Contains(',')
+            && Enum.TryParse(name, true, out Key key) && TryCreate(key, modifiers, out gesture);
     }
 
     public override string ToString()
@@ -99,8 +99,8 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
             Key.Enter => "Enter",
             _ => Key.ToString()
         };
-        return (Modifiers.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") +
-               (Modifiers.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") +
-               (Modifiers.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + name;
+        return (Modifiers.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "")
+               + (Modifiers.HasFlag(ModifierKeys.Alt) ? "Alt+" : "")
+               + (Modifiers.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + name;
     }
 }

@@ -65,9 +65,9 @@ internal sealed class BackdropMonitor
         try
         {
             byte[] samples = await Task.Run(() => BackdropSampler.Sample(bounds, fill, points));
-            if (generation != _generation || !_timer.IsEnabled ||
-                _window.Frame.Background is not SolidColorBrush current || current.Color != fill ||
-                NativeMethods.GetWindowRect(hwnd, out WindowRect now) == 0 || !bounds.Equals(now))
+            if (generation != _generation || !_timer.IsEnabled
+                || _window.Frame.Background is not SolidColorBrush current || current.Color != fill
+                || NativeMethods.GetWindowRect(hwnd, out WindowRect now) == 0 || !bounds.Equals(now))
             {
                 return;
             }

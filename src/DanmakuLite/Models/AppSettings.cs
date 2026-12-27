@@ -136,8 +136,8 @@ internal sealed class AppSettings
     }
 
     public bool IsEventVisible(LiveEventKind kind) =>
-        LiveEventOptions.IsConfigurable(kind) &&
-        (EventVisibility.TryGetValue(kind.ToString(), out bool show)
+        LiveEventOptions.IsConfigurable(kind)
+        && (EventVisibility.TryGetValue(kind.ToString(), out bool show)
             ? show
             : LiveEventOptions.DefaultVisible(kind, CurrentPreset));
 

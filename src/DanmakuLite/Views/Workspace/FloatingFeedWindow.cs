@@ -174,8 +174,8 @@ internal sealed class FloatingFeedWindow : Window
             SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
     }
 
-    private bool CanSaveBounds => !_dismissed && !_moving && IsVisible && WindowState == WindowState.Normal &&
-        Owner is { IsVisible: true, WindowState: not WindowState.Minimized };
+    private bool CanSaveBounds => !_dismissed && !_moving && IsVisible && WindowState == WindowState.Normal
+        && Owner is { IsVisible: true, WindowState: not WindowState.Minimized };
 
     private void QueueBounds()
     {

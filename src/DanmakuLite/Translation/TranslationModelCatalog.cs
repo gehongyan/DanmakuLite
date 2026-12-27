@@ -29,9 +29,9 @@ internal sealed class TranslationModelCatalog(Uri endpoint, bool local)
 
         // 只接受游标，下一页仍使用用户指定的主机和路径。
         JsonElement last = Field(root, "last_id");
-        if (RemainingBytes <= 0 || _cursors.Count + 1 >= MaxCatalogPages ||
-            last.ValueKind != JsonValueKind.String || last.GetString() is not { Length: > 0 and <= 256 } cursor ||
-            !_cursors.Add(cursor))
+        if (RemainingBytes <= 0 || _cursors.Count + 1 >= MaxCatalogPages
+            || last.ValueKind != JsonValueKind.String || last.GetString() is not { Length: > 0 and <= 256 } cursor
+            || !_cursors.Add(cursor))
         {
             throw InvalidReply();
         }
@@ -62,8 +62,8 @@ internal sealed class TranslationModelCatalog(Uri endpoint, bool local)
             }
 
             if (name.ValueKind != JsonValueKind.String
-                || name.GetString()?.Trim() is not { Length: > 0 and <= 256 } id ||
-                id.Any(char.IsControl))
+                || name.GetString()?.Trim() is not { Length: > 0 and <= 256 } id
+                || id.Any(char.IsControl))
             {
                 continue;
             }

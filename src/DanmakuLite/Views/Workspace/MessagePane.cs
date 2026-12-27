@@ -87,8 +87,8 @@ internal sealed class MessagePane
 
     public bool IsReading(ChatLine line)
     {
-        if (Paused || !Feed.IsVisible || Feed.ActualHeight <= 0 ||
-            Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row)
+        if (Paused || !Feed.IsVisible || Feed.ActualHeight <= 0
+            || Feed.ItemContainerGenerator.ContainerFromItem(line) is not ListBoxItem { IsVisible: true } row)
         {
             return false;
         }
