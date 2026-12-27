@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using ProtoBuf;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
 namespace DanmakuLite.Bilibili.Messages.Events;
@@ -67,18 +66,10 @@ internal static class RoomStatisticReader
 
     private static IReadOnlyList<RankEntry>? Ranking(string encoded)
     {
-        if (encoded.Length is 0 or > 131072) return null;
-        try
-        {
-            var rank = Serializer.Deserialize<OnlineRankBroadcast>(Convert.FromBase64String(encoded).AsSpan());
-            if (rank.Users.Count == 0) return rank.Type == "online_rank" ? [] : null;
-            return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
-        }
-        catch (Exception error) when (error is FormatException or IOException or ProtoException or OverflowException
-            or ArgumentException or InvalidOperationException)
-        {
-            return null;
-        }
+        OnlineRankBroadcast? rank = ProtobufPayload.Decode<OnlineRankBroadcast>(encoded);
+        if (rank == null) return null;
+        if (rank.Users.Count == 0) return rank.Type == "online_rank" ? [] : null;
+        return Snapshot(rank.Users.Select(user => ((long)user.Rank, user.Name, user.IsMystery)));
     }
 
     private static IReadOnlyList<RankEntry>? Snapshot(IEnumerable<(long Rank, string? Name, bool Hidden)> users)

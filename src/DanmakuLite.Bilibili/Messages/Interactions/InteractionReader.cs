@@ -1,7 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using ProtoBuf;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
 namespace DanmakuLite.Bilibili.Messages.Interactions;
@@ -25,7 +22,7 @@ internal static class InteractionReader
 
     private static LiveMessage? Word(JsonElement packet, JsonElement data, DateTimeOffset now)
     {
-        var word = Decode(Text(data, "pb"));
+        InteractionWord? word = ProtobufPayload.Decode<InteractionWord>(Text(data, "pb"));
         var type = word?.Type ?? Number(data, "msg_type");
         var (kind, text) = type switch
         {
@@ -61,20 +58,6 @@ internal static class InteractionReader
     {
         var worn = word.Sender is { } sender && sender.BelongsTo(word.UserId) ? sender.Medal : null;
         return word.Medal is { } medal ? medal.Read(worn) : worn?.Read();
-    }
-
-    private static InteractionWord? Decode(string encoded)
-    {
-        if (encoded.Length is 0 or > 131072) return null;
-        try
-        {
-            return Serializer.Deserialize<InteractionWord>(Convert.FromBase64String(encoded).AsSpan());
-        }
-        catch (Exception error) when (error is FormatException or IOException or ProtoException or OverflowException
-            or ArgumentException or InvalidOperationException)
-        {
-            return null;
-        }
     }
 
     private static LiveMessage? Guard(JsonElement packet, JsonElement data, DateTimeOffset now)
@@ -209,17 +192,13 @@ internal static class InteractionReader
             JsonValueKind.String => field.GetString()?.Trim(),
             _ => null
         };
-        return value is { Length: > 0 and <= 256 } && value != "0"
-            ? prefix + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)).AsSpan(0, 12))
-            : null;
+        return MessageFields.OpaqueId(prefix, value);
     }
 
     private static DateTimeOffset SentAt(long stamp, DateTimeOffset now)
     {
         // trigger_time 使用纳秒，timestamp 和 start_time 通常为秒。
-        if (stamp <= 0) return now;
         while (stamp >= 10_000_000_000_000) stamp /= 1000;
-        if (stamp < 10_000_000_000) stamp *= 1000;
-        return stamp >= now.ToUnixTimeMilliseconds() ? now : DateTimeOffset.FromUnixTimeMilliseconds(stamp);
+        return MessageFields.SentAt(stamp, now);
     }
 }

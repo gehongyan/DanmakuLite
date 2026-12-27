@@ -14,6 +14,32 @@ public sealed class DanmakuProtocolTests
         """{"cmd":"DANMU_MSG:4:0","info":[[0,0,0,0,1799999999000],"晚安",[100,"听众"]]}"""u8, 0);
 
     [Theory]
+    [InlineData("SEND_GIFT_V2")]
+    [InlineData("INTERACT_WORD_V2")]
+    [InlineData("ONLINE_RANK_V3")]
+    public void InvalidProtobufDoesNotDiscardNeighbouringPackets(string command)
+    {
+        DanmakuProtocol protocol = new();
+        byte[] Invalid(string value) => DanmakuProtocol.Packet(
+            5, JsonSerializer.SerializeToUtf8Bytes(new { cmd = command, data = new { pb = value } }), 0);
+
+        byte[] frame =
+        [
+            .. Welcome,
+            .. Chat,
+            .. Invalid("not base64"),
+            .. Invalid("gA=="),
+            .. Invalid(new string('A', 128 * 1024 + 4)),
+            .. Chat
+        ];
+
+        protocol.Read(frame, Now);
+
+        Assert.Equal(2, protocol.Messages.Count);
+        Assert.All(protocol.Messages, message => Assert.Equal("晚安", message.Text));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void JoinContainsOnlyRoomAndAuthenticationFields(bool signedIn)
