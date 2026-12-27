@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Themes;
@@ -29,24 +30,24 @@ public sealed class RoomMenuTests(WpfTestHost host)
     [Fact]
     public Task AvatarAndMenuReadTheCurrentRoomAtClickTime() => host.RunAsync(() =>
     {
-        long? room = 101;
+        StrongBox<long?> currentRoom = new(101);
         var opened = new List<string>();
         var copied = new List<string>();
-        var menu = new RoomMenu(() => room, opened.Add, (text, _) => copied.Add(text));
+        var menu = new RoomMenu(() => currentRoom.Value, opened.Add, (text, _) => copied.Add(text));
         Assert.Equal(Visibility.Collapsed, menu.RestoreItem.Visibility);
 
         menu.OpenRoom();
-        room = 9876543210;
+        currentRoom.Value = 9876543210;
         Click(menu.OpenRoomItem);
         Click(menu.CopyLinkItem);
         Click(menu.CopyNumberItem);
         Assert.Equal(["https://live.bilibili.com/101", "https://live.bilibili.com/9876543210"], opened);
         Assert.Equal(["https://live.bilibili.com/9876543210", "9876543210"], copied);
 
-        room = null;
+        currentRoom.Value = null;
         menu.OpenRoom();
         Click(menu.CopyLinkItem);
-        room = 0;
+        currentRoom.Value = 0;
         Click(menu.OpenRoomItem);
         Click(menu.CopyNumberItem);
         Assert.Equal(2, opened.Count);

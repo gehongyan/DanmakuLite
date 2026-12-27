@@ -55,12 +55,13 @@ public sealed class PcmFrameReaderTests
     {
         using CancellationTokenSource stop = new();
         using MemoryStream input = new(new byte[6_400]);
+        Action cancel = stop.Cancel;
         int count = 0;
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             PcmFrameReader.ReadAsync(input, _ =>
             {
                 count++;
-                stop.Cancel();
+                cancel();
             }, stop.Token));
         Assert.Equal(1, count);
         Assert.True(input.CanRead);

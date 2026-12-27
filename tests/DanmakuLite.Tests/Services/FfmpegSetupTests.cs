@@ -13,13 +13,15 @@ public sealed class FfmpegSetupTests
     [InlineData(Executable)]
     public async Task ExistingExecutableNeedsNoConfirmationOrInstallation(string? preferred)
     {
+        List<string?> lookups = [];
         var setup = new FfmpegSetup(path =>
         {
-            Assert.Equal(preferred, path);
+            lookups.Add(path);
             return Executable;
         }, _ => true, (_, _) => throw new NotSupportedException());
         var result = await setup.EnsureAsync(preferred, (_, _) => throw new NotSupportedException(),
             _ => throw new NotSupportedException(), default);
+        Assert.Equal(preferred, Assert.Single(lookups));
         Assert.Equal(Executable, result);
     }
 
@@ -40,10 +42,12 @@ public sealed class FfmpegSetupTests
     {
         var expected = winGet ? WinGet : chocolatey ? Chocolatey : Portable;
         var calls = new List<(string, FfmpegSource)>();
+        List<string?> lookups = [];
+        List<string?> errors = [];
         string? installed = null;
         var setup = new FfmpegSetup(path =>
         {
-            Assert.Null(path);
+            lookups.Add(path);
             return installed;
         }, source => source switch { WinGet => winGet, Chocolatey => chocolatey, _ => false }, (source, _) =>
         {
@@ -53,11 +57,13 @@ public sealed class FfmpegSetupTests
         });
         var result = await setup.EnsureAsync(null, (source, error) =>
         {
-            Assert.Null(error);
+            errors.Add(error);
             calls.Add(("confirm", source));
             return true;
         }, source => calls.Add(("started", source)), default);
         Assert.Equal(Executable, result);
+        Assert.Collection(lookups, Assert.Null, Assert.Null);
+        Assert.Null(Assert.Single(errors));
         Assert.Equal([("confirm", expected), ("started", expected), ("install", expected)], calls);
     }
 
@@ -133,12 +139,13 @@ public sealed class FfmpegSetupTests
     public async Task CancellationStopsFurtherPromptsAndInstalls(bool beforeStart)
     {
         using var stop = new CancellationTokenSource();
-        if (beforeStart) stop.Cancel();
+        Action cancel = stop.Cancel;
+        if (beforeStart) cancel();
         var prompts = new List<FfmpegSource>();
         var started = new List<FfmpegSource>();
         var setup = new FfmpegSetup(_ => null, _ => true, (_, ct) =>
         {
-            stop.Cancel();
+            cancel();
             ct.ThrowIfCancellationRequested();
             return Task.CompletedTask;
         });
@@ -156,10 +163,11 @@ public sealed class FfmpegSetupTests
     public async Task CancellationDuringConfirmationPreventsStartingTheInstaller()
     {
         using var stop = new CancellationTokenSource();
+        Action cancel = stop.Cancel;
         var setup = new FfmpegSetup(_ => null, _ => true, (_, _) => throw new NotSupportedException());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => setup.EnsureAsync(null, (_, _) =>
         {
-            stop.Cancel();
+            cancel();
             return true;
         }, _ => throw new NotSupportedException(), stop.Token));
     }

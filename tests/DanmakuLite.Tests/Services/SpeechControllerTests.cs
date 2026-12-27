@@ -6,12 +6,35 @@ namespace DanmakuLite.Tests.Services;
 
 public sealed class SpeechControllerTests
 {
+    private static async Task WaitForChangeAsync(
+        SpeechController controller,
+        Action update,
+        Func<bool>? expected = null)
+    {
+        TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChanged()
+        {
+            if (expected?.Invoke() != false) received.TrySetResult();
+        }
+
+        controller.Changed += OnChanged;
+        try
+        {
+            update();
+            await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            controller.Changed -= OnChanged;
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task OnlyFinalSpeechIsTranslatedAndReviewPairsItWithItsOwnText(bool keepHistory)
     {
-        Action<string, bool> emit = null!;
+        Action<string, bool>? emit = null;
         var controller = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             emit = report;
@@ -24,22 +47,14 @@ public sealed class SpeechControllerTests
             return Task.FromResult(line + "的翻译");
         }, keepHistory);
         var stream = controller.ListenAsync(10);
-        async Task Report(string line, bool final)
-        {
-            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void Updated() { if (controller.Caption == line) received.TrySetResult(); }
-            controller.Changed += Updated;
-            try
-            {
-                emit(line, final);
-                await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            }
-            finally { controller.Changed -= Updated; }
-        }
-        await Report("部分", false);
+        Assert.NotNull(emit);
+        Task ReportAsync(string line, bool final) =>
+            WaitForChangeAsync(controller, () => emit(line, final), () => controller.Caption == line);
+
+        await ReportAsync("部分", false);
         Assert.Empty(calls);
-        await Report("第一句", true);
-        await Report("第二句", true);
+        await ReportAsync("第一句", true);
+        await ReportAsync("第二句", true);
         Assert.Equal(["第一句", "第二句"], calls);
         Assert.Equal("第二句的翻译", controller.Translation);
         Assert.Equal(keepHistory ? null : "第二句的翻译", controller.LiveOnlyTranslation);
@@ -61,7 +76,7 @@ public sealed class SpeechControllerTests
     [Fact]
     public async Task ADelayedLiveOnlyTranslationCannotAttachToALaterIdenticalSentence()
     {
-        Action<string, bool> emit = null!;
+        Action<string, bool>? emit = null;
         var controller = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             emit = report;
@@ -70,7 +85,6 @@ public sealed class SpeechControllerTests
         var first = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var second = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var updates = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
         controller.ConfigureTranslation((_, _) =>
         {
@@ -78,26 +92,20 @@ public sealed class SpeechControllerTests
             secondRequested.TrySetResult();
             return second.Task;
         }, keepHistory: false);
-        controller.Changed += () => updates.TrySetResult();
         var stream = controller.ListenAsync(12);
         try
         {
+            Assert.NotNull(emit);
             for (int i = 0; i < 2; i++)
             {
-                updates = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                emit("早上好", true);
-                await updates.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await WaitForChangeAsync(controller, () => emit("早上好", true));
             }
             first.SetResult("Morning");
             await secondRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Null(controller.LiveOnlyTranslation);
-            updates = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            second.SetResult("Good morning");
-            await updates.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitForChangeAsync(controller, () => second.SetResult("Good morning"));
             Assert.Equal("Good morning", controller.LiveOnlyTranslation);
-            updates = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            emit("早上好", false);
-            await updates.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitForChangeAsync(controller, () => emit("早上好", false));
             Assert.Null(controller.LiveOnlyTranslation);
             Assert.All(controller.CaptionLines, line => Assert.Null(line.Translation));
         }

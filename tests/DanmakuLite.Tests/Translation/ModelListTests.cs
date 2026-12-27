@@ -24,14 +24,17 @@ public sealed class ModelListTests
     [Fact]
     public async Task OllamaListsLocalTagsWithoutCloudCredentials()
     {
+        List<(Uri? Uri, bool Authorized)> requests = [];
         using var http = ModelClient(request =>
         {
-            Assert.Equal("http://127.0.0.1:11434/api/tags", request.RequestUri!.AbsoluteUri);
-            Assert.Null(request.Headers.Authorization);
+            requests.Add((request.RequestUri, request.Headers.Authorization != null));
             return Reply("""{"models":[{"name":"z:1","model":"z:1"},{"model":"a:2"},{"name":"z:1"}]}""");
         });
         var local = Cloud with { Mode = TranslationMode.Ollama };
         var result = await new CaptionTranslator(http).ListModelsAsync(local, "cloud-key", default);
+        var (uri, authorized) = Assert.Single(requests);
+        Assert.Equal("http://127.0.0.1:11434/api/tags", uri?.AbsoluteUri);
+        Assert.False(authorized);
         Assert.Equal(["a:2", "z:1"], result);
     }
 
@@ -87,13 +90,17 @@ public sealed class ModelListTests
     public async Task CancellingAnActiveRequestPreservesCallerCancellation()
     {
         using var stop = new CancellationTokenSource();
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using var http = new HttpClient(new TranslationRequestHandler((_, ct) =>
         {
-            stop.Cancel();
-            return Task.FromCanceled<HttpResponseMessage>(ct);
+            started.SetResult();
+            return new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously)
+                .Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
         }));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new CaptionTranslator(http).ListModelsAsync(Cloud, null, stop.Token));
+        Task request = new CaptionTranslator(http).ListModelsAsync(Cloud, null, stop.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
     }
 
     [Theory]

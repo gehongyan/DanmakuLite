@@ -11,21 +11,18 @@ public sealed class UpdateWorkflowTests
         UpdateRelease latest = fixture.Release("0.3.0");
         UpdateRelease older = fixture.Release("0.2.9");
         int checks = 0;
-        int downloads = 0;
-        int installations = 0;
+        List<UpdateRelease> downloads = [];
+        List<(string Path, UpdateRelease Release)> installations = [];
         UpdateWorkflow workflow = new(
             (_, _) => Task.FromResult<UpdateRelease?>(++checks == 1 ? latest : older),
             (release, _) =>
             {
-                Assert.Same(latest, release);
-                downloads++;
+                downloads.Add(release);
                 return Task.FromResult("offline");
             },
             (path, release) =>
             {
-                Assert.Equal("offline", path);
-                Assert.Same(latest, release);
-                installations++;
+                installations.Add((path, release));
                 return "忙碌中";
             });
 
@@ -34,11 +31,13 @@ public sealed class UpdateWorkflowTests
         await workflow.RunAsync(false, true, default);
         await workflow.RunAsync(false, true, default);
         Assert.Equal(latest.Version, workflow.Version);
-        Assert.Equal(0, downloads);
+        Assert.Empty(downloads);
         await workflow.RunAsync(true, false, default);
         Assert.Equal(2, checks);
-        Assert.Equal(1, downloads);
-        Assert.Equal(1, installations);
+        Assert.Same(latest, Assert.Single(downloads));
+        var (path, release) = Assert.Single(installations);
+        Assert.Equal("offline", path);
+        Assert.Same(latest, release);
         Assert.Equal("忙碌中", workflow.Status);
         Assert.Equal(latest.Version, workflow.Version);
     }
@@ -52,8 +51,9 @@ public sealed class UpdateWorkflowTests
         int downloads = 0;
         int renders = 0;
         bool launched = false;
+        UpdateRelease latest = fixture.Release();
         UpdateWorkflow workflow = new(
-            (_, _) => Task.FromResult<UpdateRelease?>(fixture.Release()),
+            (_, _) => Task.FromResult<UpdateRelease?>(latest),
             (_, _) =>
             {
                 downloads++;

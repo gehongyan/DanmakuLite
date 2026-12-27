@@ -11,11 +11,13 @@ public sealed class BackdropSamplerTests
     public void NoInternalPointsFallsBackToEdgesAndSkipsUnavailablePixels()
     {
         var bounds = new WindowRect { Left = -500, Top = 0, Right = -200, Bottom = 80 };
+        List<(int X, int Y)> positions = [];
         var result = BackdropSampler.Sample(bounds, default, [], (x, y) =>
         {
-            Assert.False(x >= -500 && x < -200 && y >= 0 && y < 80);
+            positions.Add((x, y));
             return y < 0 ? uint.MaxValue : 0x00808080u;
         });
+        Assert.DoesNotContain(positions, p => p.X is >= -500 and < -200 && p.Y is >= 0 and < 80);
         Assert.Equal(9, result.Length);
         Assert.All(result, value => Assert.Equal(128, value));
     }
@@ -50,7 +52,7 @@ public sealed class BackdropSamplerTests
         var samples = BackdropSampler.Sample(bounds, fill, points, (x, y) =>
             points.Contains(new Point(x, y)) ? mixed : background > 128 ? 0u : 0xffffffu);
         Assert.Equal(points.Length, samples.Length);
-        Assert.All(samples, sample => Assert.InRange((int)sample, background - 2, background + 2));
+        Assert.All(samples, sample => Assert.InRange(sample, background - 2, background + 2));
         var selector = new BackdropThemeSelector();
         selector.Update(samples);
         Assert.Equal(background > 128, selector.IsLight);

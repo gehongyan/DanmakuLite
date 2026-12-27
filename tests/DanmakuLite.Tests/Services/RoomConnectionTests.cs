@@ -12,6 +12,16 @@ public sealed class RoomConnectionTests(WpfTestHost host)
 {
     private static readonly Room Live = new(101, 7, "模拟主播", "直播中", true, null);
 
+    private static Func<TimeSpan, CancellationToken, Task> RecordDelays(
+        List<TimeSpan> delays,
+        int limit,
+        Action stop) => (duration, _) =>
+    {
+        delays.Add(duration);
+        if (delays.Count == limit) stop();
+        return Task.CompletedTask;
+    };
+
     [Fact]
     public async Task RepeatedFailuresBackOffUntilTheNextHandshake()
     {
@@ -24,17 +34,12 @@ public sealed class RoomConnectionTests(WpfTestHost host)
                 return Task.FromException(new IOException("模拟断线"));
             }
         };
-        List<int> delays = [];
-        RoomSession session = new(stream, Live, (duration, _) =>
-        {
-            delays.Add((int)duration.TotalSeconds);
-            if (delays.Count == 9) stop.Cancel();
-            return Task.CompletedTask;
-        });
+        List<TimeSpan> delays = [];
+        RoomSession session = new(stream, Live, RecordDelays(delays, 9, stop.Cancel));
 
         await session.RunAsync(_ => { }, stop.Token);
 
-        Assert.Equal([3, 6, 12, 24, 48, 90, 90, 3, 6], delays);
+        Assert.Equal([3, 6, 12, 24, 48, 90, 90, 3, 6], delays.Select(delay => (int)delay.TotalSeconds));
         Assert.Equal(9, stream.ListenCount);
         Assert.Equal(8, stream.RefreshCount);
         Assert.False(session.IsConnected);
@@ -46,12 +51,7 @@ public sealed class RoomConnectionTests(WpfTestHost host)
         using CancellationTokenSource stop = new();
         TestRoomStream stream = new(Live);
         List<TimeSpan> delays = [];
-        RoomSession session = new(stream, Live with { IsLive = false }, (duration, _) =>
-        {
-            delays.Add(duration);
-            if (delays.Count == 2) stop.Cancel();
-            return Task.CompletedTask;
-        });
+        RoomSession session = new(stream, Live with { IsLive = false }, RecordDelays(delays, 2, stop.Cancel));
 
         await session.RunAsync(_ => { }, stop.Token);
 

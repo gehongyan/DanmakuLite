@@ -155,14 +155,14 @@ public class ChatViewTests(WpfTestHost host)
     {
         var view = CreateView();
         var panel = view.Composer.EmojiPanel;
-        LiveEmoticon[] items =
+        List<LiveEmoticon> items =
         [
             new("通用表情", "好", "official_1", null),
             new("房间专属", "好", "room_1", null, category: EmoticonCategory.Room),
             new("充电表情", "好", "upower_1", null, category: EmoticonCategory.Charge),
             new("装扮", "好", "upower_2", null, 2, true)
         ];
-        panel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
+        panel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([.. items]);
         Click(view.Composer.EmojiButton);
         Assert.Equal(Visibility.Visible, panel.ChargeTab.Visibility);
         Assert.Equal("通用", panel.GeneralTab.Content);
@@ -182,7 +182,7 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Same(items[3], Assert.Single(Assert.Single(panel.Packages.Items.Cast<EmoticonPack>()).Items));
         Select(panel.ChargeTab);
         Assert.Same(items[2], Only());
-        items = [items[0], items[1], items[3]];
+        items.RemoveAt(2);
         Click(panel.Refresh);
         Assert.Equal(Visibility.Collapsed, panel.ChargeTab.Visibility);
         Assert.True(panel.GeneralTab.IsChecked);
@@ -214,7 +214,7 @@ public class ChatViewTests(WpfTestHost host)
             new("月光旅行", "鼓掌", "upower_2", null, 12, true),
             new("夏日收藏集", "比心", "upower_3", null, 13, true)
         ];
-        picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
+        picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([.. items]);
         Click(view.Composer.EmojiButton);
         Assert.Equal("通用", Assert.IsType<EmoticonRow>(Assert.Single(picker.Rows.Items.Cast<object>())).Title);
         picker.PersonalTab.IsChecked = true;
@@ -243,8 +243,8 @@ public class ChatViewTests(WpfTestHost host)
         var official = new LiveEmoticon("通用", "欢迎", "official_1", null);
         var first = new LiveEmoticon("夏日装扮", "加油", "upower_1", null, 11, true);
         var second = new LiveEmoticon("冬日收藏集", "加油", "upower_2", null, 12, true);
-        LiveEmoticon[] items = [official, first, second];
-        picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>(items);
+        List<LiveEmoticon> items = [official, first, second];
+        picker.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([.. items]);
         Click(view.Composer.EmojiButton);
         picker.PersonalTab.IsChecked = true;
         picker.PersonalTab.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -269,7 +269,7 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Same(first, sent);
         Click(view.Composer.EmojiButton);
         Assert.Equal(Visibility.Visible, picker.PackHeader.Visibility);
-        items = [official, second];
+        items.Remove(first);
         Click(picker.Refresh);
         Assert.Equal(Visibility.Collapsed, picker.PackHeader.Visibility);
         Assert.Equal(12, picker.Packages.Items.Cast<EmoticonPack>().Single().Id);

@@ -40,7 +40,7 @@ public sealed class CaptionTranslationQueueTests
         CaptionTranslationQueue translator = new(history);
         TaskCompletionSource<string> old = new(TaskCreationOptions.RunContinuationsAsynchronously);
         translator.Configure((_, _) => old.Task, keepHistory: true);
-        long id = history.Report("你好", true)!.Value;
+        long id = Assert.IsType<long>(history.Report("你好", true));
         Task previous = translator.EnqueueAsync(id, "你好");
 
         translator.Configure((_, _) => Task.FromResult("Hello"), keepHistory: true);
@@ -55,9 +55,9 @@ public sealed class CaptionTranslationQueueTests
     [Fact]
     public async Task FailedRequestBacksOffAndLiveOnlyTranslationExpiresWithoutChangingHistory()
     {
-        long now = 5_000;
+        ManualClock clock = new(5_000);
         CaptionHistory history = new();
-        CaptionTranslationQueue translator = new(history, () => now);
+        CaptionTranslationQueue translator = new(history, clock.Read);
         int requests = 0;
         translator.Configure((_, _) => ++requests == 1
             ? throw new InvalidOperationException("稍后重试")
@@ -66,16 +66,16 @@ public sealed class CaptionTranslationQueueTests
 
         await translator.EnqueueAsync(id, "你好");
         Assert.Equal("稍后重试", translator.Error);
-        now += 29_999;
+        clock.Advance(29_999);
         await translator.EnqueueAsync(id, "你好");
         Assert.Equal(1, requests);
-        now++;
+        clock.Advance(1);
         await translator.EnqueueAsync(id, "你好");
         Assert.Null(translator.Error);
         Assert.Equal("Hello", translator.LiveOnly);
         Assert.Null(history.Translation);
 
-        now += 8_000;
+        clock.Advance(8_000);
         Assert.Null(translator.LiveOnly);
         Assert.Null(translator.Current);
         Assert.Equal("你好", history.Current);

@@ -76,13 +76,15 @@ public sealed class PortableFfmpegTests : IDisposable
     [InlineData("/untrusted")]
     public async Task RejectsUntrustedRedirectionsBeforeFollowingThem(string location)
     {
+        List<string?> requests = [];
         using var client = new HttpClient(new TranslationRequestHandler((request, _) =>
         {
-            Assert.Equal(Source, request.RequestUri!.AbsoluteUri);
+            requests.Add(request.RequestUri?.AbsoluteUri);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found)
                 { Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) } });
         }));
         await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(client, Package(Binary)));
+        Assert.Equal(Source, Assert.Single(requests));
         AssertNoFiles();
     }
 

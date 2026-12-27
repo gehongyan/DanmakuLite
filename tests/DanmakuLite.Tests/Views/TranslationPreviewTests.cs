@@ -38,7 +38,8 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.Contains("\"model\":\"beta\"", body);
             return Reply("""{"choices":[{"message":{"content":"译文"}}]}""");
         }));
-        var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => new CaptionTranslator(http));
+        CaptionTranslator translator = new(http);
+        var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => translator);
         try
         {
             view.Model.ApplyTemplate();
@@ -85,7 +86,8 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             Assert.Contains("sample:1", await request.Content!.ReadAsStringAsync(ct));
             return Reply("""{"message":{"content":"欢迎"}}""");
         }));
-        var view = new TranslationWindow(Saved, TranslationArea.Incoming, _ => new CaptionTranslator(http));
+        CaptionTranslator translator = new(http);
+        var view = new TranslationWindow(Saved, TranslationArea.Incoming, _ => translator);
         try
         {
             Assert.True(view.LoadModelsAsync().IsCompletedSuccessfully);
@@ -115,8 +117,10 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
         var google = new TranslationHandler("""{"data":{"translations":[{"translatedText":"Welcome"}]}}""");
         using var first = new HttpClient(baidu);
         using var second = new HttpClient(google);
+        CaptionTranslator baiduClient = new(first);
+        CaptionTranslator googleClient = new(second);
         var view = new TranslationWindow(Saved, TranslationArea.Draft,
-            options => new CaptionTranslator(options.Mode == TranslationMode.Baidu ? first : second));
+            options => options.Mode == TranslationMode.Baidu ? baiduClient : googleClient);
         try
         {
             Assert.Equal(Visibility.Collapsed, view.ModelSettings.Visibility);
@@ -154,7 +158,8 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             return Task.FromResult(Reply("private", request.Method == HttpMethod.Get
                 ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden));
         }));
-        var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => new CaptionTranslator(http));
+        CaptionTranslator translator = new(http);
+        var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => translator);
         try
         {
             Assert.True(view.LoadModelsAsync().IsCompletedSuccessfully);
@@ -182,10 +187,11 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             await Task.Delay(Timeout.Infinite, ct);
             throw new InvalidOperationException();
         }));
+        CaptionTranslator translator = new(http);
         Task lookup = Task.CompletedTask, test = Task.CompletedTask;
         await host.RunAsync(() =>
         {
-            var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => new CaptionTranslator(http));
+            var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => translator);
             try
             {
                 lookup = view.LoadModelsAsync();

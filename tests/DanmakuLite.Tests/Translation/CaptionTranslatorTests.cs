@@ -146,10 +146,11 @@ public sealed class CaptionTranslatorTests
             {"status":"pulling","total":10,"completed":5}
             {"status":"success"}
             """));
+        Action cancel = stop.Cancel;
         var progress = new InlineProgress(value =>
         {
             Assert.NotEqual(100, value);
-            if (value == 50) stop.Cancel();
+            if (value == 50) cancel();
         });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new CaptionTranslator(http).PullAsync(progress, stop.Token));
     }

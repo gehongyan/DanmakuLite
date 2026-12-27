@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using DanmakuLite.Services;
 
 namespace DanmakuLite.Tests.Services;
@@ -12,11 +13,12 @@ public sealed class SingleInstanceTests
         Assert.NotNull(owner);
         Assert.Null(SingleInstance.TryStart(name));
 
-        using var activated = new SemaphoreSlim(0);
-        owner.Listen(() => activated.Release());
-        Assert.True(await activated.WaitAsync(TimeSpan.FromSeconds(5)));
+        Channel<bool> activated = Channel.CreateUnbounded<bool>();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+        owner.Listen(() => activated.Writer.TryWrite(true));
+        Assert.True(await activated.Reader.ReadAsync(timeout.Token));
         Assert.Null(SingleInstance.TryStart(name));
-        Assert.True(await activated.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await activated.Reader.ReadAsync(timeout.Token));
     }
 
     [Fact]
