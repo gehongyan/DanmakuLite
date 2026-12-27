@@ -26,11 +26,12 @@ public sealed class MachineTranslatorTests
         TranslationOptions options = Baidu with { Source = source, Target = target };
         string translated = await new CaptionTranslator(http).TranslateAsync(options, secret, text, default);
         Assert.Equal("第一句 第二句", translated);
-        Assert.Equal("https://fanyi-api.baidu.com/api/trans/vip/translate", handler.Endpoint!.AbsoluteUri);
+        Assert.Equal("https://fanyi-api.baidu.com/api/trans/vip/translate", handler.Endpoint?.AbsoluteUri);
         Assert.Null(handler.Authorization);
         Assert.Null(handler.GoogleKey);
         Assert.DoesNotContain(secret, handler.Form);
-        Dictionary<string, string> form = handler.Form!.Split('&').Select(field => field.Split('=', 2))
+        Assert.NotNull(handler.Form);
+        Dictionary<string, string> form = handler.Form.Split('&').Select(field => field.Split('=', 2))
             .ToDictionary(field => field[0], field => WebUtility.UrlDecode(field[1]));
         Assert.Equal(6, form.Count);
         Assert.Equal(Baidu.BaiduAppId, form["appid"]);
@@ -55,7 +56,7 @@ public sealed class MachineTranslatorTests
         TranslationOptions options = Google with { Source = source, Target = target };
         string result = await new CaptionTranslator(http).TranslateAsync(options, "google-key", "字幕", default);
         Assert.Equal("A & B", result);
-        Assert.Equal("https://translation.googleapis.com/language/translate/v2", handler.Endpoint!.AbsoluteUri);
+        Assert.Equal("https://translation.googleapis.com/language/translate/v2", handler.Endpoint?.AbsoluteUri);
         Assert.Equal("google-key", handler.GoogleKey);
         Assert.Null(handler.Authorization);
         Assert.False(http.DefaultRequestHeaders.Contains("X-Goog-Api-Key"));

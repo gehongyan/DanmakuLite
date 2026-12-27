@@ -19,7 +19,8 @@ public sealed class FfmpegLocatorTests : IDisposable
     {
         string preferred = AddFile("自定义 工具", "FFmpeg.exe");
         string other = AddFile("other");
-        string directory = Path.GetDirectoryName(other)!;
+        string? directory = Path.GetDirectoryName(other);
+        Assert.NotNull(directory);
         Assert.Equal(preferred, FfmpegLocator.Find($"  \"{preferred}\"  ", [directory], [directory]));
         Assert.Equal(preferred, FfmpegLocator.Find(preferred));
 
@@ -38,7 +39,8 @@ public sealed class FfmpegLocatorTests : IDisposable
     [InlineData("//server/share/ffmpeg.exe")]
     public void InvalidExplicitPathNeverFallsBackToAnotherProgram(string input)
     {
-        string directory = Path.GetDirectoryName(AddFile("other"))!;
+        string? directory = Path.GetDirectoryName(AddFile("other"));
+        Assert.NotNull(directory);
         Assert.Null(FfmpegLocator.Find(input, [directory], [directory]));
     }
 
@@ -87,8 +89,11 @@ public sealed class FfmpegLocatorTests : IDisposable
     {
         string executable = AddFile("FFmpeg tools");
         string variable = OperatingSystem.IsWindows() ? "TEMP" : "HOME";
-        string basePath = Environment.GetEnvironmentVariable(variable)!;
-        string part = Path.GetRelativePath(basePath, Path.GetDirectoryName(executable)!);
+        string? basePath = Environment.GetEnvironmentVariable(variable);
+        Assert.NotNull(basePath);
+        string? folder = Path.GetDirectoryName(executable);
+        Assert.NotNull(folder);
+        string part = Path.GetRelativePath(basePath, folder);
         string directory = Path.Combine($"%{variable}%", part);
         Assert.Equal(executable, FfmpegLocator.Find(null, [], [$" \"{directory}\" "]));
     }

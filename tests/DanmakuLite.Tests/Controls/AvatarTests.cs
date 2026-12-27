@@ -50,7 +50,8 @@ public class AvatarTests
     public async Task SimultaneousRequestsShareTheSuccessfulThumbnailOrFallback(bool supported)
     {
         Uri uri = new($"https://i0.hdslb.com/bfs/face/cache-{supported}.jpg");
-        Uri cropped = Avatar.CroppedSource(uri)!;
+        Uri? cropped = Avatar.CroppedSource(uri);
+        Assert.NotNull(cropped);
         BitmapSource bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
         bitmap.Freeze();
         List<Uri> requests = [];

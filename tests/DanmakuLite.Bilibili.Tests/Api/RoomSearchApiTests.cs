@@ -19,8 +19,9 @@ public sealed class RoomSearchApiTests
         handler.Queue((request, _) =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("https://search.bilibili.com/", request.Headers.Referrer!.AbsoluteUri);
-            Assert.Equal("api.bilibili.com", request.RequestUri!.Host);
+            Assert.Equal("https://search.bilibili.com/", request.Headers.Referrer?.AbsoluteUri);
+            Assert.NotNull(request.RequestUri);
+            Assert.Equal("api.bilibili.com", request.RequestUri.Host);
             Assert.Equal("/x/web-interface/wbi/search/type", request.RequestUri.AbsolutePath);
             Assert.Matches(@"^\?keyword=%E6%98%9F%20%26%20A&page=1&search_type=live&wts=\d+&w_rid=[0-9a-f]{32}$",
                 request.RequestUri.Query);

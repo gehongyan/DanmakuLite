@@ -48,7 +48,8 @@ public sealed class ModelListTests
         List<string> addresses = [];
         using HttpClient http = ModelClient(request =>
         {
-            addresses.Add(request.RequestUri!.AbsoluteUri);
+            Assert.NotNull(request.RequestUri);
+            addresses.Add(request.RequestUri.AbsoluteUri);
             Assert.Equal(key == null ? null : "Bearer test-key", request.Headers.Authorization?.ToString());
             return addresses.Count == 1 ? Reply("""
                 {"data":[{"id":"zed"},{"id":"vendor/a:b"}],"has_more":true,
@@ -70,8 +71,13 @@ public sealed class ModelListTests
     [Fact]
     public async Task EmptyAndLargeCatalogsAreSupported()
     {
-        using HttpClient http = ModelClient(request => request.RequestUri!.IsLoopback ? Reply("""{"models":[]}""")
-            : Reply("""{"data":["another",{"id":"custom"}]}""" + new string(' ', 70_000)));
+        using HttpClient http = ModelClient(request =>
+        {
+            Assert.NotNull(request.RequestUri);
+            return request.RequestUri.IsLoopback
+                ? Reply("""{"models":[]}""")
+                : Reply("""{"data":["another",{"id":"custom"}]}""" + new string(' ', 70_000));
+        });
         CaptionTranslator client = new(http);
         Assert.Empty(await client.ListModelsAsync(Cloud with { Mode = TranslationMode.Ollama }, null, default));
         Assert.Equal(["another", "custom"], await client.ListModelsAsync(Cloud, null, default));

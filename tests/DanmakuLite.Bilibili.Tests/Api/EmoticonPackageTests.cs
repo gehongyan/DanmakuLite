@@ -34,8 +34,9 @@ public sealed class EmoticonPackageTests
         handler.Queue((req, _) =>
         {
             Assert.Equal(HttpMethod.Get, req.Method);
+            Assert.NotNull(req.RequestUri);
             Assert.Equal("https://api.bilibili.com/x/emote/package?business=reply&ids=11,12",
-                Uri.UnescapeDataString(req.RequestUri!.AbsoluteUri));
+                Uri.UnescapeDataString(req.RequestUri.AbsoluteUri));
             return Task.FromResult(ApiHandler.Reply(Names));
         });
         using BilibiliClient client = handler.SignedIn();

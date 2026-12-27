@@ -90,7 +90,11 @@ public sealed class LiveVoiceTests
     {
         ApiHandler handler = new();
         handler.Queue(Navigation);
-        handler.Queue((req, _) => throw new HttpRequestException(req.RequestUri!.AbsoluteUri));
+        handler.Queue((req, _) =>
+        {
+            Assert.NotNull(req.RequestUri);
+            throw new HttpRequestException(req.RequestUri.AbsoluteUri);
+        });
         using BilibiliClient client = handler.SignedIn();
         BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default));
@@ -121,8 +125,9 @@ public sealed class LiveVoiceTests
         handler.Queue(Navigation);
         handler.Queue((req, _) =>
         {
+            Assert.NotNull(req.RequestUri);
             Assert.Equal("https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo",
-                req.RequestUri!.GetLeftPart(UriPartial.Path));
+                req.RequestUri.GetLeftPart(UriPartial.Path));
             Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
             Assert.Matches(
                 @"^\?codec=0&format=0&only_audio=1&platform=web&protocol=0&qn=80&room_id=321"
@@ -132,16 +137,16 @@ public sealed class LiveVoiceTests
         });
         handler.Queue((req, _) =>
         {
-            Assert.Equal("one.bilivideo.com", req.RequestUri!.Host);
+            Assert.Equal("one.bilivideo.com", req.RequestUri?.Host);
             Assert.False(req.Headers.Contains("Cookie"));
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
             { Headers = { Location = new Uri("https://wrong.example/track.flv") } });
         });
         handler.Queue((req, _) =>
         {
-            Assert.Equal("two.bilivideo.cn", req.RequestUri!.Host);
+            Assert.Equal("two.bilivideo.cn", req.RequestUri?.Host);
             Assert.False(req.Headers.Contains("Cookie"));
-            Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer!.AbsoluteUri);
+            Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer?.AbsoluteUri);
             return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(EmptyFlv()) });
         });
         using BilibiliClient client = handler.SignedIn();
@@ -184,7 +189,11 @@ public sealed class LiveVoiceTests
         ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue(Play);
-        handler.Queue((req, _) => throw new HttpRequestException(req.RequestUri!.AbsoluteUri));
+        handler.Queue((req, _) =>
+        {
+            Assert.NotNull(req.RequestUri);
+            throw new HttpRequestException(req.RequestUri.AbsoluteUri);
+        });
         handler.Queue((_, _) => throw new TaskCanceledException("do-not-log"));
         using BilibiliClient client = handler.SignedIn();
         BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>

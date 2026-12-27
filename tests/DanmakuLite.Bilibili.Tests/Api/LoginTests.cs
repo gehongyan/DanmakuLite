@@ -39,7 +39,8 @@ public sealed class LoginTests
         client.ImportSession(saved);
         handler.Queue((req, _) =>
         {
-            Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri!.AbsoluteUri);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri.AbsoluteUri);
             string cookie = Assert.Single(req.Headers.GetValues("Cookie"));
             Assert.Contains("SESSDATA=session%2Cexample", cookie);
             Assert.Contains("bili_jct=csrf", cookie);

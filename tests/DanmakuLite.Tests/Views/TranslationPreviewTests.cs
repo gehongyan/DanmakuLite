@@ -33,14 +33,16 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
         List<string> requests = new();
         using HttpClient http = new(new TranslationRequestHandler(async (request, ct) =>
         {
-            requests.Add(request.RequestUri!.AbsoluteUri);
+            Assert.NotNull(request.RequestUri);
+            requests.Add(request.RequestUri.AbsoluteUri);
             Assert.Equal("Bearer entered-key", request.Headers.Authorization?.ToString());
             if (request.Method == HttpMethod.Get)
             {
                 return Reply("""{"data":[{"id":"alpha"},{"id":"beta"}]}""");
             }
 
-            string body = await request.Content!.ReadAsStringAsync(ct);
+            Assert.NotNull(request.Content);
+            string body = await request.Content.ReadAsStringAsync(ct);
             Assert.Contains("\"model\":\"beta\"", body);
             return Reply("""{"choices":[{"message":{"content":"译文"}}]}""");
         }));
@@ -88,14 +90,16 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
         int calls = 0;
         using HttpClient http = new(new TranslationRequestHandler(async (request, ct) =>
         {
-            Assert.True(request.RequestUri!.IsLoopback);
+            Assert.NotNull(request.RequestUri);
+            Assert.True(request.RequestUri.IsLoopback);
             Assert.Null(request.Headers.Authorization);
             if (request.Method == HttpMethod.Get)
             {
                 return Reply(++calls == 1 ? """{"models":[{"name":"sample:1"}]}""" : """{"models":[]}""");
             }
 
-            Assert.Contains("sample:1", await request.Content!.ReadAsStringAsync(ct));
+            Assert.NotNull(request.Content);
+            Assert.Contains("sample:1", await request.Content.ReadAsStringAsync(ct));
             return Reply("""{"message":{"content":"欢迎"}}""");
         }));
         CaptionTranslator translator = new(http);

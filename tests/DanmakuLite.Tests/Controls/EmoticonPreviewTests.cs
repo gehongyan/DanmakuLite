@@ -80,9 +80,11 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
         encoder.Frames.Add(BitmapFrame.Create(source));
         encoder.Save(stream);
         stream.Position = 0;
-        BitmapSource thumbnail = CdnThumbnail.Decode(stream, 96)!;
+        BitmapSource? thumbnail = CdnThumbnail.Decode(stream, 96);
+        Assert.NotNull(thumbnail);
         stream.Position = 0;
-        BitmapSource preview = CdnThumbnail.Decode(stream, 320)!;
+        BitmapSource? preview = CdnThumbnail.Decode(stream, 320);
+        Assert.NotNull(preview);
         Assert.Equal(Math.Min(96, Math.Max(width, height)), Math.Max(thumbnail.PixelWidth, thumbnail.PixelHeight));
         Assert.Equal((expectedWidth, expectedHeight), (preview.PixelWidth, preview.PixelHeight));
         Assert.True(preview.IsFrozen);

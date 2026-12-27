@@ -27,7 +27,8 @@ public sealed class RoomPresenceTests
         handler.Queue((req, _) =>
         {
             Assert.Equal(HttpMethod.Get, req.Method);
-            Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri!.AbsoluteUri);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri.AbsoluteUri);
             AssertAccount(req, "test-csrf");
             return Task.FromResult(ApiHandler.Reply(Navigation));
         });
@@ -270,8 +271,9 @@ public sealed class RoomPresenceTests
         handler.Queue((req, _) =>
         {
             Assert.Equal(HttpMethod.Get, req.Method);
-            Assert.Equal(RoomApi + "getInfoByUser", req.RequestUri!.GetLeftPart(UriPartial.Path));
-            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer!.AbsoluteUri);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal(RoomApi + "getInfoByUser", req.RequestUri.GetLeftPart(UriPartial.Path));
+            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer?.AbsoluteUri);
             AssertAccount(req, "test-csrf");
             Dictionary<string, string> query = SignedQuery(req);
             Assert.Equal(["from", "not_mock_enter_effect", "room_id", "w_rid", "web_location", "wts"],
@@ -287,15 +289,17 @@ public sealed class RoomPresenceTests
         handler.Queue(async (req, ct) =>
         {
             Assert.Equal(HttpMethod.Post, req.Method);
-            Assert.Equal(RoomApi + "roomEntryAction", req.RequestUri!.GetLeftPart(UriPartial.Path));
-            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer!.AbsoluteUri);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal(RoomApi + "roomEntryAction", req.RequestUri.GetLeftPart(UriPartial.Path));
+            Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer?.AbsoluteUri);
             Assert.Equal("https://live.bilibili.com", req.Headers.GetValues("Origin").Single());
             string csrf = refreshedCsrf ?? "test-csrf";
             AssertAccount(req, csrf);
             Dictionary<string, string> query = SignedQuery(req);
             Assert.Equal(["csrf", "w_rid", "wts"], query.Keys.Order(StringComparer.Ordinal));
             Assert.Equal(csrf, query["csrf"]);
-            Assert.Equal("application/json", req.Content!.Headers.ContentType!.MediaType);
+            Assert.NotNull(req.Content);
+            Assert.Equal("application/json", req.Content.Headers.ContentType?.MediaType);
             using JsonDocument document = JsonDocument.Parse(await req.Content.ReadAsStringAsync(ct));
             JsonElement body = document.RootElement;
             Assert.Equal(
@@ -319,7 +323,8 @@ public sealed class RoomPresenceTests
 
     private static Dictionary<string, string> SignedQuery(HttpRequestMessage req)
     {
-        Dictionary<string, string> query = Parameters(req.RequestUri!.Query[1..]);
+        Assert.NotNull(req.RequestUri);
+        Dictionary<string, string> query = Parameters(req.RequestUri.Query[1..]);
         Assert.Matches("^[0-9a-f]{32}$", query["w_rid"]);
         Assert.Matches("^[0-9]+$", query["wts"]);
         return query;
@@ -328,8 +333,9 @@ public sealed class RoomPresenceTests
     private static void AssertHeartbeat(HttpRequestMessage req, int seconds)
     {
         Assert.Equal(HttpMethod.Get, req.Method);
-        Assert.Equal(Heartbeat, req.RequestUri!.GetLeftPart(UriPartial.Path));
-        Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer!.AbsoluteUri);
+        Assert.NotNull(req.RequestUri);
+        Assert.Equal(Heartbeat, req.RequestUri.GetLeftPart(UriPartial.Path));
+        Assert.Equal($"https://live.bilibili.com/{RoomId}", req.Headers.Referrer?.AbsoluteUri);
         Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
         Dictionary<string, string> query = Parameters(req.RequestUri.Query[1..]);
         Assert.Equal("web", query["pf"]);

@@ -24,7 +24,8 @@ public sealed class RoomStatisticsApiTests
         handler.Queue((request, _) =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal("https://live.bilibili.com/123", request.RequestUri!.AbsoluteUri);
+            Assert.NotNull(request.RequestUri);
+            Assert.Equal("https://live.bilibili.com/123", request.RequestUri.AbsoluteUri);
             Assert.False(request.Headers.Contains("Cookie"));
             Assert.Equal("text/html", Assert.Single(request.Headers.Accept).MediaType);
             return Task.FromResult(ApiHandler.Reply(PublicPage, "SESSDATA=ignored"));

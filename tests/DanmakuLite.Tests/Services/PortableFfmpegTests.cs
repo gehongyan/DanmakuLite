@@ -62,7 +62,7 @@ public sealed class PortableFfmpegTests : IDisposable
         {
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.False(request.Headers.Contains("Cookie"));
-            Assert.Equal(++requests == 1 ? Source : asset, request.RequestUri!.AbsoluteUri);
+            Assert.Equal(++requests == 1 ? Source : asset, request.RequestUri?.AbsoluteUri);
             return Task.FromResult(requests == 1
                 ? new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri(asset) } }
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(package) });

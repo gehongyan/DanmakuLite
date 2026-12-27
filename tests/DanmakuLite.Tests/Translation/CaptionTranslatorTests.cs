@@ -44,7 +44,7 @@ public sealed class CaptionTranslatorTests
         using HttpClient http = new(handler);
         string result = await new CaptionTranslator(http).TranslateAsync(Cloud, key, "こんばんは", default);
         Assert.Equal("晚上好", result);
-        Assert.Equal("https://example.invalid/v1/chat/completions", handler.Endpoint!.AbsoluteUri);
+        Assert.Equal("https://example.invalid/v1/chat/completions", handler.Endpoint?.AbsoluteUri);
         Assert.Equal(key == null ? null : "Bearer test-key", handler.Authorization);
         Assert.Null(http.DefaultRequestHeaders.Authorization);
         JsonElement body = handler.Body;
@@ -70,7 +70,7 @@ public sealed class CaptionTranslatorTests
         using HttpClient http = new(handler);
         TranslationOptions local = Cloud with { Mode = TranslationMode.Ollama, Source = "自动检测" };
         Assert.Equal("你好", await new CaptionTranslator(http).TranslateAsync(local, "test-key", "hello", default));
-        Assert.Equal("http://127.0.0.1:11434/api/chat", handler.Endpoint!.AbsoluteUri);
+        Assert.Equal("http://127.0.0.1:11434/api/chat", handler.Endpoint?.AbsoluteUri);
         Assert.Null(handler.Authorization);
         Assert.Equal("qwen3:1.7b", handler.Body.GetProperty("model").GetString());
         Assert.False(handler.Body.GetProperty("think").GetBoolean());
@@ -136,7 +136,7 @@ public sealed class CaptionTranslatorTests
         List<int> values = new();
         await new CaptionTranslator(http).PullAsync(new InlineProgress(values.Add), default);
         Assert.Equal([0, 50, 99, 100], values);
-        Assert.Equal("http://127.0.0.1:11434/api/pull", handler.Endpoint!.AbsoluteUri);
+        Assert.Equal("http://127.0.0.1:11434/api/pull", handler.Endpoint?.AbsoluteUri);
         Assert.Equal("qwen3:1.7b", handler.Body.GetProperty("model").GetString());
         Assert.True(handler.Body.GetProperty("stream").GetBoolean());
         Assert.Null(handler.Authorization);

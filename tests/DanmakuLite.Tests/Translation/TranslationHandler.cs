@@ -21,7 +21,8 @@ internal sealed class TranslationHandler(string reply, HttpStatusCode status = H
         GoogleKey = request.Headers.TryGetValues("X-Goog-Api-Key", out IEnumerable<string>? values)
             ? values.Single()
             : null;
-        string content = await request.Content!.ReadAsStringAsync(ct);
+        Assert.NotNull(request.Content);
+        string content = await request.Content.ReadAsStringAsync(ct);
         if (request.Content.Headers.ContentType?.MediaType == "application/x-www-form-urlencoded")
         {
             Form = content;

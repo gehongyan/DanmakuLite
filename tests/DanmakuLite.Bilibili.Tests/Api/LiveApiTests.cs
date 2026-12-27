@@ -23,9 +23,10 @@ public sealed partial class LiveApiTests
         handler.Queue(Navigation);
         handler.Queue((req, _) =>
         {
-            Assert.Equal("/xlive/web-room/v1/index/getDanmuInfo", req.RequestUri!.AbsolutePath);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal("/xlive/web-room/v1/index/getDanmuInfo", req.RequestUri.AbsolutePath);
             AssertSignedQuery(req.RequestUri, "id=567&type=0&web_location=444.8");
-            Assert.Equal("https://live.bilibili.com/567", req.Headers.Referrer!.AbsoluteUri);
+            Assert.Equal("https://live.bilibili.com/567", req.Headers.Referrer?.AbsoluteUri);
             return Task.FromResult(ApiHandler.Reply("""
                 {"code":0,"data":{"token":"test-ticket","host_list":[
                    {"host":"one.chat.bilibili.com","wss_port":443},
@@ -118,11 +119,13 @@ public sealed partial class LiveApiTests
         handler.Queue(async (req, ct) =>
         {
             Assert.Equal(HttpMethod.Post, req.Method);
-            Assert.Equal("https://api.live.bilibili.com/msg/send", req.RequestUri!.GetLeftPart(UriPartial.Path));
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal("https://api.live.bilibili.com/msg/send", req.RequestUri.GetLeftPart(UriPartial.Path));
             string timestamp = AssertSignedQuery(req.RequestUri, "web_location=444.8");
-            Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer!.AbsoluteUri);
+            Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer?.AbsoluteUri);
             Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
-            Assert.Equal("application/x-www-form-urlencoded", req.Content!.Headers.ContentType!.MediaType);
+            Assert.NotNull(req.Content);
+            Assert.Equal("application/x-www-form-urlencoded", req.Content.Headers.ContentType?.MediaType);
             string body = await req.Content.ReadAsStringAsync(ct);
             Dictionary<string, string> form = body.Split('&').Select(pair => pair.Split('=', 2))
                 .ToDictionary(parts => parts[0], parts => WebUtility.UrlDecode(parts[1]));
@@ -153,9 +156,9 @@ public sealed partial class LiveApiTests
             Assert.Equal(
                 "https://api.live.bilibili.com/xlive/web-ucenter/v2/emoticon/GetEmoticons"
                     + "?platform=android&mobi_app=android&build=8500000&room_id=321",
-                req.RequestUri!.AbsoluteUri);
+                req.RequestUri?.AbsoluteUri);
             Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
-            Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer!.AbsoluteUri);
+            Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer?.AbsoluteUri);
             return Task.FromResult(ApiHandler.Reply("""
                 {"code":0,"data":{"data":[
                   {"pkg_name":"通用表情","emoticons":[
@@ -197,9 +200,11 @@ public sealed partial class LiveApiTests
         handler.Queue(async (req, ct) =>
         {
             Assert.Equal(HttpMethod.Post, req.Method);
-            Assert.Equal("/msg/send", req.RequestUri!.AbsolutePath);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal("/msg/send", req.RequestUri.AbsolutePath);
             string timestamp = AssertSignedQuery(req.RequestUri, "web_location=444.8");
-            string body = await req.Content!.ReadAsStringAsync(ct);
+            Assert.NotNull(req.Content);
+            string body = await req.Content.ReadAsStringAsync(ct);
             Dictionary<string, string> form = body.Split('&').Select(pair => pair.Split('=', 2))
                 .ToDictionary(parts => parts[0], parts => WebUtility.UrlDecode(parts[1]));
             Assert.Equal("321", form["roomid"]);
@@ -251,9 +256,11 @@ public sealed partial class LiveApiTests
         handler.Queue(async (req, ct) =>
         {
             Assert.Equal(HttpMethod.Post, req.Method);
-            Assert.Equal("/msg/send", req.RequestUri!.AbsolutePath);
+            Assert.NotNull(req.RequestUri);
+            Assert.Equal("/msg/send", req.RequestUri.AbsolutePath);
             AssertSignedQuery(req.RequestUri, "web_location=444.8");
-            string body = await req.Content!.ReadAsStringAsync(ct);
+            Assert.NotNull(req.Content);
+            string body = await req.Content.ReadAsStringAsync(ct);
             Assert.Contains("csrf=refreshed", body);
             Assert.Contains("csrf_token=refreshed", body);
             return ApiHandler.Reply("""{"code":0}""");
