@@ -130,7 +130,7 @@ public sealed class CaptionTranslatorTests
             """);
         using var http = new HttpClient(handler);
         var values = new List<int>();
-        await new CaptionTranslator(http).PullAsync(new TranslationProgress(values.Add), default);
+        await new CaptionTranslator(http).PullAsync(new InlineProgress(values.Add), default);
         Assert.Equal([0, 50, 99, 100], values);
         Assert.Equal("http://127.0.0.1:11434/api/pull", handler.Endpoint!.AbsoluteUri);
         Assert.Equal("qwen3:1.7b", handler.Body.GetProperty("model").GetString());
@@ -146,7 +146,7 @@ public sealed class CaptionTranslatorTests
             {"status":"pulling","total":10,"completed":5}
             {"status":"success"}
             """));
-        var progress = new TranslationProgress(value =>
+        var progress = new InlineProgress(value =>
         {
             Assert.NotEqual(100, value);
             if (value == 50) stop.Cancel();
@@ -160,7 +160,7 @@ public sealed class CaptionTranslatorTests
     public async Task PullHandlesErrorFramesAndTruncatedReplies(string response)
     {
         using var http = new HttpClient(new TranslationHandler(response));
-        var progress = new TranslationProgress(value => Assert.NotEqual(100, value));
+        var progress = new InlineProgress(value => Assert.NotEqual(100, value));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new CaptionTranslator(http).PullAsync(progress, default));
         Assert.DoesNotContain("private", error.Message);

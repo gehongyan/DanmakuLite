@@ -36,6 +36,7 @@ internal sealed class SpeechFiles
     internal string ModelBase { get; }
     internal SpeechFile[] Models { get; }
     internal SpeechFile[] Installed { get; }
+    internal long DownloadBytes => RuntimePackage.Size + Models.Sum(file => (long)file.Size);
 
     private SpeechFiles(string folder, string modelBase, SpeechFile[] models)
     {

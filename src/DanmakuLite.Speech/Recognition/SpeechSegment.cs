@@ -3,7 +3,7 @@ namespace DanmakuLite.Speech;
 // SenseVoice 按段识别。每 1.2 秒刷新当前句，遇到停顿或连续 8 秒时定稿。
 internal sealed class SpeechSegment(Func<float[], string> decode, Action<string, bool> report)
 {
-    private const int FrameSize = 1600;
+    private const int FrameSize = PcmFrameReader.SamplesPerFrame;
     private const int PartialFrames = 12;
     private const int SilenceFrames = 6;
     private const int MaxFrames = 80;

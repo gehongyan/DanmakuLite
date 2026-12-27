@@ -2,6 +2,7 @@ using System.Text;
 
 namespace DanmakuLite.Speech;
 
+/// <summary>描述单个模型的安装位置、容量需求和校验步骤。</summary>
 public sealed class SpeechModelInstallInfo
 {
     private readonly SpeechFiles _files;
@@ -10,16 +11,22 @@ public sealed class SpeechModelInstallInfo
     {
         _files = files;
         Folder = folder;
-        DownloadBytes = SpeechFiles.RuntimePackage.Size + files.Models.Sum(file => (long)file.Size);
+        DownloadBytes = files.DownloadBytes;
         InstalledBytes = files.Installed.Sum(file => (long)file.Size);
     }
 
+    /// <summary>包含运行库、模型和词表的目录。</summary>
     public string Folder { get; }
+    /// <summary>首次安装所需的总下载字节数，包含压缩的运行库。</summary>
     public long DownloadBytes { get; }
+    /// <summary>解压后清单中所有文件占用的字节数。</summary>
     public long InstalledBytes { get; }
+    /// <summary>适合在下载确认界面显示的预计流量。</summary>
     public string DownloadSize => $"约 {DownloadBytes / 1_000_000d:0} MB";
+    /// <summary>适合在安装界面显示的预计磁盘占用。</summary>
     public string InstalledSize => $"约 {InstalledBytes / 1_000_000d:0} MB";
 
+    /// <summary>包含固定版本地址、文件大小和 SHA-256 摘要的手动安装指南。</summary>
     public string ManualInstructions
     {
         get

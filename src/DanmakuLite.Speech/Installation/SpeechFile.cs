@@ -7,6 +7,15 @@ internal sealed record SpeechFile(string Name, int Size, string Sha256)
     internal bool HasExpectedSize(string folder) =>
         new FileInfo(Path.Combine(folder, Name)) is { Exists: true } file && file.Length == Size;
 
+    internal static InvalidOperationException CorruptFile() =>
+        new("转写组件校验失败，请检查网络后重新安装。");
+
+    internal async Task VerifyOrThrowAsync(string folder, CancellationToken ct)
+    {
+        if (!await VerifyAsync(folder, ct).ConfigureAwait(false))
+            throw CorruptFile();
+    }
+
     internal async Task<bool> VerifyAsync(string folder, CancellationToken ct)
     {
         if (!HasExpectedSize(folder)) return false;
