@@ -12,11 +12,10 @@ internal sealed class CaptionSetup
 {
     private readonly MainWindow _window;
     private readonly AppSettings _settings;
-    private SpeechModel _model;
+    private readonly SpeechSession _session;
     private CancellationTokenSource? _pending;
-    private string? _decoderPath;
 
-    internal SpeechController Speech { get; }
+    internal SpeechController Speech => _session.Speech;
     internal bool Preparing => _pending != null;
     internal event Action? PreparationChanged;
 
@@ -24,28 +23,12 @@ internal sealed class CaptionSetup
     {
         _window = window;
         _settings = settings;
-        _model = new SpeechModel(settings.SpeechLanguage);
-        Speech = new SpeechController(
-            () => _model.IsInstalled,
-            InstallAsync,
-            (room, report, token) => client.StreamVoiceAsync(
-                room, (pcm, ct) => _model.RecognizeAsync(pcm, report, ct), token, _decoderPath));
-
+        _session = new SpeechSession(client, settings.SpeechLanguage);
         window.Settings.SpeechRequested += SpeechRequested;
         window.Settings.FfmpegRequested += async () => await PrepareFfmpegAsync(startCaptions: false);
         window.Settings.ManualModelRequested += ShowModelHelp;
-        window.Settings.LanguageChanged += language =>
-        {
-            _model = new SpeechModel(language);
-            Speech.RefreshModel();
-        };
+        window.Settings.LanguageChanged += _session.UseLanguage;
         window.Chat.Workspace.ToggleCaptions += Toggle;
-    }
-
-    private Task InstallAsync(IProgress<int> progress, CancellationToken token)
-    {
-        SpeechModel model = _model;
-        return Task.Run(() => model.InstallAsync(progress, token), token);
     }
 
     internal async void Toggle()
@@ -77,22 +60,7 @@ internal sealed class CaptionSetup
 
     private bool ConfirmFfmpeg(FfmpegSource source, string? failure)
     {
-        if (source == FfmpegSource.Portable && PortableFfmpeg.InstallDirectory == null)
-        {
-            throw new InvalidOperationException("没有可用的本机安装目录，请手动选择 ffmpeg.exe。");
-        }
-
-        string description = source switch
-        {
-            FfmpegSource.WinGet =>
-                "使用 WinGet 从 winget 源为当前用户安装 Gyan.FFmpeg.Essentials？\n\n由 WinGet 管理安装目录和命令链接，不升级已有版本。",
-            FfmpegSource.Chocolatey =>
-                "使用 Chocolatey 从社区源安装 ffmpeg？\n\n确认后将接受软件包许可并运行社区安装脚本，由 Chocolatey 管理安装位置。浮幕不会主动请求管理员权限。",
-            _ => $"从 GitHub 上的 GyanD/codexffmpeg 下载 FFmpeg {PortableFfmpeg.Version} Essentials？\n\n"
-                + "约 114 MiB。校验 SHA-256 后仅提取 ffmpeg.exe，不修改 PATH。\n\n"
-                + $"安装目录\n{PortableFfmpeg.InstallDirectory}"
-        };
-        return MessageBox.Show(_window, (failure ?? "字幕需要 FFmpeg，本机尚未检测到。") + "\n\n" + description,
+        return MessageBox.Show(_window, FfmpegPrompt.Describe(source, failure),
             "安装 FFmpeg",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Question,
@@ -113,7 +81,7 @@ internal sealed class CaptionSetup
 
         RoomSession? session = _window.Session;
         Screen page = _window.Page;
-        SpeechModel model = _model;
+        SpeechModel model = _session.Model;
         string? preferred = _settings.FfmpegPath;
         bool Current() =>
             !_window.ClosingDown
@@ -123,7 +91,7 @@ internal sealed class CaptionSetup
                 && !Speech.Listening
             && preferred == _settings.FfmpegPath
             && (!startCaptions
-                || session == _window.Session && session?.Room.IsLive == true && _model == model && Speech.Installed);
+                || session == _window.Session && session?.Room.IsLive == true && _session.Model == model && Speech.Installed);
         using CancellationTokenSource pending =
             _pending = CancellationTokenSource.CreateLinkedTokenSource(_window.Lifetime);
         _window.Settings.ShowFfmpegProgress("正在检查 FFmpeg…");
@@ -142,7 +110,7 @@ internal sealed class CaptionSetup
         }
         try
         {
-            _decoderPath = await new FfmpegSetup().EnsureAsync(preferred,
+            _session.DecoderPath = await new FfmpegSetup().EnsureAsync(preferred,
                 (source, error) => Current() && ConfirmFfmpeg(source, error) && Current(), Started, pending.Token);
         }
         catch (OperationCanceledException) when (pending.IsCancellationRequested)
@@ -176,7 +144,7 @@ internal sealed class CaptionSetup
                 }
             }
         }
-        if (_decoderPath == null || !Current() || pending.IsCancellationRequested)
+        if (_session.DecoderPath == null || !Current() || pending.IsCancellationRequested)
         {
             return;
         }
@@ -211,7 +179,7 @@ internal sealed class CaptionSetup
             return;
         }
 
-        ModelHelpWindow dialog = new(_model) { Owner = _window };
+        ModelHelpWindow dialog = new(_session.Model) { Owner = _window };
         if (Speech.Error is { } failure && !Speech.StreamError)
         {
             dialog.Hint.Text = failure + " 可按上方步骤手动安装。";
@@ -259,11 +227,7 @@ internal sealed class CaptionSetup
 
     private async Task InstallModelAsync()
     {
-        SpeechModelInstallInfo info = _model.InstallInfo;
-        if (MessageBox.Show(_window,
-            $"下载并安装「{_model.DisplayName}」？\n\n"
-                + $"含本机识别组件，首次下载{info.DownloadSize}，安装后{info.InstalledSize}。\n"
-                + $"已有的完整文件将复用。\n\n安装目录\n{info.Folder}",
+        if (MessageBox.Show(_window, _session.ModelPrompt(),
             "下载语音模型", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
             != MessageBoxResult.OK || _window.ClosingDown)
         {

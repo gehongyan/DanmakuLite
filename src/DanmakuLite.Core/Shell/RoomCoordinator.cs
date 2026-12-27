@@ -8,7 +8,7 @@ namespace DanmakuLite.Shell;
 internal sealed class RoomCoordinator(
     IRoomHost window,
     AppSettings settings,
-    AccountSession accounts,
+    IAccountState accounts,
     IRoomStream stream,
     PresenceMonitor presence)
 {

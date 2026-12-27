@@ -44,7 +44,11 @@ internal sealed class FfmpegSetup(Func<string?, string?> find, Func<FfmpegSource
         }
     }
 
-    internal async Task<string?> EnsureAsync(string? preferred, Func<FfmpegSource, string?, bool> confirm,
+    internal Task<string?> EnsureAsync(string? preferred, Func<FfmpegSource, string?, bool> confirm,
+        Action<FfmpegSource> started, CancellationToken ct) =>
+        EnsureWithPromptAsync(preferred, (source, failure) => Task.FromResult(confirm(source, failure)), started, ct);
+
+    internal async Task<string?> EnsureWithPromptAsync(string? preferred, Func<FfmpegSource, string?, Task<bool>> confirm,
         Action<FfmpegSource> started, CancellationToken ct)
     {
         string? path = await Task.Run(() => find(preferred), ct);
@@ -68,7 +72,7 @@ internal sealed class FfmpegSetup(Func<string?, string?> find, Func<FfmpegSource
                 continue;
             }
 
-            if (!confirm(source, failure))
+            if (!await confirm(source, failure))
             {
                 return null;
             }

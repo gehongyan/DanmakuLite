@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Automation;
 using System.Windows.Documents;
+using DanmakuLite.Themes;
 
 namespace DanmakuLite.Controls;
 
@@ -185,23 +186,7 @@ internal sealed class MedalBadge : Decorator
         }
     }
 
-    internal static Color? ParseColor(string? value)
-    {
-        if (value is not { Length: 7 or 9 } || value[0] != '#'
-            || !uint.TryParse(
-                value.AsSpan(1),
-                NumberStyles.AllowHexSpecifier,
-                CultureInfo.InvariantCulture,
-                out uint rgba))
-        {
-            return null;
-        }
-
-        if (value.Length == 7)
-        {
-            rgba = (rgba << 8) | 255;
-        }
-
-        return Color.FromArgb((byte)rgba, (byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8));
-    }
+    internal static Color? ParseColor(string? value) => MedalColor.Parse(value) is uint argb
+        ? Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb)
+        : null;
 }

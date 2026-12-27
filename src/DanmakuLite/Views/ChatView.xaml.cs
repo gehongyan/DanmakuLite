@@ -26,7 +26,6 @@ public partial class ChatView : IRoomChat
     internal event Action<string>? PinFailed;
     internal bool Paused { get; private set; }
 
-    private static readonly TimeSpan EntranceLifetime = TimeSpan.FromSeconds(5);
     private readonly FeedProjection _feed = new();
     private readonly IncomingChatTranslation _incoming = new();
     private readonly HashSet<ChatLine> _queuedTranslations = [];
@@ -419,21 +418,10 @@ public partial class ChatView : IRoomChat
 
     private void SetPin(ChatLine line, bool pin)
     {
-        if (!Model.ShowMessagePins)
+        if (_feed.SetPin(line, pin) is { } warning)
         {
-            return;
+            PinFailed?.Invoke(warning);
         }
-
-        if (Timeline.SetPinned(line.Entry, pin))
-        {
-            line.NotifyPinChanged();
-        }
-        else if (pin)
-        {
-            PinFailed?.Invoke(line.Entry.IsInvalidated ? "这条消息已失效"
-                : $"最多可置顶 {MessageTimeline.PinLimit} 条，请先取消一些置顶");
-        }
-
         RefreshPanes();
     }
 
@@ -459,14 +447,7 @@ public partial class ChatView : IRoomChat
 
     private void ToggleRead(ChatLine line)
     {
-        if (!line.CanMarkRead)
-        {
-            return;
-        }
-
-        line.Seen = !line.IsMarkedRead;
-        Timeline.SetRead(line.Entry, !line.IsMarkedRead);
-        line.NotifyReadChanged();
+        _feed.ToggleRead(line);
         RefreshPanes();
     }
 
@@ -551,18 +532,7 @@ public partial class ChatView : IRoomChat
 
     private LiveMessage? RefreshEntrance()
     {
-        LiveMessage? latest = null;
-        if (!Workspace.IsSplit && _live && !_inputOnly && !OnlyUnread && _feed.Filter == null)
-        {
-            // 只在使用单行预览的进场类型中取最近一条，手动已读的进场留在列表中。
-            bool enter = Subscriptions.UsesPreview(LiveEventKind.Enter);
-            bool effect = Subscriptions.UsesPreview(LiveEventKind.EntryEffect);
-            bool guard = Subscriptions.UsesPreview(LiveEventKind.GuardEntry);
-            if (enter || effect || guard)
-            {
-                latest = Timeline.RecentEntrance(EntranceLifetime, enter, effect, guard);
-            }
-        }
+        LiveMessage? latest = _feed.RecentEntrance(!Workspace.IsSplit && !_inputOnly, _live);
         if (!ReferenceEquals(EntryBar.Tag, latest))
         {
             EntryBar.Tag = latest;

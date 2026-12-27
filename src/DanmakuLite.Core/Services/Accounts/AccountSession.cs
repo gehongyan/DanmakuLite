@@ -8,7 +8,7 @@ namespace DanmakuLite.Services.Accounts;
 internal sealed class AccountSession(
     LocalStore store,
     BilibiliClient client,
-    Func<CancellationToken, Task<Account?>> verify)
+    Func<CancellationToken, Task<Account?>> verify) : IAccountState
 {
     private CancellationTokenSource? _restoring;
 
@@ -17,9 +17,9 @@ internal sealed class AccountSession(
     {
     }
 
-    internal Account? Current { get; private set; }
+    public Account? Current { get; private set; }
 
-    internal bool Restoring => _restoring != null;
+    public bool Restoring => _restoring != null;
 
     internal async Task<AccountRestoration?> RestoreAsync(Action started)
     {

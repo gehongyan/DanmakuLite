@@ -44,6 +44,53 @@ internal sealed class FeedProjection
         }
     }
 
+    internal void ToggleRead(ChatLine line)
+    {
+        if (!line.CanMarkRead)
+        {
+            return;
+        }
+
+        line.Seen = !line.IsMarkedRead;
+        Timeline.SetRead(line.Entry, !line.IsMarkedRead);
+        line.NotifyReadChanged();
+        Invalidate();
+    }
+
+    internal string? SetPin(ChatLine line, bool pin)
+    {
+        if (!Subscriptions.ShowPins)
+        {
+            return null;
+        }
+
+        if (Timeline.SetPinned(line.Entry, pin))
+        {
+            line.NotifyPinChanged();
+            Invalidate();
+        }
+        else if (pin)
+        {
+            return line.Entry.IsInvalidated ? "这条消息已失效"
+                : $"最多可置顶 {MessageTimeline.PinLimit} 条，请先取消一些置顶";
+        }
+        return null;
+    }
+
+    internal LiveMessage? RecentEntrance(bool single, bool live)
+    {
+        if (!single || !live || Subscriptions.OnlyUnread || Filter != null)
+        {
+            return null;
+        }
+
+        bool enter = Subscriptions.UsesPreview(LiveEventKind.Enter);
+        bool effect = Subscriptions.UsesPreview(LiveEventKind.EntryEffect);
+        bool guard = Subscriptions.UsesPreview(LiveEventKind.GuardEntry);
+        return enter || effect || guard
+            ? Timeline.RecentEntrance(TimeSpan.FromSeconds(5), enter, effect, guard) : null;
+    }
+
     internal void MarkRead(FeedGroup groups)
     {
         // 只处理点击时的快照。其他分类和之后到达的消息不受影响。

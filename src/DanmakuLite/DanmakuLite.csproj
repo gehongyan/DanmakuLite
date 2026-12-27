@@ -16,7 +16,6 @@
   <ItemGroup>
     <!-- WinForms 仅提供托盘、屏幕和系统颜色对话框，进程 DPI 由清单初始化。 -->
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
-    <PackageReference Include="QRCoder" Version="1.8.0" />
     <ProjectReference Include="../DanmakuLite.Core/DanmakuLite.Core.csproj" />
     <InternalsVisibleTo Include="DanmakuLite.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
