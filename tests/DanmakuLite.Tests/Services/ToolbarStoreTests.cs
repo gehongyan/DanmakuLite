@@ -28,7 +28,8 @@ public sealed class ToolbarStoreTests : IDisposable
         Assert.Equal(visible, settings.Toolbar.Where(item => item.Visibility == ToolbarVisibility.Visible)
             .Select(item => item.Action));
         Assert.Equal(Enum.GetValues<ToolbarAction>().Except(visible),
-            settings.Toolbar.Where(item => item.Visibility == ToolbarVisibility.Overflow).Select(item => item.Action).Order());
+            settings.Toolbar.Where(item => item.Visibility == ToolbarVisibility.Overflow).Select(item =>
+                item.Action).Order());
         Assert.Equal(Enum.GetValues<ToolbarAction>(), settings.Toolbar.Select(item => item.Action).Order());
         int current = Array.FindIndex(settings.Toolbar, item => item.Action == ToolbarAction.MarkCurrentRead);
         Assert.Equal(ToolbarAction.OnlyUnread, settings.Toolbar[current - 1].Action);
@@ -91,7 +92,9 @@ public sealed class ToolbarStoreTests : IDisposable
     public void AddedActionsKeepTheirDefaultPositionWithoutReplacingSavedVisibility()
     {
         AppSettings settings = Read("""
-            {"CurrentPreset":"主播","Toolbar":[{"Action":6,"Visibility":1},{"Action":8,"Visibility":0},{"Action":9,"Visibility":2}]}
+            {"CurrentPreset":"主播","Toolbar":[{"Action":6,"Visibility":1},
+                {"Action":8,"Visibility":0},
+                {"Action":9,"Visibility":2}]}
             """);
         ToolbarItem[] toolbar = settings.Toolbar;
         Assert.Equal(settings.DefaultToolbar.Select(i => i.Action), toolbar.Select(i => i.Action));
@@ -119,7 +122,8 @@ public sealed class ToolbarStoreTests : IDisposable
             new(ToolbarAction.Pin, ToolbarVisibility.Overflow),
             new(ToolbarAction.Composer, ToolbarVisibility.Visible)
         ];
-        ToolbarItem[] expected = first.Concat(settings.DefaultToolbar.Where(item => first.All(x => x.Action != item.Action)))
+        ToolbarItem[] expected = first.Concat(settings.DefaultToolbar.Where(item =>
+            first.All(x => x.Action != item.Action)))
             .ToArray();
         Assert.Equal(expected, settings.Toolbar);
         Assert.Equal(Enum.GetValues<ToolbarAction>(), settings.Toolbar.Select(item => item.Action).Order());

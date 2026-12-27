@@ -76,7 +76,8 @@ internal partial class CaptionPane
     {
         _speech = null;
         CaptionRows.Reset();
-        CaptionRows.Visibility = IdleHint.Visibility = Resume.Visibility = GoogleBadge.Visibility = Visibility.Collapsed;
+        CaptionRows.Visibility = IdleHint.Visibility = Resume.Visibility = GoogleBadge.Visibility =
+            Visibility.Collapsed;
         ToggleAction.IsEnabled = false;
         ToggleAction.Content = null;
         Status.Text = IdleHint.Text = "";

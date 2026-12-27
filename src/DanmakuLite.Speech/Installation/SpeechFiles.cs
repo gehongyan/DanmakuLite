@@ -2,7 +2,8 @@ namespace DanmakuLite.Speech.Installation;
 
 internal sealed class SpeechFiles
 {
-    internal const string RuntimeBase = "https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/";
+    internal const string RuntimeBase =
+        "https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/";
 
     internal static readonly SpeechFile RuntimePackage = new("org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg",
         9050858, "0BE6EC94FF038281433A58A7F88D28F44EFD33F6B2E7D72D2200E02DF3F7D40D");
@@ -26,10 +27,12 @@ internal sealed class SpeechFiles
 
     internal static readonly SpeechFile[] Libraries = [Onnx, Sherpa];
     internal static readonly SpeechFiles Zipformer = new("zh-14m-2.0.4",
-        "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23/resolve/204ad334e2e683fd295359930cc16fc0432a23ac/",
+        "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23"
+            + "/resolve/204ad334e2e683fd295359930cc16fc0432a23ac/",
         [Tokens, Decoder, Joiner, Encoder]);
     internal static readonly SpeechFiles SenseVoice = new("sensevoice-int8-2.0.4",
-        "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/",
+        "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
+            + "/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07/",
         [SenseTokens, SenseModel]);
 
     internal string Folder { get; }

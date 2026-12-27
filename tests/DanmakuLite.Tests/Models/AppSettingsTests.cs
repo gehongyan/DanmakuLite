@@ -48,7 +48,11 @@ public class AppSettingsTests
         settings.SwitchPreset("主播");
         LiveEventKind[] events = Enum.GetValues<LiveEventKind>();
         LiveEventKind[] manual = [LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard,
-            LiveEventKind.GuardRenew, LiveEventKind.GuardChat, LiveEventKind.GuardEmoticonChat, LiveEventKind.GuardEntry];
+            LiveEventKind.GuardRenew,
+            LiveEventKind.GuardChat,
+            LiveEventKind.GuardEmoticonChat,
+            LiveEventKind.GuardEntry
+            ];
         LiveEventKind[] silent = [LiveEventKind.Mirror, LiveEventKind.Recall, LiveEventKind.Mvp, LiveEventKind.Battle,
             LiveEventKind.Notice, LiveEventKind.Effect, LiveEventKind.Activity];
         Assert.All(manual, kind => Assert.Equal(ReadMode.Manual, settings.GetReadMode(kind)));
@@ -92,7 +96,8 @@ public class AppSettingsTests
         settings.SwitchPreset("观众");
         Assert.True(settings.CanFilterUnread);
         Assert.True(settings.OnlyUnread);
-        Assert.False(JsonSerializer.SerializeToElement(settings).TryGetProperty(nameof(AppSettings.CanFilterUnread), out _));
+        Assert.False(JsonSerializer.SerializeToElement(settings)
+            .TryGetProperty(nameof(AppSettings.CanFilterUnread), out _));
     }
 
     [Fact]
@@ -418,7 +423,8 @@ public class AppSettingsTests
     [Fact]
     public void WealthLevelDefaultsOnAndPersistsIndependentlyOfNicknameAndMedals()
     {
-        AppSettings settings = JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""")!;
+        AppSettings settings =
+            JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""")!;
         Assert.True(settings.ShowWealthLevel);
         settings.ShowWealthLevel = false;
         AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;

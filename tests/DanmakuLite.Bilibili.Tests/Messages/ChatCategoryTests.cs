@@ -19,7 +19,11 @@ public sealed class ChatCategoryTests
         info[2] = new object[] { 7, "观众" };
         info[7] = guardLevel;
         List<LiveMessage> messages = new();
-        LiveMessageReader.Read(JsonSerializer.SerializeToElement(new { cmd, info }), DateTimeOffset.UnixEpoch, messages.Add);
+        LiveMessageReader.Read(JsonSerializer.SerializeToElement(new
+        {
+            cmd,
+            info
+        }), DateTimeOffset.UnixEpoch, messages.Add);
         return Assert.Single(messages);
     }
 
@@ -52,7 +56,10 @@ public sealed class ChatCategoryTests
     [InlineData("[花][未知]", 1, LiveEventKind.GuardChat)]
     [InlineData("[未知]", 0, LiveEventKind.Chat)]
     [InlineData("🙂", 0, LiveEventKind.Chat)]
-    public void OnlyKnownShortcodesAndWhitespaceCountAsInlineEmoticonChat(string text, int guardLevel, LiveEventKind expected)
+    public void OnlyKnownShortcodesAndWhitespaceCountAsInlineEmoticonChat(
+        string text,
+        int guardLevel,
+        LiveEventKind expected)
     {
         Dictionary<string, object> emots = new()
         {

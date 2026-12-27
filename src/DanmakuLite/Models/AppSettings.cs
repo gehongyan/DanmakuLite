@@ -102,8 +102,16 @@ internal sealed class AppSettings
     }
 
     public bool KeepImportantUnread { get => _active.KeepImportantUnread; set => _active.KeepImportantUnread = value; }
-    public Dictionary<LiveEventKind, ReadMode> EventReadModes { get => _active.EventReadModes; set => _active.EventReadModes = value; }
-    public Dictionary<string, bool> EventVisibility { get => _active.EventVisibility; set => _active.EventVisibility = value; }
+    public Dictionary<LiveEventKind, ReadMode> EventReadModes
+    {
+        get => _active.EventReadModes; set =>
+        _active.EventReadModes = value;
+    }
+    public Dictionary<string, bool> EventVisibility
+    {
+        get => _active.EventVisibility; set =>
+        _active.EventVisibility = value;
+    }
 
     public void SwitchPreset(string name)
     {
@@ -129,7 +137,9 @@ internal sealed class AppSettings
 
     public bool IsEventVisible(LiveEventKind kind) =>
         LiveEventOptions.IsConfigurable(kind) &&
-        (EventVisibility.TryGetValue(kind.ToString(), out bool show) ? show : LiveEventOptions.DefaultVisible(kind, CurrentPreset));
+        (EventVisibility.TryGetValue(kind.ToString(), out bool show)
+            ? show
+            : LiveEventOptions.DefaultVisible(kind, CurrentPreset));
 
     public void SetEventVisible(LiveEventKind kind, bool visible)
     {

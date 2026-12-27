@@ -76,7 +76,8 @@ public sealed class MessageTextTests(WpfTestHost host)
         { DataContext = Line(message), ShowNickname = false };
         StackPanel Row(string description)
         {
-            MedalBadge badge = Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+            MedalBadge badge = Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>())
+                .Child);
             Assert.Equal(description, badge.ToolTip);
             Assert.Equal(description, AutomationProperties.GetName(badge));
             StackPanel row = Assert.Single(badge.Children.OfType<StackPanel>());
@@ -102,7 +103,8 @@ public sealed class MessageTextTests(WpfTestHost host)
         LiveMessage gift = new(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UnixEpoch) { GiftIconUrl = url };
         MessageText block = new()
         { ShowEmoticons = false, DataContext = Line(gift) };
-        EmoticonImage icon = Assert.IsType<EmoticonImage>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+        EmoticonImage icon = Assert.IsType<EmoticonImage>(Assert.Single(block.Inlines.OfType<InlineUIContainer>())
+            .Child);
         Assert.Equal(url, icon.Url);
         Assert.Equal("🎁", icon.Label);
         Assert.Equal(gift.Text, AutomationProperties.GetName(icon));

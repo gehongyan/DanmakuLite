@@ -119,7 +119,8 @@ public sealed class SpeechModel
             {
                 throw new OperationCanceledException("已停止语音转写。", ex, ct);
             }
-            catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+            catch (Exception ex)
+                when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
             {
                 throw new InvalidOperationException("无法加载本地语音引擎，请检查 Windows x64 运行库。", ex);
             }

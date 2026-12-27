@@ -48,7 +48,10 @@ public static class FfmpegLocator
     private static IEnumerable<string?> SearchPaths()
     {
         // 应用启动后新安装的工具可能还没有出现在本进程继承的 PATH 中。
-        foreach (EnvironmentVariableTarget target in new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User,
+        foreach (EnvironmentVariableTarget target in new[]
+        {
+            EnvironmentVariableTarget.Machine,
+            EnvironmentVariableTarget.User,
                      EnvironmentVariableTarget.Process })
         {
             string? path;

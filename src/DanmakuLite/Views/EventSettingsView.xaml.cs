@@ -25,7 +25,8 @@ public partial class EventSettingsView
     public EventSettingsView()
     {
         InitializeComponent();
-        foreach (IGrouping<string, LiveEventKind> group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.IsConfigurable).GroupBy(LiveEventOptions.Group))
+        foreach (IGrouping<string, LiveEventKind> group in Enum.GetValues<LiveEventKind>()
+            .Where(LiveEventOptions.IsConfigurable).GroupBy(LiveEventOptions.Group))
         {
             StackPanel? section = LiveEventOptions.IsStatistic(group.First()) ? null : AddGroup(group.Key);
             foreach (LiveEventKind kind in group)
@@ -197,7 +198,9 @@ public partial class EventSettingsView
         int events = _options.Values.Count(box => box.IsChecked == true) - stats;
         EventDisplayToggle.Tag = $"已开启 {events} / {_options.Count - StatisticsGrid.Children.Count} 项";
         StatisticsToggle.Tag = stats == 0 ? "关闭" : $"已开启 {stats} / {StatisticsGrid.Children.Count} 项";
-        CaptainOnly.Visibility = _options[LiveEventKind.GuardEntry].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        CaptainOnly.Visibility = _options[LiveEventKind.GuardEntry].IsChecked == true
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         ResetEvents.IsEnabled = _settings?.EventVisibility.Count > 0 || _settings?.CaptainEntriesOnly == true;
     }
 }

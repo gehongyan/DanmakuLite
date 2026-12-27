@@ -61,7 +61,8 @@ internal sealed class TranslationModelCatalog(Uri endpoint, bool local)
                 name = Field(row, "model");
             }
 
-            if (name.ValueKind != JsonValueKind.String || name.GetString()?.Trim() is not { Length: > 0 and <= 256 } id ||
+            if (name.ValueKind != JsonValueKind.String
+                || name.GetString()?.Trim() is not { Length: > 0 and <= 256 } id ||
                 id.Any(char.IsControl))
             {
                 continue;

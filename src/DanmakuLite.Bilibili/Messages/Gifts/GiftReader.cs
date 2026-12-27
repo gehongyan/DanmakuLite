@@ -78,7 +78,9 @@ internal static class GiftReader
         // total_coin 可能受折扣或盲盒影响。礼物显示标价合计，盲盒只显示每盒标价。
         bool gold = item.CoinType == "gold";
         decimal price = gold && item.UnitPrice > 0 ? item.UnitPrice / 1000m * item.Count : 0;
-        string? boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl) ? title : null;
+        string? boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl)
+            ? title
+            : null;
         return new(MessageKind.Gift, Name(nickname), label, SentAt(item.Timestamp, now), id,
             (int)item.Count, price, uid)
         {

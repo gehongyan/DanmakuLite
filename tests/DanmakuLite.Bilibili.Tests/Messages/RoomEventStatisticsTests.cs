@@ -9,7 +9,10 @@ public sealed class RoomEventStatisticsTests
     private static Dictionary<LiveEventKind, string> Read(string command, object data)
     {
         Dictionary<LiveEventKind, string> values = new();
-        RoomEventReader.Read(command, JsonSerializer.SerializeToElement(new { data }), DateTimeOffset.UnixEpoch, message =>
+        RoomEventReader.Read(command, JsonSerializer.SerializeToElement(new
+        {
+            data
+        }), DateTimeOffset.UnixEpoch, message =>
         {
             Assert.Equal(MessageKind.Statistic, message.Kind);
             Assert.Null(message.Id);
@@ -23,7 +26,12 @@ public sealed class RoomEventStatisticsTests
     {
         Assert.Equal("1.5万", Read("WATCHED_CHANGE", new { num = 15009, text_small = "1.5万" })[LiveEventKind.Watched]);
         Assert.Equal("0", Read("LIKE_INFO_V3_UPDATE", new { click_count = "0" })[LiveEventKind.LikeCount]);
-        Dictionary<LiveEventKind, string> counts = Read("ONLINE_RANK_COUNT", new { count = 50, online_count = 13000, online_count_text = "1.3万" });
+        Dictionary<LiveEventKind, string> counts = Read("ONLINE_RANK_COUNT", new
+        {
+            count = 50,
+            online_count = 13000,
+            online_count_text = "1.3万"
+        });
         Assert.Equal("50", counts[LiveEventKind.HighEnergy]);
         Assert.Equal("1.3万", counts[LiveEventKind.Online]);
         Assert.Single(Read("ONLINE_RANK_COUNT", new { count = 50 }));
@@ -53,7 +61,10 @@ public sealed class RoomEventStatisticsTests
         Assert.Equal("A", Read("ONLINE_RANK_V3", new { pb })[LiveEventKind.Rank]);
         string masked = Convert.ToBase64String(Convert.FromHexString("1A0722014128013801"));
         Assert.Equal("神秘人", Read("ONLINE_RANK_V3", new { pb = masked })[LiveEventKind.Rank]);
-        Assert.Equal("神秘人", Read("ONLINE_RANK_V2", new { online_list = new[] { new { rank = 1, uname = "A", is_mystery = true } } })[LiveEventKind.Rank]);
+        Assert.Equal("神秘人", Read("ONLINE_RANK_V2", new
+        {
+            online_list = new[] { new { rank = 1, uname = "A", is_mystery = true } }
+        })[LiveEventKind.Rank]);
         Assert.Empty(Read("ONLINE_RANK_V3", new { pb = "not base64" }));
         Assert.Empty(Read("ONLINE_RANK_V3", new { pb = "Gv8=" }));
         Assert.Empty(Read("ONLINE_RANK_V3", new { pb = new string('A', 140_000) }));
@@ -74,7 +85,10 @@ public sealed class RoomEventStatisticsTests
             }
         };
         List<LiveMessage> events = [];
-        RoomEventReader.Read("ONLINE_RANK_V2", JsonSerializer.SerializeToElement(new { data }), DateTimeOffset.UnixEpoch, events.Add);
+        RoomEventReader.Read("ONLINE_RANK_V2", JsonSerializer.SerializeToElement(new
+        {
+            data
+        }), DateTimeOffset.UnixEpoch, events.Add);
         LiveMessage row = Assert.Single(events);
         Assert.Equal("一", row.Text);
         Assert.NotNull(row.Ranking);
@@ -84,10 +98,14 @@ public sealed class RoomEventStatisticsTests
     [Fact]
     public void RankingIsBoundedByPositionRegardlessOfWireOrder()
     {
-        var list = Enumerable.Range(1, RankEntry.MaxRank + 5).Reverse().Select(rank => new { rank, uname = $"用户{rank}" });
+        var list = Enumerable.Range(1, RankEntry.MaxRank + 5).Reverse().Select(rank =>
+            new { rank, uname = $"用户{rank}" });
         var data = new { list };
         List<LiveMessage> events = [];
-        RoomEventReader.Read("ONLINE_RANK_V2", JsonSerializer.SerializeToElement(new { data }), DateTimeOffset.UnixEpoch, events.Add);
+        RoomEventReader.Read("ONLINE_RANK_V2", JsonSerializer.SerializeToElement(new
+        {
+            data
+        }), DateTimeOffset.UnixEpoch, events.Add);
         IReadOnlyList<RankEntry>? ranking = Assert.Single(events).Ranking;
         Assert.NotNull(ranking);
         Assert.Equal(Enumerable.Range(1, RankEntry.MaxRank), ranking.Select(entry => entry.Rank));

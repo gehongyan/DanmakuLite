@@ -39,7 +39,13 @@ public class MessageTimelineTests
     [Fact]
     public void IndividualActivitiesKeepEachPersonsLevel()
     {
-        foreach (LiveEventKind kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardEntry })
+        foreach (LiveEventKind kind in new[]
+        {
+            LiveEventKind.Like,
+            LiveEventKind.Enter,
+            LiveEventKind.EntryEffect,
+            LiveEventKind.GuardEntry
+        })
         {
             MessageTimeline history = new();
             LiveMessage first = new(MessageKind.Interaction, "小夏", "互动", DateTimeOffset.UnixEpoch, UserId: 21)

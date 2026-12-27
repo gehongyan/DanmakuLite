@@ -16,7 +16,9 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
         (long userId, Wbi? signer) = await account.RefreshSignerAsync(session, ct).ConfigureAwait(false);
         string query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ("id", roomId.ToString(CultureInfo.InvariantCulture)), ("type", "0"), ("web_location", LiveLocation));
-        JsonElement reply = await transport.RequestAsync(session, LiveApi + "/xlive/web-room/v1/index/getDanmuInfo?" + query,
+        JsonElement reply = await transport.RequestAsync(
+            session,
+            LiveApi + "/xlive/web-room/v1/index/getDanmuInfo?" + query,
             ct, $"https://live.bilibili.com/{roomId}").ConfigureAwait(false);
         JsonElement data = Field(reply, "data");
         string token = Text(data, "token");
@@ -66,11 +68,15 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
             throw BilibiliException.FromCode(-101);
         }
         // 同一接口的 PC 列表缺少个人装扮与收藏集，移动端列表也包含通用和房间表情。
-        string url = $"{LiveApi}/xlive/web-ucenter/v2/emoticon/GetEmoticons?platform=android&mobi_app=android&build=8500000&room_id={roomId}";
+        string url = $"{LiveApi}/xlive/web-ucenter/v2/emoticon/GetEmoticons"
+            + $"?platform=android&mobi_app=android&build=8500000&room_id={roomId}";
         string referer = $"https://live.bilibili.com/{roomId}";
         JsonElement reply = await transport.RequestAsync(session, url, ct, referer)
             .ConfigureAwait(false);
-        IReadOnlyList<LiveEmoticon> items = LiveEmoticon.ReadList(Field(Field(reply, "data"), "data"), roomId, session.SessionKey);
+        IReadOnlyList<LiveEmoticon> items = LiveEmoticon.ReadList(
+            Field(Field(reply, "data"), "data"),
+            roomId,
+            session.SessionKey);
         if (session == account.Current && session.IsSignedIn)
         {
             await EmoticonPackages.ResolveNamesAsync(transport, session, items, referer, ct).ConfigureAwait(false);

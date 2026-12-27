@@ -44,7 +44,9 @@ public sealed class DanmakuProtocolTests
     [InlineData(false)]
     public void JoinContainsOnlyRoomAndAuthenticationFields(bool signedIn)
     {
-        DanmakuConnection connection = new(1234, signedIn ? 5600 : 0, signedIn ? "sample-device" : null, "sample-ticket", []);
+        DanmakuConnection connection = new(1234, signedIn ? 5600 : 0, signedIn
+            ? "sample-device"
+            : null, "sample-ticket", []);
         Assert.Equal("直播间 1234", connection.ToString());
         byte[] join = DanmakuProtocol.Join(connection);
         Assert.Equal(join.Length, BinaryPrimitives.ReadInt32BigEndian(join));

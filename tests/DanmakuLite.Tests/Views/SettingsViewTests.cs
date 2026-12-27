@@ -142,7 +142,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.Multilingual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(SpeechLanguage.Auto, settings.SpeechLanguage);
         Assert.Equal(Visibility.Visible, view.LanguagePanel.Visibility);
-        RadioButton japanese = view.Languages.Children.OfType<RadioButton>().Single(r => Equals(r.Tag, SpeechLanguage.Japanese));
+        RadioButton japanese = view.Languages.Children.OfType<RadioButton>().Single(r =>
+            Equals(r.Tag, SpeechLanguage.Japanese));
         japanese.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.Multilingual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(SpeechLanguage.Japanese, settings.SpeechLanguage);

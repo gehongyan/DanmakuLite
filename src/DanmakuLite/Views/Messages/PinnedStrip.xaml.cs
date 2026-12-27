@@ -130,7 +130,10 @@ internal partial class PinnedStrip
         {
             int last = PinnedRows.Children.Count - 1;
             HeaderedContentControl row = (HeaderedContentControl)PinnedRows.Children[last];
-            PropertyChangedEventManager.RemoveHandler((ChatLine)row.DataContext, TranslationChanged, nameof(ChatLine.Translation));
+            PropertyChangedEventManager.RemoveHandler(
+                (ChatLine)row.DataContext,
+                TranslationChanged,
+                nameof(ChatLine.Translation));
             PinnedRows.Children.RemoveAt(last);
         }
         for (int i = 0; i < count; i++)
@@ -147,7 +150,10 @@ internal partial class PinnedStrip
             {
                 if (row.DataContext is ChatLine previous)
                 {
-                    PropertyChangedEventManager.RemoveHandler(previous, TranslationChanged, nameof(ChatLine.Translation));
+                    PropertyChangedEventManager.RemoveHandler(
+                        previous,
+                        TranslationChanged,
+                        nameof(ChatLine.Translation));
                 }
 
                 row.DataContext = line;
@@ -164,8 +170,13 @@ internal partial class PinnedStrip
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ChatViewModel.ShowTime) or nameof(ChatViewModel.ShowNickname) or
-            nameof(ChatViewModel.ShowGiftIcon) or nameof(ChatViewModel.ShowGiftCount) or nameof(ChatViewModel.ShowGiftPrice) or
-            nameof(ChatViewModel.ShowBlindBox) or nameof(ChatViewModel.ShowSuperChatLabel) or nameof(ChatViewModel.ShowSuperChatPrice))
+            nameof(ChatViewModel.ShowGiftIcon)
+            or nameof(ChatViewModel.ShowGiftCount)
+            or nameof(ChatViewModel.ShowGiftPrice)
+            or
+            nameof(ChatViewModel.ShowBlindBox)
+            or nameof(ChatViewModel.ShowSuperChatLabel)
+            or nameof(ChatViewModel.ShowSuperChatPrice))
         {
             RefreshRows(PinnedScroll.VerticalOffset, refreshText: true);
         }

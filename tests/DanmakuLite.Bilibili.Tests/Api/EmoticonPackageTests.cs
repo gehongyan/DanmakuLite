@@ -125,7 +125,12 @@ public sealed class EmoticonPackageTests
         using BilibiliClient client = handler.SignedIn();
         IReadOnlyList<LiveEmoticon> items = await client.GetEmoticonsAsync(321, default);
         Assert.Equal(["official_1", "room_2", "upower_4"], items.Select(item => item.Unique));
-        Assert.Equal([EmoticonCategory.General, EmoticonCategory.Room, EmoticonCategory.Charge], items.Select(i => i.Category));
+        Assert.Equal(
+        [
+            EmoticonCategory.General,
+            EmoticonCategory.Room,
+            EmoticonCategory.Charge
+        ], items.Select(i => i.Category));
         Assert.Equal(1, handler.RequestCount);
     }
 }

@@ -81,7 +81,15 @@ public sealed class SenderInfoTests
         var receiver = new { uid = 8, wealth = new { level = 51 } };
         var gift = new { uid = 7, uname = "甲", num = 1, giftName = "礼物", wealth_level = 17, receiver_uinfo = receiver };
         Assert.Equal(17, Read(new { cmd = "SEND_GIFT", data = gift }).WealthLevel);
-        var data = new { gift.uid, gift.num, gift.giftName, guard_level = 3, sender_uinfo = sender, receiver_uinfo = receiver };
+        var data = new
+        {
+            gift.uid,
+            gift.num,
+            gift.giftName,
+            guard_level = 3,
+            sender_uinfo = sender,
+            receiver_uinfo = receiver
+        };
         Assert.Equal(24, Read(new { cmd = "SEND_GIFT", data }).WealthLevel);
         Assert.Equal(24, Read(new { cmd = "USER_TOAST_MSG_V2", data }).WealthLevel);
         Assert.Equal(0, Read(new { cmd = "SEND_GIFT", data = data with { sender_uinfo = receiver } }).WealthLevel);
@@ -116,7 +124,17 @@ public sealed class SenderInfoTests
     [Fact]
     public void RequiredEntryEffectUsesTheOrdinaryEffectIdAndOnlyTheEntrantsLevel()
     {
-        var data = new { uid = 7, timestamp = 1799999999, copy_writing = "欢迎 <%甲%>", wealthy_info = new { uid = 0, level = 24 } };
+        var data = new
+        {
+            uid = 7,
+            timestamp = 1799999999,
+            copy_writing = "欢迎 <%甲%>",
+            wealthy_info = new
+            {
+                uid = 0,
+                level = 24
+            }
+        };
         LiveMessage normal = Read(new { cmd = "ENTRY_EFFECT", data });
         LiveMessage required = Read(new { cmd = "ENTRY_EFFECT_MUST_RECEIVE", data });
         Assert.NotNull(normal.Id);

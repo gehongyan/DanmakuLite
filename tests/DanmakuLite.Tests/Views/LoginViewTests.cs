@@ -80,7 +80,9 @@ public sealed class LoginViewTests(WpfTestHost host)
             int exports = 0;
             int logins = 0;
             view.Confirmed += (_, _) => logins++;
-            await view.StartAsync(Flow(Task.FromResult(state), Task.FromResult<Account?>(null)), () => $"key-{++exports}");
+            await view.StartAsync(
+                Flow(Task.FromResult(state), Task.FromResult<Account?>(null)),
+                () => $"key-{++exports}");
 
             Assert.Equal(0, logins);
             Assert.Equal(0, exports);
@@ -92,7 +94,14 @@ public sealed class LoginViewTests(WpfTestHost host)
     [Fact]
     public async Task PollingWaitsBetweenRequestsAndNeverRestoresAScannedCode()
     {
-        Queue<QrState> replies = new([QrState.Waiting, QrState.Scanned, QrState.Scanned, QrState.Waiting, QrState.Confirmed]);
+        Queue<QrState> replies = new(
+        [
+            QrState.Waiting,
+            QrState.Scanned,
+            QrState.Scanned,
+            QrState.Waiting,
+            QrState.Confirmed
+        ]);
         List<string> codes = [];
         List<string> keys = [];
         List<QrState> changes = [];

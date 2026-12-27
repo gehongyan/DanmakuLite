@@ -8,8 +8,10 @@ namespace DanmakuLite.Tests.Services;
 
 public sealed class AccountSessionTests : IDisposable
 {
-    private const string Previous = """[{"Name":"SESSDATA","Value":"simulated-a"},{"Name":"DedeUserID","Value":"71"}]""";
-    private const string Replacement = """[{"Name":"SESSDATA","Value":"simulated-b"},{"Name":"DedeUserID","Value":"72"}]""";
+    private const string Previous =
+        """[{"Name":"SESSDATA","Value":"simulated-a"},{"Name":"DedeUserID","Value":"71"}]""";
+    private const string Replacement =
+        """[{"Name":"SESSDATA","Value":"simulated-b"},{"Name":"DedeUserID","Value":"72"}]""";
 
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("DanmakuLite-");
     private readonly BilibiliClient _client = new();

@@ -53,7 +53,8 @@ public sealed class UpdateFeedTests : IDisposable
     public async Task InvalidVersionOrSizeIsRejectedEvenIfSigned(string version, long size)
     {
         using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest(version, size))));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
     [Fact]
@@ -74,7 +75,8 @@ public sealed class UpdateFeedTests : IDisposable
         })
         {
             using HttpClient client = new(new UpdateHandler(new StringContent(body)));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new UpdateFeed(client, Root, key).CheckAsync(Current, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new UpdateFeed(client, Root, key).CheckAsync(Current, default));
         }
     }
 
@@ -123,7 +125,8 @@ public sealed class UpdateFeedTests : IDisposable
             stop.Cancel();
         }
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.DownloadAsync(release, _directory, stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            feed.DownloadAsync(release, _directory, stop.Token));
         if (Directory.Exists(_directory))
         {
             Assert.Empty(Directory.GetFiles(_directory));

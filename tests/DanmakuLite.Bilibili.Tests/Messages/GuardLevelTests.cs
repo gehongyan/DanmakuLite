@@ -19,12 +19,20 @@ public sealed class GuardLevelTests
     public void EntryEffectsUseTheCurrentRoomRankEvenWithAnUnrelatedMedal(int level)
     {
         var user = new { uid = 7, guard = new { level }, medal = new { name = "星", level = 20, guard_level = 3 } };
-        LiveMessage entry = Read(new { cmd = "ENTRY_EFFECT", data = new { uid = 7, uinfo = user, privilege_type = 3 } });
+        LiveMessage entry = Read(new
+        {
+            cmd = "ENTRY_EFFECT",
+            data = new { uid = 7, uinfo = user, privilege_type = 3 }
+        });
         Assert.Equal(LiveEventKind.GuardEntry, entry.Event);
         Assert.Equal(level, entry.GuardLevel);
         Assert.Equal(3, entry.Medal!.GuardLevel);
 
-        LiveMessage required = Read(new { cmd = "ENTRY_EFFECT_MUST_RECEIVE", data = new { uid = 7, privilege_type = level } });
+        LiveMessage required = Read(new
+        {
+            cmd = "ENTRY_EFFECT_MUST_RECEIVE",
+            data = new { uid = 7, privilege_type = level }
+        });
         Assert.Equal(LiveEventKind.GuardEntry, required.Event);
         Assert.Equal(level, required.GuardLevel);
         LiveMessage legacy = Read(new { cmd = "ENTRY_EFFECT", data = new { uid = 7, guard_level = level } });

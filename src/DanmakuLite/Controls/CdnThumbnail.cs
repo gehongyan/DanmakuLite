@@ -245,11 +245,16 @@ public abstract class CdnThumbnail : FrameworkElement
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             CancellationToken ct = timeout.Token;
-            using HttpResponseMessage response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct)
+            using HttpResponseMessage response = await Client.GetAsync(
+                uri,
+                HttpCompletionOption.ResponseHeadersRead,
+                ct)
                 .ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK ||
                 response.Content.Headers.ContentLength is <= 0 or > MaxBytes ||
-                response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
+                response.Content.Headers.ContentType?.MediaType?.StartsWith(
+                    "image/",
+                    StringComparison.OrdinalIgnoreCase) != true)
             {
                 return null;
             }

@@ -26,7 +26,12 @@ public sealed class LiveMessageReaderTests
         meta[4] = 1_799_999_998;
         meta[13] = new { emoticon_unique = "sample" };
         meta[15] = new { user = new { uid = profileId, @base = new { name = "显示名", is_mystery = mystery } } };
-        var packet = new { cmd = "DANMU_MSG:3:7", msg_id = "345", info = new object[] { meta, "赞", new object[] { 7, name } } };
+        var packet = new
+        {
+            cmd = "DANMU_MSG:3:7",
+            msg_id = "345",
+            info = new object[] { meta, "赞", new object[] { 7, name } }
+        };
         Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7)
         { IsAnonymous = mystery, Event = LiveEventKind.EmoticonChat },
             Assert.Single(Read(new { msg = packet })));
@@ -40,7 +45,11 @@ public sealed class LiveMessageReaderTests
     public void EmptyOrOversizeChatIsIgnoredAndClockSkewIsClamped(int length, bool accepted)
     {
         string body = new('字', length);
-        List<LiveMessage> messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new[] { 0, 0, 0, 0, long.MaxValue }, body } });
+        List<LiveMessage> messages = Read(new
+        {
+            cmd = "DANMU_MSG",
+            info = new object[] { new[] { 0, 0, 0, 0, long.MaxValue }, body }
+        });
         if (accepted)
         {
             Assert.Equal(new LiveMessage(MessageKind.Chat, "", body, Now), Assert.Single(messages));
@@ -93,7 +102,11 @@ public sealed class LiveMessageReaderTests
             num = 1,
             face = "https://i0.hdslb.com/avatar.jpg",
             blind_gift = new { original_gift_name = "惊喜盲盒", img_basic = "https://i0.hdslb.com/box.png" },
-            gift_info = new { img_basic = "http://i0.hdslb.com/flower.png?token=test", gif = "//i0.hdslb.com/flower.gif" }
+            gift_info = new
+            {
+                img_basic = "http://i0.hdslb.com/flower.png?token=test",
+                gif = "//i0.hdslb.com/flower.gif"
+            }
         };
         LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.Equal("https://i0.hdslb.com/flower.png", gift.GiftIconUrl);

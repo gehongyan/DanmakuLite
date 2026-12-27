@@ -5,7 +5,8 @@ namespace DanmakuLite.Bilibili.Tests.Api;
 public sealed class LoginTests
 {
     private const string Created = """
-        {"code":0,"data":{"url":"https://passport.bilibili.com/h5-app/passport/login/scan?qrcode_key=testkey","qrcode_key":"testkey"}}
+        {"code":0,"data":{"url":"https://passport.bilibili.com/h5-app/passport/login/scan?qrcode_key=testkey",
+            "qrcode_key":"testkey"}}
         """;
     private const string Confirmed = """{"code":0,"data":{"code":0}}""";
     private const string SignedIn = """
@@ -93,7 +94,8 @@ public sealed class LoginTests
         handler.Queue(Confirmed);
         using BilibiliClient client = new(handler);
         QrLogin qr = await client.CreateQrAsync(default);
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.PollQrAsync(qr.Key, default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.PollQrAsync(qr.Key, default));
         Assert.Equal(-101, error.Code);
         Assert.Empty(client.ExportSession());
     }
@@ -123,7 +125,8 @@ public sealed class LoginTests
     public void SessionParsingRejectsInvalidOrUnsupportedDataWithoutReportingItsContents()
     {
         using BilibiliClient client = new(new ApiHandler());
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => client.ImportSession("""[{"Name":"other","Value":"private-marker"}]"""));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+            client.ImportSession("""[{"Name":"other","Value":"private-marker"}]"""));
         Assert.DoesNotContain("private-marker", error.ToString());
         Assert.Throws<InvalidDataException>(() => client.ImportSession("{"));
         client.ImportSession("""[{"Name":"SESSDATA","Value":"old","ExpiresUtc":"2020-01-01T00:00:00Z"}]""");

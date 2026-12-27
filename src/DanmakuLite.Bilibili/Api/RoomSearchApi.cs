@@ -99,7 +99,8 @@ internal static partial class RoomSearchApi
         }
     }
 
-    private static long Pages(JsonElement entry) => Math.Max(Number(entry, "numPages") ?? 0, Number(entry, "pages") ?? 0);
+    private static long Pages(JsonElement entry) =>
+        Math.Max(Number(entry, "numPages") ?? 0, Number(entry, "pages") ?? 0);
 
     private static string PlainText(string value) => WebUtility.HtmlDecode(Highlight().Replace(value, "")).Trim();
 

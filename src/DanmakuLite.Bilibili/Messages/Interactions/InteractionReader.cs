@@ -64,7 +64,9 @@ internal static class InteractionReader
 
         string? id = uid > 0 && stamp > 0
             ? $"word-{type}-{uid}-{(trigger > 0 ? trigger : stamp)}" : PacketId(packet);
-        SenderInfo sender = word == null ? SenderInfo.Read(data, user, uid) : SenderInfo.ReadProto(data, word.Sender, uid);
+        SenderInfo sender = word == null
+            ? SenderInfo.Read(data, user, uid)
+            : SenderInfo.ReadProto(data, word.Sender, uid);
         return new(MessageKind.Interaction, name, text, SentAt(stamp, now), id, UserId: uid)
         {
             Event = kind,
@@ -133,7 +135,8 @@ internal static class InteractionReader
         long stamp = Number(guard, "start_time") ?? Number(data, "start_time") ?? 0;
         // GUARD_BUY 没有支付流水号，用三种推送共有的购买字段合并。
         string? id = uid > 0 && stamp > 0 ? $"guard-{uid}-{role}-{stamp}-{count}"
-            : OpaqueId("guard", Field(pay, "payflow_id")) ?? OpaqueId("guard", Field(data, "payflow_id")) ?? PacketId(packet);
+            : OpaqueId("guard", Field(pay, "payflow_id"))
+                ?? OpaqueId("guard", Field(data, "payflow_id")) ?? PacketId(packet);
         SenderInfo identity = SenderInfo.Read(data, sender, uid);
         return new(MessageKind.Interaction, name, verb + role + amount, SentAt(stamp, now), id, (int)count, UserId: uid)
         {

@@ -16,7 +16,8 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     private static TranslationWindow Create(TranslationOptions? options = null, string? apiKey = "saved-openai",
         string? baiduSecret = null, string? googleKey = null)
     {
-        TranslationProfile profile = new TranslationProfile().Change(TranslationArea.Captions, options ?? Saved, apiKey, baiduSecret, googleKey);
+        TranslationProfile profile = new TranslationProfile().Change(TranslationArea.Captions, options
+            ?? Saved, apiKey, baiduSecret, googleKey);
         return new(profile, TranslationArea.Captions, _ => throw new InvalidOperationException("不能自动下载模型"));
     }
 
@@ -33,7 +34,9 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             try
             {
                 view.Baidu.IsChecked = true;
-                Assert.Equal(area == TranslationArea.Captions ? Visibility.Visible : Visibility.Collapsed, view.BaiduHistory.Visibility);
+                Assert.Equal(area == TranslationArea.Captions
+                    ? Visibility.Visible
+                    : Visibility.Collapsed, view.BaiduHistory.Visibility);
                 Assert.Contains("缓存", view.BaiduHistory.Text);
                 Assert.Contains("原文", view.BaiduHistory.Text);
                 view.Google.IsChecked = true;
@@ -171,7 +174,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData(false)]
     public Task OnlyTheActiveServiceCanClearItsOwnKey(bool baidu) => host.RunAsync(() =>
     {
-        TranslationWindow view = Create(Saved with { BaiduAppId = "123" }, baiduSecret: "saved-baidu", googleKey: "saved-google");
+        TranslationWindow view = Create(Saved with
+        {
+            BaiduAppId = "123"
+        }, baiduSecret: "saved-baidu", googleKey: "saved-google");
         try
         {
             view.ClearKey.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -198,7 +204,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData("自动检测", "粤语")]
     public Task GoogleRejectsCantoneseForEitherLanguage(string source, string target) => host.RunAsync(() =>
     {
-        TranslationWindow view = Create(new(TranslationMode.Google, source, target), apiKey: null, googleKey: "saved-google");
+        TranslationWindow view = Create(
+            new(TranslationMode.Google, source, target),
+            apiKey: null,
+            googleKey: "saved-google");
         try
         {
             Assert.Equal(Visibility.Visible, view.GoogleSettings.Visibility);

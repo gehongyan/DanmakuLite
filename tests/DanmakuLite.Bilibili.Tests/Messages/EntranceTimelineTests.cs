@@ -131,7 +131,13 @@ public sealed class EntranceTimelineTests
     public void CaptainOnlyFiltersNewGuardArrivalsBeforePairingAndLeavesOtherSubscriptionsAlone()
     {
         MessageTimeline history = new(timeProvider: new MessageClock());
-        LiveEventKind[] events = [LiveEventKind.GuardEntry, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardChat];
+        LiveEventKind[] events =
+        [
+            LiveEventKind.GuardEntry,
+            LiveEventKind.Enter,
+            LiveEventKind.EntryEffect,
+            LiveEventKind.GuardChat
+        ];
         history.SetVisibleEvents(events, captainOnly: true);
         LiveMessage enter = Arrival(1);
         LiveMessage effect = Arrival(2, 2, LiveEventKind.EntryEffect);
@@ -172,7 +178,8 @@ public sealed class EntranceTimelineTests
         }
 
         Assert.Equal(Enumerable.Range(1, 100).Select(i => (long)i), original.Select(row => row.Message.UserId));
-        Assert.Equal(Enumerable.Range(1_901, 100).Select(i => (long)i), history.Read().Select(row => row.Message.UserId));
+        Assert.Equal(Enumerable.Range(1_901, 100).Select(i => (long)i), history.Read().Select(row =>
+            row.Message.UserId));
         Assert.Equal(0, history.NonEntranceRevision);
         Assert.Equal(2_000, history.RecentEntrance(Lifetime)!.UserId);
     }

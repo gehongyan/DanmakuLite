@@ -117,7 +117,9 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             _ => "\uE8B7"
         };
         item.InputGestureText = events.Length == 0 ? "已移入分组" : count == 0 ? "未订阅" :
-            tab && direct ? "切换标签" : separate ? "已独立" : direct && !item.IsEnabled ? "空间不足" : $"{count}/{events.Length} 项";
+            tab && direct
+                ? "切换标签"
+                : separate ? "已独立" : direct && !item.IsEnabled ? "空间不足" : $"{count}/{events.Length} 项";
         if (!direct)
         {
             PopulateGroup(item.Items, id, events, false);
@@ -136,7 +138,9 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
 
         if (id == FeedGroup.Captions)
         {
-            menu.Items.Add(Command(workspace.IsSplit ? "收起字幕面板" : "关闭字幕标签", () => workspace.RemoveTool(id), icon: "\uE711"));
+            menu.Items.Add(Command(workspace.IsSplit
+                ? "收起字幕面板"
+                : "关闭字幕标签", () => workspace.RemoveTool(id), icon: "\uE711"));
         }
         else if (id == FeedGroup.Rank)
         {
@@ -164,7 +168,9 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
 
         if (workspace.CanAddPanel(id))
         {
-            items.Add(Command(count < events.Length ? "按当前订阅拆出面板" : "拆为独立面板", () => workspace.AddPanel(id), icon: "\uE8A9"));
+            items.Add(Command(count < events.Length
+                ? "按当前订阅拆出面板"
+                : "拆为独立面板", () => workspace.AddPanel(id), icon: "\uE8A9"));
         }
 
         AddFloatCommand(items, id);
@@ -188,7 +194,8 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
         }
         if (count > 0)
         {
-            bool shared = events.Any(kind => Settings.IsEventVisible(kind) && (Settings.ChatLayout.Route(kind) & ~id) != 0);
+            bool shared = events.Any(kind =>
+                Settings.IsEventVisible(kind) && (Settings.ChatLayout.Route(kind) & ~id) != 0);
             string label = $"关闭分类并停订 {count} 项" + (shared ? "（含共享事件）" : "");
             items.Add(Command(label, () => SetEvents(events, false), icon: "\uE711"));
         }

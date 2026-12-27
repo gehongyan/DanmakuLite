@@ -106,7 +106,16 @@ public sealed class InteractionReaderTests
     [Fact]
     public void EntryEffectsSeparateTheDisplayedNameAndKeepMasking()
     {
-        var data = new { uid = 7, copy_writing = "欢迎 <%甲***%> 来了", uinfo = new { uid = 7, @base = new { name = "实名" } } };
+        var data = new
+        {
+            uid = 7,
+            copy_writing = "欢迎 <%甲***%> 来了",
+            uinfo = new
+            {
+                uid = 7,
+                @base = new { name = "实名" }
+            }
+        };
         LiveMessage entry = Assert.Single(Read("ENTRY_EFFECT", data));
         Assert.Equal("甲***", entry.Nickname);
         Assert.Equal("进入了直播间", entry.Text);

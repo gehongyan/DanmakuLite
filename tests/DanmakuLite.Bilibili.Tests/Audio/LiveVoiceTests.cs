@@ -124,7 +124,9 @@ public sealed class LiveVoiceTests
             Assert.Equal("https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo",
                 req.RequestUri!.GetLeftPart(UriPartial.Path));
             Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
-            Assert.Matches(@"^\?codec=0&format=0&only_audio=1&platform=web&protocol=0&qn=80&room_id=321&supported_drms=0&web_location=444\.8&wts=[0-9]+&w_rid=[0-9a-f]{32}$",
+            Assert.Matches(
+                @"^\?codec=0&format=0&only_audio=1&platform=web&protocol=0&qn=80&room_id=321"
+                    + @"&supported_drms=0&web_location=444\.8&wts=[0-9]+&w_rid=[0-9a-f]{32}$",
                 req.RequestUri.Query);
             return Task.FromResult(ApiHandler.Reply(Play));
         });

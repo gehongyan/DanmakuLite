@@ -84,7 +84,9 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
         using Font font = new("Segoe MDL2 Assets", Pixels(14), Drawing.GraphicsUnit.Pixel);
         Rectangle bounds = new(0, 0, e.TextRectangle.Left, e.Item.Height);
         Forms.TextRenderer.DrawText(e.Graphics, glyph, font, bounds, _accent,
-            Forms.TextFormatFlags.HorizontalCenter | Forms.TextFormatFlags.VerticalCenter | Forms.TextFormatFlags.NoPadding);
+            Forms.TextFormatFlags.HorizontalCenter
+                | Forms.TextFormatFlags.VerticalCenter
+                | Forms.TextFormatFlags.NoPadding);
     }
 
     protected override void OnRenderSeparator(Forms.ToolStripSeparatorRenderEventArgs e)

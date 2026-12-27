@@ -39,7 +39,12 @@ internal sealed class MedalBadge : Grid
             }
             else
             {
-                row.Children.Add(new TextBlock { Text = guard, Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock
+                {
+                    Text = guard,
+                    Margin = new Thickness(0, 0, 3, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
             }
         }
         row.Children.Add(new TextBlock
@@ -95,7 +100,11 @@ internal sealed class MedalBadge : Grid
     internal static Color? ParseColor(string? value)
     {
         if (value is not { Length: 7 or 9 } || value[0] != '#' ||
-            !uint.TryParse(value.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgba))
+            !uint.TryParse(
+                value.AsSpan(1),
+                NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture,
+                out uint rgba))
         {
             return null;
         }

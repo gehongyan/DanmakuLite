@@ -17,7 +17,10 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     public void PreferredSizeIsCenteredInTheCurrentMonitorWorkArea(double scale, int width, int height)
     {
         Rectangle area = new(-2560, -1760, 2560, 1760);
-        Rectangle target = SettingsWindowPlacement.Fit(area, new DpiScale(scale, scale), SettingsWindowPlacement.Preferred);
+        Rectangle target = SettingsWindowPlacement.Fit(
+            area,
+            new DpiScale(scale, scale),
+            SettingsWindowPlacement.Preferred);
 
         Assert.Equal(new Rectangle(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2,
             width, height), target);

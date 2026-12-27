@@ -17,7 +17,11 @@ internal static class BackdropSampler
         return Sample(bounds, fill, points, dc.GetPixel);
     }
 
-    internal static byte[] Sample(WindowRect bounds, Color fill, ReadOnlySpan<Point> points, Func<int, int, uint> readPixel)
+    internal static byte[] Sample(
+        WindowRect bounds,
+        Color fill,
+        ReadOnlySpan<Point> points,
+        Func<int, int, uint> readPixel)
     {
         byte[] samples = new byte[12];
         int count = 0;

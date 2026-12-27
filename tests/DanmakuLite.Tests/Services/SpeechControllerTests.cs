@@ -60,7 +60,9 @@ public sealed class SpeechControllerTests
         Assert.Equal(["第一句", "第二句"], calls);
         Assert.Equal("第二句的翻译", controller.Translation);
         Assert.Equal(keepHistory ? null : "第二句的翻译", controller.LiveOnlyTranslation);
-        Assert.All(controller.CaptionLines, line => Assert.Equal(keepHistory ? line.Text + "的翻译" : null, line.Translation));
+        Assert.All(controller.CaptionLines, line => Assert.Equal(keepHistory
+            ? line.Text + "的翻译"
+            : null, line.Translation));
         controller.ScrollCaptions(1);
         Assert.Null(controller.LiveOnlyTranslation);
         Assert.Equal("第一句", controller.TranslationOriginal);

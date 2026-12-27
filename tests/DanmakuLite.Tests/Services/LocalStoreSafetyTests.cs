@@ -71,7 +71,10 @@ public sealed class LocalStoreSafetyTests : IDisposable
     [InlineData("""{"Incoming":{"Mode":2},"Draft":null}""")]
     public void InvalidTranslationSettingsDoNotEnableAnExternalService(string json)
     {
-        byte[] protectedData = ProtectedData.Protect(Encoding.UTF8.GetBytes(json), null, DataProtectionScope.CurrentUser);
+        byte[] protectedData = ProtectedData.Protect(
+            Encoding.UTF8.GetBytes(json),
+            null,
+            DataProtectionScope.CurrentUser);
         File.WriteAllBytes(Path.Combine(_folder.FullName, "translation.dat"), protectedData);
 
         TranslationProfile profile = new LocalStore(_folder.FullName).ReadTranslation();

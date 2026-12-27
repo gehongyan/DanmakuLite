@@ -78,7 +78,11 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
         // 初始化可能更新 Cookie。使用最新的令牌，房号按网页请求的数字类型发送。
         string entryQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("csrf", csrf));
         string json = JsonSerializer.Serialize(new { room_id = roomId, platform = "pc" });
-        JsonElement entry = await transport.RequestAsync(_session, RoomApi + "roomEntryAction?" + entryQuery, ct, _referer,
+        JsonElement entry = await transport.RequestAsync(
+            _session,
+            RoomApi + "roomEntryAction?" + entryQuery,
+            ct,
+            _referer,
             new StringContent(json, Encoding.UTF8, "application/json")).ConfigureAwait(false);
         RequireLogin(ct);
         AcceptedData(entry);

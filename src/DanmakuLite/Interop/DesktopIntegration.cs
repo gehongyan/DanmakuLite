@@ -288,7 +288,8 @@ public sealed class DesktopIntegration : IDisposable
                 return icon;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
+        catch (Exception ex)
+            when (ex is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
         {
             // 图标提取失败时，托盘仍须保留恢复窗口的入口。
         }

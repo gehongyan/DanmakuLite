@@ -358,7 +358,11 @@ internal partial class ChatComposer
 
     private async void EmojiClick(object sender, RoutedEventArgs e)
     {
-        if (_inputOnly || !_loggedIn || Model.Sending || _drafts.RoomId == 0 || DraftPreview.Visibility == Visibility.Visible)
+        if (_inputOnly
+            || !_loggedIn
+            || Model.Sending
+            || _drafts.RoomId == 0
+            || DraftPreview.Visibility == Visibility.Visible)
         {
             return;
         }

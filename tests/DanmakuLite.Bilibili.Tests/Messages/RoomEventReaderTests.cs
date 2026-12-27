@@ -51,7 +51,10 @@ public sealed class RoomEventReaderTests
     {
         var data = new { lot_id = 19, sender_name = "甲", rp_type = 2 };
         LiveMessage start = Assert.Single(Read("POPULARITY_RED_POCKET_V2_START", new { data }));
-        var winner = new { data = new { lot_id = "19", total_num = 1, winner_info = new object[] { new object[] { 101, "乙", 0, 0 } } } };
+        var winner = new
+        {
+            data = new { lot_id = "19", total_num = 1, winner_info = new object[] { new object[] { 101, "乙", 0, 0 } } }
+        };
         LiveMessage award = Assert.Single(Read("POPULARITY_RED_POCKET_V2_WINNER_LIST", winner));
 
         Assert.Equal("甲", start.Nickname);
@@ -96,18 +99,32 @@ public sealed class RoomEventReaderTests
     public void MysteryUsersAndMalformedFieldsCannotLeakIntoAnAnnouncement()
     {
         LiveMessage sender = Assert.Single(Read("POPULARITY_RED_POCKET_V2_START",
-            new { data = new { lot_id = 4, sender_uid = 15, sender_name = "不公开", is_mystery = true, wealth_level = 25 } }));
+            new
+            {
+                data = new { lot_id = 4, sender_uid = 15, sender_name = "不公开", is_mystery = true, wealth_level = 25 }
+            }));
         Assert.DoesNotContain("不公开", sender.Nickname);
         Assert.True(sender.IsAnonymous);
         Assert.Equal(0, sender.WealthLevel);
         LiveMessage effect = Assert.Single(Read("EFFECT_DANMAKU_MSG", new
         {
-            data = new { goods_info = new { text = "烟花" }, sender_uinfo = new { anon = new { }, @base = new { name = "不公开" } } }
+            data = new
+            {
+                goods_info = new { text = "烟花" },
+                sender_uinfo = new
+                {
+                    anon = new { },
+                    @base = new { name = "不公开" }
+                }
+            }
         }));
         Assert.Empty(effect.Nickname);
         Assert.True(effect.IsAnonymous);
         Assert.Empty(Read("ROOM_ADMINS", new { uids = new object[] { new { } } }));
-        Assert.Empty(Read("COMMON_NOTICE_DANMAKU", new { data = new { content_segments = new[] { new { text = new string('花', 513) } } } }));
+        Assert.Empty(Read("COMMON_NOTICE_DANMAKU", new
+        {
+            data = new { content_segments = new[] { new { text = new string('花', 513) } } }
+        }));
         Assert.Empty(Read("NOTICE_MSG", new { msg_common = "文本\0" }));
         Assert.Empty(Read("LIVE", Array.Empty<int>()));
         Assert.Single(Read("LIVE", new { }));
@@ -124,11 +141,17 @@ public sealed class RoomEventReaderTests
             new { type = 1 },
             new { type = 3, text = "晋级", uri = "unused" }
         ];
-        LiveMessage notice = Assert.Single(Read("COMMON_NOTICE_DANMAKU", new { data = new { content_segments = segments } }));
+        LiveMessage notice = Assert.Single(Read("COMMON_NOTICE_DANMAKU", new
+        {
+            data = new { content_segments = segments }
+        }));
         Assert.Equal("恭喜小花晋级", notice.Text);
         Assert.Equal(LiveEventKind.Notice, notice.Event);
         Assert.Equal("欢迎", Assert.Single(Read("NOTICE_MSG", new { msg_self = "<%欢迎%>", msg_common = "欢迎，点击查看" })).Text);
-        Assert.Empty(Read("COMMON_NOTICE_DANMAKU", new { data = new { content_segments = new[] { new { type = 2 } } } }));
+        Assert.Empty(Read("COMMON_NOTICE_DANMAKU", new
+        {
+            data = new { content_segments = new[] { new { type = 2 } } }
+        }));
     }
 
     [Fact]
@@ -144,7 +167,10 @@ public sealed class RoomEventReaderTests
         Assert.Equal("甲", effect.Nickname);
         Assert.Contains("烟花", effect.Text);
         Assert.Contains("新年好", effect.Text);
-        Assert.Empty(Read("DANMU_ACTIVITY_CONFIG", new { data = new { mock_options = new[] { new { dm_extra = "新年好" } } } }));
+        Assert.Empty(Read("DANMU_ACTIVITY_CONFIG", new
+        {
+            data = new { mock_options = new[] { new { dm_extra = "新年好" } } }
+        }));
         Assert.Equal("新年活动", Assert.Single(Read("DANMU_ACTIVITY_CONFIG", new { data = new { title = "新年活动" } })).Text);
     }
 
@@ -176,7 +202,10 @@ public sealed class RoomEventReaderTests
         Assert.Equal(LiveEventKind.RoomChange, change.Event);
         Assert.Equal("夜聊", change.RoomTitle);
         Assert.Equal("聊天", change.RoomArea);
-        LiveMessage area = Assert.Single(Read("ROOM_CHANGE", new { data = new { title = " ", parent_area_name = "音乐" } }));
+        LiveMessage area = Assert.Single(Read("ROOM_CHANGE", new
+        {
+            data = new { title = " ", parent_area_name = "音乐" }
+        }));
         Assert.Null(area.RoomTitle);
         Assert.Equal("音乐", area.RoomArea);
         LiveMessage title = Assert.Single(Read("ROOM_CHANGE", new { data = new { title = "点歌时间" } }));
@@ -188,7 +217,10 @@ public sealed class RoomEventReaderTests
         history.Accept(change);
         Assert.Empty(history.Read());
         Assert.Equal(revision, history.Revision);
-        LiveMessage block = Assert.Single(Read("ROOM_BLOCK_MSG", new { data = new { uname = "甲", vaild_period = "2小时有效" } }));
+        LiveMessage block = Assert.Single(Read("ROOM_BLOCK_MSG", new
+        {
+            data = new { uname = "甲", vaild_period = "2小时有效" }
+        }));
         Assert.Equal("甲", block.Nickname);
         Assert.Contains("2小时", block.Text);
         Assert.Contains("平台原因", Assert.Single(Read("CUT_OFF", new { msg = "平台原因" })).Text);
@@ -198,7 +230,11 @@ public sealed class RoomEventReaderTests
     [Fact]
     public void BattleAliasesDeduplicateByStageAndDoNotEmitRepeatedScoreTicks()
     {
-        var packet = new { pk_id = "22", data = new { init_info = new { votes = 34 }, match_info = new { votes = 12 } } };
+        var packet = new
+        {
+            pk_id = "22",
+            data = new { init_info = new { votes = 34 }, match_info = new { votes = 12 } }
+        };
         LiveMessage begin = Assert.Single(Read("PK_BATTLE_START_NEW", packet));
         LiveMessage end = Assert.Single(Read("PK_BATTLE_END", packet));
         Assert.Equal(LiveEventKind.Battle, begin.Event);

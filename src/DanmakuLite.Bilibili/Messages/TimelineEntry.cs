@@ -6,7 +6,8 @@ namespace DanmakuLite.Bilibili.Messages;
 public sealed record TimelineEntry(long Sequence, LiveMessage Message)
 {
     /// <summary>是否为普通、特殊或大航海进场。</summary>
-    public bool IsEntrance => Message.Event is LiveEventKind.Enter or LiveEventKind.EntryEffect or LiveEventKind.GuardEntry;
+    public bool IsEntrance =>
+        Message.Event is LiveEventKind.Enter or LiveEventKind.EntryEffect or LiveEventKind.GuardEntry;
     /// <summary>是否已由用户或界面标记为已读。</summary>
     public bool IsMarkedRead { get; internal set; }
     /// <summary>是否已因撤回、配对或订正失效。</summary>

@@ -152,7 +152,8 @@ public partial class ChatView
     internal void Configure(AppSettings settings, bool compact, bool inputOnly = false)
     {
         (bool messagesChanged, bool statsChanged) = Subscriptions.Apply(settings, Timeline);
-        bool senderChanged = Model.ShowNickname != settings.ShowNickname || Model.ShowWealthLevel != settings.ShowWealthLevel;
+        bool senderChanged = Model.ShowNickname != settings.ShowNickname
+            || Model.ShowWealthLevel != settings.ShowWealthLevel;
         if (Model.ShowNickname != settings.ShowNickname)
         {
             Workspace.Actions.Dismiss();
@@ -274,7 +275,9 @@ public partial class ChatView
     }
 
     private void UpdateAlert() =>
-        Alert.Visibility = _inputOnly || string.IsNullOrEmpty(AlertText.Text) ? Visibility.Collapsed : Visibility.Visible;
+        Alert.Visibility = _inputOnly || string.IsNullOrEmpty(AlertText.Text)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
 
     /// <summary>锁定发送操作，保留文本编辑和输入法焦点。</summary>
     /// <param name="emoticon">此次是否发送独立表情。</param>
@@ -499,7 +502,8 @@ public partial class ChatView
             return;
         }
 
-        StatisticsScroll.ScrollToVerticalOffset(StatisticsScroll.VerticalOffset - Math.Sign(e.Delta) * StatisticsPanel.RowHeight);
+        StatisticsScroll.ScrollToVerticalOffset(
+            StatisticsScroll.VerticalOffset - Math.Sign(e.Delta) * StatisticsPanel.RowHeight);
         e.Handled = true;
     }
 

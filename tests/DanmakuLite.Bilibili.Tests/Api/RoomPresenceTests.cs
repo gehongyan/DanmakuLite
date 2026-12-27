@@ -128,7 +128,9 @@ public sealed class RoomPresenceTests
     [Theory]
     [InlineData("")]
     [InlineData("""[{"Name":"SESSDATA","Value":"test-session"},{"Name":"DedeUserID","Value":"789"}]""")]
-    [InlineData("""[{"Name":"SESSDATA","Value":"other"},{"Name":"bili_jct","Value":"other"},{"Name":"DedeUserID","Value":"456"}]""")]
+    [InlineData(
+        """[{"Name":"SESSDATA","Value":"other"},{"Name":"bili_jct","Value":"other"},"""
+            + """{"Name":"DedeUserID","Value":"456"}]""")]
     public async Task MissingOrMismatchedLoginStopsBeforeEntry(string session)
     {
         ApiHandler handler = new();
@@ -146,7 +148,8 @@ public sealed class RoomPresenceTests
         ApiHandler handler = new();
         handler.Queue(Navigation.Replace("\"mid\":789", "\"mid\":456"));
         using BilibiliClient client = new(handler);
-        client.ImportSession("""[{"Name":"SESSDATA","Value":"test-session"},{"Name":"bili_jct","Value":"test-csrf"}]""");
+        client.ImportSession(
+            """[{"Name":"SESSDATA","Value":"test-session"},{"Name":"bili_jct","Value":"test-csrf"}]""");
         BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default));
         Assert.Equal(-101, error.Code);
@@ -295,7 +298,11 @@ public sealed class RoomPresenceTests
             Assert.Equal("application/json", req.Content!.Headers.ContentType!.MediaType);
             using JsonDocument document = JsonDocument.Parse(await req.Content.ReadAsStringAsync(ct));
             JsonElement body = document.RootElement;
-            Assert.Equal(["platform", "room_id"], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+            Assert.Equal(
+            [
+                "platform",
+                "room_id"
+            ], body.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
             Assert.Equal(RoomId, body.GetProperty("room_id").GetInt64());
             Assert.Equal("pc", body.GetProperty("platform").GetString());
             return ApiHandler.Reply(EntryAccepted);

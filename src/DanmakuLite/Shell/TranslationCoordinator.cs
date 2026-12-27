@@ -38,8 +38,14 @@ internal sealed class TranslationCoordinator : IDisposable
         try
         {
             TranslationProfile previous = Profile;
-            TranslationProfile next = previous.Change(area, dialog.Result, dialog.NewApiKey, dialog.NewBaiduSecret, dialog.NewGoogleKey);
-            string[] affected = Enum.GetValues<TranslationArea>().Where(other => area != other && !previous.SameService(next, other))
+            TranslationProfile next = previous.Change(
+                area,
+                dialog.Result,
+                dialog.NewApiKey,
+                dialog.NewBaiduSecret,
+                dialog.NewGoogleKey);
+            string[] affected = Enum.GetValues<TranslationArea>().Where(other =>
+                area != other && !previous.SameService(next, other))
                 .Select(other => other switch
                 {
                     TranslationArea.Captions => "主播字幕",
@@ -85,7 +91,8 @@ internal sealed class TranslationCoordinator : IDisposable
                 continue;
             }
 
-            Func<string, CancellationToken, Task<string>>? translate = _clients.Bind(options, Profile.KeyFor(options.Mode));
+            Func<string, CancellationToken, Task<string>>? translate =
+                _clients.Bind(options, Profile.KeyFor(options.Mode));
             switch (area)
             {
                 case TranslationArea.Captions:

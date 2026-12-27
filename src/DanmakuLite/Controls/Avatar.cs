@@ -46,7 +46,9 @@ public sealed class Avatar : CdnThumbnail
             ".png" or ".webp" or ".gif" => "png",
             _ => null
         };
-        return format == null ? null : ParseUrl($"{original.AbsoluteUri}@{ThumbnailSize}w_{ThumbnailSize}h_1c.{format}");
+        return format == null
+            ? null
+            : ParseUrl($"{original.AbsoluteUri}@{ThumbnailSize}w_{ThumbnailSize}h_1c.{format}");
     }
 
     internal static async Task<BitmapSource?> LoadAvatarAsync(

@@ -73,8 +73,10 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         CheckBox[] stats = panel.StatisticsGrid.Children.Cast<CheckBox>().ToArray();
         Assert.NotEmpty(stats);
         Assert.All(stats, box => Assert.False(box.IsChecked));
-        Dictionary<LiveEventKind, CheckBox> options = EventOptions(panel).Concat(stats).ToDictionary(box => (LiveEventKind)box.Tag);
-        Assert.Equal(Enum.GetValues<LiveEventKind>().Where(kind => kind != LiveEventKind.RoomChange), options.Keys.Order());
+        Dictionary<LiveEventKind, CheckBox> options = EventOptions(panel).Concat(stats).ToDictionary(box =>
+            (LiveEventKind)box.Tag);
+        Assert.Equal(Enum.GetValues<LiveEventKind>().Where(kind =>
+            kind != LiveEventKind.RoomChange), options.Keys.Order());
         Assert.Equal(0, changes);
         foreach ((LiveEventKind kind, CheckBox? box) in options)
         {
@@ -149,7 +151,8 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         AppSettings settings = new();
         view.Open(settings, null, true);
         EventSettingRow[] rows = EventRows(view.EventsPanel).ToArray();
-        Assert.Equal(Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode), rows.Select(row => row.Kind).Order());
+        Assert.Equal(Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode), rows.Select(row =>
+            row.Kind).Order());
         Assert.Equal(7, view.EventsPanel.StatisticsGrid.Children.Count);
         foreach (EventSettingRow? row in rows)
         {
@@ -318,7 +321,8 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         { MaintainPresence = false };
         view.Open(settings, null, true);
         EventSettingsView panel = view.EventsPanel;
-        CheckBox online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box => (LiveEventKind)box.Tag == LiveEventKind.Online);
+        CheckBox online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box =>
+            (LiveEventKind)box.Tag == LiveEventKind.Online);
         int changes = 0;
         view.Changed += () => changes++;
         Assert.Equal(Visibility.Collapsed, view.PresenceDetails.Visibility);
@@ -405,7 +409,13 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
             {
                 Assert.Equal(group.Content, LiveEventOptions.Group(row.Kind));
                 Assert.Equal(width == 240 ? 1 : 0, Grid.GetRow(row.ModeChoices));
-                foreach (ButtonBase button in new ButtonBase[] { row.Silent, row.OnDisplay, row.Manual, row.FollowPreset })
+                foreach (ButtonBase button in new ButtonBase[]
+                {
+                    row.Silent,
+                    row.OnDisplay,
+                    row.Manual,
+                    row.FollowPreset
+                })
                 {
                     TextBlock label = new()
                     { Text = (string)button.Content, FontSize = button.FontSize, FontFamily = button.FontFamily };
@@ -414,7 +424,8 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
                     Assert.True(button.TranslatePoint(new Point(button.ActualWidth, 0), view).X <= width);
                 }
             }
-            foreach (CheckBox? box in rows.Select(row => row.VisibilityToggle).Concat(panel.StatisticsGrid.Children.Cast<CheckBox>()))
+            foreach (CheckBox? box in rows.Select(row => row.VisibilityToggle)
+                .Concat(panel.StatisticsGrid.Children.Cast<CheckBox>()))
             {
                 Assert.True(box.ActualHeight > 0);
                 TextBlock label = new()

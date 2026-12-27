@@ -21,7 +21,8 @@ public sealed class InitialRoomStatisticsTests
         {
             Assert.Equal(123, room);
             requests.Add(missing.ToArray());
-            return Task.FromResult<IReadOnlyDictionary<LiveEventKind, string>>(missing.ToDictionary(kind => kind, _ => "0"));
+            return Task.FromResult<IReadOnlyDictionary<LiveEventKind, string>>(missing.ToDictionary(kind =>
+                kind, _ => "0"));
         }
 
         timeline.SetVisibleEvents([LiveEventKind.Online, LiveEventKind.HighEnergy, LiveEventKind.Rank]);

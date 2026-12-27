@@ -66,7 +66,8 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         bool Visit(PaneNode? node, int depth)
         {
             // 每个消息分类和工具最多独占一个叶节点。
-            if (node == null || depth >= System.Numerics.BitOperations.PopCount((uint)(FeedGroup.Messages | FeedGroup.Tools))
+            if (node == null
+                || depth >= System.Numerics.BitOperations.PopCount((uint)(FeedGroup.Messages | FeedGroup.Tools))
                 || node.Ratio is not (> 0 and < 1))
             {
                 return false;
@@ -226,7 +227,9 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         }
 
         FloatingPane? existing = Floating.FirstOrDefault(p => p.Groups == source);
-        FloatingPane pane = existing == null ? new FloatingPane(source, left, top) : existing with { Left = left, Top = top };
+        FloatingPane pane = existing == null
+            ? new FloatingPane(source, left, top)
+            : existing with { Left = left, Top = top };
         if (pane == existing || !pane.HasValidBounds())
         {
             return this;

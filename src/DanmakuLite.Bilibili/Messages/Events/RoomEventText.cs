@@ -83,7 +83,8 @@ internal static class RoomEventText
 
     internal static string? PlainText(string? text) => text?.Replace("<%", "").Replace("%>", "");
 
-    internal static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
+    internal static string Join(params string?[] parts) =>
+        string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
     internal static string? Value(JsonElement parent, string key, int max = 512) => Clean(Text(parent, key), max);
 

@@ -14,7 +14,9 @@ internal sealed class ScriptedWebSocket(params byte[][] incoming) : WebSocket
     public override WebSocketState State => WebSocketState.Open;
     public override string? SubProtocol => null;
 
-    public override Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken cancellationToken)
+    public override Task<WebSocketReceiveResult> ReceiveAsync(
+        ArraySegment<byte> buffer,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_index == incoming.Length)

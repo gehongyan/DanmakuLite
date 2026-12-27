@@ -12,7 +12,10 @@ internal sealed class CaptionTranslator(HttpClient http)
 {
     private const int MaxResponseBytes = 64 * 1024;
 
-    public async Task<IReadOnlyList<string>> ListModelsAsync(TranslationOptions options, string? apiKey, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> ListModelsAsync(
+        TranslationOptions options,
+        string? apiKey,
+        CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAi))
@@ -36,7 +39,8 @@ internal sealed class CaptionTranslator(HttpClient http)
             {
                 using HttpRequestMessage request = new(HttpMethod.Get, page);
                 request.Headers.Authorization = authorization;
-                byte[] bytes = await ReadReplyAsync(request, local, catalog.RemainingBytes, token).ConfigureAwait(false);
+                byte[] bytes = await ReadReplyAsync(request, local, catalog.RemainingBytes, token)
+                    .ConfigureAwait(false);
                 page = catalog.ReadPage(bytes, token);
             }
 
@@ -53,10 +57,17 @@ internal sealed class CaptionTranslator(HttpClient http)
         }
     }
 
-    public async Task<string> TranslateAsync(TranslationOptions options, string? apiKey, string text, CancellationToken ct)
+    public async Task<string> TranslateAsync(
+        TranslationOptions options,
+        string? apiKey,
+        string text,
+        CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (options.Mode is not (TranslationMode.Ollama or TranslationMode.OpenAi or TranslationMode.Baidu or TranslationMode.Google))
+        if (options.Mode is not (TranslationMode.Ollama
+            or TranslationMode.OpenAi
+            or TranslationMode.Baidu
+            or TranslationMode.Google))
         {
             throw new InvalidOperationException("请先选择字幕翻译服务。");
         }
@@ -88,7 +99,9 @@ internal sealed class CaptionTranslator(HttpClient http)
                 throw InvalidReply();
             }
 
-            string? translated = machine ? MachineTranslator.ReadResponse(options.Mode, root) : ChatTranslator.ReadResponse(root, local);
+            string? translated = machine
+                ? MachineTranslator.ReadResponse(options.Mode, root)
+                : ChatTranslator.ReadResponse(root, local);
             if (translated?.Trim() is not { Length: > 0 and <= 4096 } line)
             {
                 throw InvalidReply();
@@ -106,7 +119,11 @@ internal sealed class CaptionTranslator(HttpClient http)
         }
     }
 
-    private async Task<byte[]> ReadReplyAsync(HttpRequestMessage request, bool local, int maxBytes, CancellationToken ct)
+    private async Task<byte[]> ReadReplyAsync(
+        HttpRequestMessage request,
+        bool local,
+        int maxBytes,
+        CancellationToken ct)
     {
         if (request.RequestUri is not { IsAbsoluteUri: true } endpoint)
         {
@@ -115,7 +132,10 @@ internal sealed class CaptionTranslator(HttpClient http)
 
         try
         {
-            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using HttpResponseMessage response = await http.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                ct).ConfigureAwait(false);
             CheckResponse(response, endpoint, local, listing: request.Method == HttpMethod.Get);
             if (response.Content.Headers.ContentLength > maxBytes)
             {
@@ -144,7 +164,10 @@ internal sealed class CaptionTranslator(HttpClient http)
         try
         {
             progress.Report(0);
-            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            using HttpResponseMessage response = await http.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                token).ConfigureAwait(false);
             CheckResponse(response, endpoint, true);
             await using Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             OllamaPullProgress reader = new(progress);
@@ -167,7 +190,8 @@ internal sealed class CaptionTranslator(HttpClient http)
 
     private static void CheckResponse(HttpResponseMessage response, Uri endpoint, bool local, bool listing = false)
     {
-        if (response.RequestMessage?.RequestUri is { } address && address != endpoint || (int)response.StatusCode is >= 300 and < 400)
+        if (response.RequestMessage?.RequestUri is { } address && address != endpoint
+            || (int)response.StatusCode is >= 300 and < 400)
         {
             throw new InvalidOperationException("翻译接口返回了重定向，请检查接口地址。");
         }

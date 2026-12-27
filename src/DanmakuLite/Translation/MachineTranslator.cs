@@ -92,7 +92,8 @@ internal static class MachineTranslator
             if (!root.TryGetProperty("data", out JsonElement data) || data.ValueKind != JsonValueKind.Object ||
                 !data.TryGetProperty("translations", out JsonElement items) || items.ValueKind != JsonValueKind.Array ||
                 items.GetArrayLength() != 1 || items[0].ValueKind != JsonValueKind.Object ||
-                !items[0].TryGetProperty("translatedText", out JsonElement text) || text.ValueKind != JsonValueKind.String)
+                !items[0].TryGetProperty("translatedText", out JsonElement text)
+                || text.ValueKind != JsonValueKind.String)
             {
                 return null;
             }

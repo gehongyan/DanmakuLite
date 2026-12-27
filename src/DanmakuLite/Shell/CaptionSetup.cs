@@ -84,12 +84,19 @@ internal sealed class CaptionSetup
 
         string description = source switch
         {
-            FfmpegSource.WinGet => "使用 WinGet 从 winget 源为当前用户安装 Gyan.FFmpeg.Essentials？\n\n由 WinGet 管理安装目录和命令链接，不升级已有版本。",
-            FfmpegSource.Chocolatey => "使用 Chocolatey 从社区源安装 ffmpeg？\n\n确认后将接受软件包许可并运行社区安装脚本，由 Chocolatey 管理安装位置。浮幕不会主动请求管理员权限。",
-            _ => $"从 GitHub 上的 GyanD/codexffmpeg 下载 FFmpeg {PortableFfmpeg.Version} Essentials？\n\n约 114 MiB。校验 SHA-256 后仅提取 ffmpeg.exe，不修改 PATH。\n\n安装目录\n{PortableFfmpeg.InstallDirectory}"
+            FfmpegSource.WinGet =>
+                "使用 WinGet 从 winget 源为当前用户安装 Gyan.FFmpeg.Essentials？\n\n由 WinGet 管理安装目录和命令链接，不升级已有版本。",
+            FfmpegSource.Chocolatey =>
+                "使用 Chocolatey 从社区源安装 ffmpeg？\n\n确认后将接受软件包许可并运行社区安装脚本，由 Chocolatey 管理安装位置。浮幕不会主动请求管理员权限。",
+            _ => $"从 GitHub 上的 GyanD/codexffmpeg 下载 FFmpeg {PortableFfmpeg.Version} Essentials？\n\n"
+                + "约 114 MiB。校验 SHA-256 后仅提取 ffmpeg.exe，不修改 PATH。\n\n"
+                + $"安装目录\n{PortableFfmpeg.InstallDirectory}"
         };
         return MessageBox.Show(_window, (failure ?? "字幕需要 FFmpeg，本机尚未检测到。") + "\n\n" + description,
-            "安装 FFmpeg", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+            "安装 FFmpeg",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question,
+            MessageBoxResult.Cancel) == MessageBoxResult.OK;
     }
 
     private async Task PrepareFfmpegAsync(bool startCaptions)
@@ -108,10 +115,17 @@ internal sealed class CaptionSetup
         Screen page = _window.Page;
         SpeechModel model = _model;
         string? preferred = _settings.FfmpegPath;
-        bool Current() => !_window.ClosingDown && _window.IsVisible && _window.Page == page && !Speech.Installing && !Speech.Listening &&
+        bool Current() =>
+            !_window.ClosingDown
+                && _window.IsVisible
+                && _window.Page == page
+                && !Speech.Installing
+                && !Speech.Listening &&
             preferred == _settings.FfmpegPath &&
-            (!startCaptions || session == _window.Session && session?.Room.IsLive == true && _model == model && Speech.Installed);
-        using CancellationTokenSource pending = _pending = CancellationTokenSource.CreateLinkedTokenSource(_window.Lifetime);
+            (!startCaptions
+                || session == _window.Session && session?.Room.IsLive == true && _model == model && Speech.Installed);
+        using CancellationTokenSource pending =
+            _pending = CancellationTokenSource.CreateLinkedTokenSource(_window.Lifetime);
         _window.Settings.ShowFfmpegProgress("正在检查 FFmpeg…");
         PreparationChanged?.Invoke();
         bool installing = false;
@@ -247,7 +261,9 @@ internal sealed class CaptionSetup
     {
         SpeechModelInstallInfo info = _model.InstallInfo;
         if (MessageBox.Show(_window,
-            $"下载并安装「{_model.DisplayName}」？\n\n含本机识别组件，首次下载{info.DownloadSize}，安装后{info.InstalledSize}。\n已有的完整文件将复用。\n\n安装目录\n{info.Folder}",
+            $"下载并安装「{_model.DisplayName}」？\n\n"
+                + $"含本机识别组件，首次下载{info.DownloadSize}，安装后{info.InstalledSize}。\n"
+                + $"已有的完整文件将复用。\n\n安装目录\n{info.Folder}",
             "下载语音模型", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)
             != MessageBoxResult.OK || _window.ClosingDown)
         {

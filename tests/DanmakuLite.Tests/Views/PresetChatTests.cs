@@ -98,7 +98,8 @@ public sealed class PresetChatTests(WpfTestHost host)
     [InlineData(LiveEventKind.Mirror)]
     [InlineData(LiveEventKind.EmoticonChat)]
     [InlineData(LiveEventKind.GuardEmoticonChat)]
-    public Task TabsFollowTheirEventSourcesAndSelectedCategoryFallsBackToAll(LiveEventKind source) => host.RunAsync(() =>
+    public Task TabsFollowTheirEventSourcesAndSelectedCategoryFallsBackToAll(LiveEventKind source) =>
+        host.RunAsync(() =>
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
@@ -586,7 +587,8 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public Task BurstBeforeFirstRefreshPreservesImportantUnreadAcrossModesAndSuperChatRecall(bool showRecall) => host.RunAsync(() =>
+    public Task BurstBeforeFirstRefreshPreservesImportantUnreadAcrossModesAndSuperChatRecall(bool showRecall) =>
+        host.RunAsync(() =>
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
@@ -633,7 +635,8 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.Equal(3, view.Tabs.All.Unread);
         Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
-        Assert.Equal("sc", Assert.Single(support.Items.Cast<ChatLine>(), line => line.Kind == MessageKind.SuperChat).Id);
+        Assert.Equal("sc", Assert.Single(support.Items.Cast<ChatLine>(), line =>
+            line.Kind == MessageKind.SuperChat).Id);
         surface = Descendants<PaneSurface>(view).Single(item => item.Groups.HasFlag(FeedGroup.Gift));
         Assert.Equal("待处理 3", surface.Pending.Text);
         Assert.Equal(FontWeights.SemiBold, surface.Pending.FontWeight);

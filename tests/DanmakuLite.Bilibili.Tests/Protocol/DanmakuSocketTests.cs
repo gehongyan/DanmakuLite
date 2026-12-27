@@ -95,7 +95,8 @@ public sealed class DanmakuSocketTests
     {
         using ScriptedWebSocket socket = new(Welcome) { FailHeartbeat = true };
         WebSocketException error = await Assert.ThrowsAsync<WebSocketException>(() =>
-            new DanmakuSocket().ListenAsync(socket, Connection, () => Assert.Fail(), _ => Assert.Fail(), CancellationToken.None));
+            new DanmakuSocket().ListenAsync(socket, Connection, () => Assert.Fail(), _ =>
+                Assert.Fail(), CancellationToken.None));
         Assert.Equal("心跳发送失败", error.Message);
     }
 

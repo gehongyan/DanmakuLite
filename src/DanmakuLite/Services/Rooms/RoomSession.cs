@@ -118,7 +118,11 @@ internal sealed class RoomSession
     }
 
     private static bool IsTransient(Exception error) =>
-        error is WebSocketException or HttpRequestException or TimeoutException or OperationCanceledException or IOException;
+        error is WebSocketException
+            or HttpRequestException
+            or TimeoutException
+            or OperationCanceledException
+            or IOException;
 
     private async Task RefreshRoomAsync(CancellationToken token)
     {

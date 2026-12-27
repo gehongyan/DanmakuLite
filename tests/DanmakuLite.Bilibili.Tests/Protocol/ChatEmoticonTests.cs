@@ -27,7 +27,11 @@ public sealed class ChatEmoticonTests
     [InlineData("[你好]")]
     public void StandaloneEmoteRetainsTheBracketedFallbackAndOriginalCdnPath(string body)
     {
-        LiveMessage message = Read(body, new { emoticon_unique = "room_1", url = "http://i0.hdslb.com/bfs/live/hi.png" });
+        LiveMessage message = Read(body, new
+        {
+            emoticon_unique = "room_1",
+            url = "http://i0.hdslb.com/bfs/live/hi.png"
+        });
         Assert.Equal("[你好]", message.Text);
         Assert.Equal(new ChatEmoticon(message.Text, Picture), Assert.Single(message.Emoticons!));
     }

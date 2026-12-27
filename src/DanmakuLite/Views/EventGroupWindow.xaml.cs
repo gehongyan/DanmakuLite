@@ -15,7 +15,8 @@ public partial class EventGroupWindow
     private readonly Dictionary<LiveEventKind, CheckBox> _options = [];
 
     internal string GroupName => NameInput.Text.Trim();
-    internal LiveEventKind[] Selection => _options.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray();
+    internal LiveEventKind[] Selection =>
+        _options.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray();
     internal bool EnableSelected => EnableEvents.IsChecked == true;
     internal bool KeepOriginal
     {
@@ -34,7 +35,8 @@ public partial class EventGroupWindow
         Title = name.Length == 0 ? "浮幕 · 新建事件分组" : "浮幕 · 编辑事件分组";
         Save.Content = name.Length == 0 ? "新建" : "保存";
         NameInput.Text = name;
-        foreach (IGrouping<string, LiveEventKind> group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode).GroupBy(LiveEventOptions.Group))
+        foreach (IGrouping<string, LiveEventKind> group in Enum.GetValues<LiveEventKind>()
+            .Where(LiveEventOptions.HasReadMode).GroupBy(LiveEventOptions.Group))
         {
             StackPanel section = new()
             { Tag = group.Key };
@@ -153,7 +155,8 @@ public partial class EventGroupWindow
         NameCount.Text = $"{name.Length} / {NameInput.MaxLength}";
         SelectedCount.Text = $"已选 {count} / {_options.Count}";
         SelectAll.IsEnabled = _options.Values.Any(box => box.Visibility == Visibility.Visible && box.IsChecked != true);
-        ClearSelection.IsEnabled = _options.Values.Any(box => box.Visibility == Visibility.Visible && box.IsChecked == true);
+        ClearSelection.IsEnabled = _options.Values.Any(box =>
+            box.Visibility == Visibility.Visible && box.IsChecked == true);
         Hint.Text = name.Length == 0 ? "请输入分组名称" :
             !EventGroup.IsValidName(name) ? "请输入有效的分组名称" :
             _reserved.Contains(name) ? "分组名称已存在" :

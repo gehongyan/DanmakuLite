@@ -64,12 +64,14 @@ internal static class LayoutReader
 
     private static FeedGroup SanitizeGroups(JsonObject layout)
     {
-        if (!layout.Remove(nameof(ChatLayout.Groups), out JsonNode? saved) || saved is not JsonArray { Count: > 0 } items)
+        if (!layout.Remove(nameof(ChatLayout.Groups), out JsonNode? saved)
+            || saved is not JsonArray { Count: > 0 } items)
         {
             return FeedGroup.None;
         }
 
-        HashSet<string> names = EventGroup.BuiltIn.Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> names = EventGroup.BuiltIn.Select(item =>
+            item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         FeedGroup ids = FeedGroup.None;
         List<EventGroup> groups = [];
         foreach (JsonNode? item in items)

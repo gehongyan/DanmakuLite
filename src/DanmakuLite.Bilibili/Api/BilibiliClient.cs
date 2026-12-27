@@ -158,7 +158,9 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
             Wbi signer = await _account.GetSignerAsync(session, ct).ConfigureAwait(false);
 
             string query = LiveVoice.PlayQuery(signer, roomId, LiveLocation);
-            reply = await _transport.RequestAsync(session, LiveApi + "/xlive/web-room/v2/index/getRoomPlayInfo?" + query,
+            reply = await _transport.RequestAsync(
+                session,
+                LiveApi + "/xlive/web-room/v2/index/getRoomPlayInfo?" + query,
                 ct, $"https://live.bilibili.com/{roomId}").ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)

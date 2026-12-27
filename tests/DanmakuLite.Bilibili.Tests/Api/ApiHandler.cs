@@ -52,7 +52,9 @@ internal sealed class ApiHandler : HttpMessageHandler
         };
         foreach (string cookie in cookies)
         {
-            response.Headers.TryAddWithoutValidation("Set-Cookie", cookie + "; Domain=.bilibili.com; Path=/; Secure; HttpOnly");
+            response.Headers.TryAddWithoutValidation(
+                "Set-Cookie",
+                cookie + "; Domain=.bilibili.com; Path=/; Secure; HttpOnly");
         }
 
         return response;

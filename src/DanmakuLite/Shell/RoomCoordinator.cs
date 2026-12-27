@@ -320,7 +320,8 @@ internal sealed class RoomCoordinator(
     {
         long roomId = _connection != null && Session is { IsConnected: true, Room.IsLive: true } active
             ? active.Room.RoomId : 0;
-        presence.Update(settings.MaintainPresence && !window.ClosingDown, accounts.Current?.UserId ?? 0, roomId, Session);
+        presence.Update(settings.MaintainPresence
+            && !window.ClosingDown, accounts.Current?.UserId ?? 0, roomId, Session);
     }
 
     private void UpdateHeader(Room? room)

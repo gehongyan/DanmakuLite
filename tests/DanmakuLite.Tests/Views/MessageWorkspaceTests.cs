@@ -341,8 +341,10 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
 
         for (int i = 0; i < 500; i++)
         {
-            timeline.Accept(i % 4 == 0 ? new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
-            { Event = LiveEventKind.Follow } : new LiveMessage(MessageKind.Chat, "秋", text, DateTimeOffset.UnixEpoch));
+            timeline.Accept(i % 4 == 0
+                ? new LiveMessage(MessageKind.Interaction, "小夏", "关注了主播", DateTimeOffset.UnixEpoch)
+                { Event = LiveEventKind.Follow }
+                : new LiveMessage(MessageKind.Chat, "秋", text, DateTimeOffset.UnixEpoch));
         }
 
         view.Refresh();

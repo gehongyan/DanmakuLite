@@ -61,7 +61,8 @@ public sealed class DanmakuSocket
                 {
                     await socket.ConnectAsync(servers[i], transport, connect.Token).ConfigureAwait(false);
                 }
-                catch (Exception error) when (error is WebSocketException or HttpRequestException or OperationCanceledException)
+                catch (Exception error)
+                    when (error is WebSocketException or HttpRequestException or OperationCanceledException)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (i + 1 < servers.Length)
@@ -130,7 +131,8 @@ public sealed class DanmakuSocket
                 }
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException(protocol.Joined ? "弹幕服务心跳超时。" : "等待直播间连接确认超时。");
         }

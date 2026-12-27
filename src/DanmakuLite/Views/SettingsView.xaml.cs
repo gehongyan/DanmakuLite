@@ -437,7 +437,8 @@ public partial class SettingsView
     private void AccountClick(object sender, RoutedEventArgs e) => AccountRequested?.Invoke();
     private void SpeechClick(object sender, RoutedEventArgs e) => SpeechRequested?.Invoke();
     private void UpdateClick(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
-    private void RepositoryClick(object sender, RoutedEventArgs e) => RepositoryRequested?.Invoke(AppVersion.RepositoryUrl);
+    private void RepositoryClick(object sender, RoutedEventArgs e) =>
+        RepositoryRequested?.Invoke(AppVersion.RepositoryUrl);
     private void LicensesClick(object sender, RoutedEventArgs e) => LicensesRequested?.Invoke();
     private void TranslationClick(object sender, RoutedEventArgs e) => TranslationRequested?.Invoke(
         ReferenceEquals(sender, IncomingAction) ? TranslationArea.Incoming :

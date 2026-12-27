@@ -256,7 +256,8 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal("✓ 已读", undo.Content);
         Assert.Equal(Visibility.Hidden, undo.Visibility);
         Assert.Equal(1d, undo.Opacity);
-        ContentPresenter body = Assert.Single(Elements<ContentPresenter>(view.Feed), item => item.Name == "MessageBody");
+        ContentPresenter body = Assert.Single(Elements<ContentPresenter>(view.Feed), item =>
+            item.Name == "MessageBody");
         Border row = Assert.Single(Elements<Border>(view.Feed), item => item.Name == "Row");
         Border stripe = Assert.Single(Elements<Border>(row), item => item.Name == "PendingBar");
         Assert.Equal(Visibility.Hidden, stripe.Visibility);
@@ -359,7 +360,8 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Interaction].Visibility);
 
         double? previousEnd = null;
-        foreach (MessageTab? tab in view.Tabs.Strip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible))
+        foreach (MessageTab? tab in view.Tabs.Strip.Children.OfType<MessageTab>().Where(t =>
+            t.Visibility == Visibility.Visible))
         {
             ContentPresenter label = Assert.Single(Elements<ContentPresenter>(tab));
             Border badge = Assert.IsType<Border>(tab.Template.FindName("Badge", tab));
@@ -419,8 +421,18 @@ public sealed class ReadModeTests(WpfTestHost host)
         Layout(view, 240);
         Assert.Empty(Elements<Button>(view.Tabs));
         Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
-        Assert.Equal(new[] { view.Tabs.All, view.Tabs[FeedGroup.Chat], view.Tabs[FeedGroup.Gift], view.Tabs[FeedGroup.SuperChat], view.Tabs[FeedGroup.Guard],
-                view.Tabs[FeedGroup.Entrance], view.Tabs[FeedGroup.Interaction], view.Tabs[FeedGroup.Activity], view.Tabs[FeedGroup.Room] },
+        Assert.Equal(new[]
+        {
+            view.Tabs.All,
+            view.Tabs[FeedGroup.Chat],
+            view.Tabs[FeedGroup.Gift],
+            view.Tabs[FeedGroup.SuperChat],
+            view.Tabs[FeedGroup.Guard],
+                view.Tabs[FeedGroup.Entrance],
+                view.Tabs[FeedGroup.Interaction],
+                view.Tabs[FeedGroup.Activity],
+                view.Tabs[FeedGroup.Room]
+                },
             view.Tabs.Strip.Children.OfType<MessageTab>().Where(t => t.Visibility == Visibility.Visible));
         Assert.True(view.Tabs.Scroll.ScrollableWidth > 0);
         MouseWheelEventArgs wheel = new(Mouse.PrimaryDevice, 0, -120)
@@ -433,6 +445,7 @@ public sealed class ReadModeTests(WpfTestHost host)
         view.UpdateLayout();
         MessageTab last = view.Tabs[FeedGroup.Room];
         Assert.True(last.TranslatePoint(default, view.Tabs.Scroll).X >= -1);
-        Assert.True(last.TranslatePoint(new Point(last.ActualWidth, 0), view.Tabs.Scroll).X <= view.Tabs.Scroll.ActualWidth + 1);
+        Assert.True(last.TranslatePoint(new Point(last.ActualWidth, 0), view.Tabs.Scroll)
+            .X <= view.Tabs.Scroll.ActualWidth + 1);
     });
 }

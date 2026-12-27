@@ -37,7 +37,8 @@ internal sealed class UpdateRelease
                 !Version.TryParse(Read("version"), out Version? version) ||
                 version.Build < 0 || version.Revision >= 0 || version.ToString() != Read("version") ||
                 version.Major > 65535 || version.Minor > 65535 || version.Build > 65535 ||
-                !root.TryGetProperty("size", out JsonElement sizeField) || sizeField.ValueKind != JsonValueKind.Number ||
+                !root.TryGetProperty("size", out JsonElement sizeField)
+                || sizeField.ValueKind != JsonValueKind.Number ||
                 !sizeField.TryGetInt64(out long size) || size is <= 0 or > MaxPackageBytes ||
                 Read("sha256") is not { Length: 64 } hash || !hash.All(char.IsAsciiHexDigitLower) ||
                 Read("signature") is not { } signature)
@@ -50,7 +51,8 @@ internal sealed class UpdateRelease
             byte[] key = Convert.FromBase64String(publicKey);
             using ECDsa verifier = ECDsa.Create();
             verifier.ImportSubjectPublicKeyInfo(key, out int read);
-            if (read != key.Length || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
+            if (read != key.Length
+                || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
                 !verifier.VerifyData(Encoding.UTF8.GetBytes(payload), Convert.FromBase64String(signature),
                     HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
             {

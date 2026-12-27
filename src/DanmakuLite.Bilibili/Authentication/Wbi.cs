@@ -13,7 +13,9 @@ internal sealed class Wbi
     private readonly DateTimeOffset _fetchedAt;
 
     private static ReadOnlySpan<byte> Order =>
-        [46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13];
+        [46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
+            27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13
+        ];
 
     internal Wbi(JsonElement profile, DateTimeOffset fetchedAt)
     {
@@ -67,5 +69,6 @@ internal sealed class Wbi
     }
 
     private static string EncodeValue(string value) =>
-        Uri.EscapeDataString(value.Replace("!", "").Replace("'", "").Replace("(", "").Replace(")", "").Replace("*", ""));
+        Uri.EscapeDataString(value.Replace("!", "").Replace("'", "").Replace("(", "").Replace(")", "")
+            .Replace("*", ""));
 }

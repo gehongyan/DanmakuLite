@@ -92,7 +92,8 @@ public sealed class ActionMenuTests(WpfTestHost host)
         view.Workspace.Commands.SaveGroup(new EventGroup(id, "全部事件", kinds), false);
         view.Workspace.Commands.PopulateCategory(id, menu);
         Arrange(menu);
-        ScrollViewer scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Border>(VisualTreeHelper.GetChild(menu, 0)).Child);
+        ScrollViewer scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Border>(VisualTreeHelper.GetChild(menu, 0))
+            .Child);
         Assert.True(scroll.ScrollableHeight > 0);
         Assert.Equal(kinds.Length, menu.Items.OfType<MenuItem>().Count(i => i.Tag is LiveEventKind));
         scroll.ScrollToBottom();

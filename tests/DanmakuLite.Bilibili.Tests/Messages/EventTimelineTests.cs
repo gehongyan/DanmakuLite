@@ -92,7 +92,13 @@ public sealed class EventTimelineTests
         Assert.Empty(timeline.MissingStatistics());
         timeline.SeedStatistics(values);
         Assert.Empty(timeline.ReadStatistics());
-        timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.LikeCount, LiveEventKind.Watched, LiveEventKind.Online]);
+        timeline.SetVisibleEvents(
+        [
+            LiveEventKind.Chat,
+            LiveEventKind.LikeCount,
+            LiveEventKind.Watched,
+            LiveEventKind.Online
+        ]);
         long messages = timeline.Revision;
         long stats = timeline.StatisticsRevision;
         timeline.SeedStatistics(values);
@@ -290,7 +296,9 @@ public sealed class EventTimelineTests
     public void RenewalClassificationWinsRegardlessOfDeliveryOrderAndVisibility(bool renewalFirst, bool showRenewals)
     {
         MessageTimeline timeline = new();
-        timeline.SetVisibleEvents(showRenewals ? [LiveEventKind.Guard, LiveEventKind.GuardRenew] : [LiveEventKind.Guard]);
+        timeline.SetVisibleEvents(showRenewals
+            ? [LiveEventKind.Guard, LiveEventKind.GuardRenew]
+            : [LiveEventKind.Guard]);
         LiveMessage purchase = Activity(LiveEventKind.Guard, 0, "order");
         LiveMessage renewal = Activity(LiveEventKind.GuardRenew, 1, "order");
         timeline.Accept(renewalFirst ? renewal : purchase);

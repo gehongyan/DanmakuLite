@@ -22,7 +22,10 @@ public partial class TranslationWindow
     internal string? NewBaiduSecret { get; private set; }
     internal string? NewGoogleKey { get; private set; }
 
-    internal TranslationWindow(TranslationProfile profile, TranslationArea area, Func<TranslationOptions, CaptionTranslator> translator)
+    internal TranslationWindow(
+        TranslationProfile profile,
+        TranslationArea area,
+        Func<TranslationOptions, CaptionTranslator> translator)
     {
         _profile = profile;
         _translator = translator;
@@ -126,7 +129,8 @@ public partial class TranslationWindow
         {
             foreach (RadioButton button in group.Children.OfType<RadioButton>())
             {
-                button.IsEnabled = !Equals(button.Content, other) && !(Google.IsChecked == true && button.Content is "粤语");
+                button.IsEnabled = !Equals(button.Content, other)
+                    && !(Google.IsChecked == true && button.Content is "粤语");
                 button.Opacity = button.IsEnabled ? 1 : 0.4;
             }
         }
@@ -138,7 +142,9 @@ public partial class TranslationWindow
         CancelListing();
         Local.Visibility = LocalModel.Visibility = Ollama.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         Remote.Visibility = Model.Visibility = OpenAi.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        ModelSettings.Visibility = OpenAi.IsChecked == true || Ollama.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ModelSettings.Visibility = OpenAi.IsChecked == true || Ollama.IsChecked == true
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         Test.Visibility = Off.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         UpdateModelHint();
         BaiduSettings.Visibility = Baidu.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -190,7 +196,9 @@ public partial class TranslationWindow
 
     private void ClearKeyClick(object sender, RoutedEventArgs e)
     {
-        PasswordBox field = ReferenceEquals(sender, ClearBaidu) ? BaiduSecret : ReferenceEquals(sender, ClearGoogle) ? GoogleKey : ApiKey;
+        PasswordBox field = ReferenceEquals(sender, ClearBaidu)
+            ? BaiduSecret
+            : ReferenceEquals(sender, ClearGoogle) ? GoogleKey : ApiKey;
         _cleared.Add(field);
         field.Clear();
         KeyChanged(field, e);
@@ -363,7 +371,8 @@ public partial class TranslationWindow
         ModelHint.Text = "正在获取模型列表…";
         try
         {
-            IReadOnlyList<string> names = await _translator(options).ListModelsAsync(options, key ?? _profile.KeyFor(options.Mode), request.Token);
+            IReadOnlyList<string> names = await _translator(options)
+                .ListModelsAsync(options, key ?? _profile.KeyFor(options.Mode), request.Token);
             if (request.IsCancellationRequested)
             {
                 return;
@@ -417,7 +426,10 @@ public partial class TranslationWindow
     {
         bool cancel = _testing != null;
         ResetTest();
-        if (cancel || _download != null || Mode == TranslationMode.Off || !TryRead(out TranslationOptions? options, out string? key))
+        if (cancel
+            || _download != null
+            || Mode == TranslationMode.Off
+            || !TryRead(out TranslationOptions? options, out string? key))
         {
             return;
         }
@@ -449,7 +461,8 @@ public partial class TranslationWindow
         TestPreview.BringIntoView();
         try
         {
-            string translated = await _translator(options).TranslateAsync(options, key ?? _profile.KeyFor(options.Mode), sample, request.Token);
+            string translated = await _translator(options)
+                .TranslateAsync(options, key ?? _profile.KeyFor(options.Mode), sample, request.Token);
             if (request.IsCancellationRequested)
             {
                 return;

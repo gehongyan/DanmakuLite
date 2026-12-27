@@ -21,7 +21,8 @@ internal sealed record ThemeColors(string? Background = null, string? Foreground
             hex = hex[1..];
         }
 
-        if (hex.Length != 6 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgb))
+        if (hex.Length != 6
+            || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgb))
         {
             return null;
         }

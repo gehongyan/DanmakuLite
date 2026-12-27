@@ -18,7 +18,13 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
         // 固定笔画位置，避免字体和抗锯齿差异。取中间一行，笔画占第 4 到 7 列（从 0 起）。
         Grid layer = new()
         { Background = Brushes.Transparent };
-        layer.Children.Add(new Border { Background = light ? Brushes.Black : Brushes.White, Margin = new Thickness(4) });
+        layer.Children.Add(new Border
+        {
+            Background = light
+            ? Brushes.Black
+            : Brushes.White,
+            Margin = new Thickness(4)
+        });
         layer.Measure(new Size(12, 12));
         layer.Arrange(new Rect(0, 0, 12, 12));
         byte[] row = RenderRow(layer, 1, light);
@@ -37,7 +43,13 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
     {
         Grid layer = new()
         { Background = Brushes.Transparent };
-        layer.Children.Add(new Border { Background = light ? Brushes.Black : Brushes.White, Margin = new Thickness(4) });
+        layer.Children.Add(new Border
+        {
+            Background = light
+            ? Brushes.Black
+            : Brushes.White,
+            Margin = new Thickness(4)
+        });
         layer.Children.Add(new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(96, 62, 180, 142)),

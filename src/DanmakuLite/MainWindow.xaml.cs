@@ -408,7 +408,10 @@ public partial class MainWindow
             _page == Screen.Chat && !_inputOnly && _translations.Profile.Incoming.Mode == TranslationMode.Google);
         Chat.Margin = google && _inputOnly && !Captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
         double listHeight = Captions.Expanded
-            ? layout.ListHeight(Height, GoogleBadge.Visibility == Visibility.Visible, Chat.Alert.Visibility == Visibility.Visible)
+            ? layout.ListHeight(
+                Height,
+                GoogleBadge.Visibility == Visibility.Visible,
+                Chat.Alert.Visibility == Visibility.Visible)
             : 0;
         if (_inputOnly)
         {

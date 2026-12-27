@@ -135,7 +135,8 @@ public sealed class RoomApiTests
         using BilibiliClient client = handler.SignedIn();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetFollowingPageAsync(0, default));
         client.ClearSession();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetFollowingPageAsync(1, default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.GetFollowingPageAsync(1, default));
         Assert.Equal(-101, error.Code);
         Assert.Equal(0, handler.RequestCount);
     }

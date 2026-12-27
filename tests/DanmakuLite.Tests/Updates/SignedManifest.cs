@@ -17,7 +17,14 @@ internal sealed class SignedManifest : IDisposable
         byte[] data = Encoding.UTF8.GetBytes($"DanmakuLite/win-x64\n{version}\n{size}\n{sha256}\n");
         string signature = Convert.ToBase64String(_signer.SignData(data, HashAlgorithmName.SHA256,
             DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
-        return JsonSerializer.Serialize(new { version, size, sha256, signature, url = "https://other.invalid/other.exe" });
+        return JsonSerializer.Serialize(new
+        {
+            version,
+            size,
+            sha256,
+            signature,
+            url = "https://other.invalid/other.exe"
+        });
     }
 
     internal UpdateRelease Release(string version = "0.2.1") =>

@@ -227,11 +227,13 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
         view.Open(settings, null, true);
         Switch(view.PresetPanel, "主播");
         EventSettingsView panel = view.EventsPanel;
-        Dictionary<LiveEventKind, EventSettingRow> rows = panel.EventSections.Children.Cast<StackPanel>().SelectMany(group => group.Children.Cast<EventSettingRow>())
+        Dictionary<LiveEventKind, EventSettingRow> rows = panel.EventSections.Children.Cast<StackPanel>()
+            .SelectMany(group => group.Children.Cast<EventSettingRow>())
             .ToDictionary(row => row.Kind);
         EventSettingRow entry = rows[LiveEventKind.Enter];
         EventSettingRow follow = rows[LiveEventKind.Follow];
-        CheckBox online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box => (LiveEventKind)box.Tag == LiveEventKind.Online);
+        CheckBox online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box =>
+            (LiveEventKind)box.Tag == LiveEventKind.Online);
         Assert.True(entry.VisibilityToggle.IsChecked);
         Assert.True(online.IsChecked);
         Assert.True(entry.OnDisplay.IsChecked);
@@ -303,7 +305,13 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
             Assert.True(label.DesiredSize.Width + 34 <= option.ActualWidth);
             Assert.True(option.TranslatePoint(new Point(option.ActualWidth, 0), view).X <= width);
         }
-        foreach (FrameworkElement item in new FrameworkElement[] { panel.Viewer, panel.Streamer, panel.Reset, view.Shortcuts })
+        foreach (FrameworkElement item in new FrameworkElement[]
+        {
+            panel.Viewer,
+            panel.Streamer,
+            panel.Reset,
+            view.Shortcuts
+        })
         {
             Assert.True(item.ActualWidth > 0);
             Assert.True(item.TranslatePoint(new Point(item.ActualWidth, 0), view).X <= width);

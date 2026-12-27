@@ -106,7 +106,8 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         AssertButtons(bar, ToolbarAction.Pin, ToolbarAction.Pause, ToolbarAction.OnlyUnread, ToolbarAction.MarkRead,
             ToolbarAction.AddPanel, ToolbarAction.Settings, ToolbarAction.Hide);
         Assert.Equal(ToolbarAction.Exit, Commands(bar)[^1]);
-        Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.AddPanel)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.AddPanel))
+            .RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         ToolbarItem[] customized = order.Select(item => item.Action is ToolbarAction.AddPanel or ToolbarAction.Exit
             ? item with { Visibility = ToolbarVisibility.OnHover } : item).ToArray();
         Layout(bar, customized, split: true);
@@ -131,7 +132,8 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         ToolbarItem[] order = ToolbarItem.Defaults("主播");
         Layout(bar, order);
         Assert.DoesNotContain(Visible(bar), b => Equals(b.Tag, ToolbarAction.MarkCurrentRead));
-        MenuItem command = bar.Menu.Items.Cast<MenuItem>().Single(item => Equals(item.Tag, ToolbarAction.MarkCurrentRead));
+        MenuItem command = bar.Menu.Items.Cast<MenuItem>().Single(item =>
+            Equals(item.Tag, ToolbarAction.MarkCurrentRead));
         Assert.Equal(Visibility.Visible, command.Visibility);
         command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         ToolbarItem[] customized = order.Select(item => item.Action == ToolbarAction.MarkCurrentRead
@@ -187,7 +189,8 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         ToolbarItem[] order = ToolbarItem.Defaults("主播");
         Layout(bar, order);
         Button pause = Assert.Single(Visible(bar), button => Equals(button.Tag, ToolbarAction.Pause));
-        MenuItem command = Assert.Single(bar.Menu.Items.Cast<MenuItem>(), item => Equals(item.Tag, ToolbarAction.Pause));
+        MenuItem command = Assert.Single(bar.Menu.Items.Cast<MenuItem>(), item =>
+            Equals(item.Tag, ToolbarAction.Pause));
         Assert.True(bar.UpdateAction(ToolbarAction.Pause, false, "尚未连接", false));
         Assert.False(pause.IsEnabled);
         Assert.False(command.IsEnabled);

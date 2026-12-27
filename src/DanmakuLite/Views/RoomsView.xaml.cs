@@ -42,7 +42,9 @@ public partial class RoomsView
     {
         _updateVersion = version;
         UpdateTitle.Text = version == null ? "" : $"发现新版 v{version}";
-        UpdateBanner.Visibility = version != null && version != _deferredVersion ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBanner.Visibility = version != null && version != _deferredVersion
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         UpdateNow.IsEnabled = !busy && version != null;
     }
 
@@ -265,7 +267,9 @@ public partial class RoomsView
     {
         bool loading = _loading != null;
         bool background = loading && _listing is { NeedsMoreLive: true };
-        bool more = !background && _listing is { HasMore: true, NextPage: > 1 } && ReLogin.Visibility != Visibility.Visible;
+        bool more = !background
+            && _listing is { HasMore: true, NextPage: > 1 }
+            && ReLogin.Visibility != Visibility.Visible;
         LoadMore.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
         LoadMore.IsEnabled = !loading && !_busy;
         Refresh.IsEnabled = (!loading || background) && !_busy;

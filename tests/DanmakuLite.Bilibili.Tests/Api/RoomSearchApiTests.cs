@@ -72,7 +72,8 @@ public sealed class RoomSearchApiTests
             handler.Queue((request, _) =>
             {
                 Assert.Equal("buvid3=guest-device", request.Headers.GetValues("Cookie").Single());
-                return Task.FromResult(ApiHandler.Reply("""{"code":0,"data":{"result":{"live_room":[],"live_user":[]}}}"""));
+                return Task.FromResult(
+                    ApiHandler.Reply("""{"code":0,"data":{"result":{"live_room":[],"live_user":[]}}}"""));
             });
         }
 
@@ -94,7 +95,8 @@ public sealed class RoomSearchApiTests
         handler.Queue(Navigation);
         handler.Queue(json);
         using BilibiliClient client = handler.SignedIn();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SearchRoomsAsync("音乐", 1, default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.SearchRoomsAsync("音乐", 1, default));
         Assert.Equal(code, error.Code);
         Assert.Equal(2, handler.RequestCount);
     }

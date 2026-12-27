@@ -58,7 +58,10 @@ public sealed class MultilingualSpeechModelTests : IDisposable
         }
 
         Assert.False(new SpeechModel(_cache).IsInstalled);
-        foreach (SpeechLanguage language in Enum.GetValues<SpeechLanguage>().Except([SpeechLanguage.LightweightChinese]))
+        foreach (SpeechLanguage language in Enum.GetValues<SpeechLanguage>().Except(
+        [
+            SpeechLanguage.LightweightChinese
+        ]))
         {
             Assert.True(new SpeechModel(_cache, language).IsInstalled);
         }

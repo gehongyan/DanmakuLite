@@ -37,7 +37,12 @@ public partial class EmoticonPicker
         return new SolidColorBrush(color);
     }
 
-    internal void ApplyAppearance(bool light, SolidColorBrush background, double foregroundOpacity, bool highContrast, ThemeColors? colors = null)
+    internal void ApplyAppearance(
+        bool light,
+        SolidColorBrush background,
+        double foregroundOpacity,
+        bool highContrast,
+        ThemeColors? colors = null)
     {
         ThemePalette.Apply(this, light, colors);
         Frame.Background = ReadableBackground(background);

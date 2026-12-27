@@ -6,7 +6,9 @@ namespace DanmakuLite.Tests.Translation;
 
 public sealed class ModelListTests
 {
-    private static readonly TranslationOptions Cloud = new(TranslationMode.OpenAi, Endpoint: "https://example.invalid/sub/v1/");
+    private static readonly TranslationOptions Cloud = new(
+        TranslationMode.OpenAi,
+        Endpoint: "https://example.invalid/sub/v1/");
 
     private static HttpResponseMessage Reply(string body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body) };
@@ -49,14 +51,19 @@ public sealed class ModelListTests
             addresses.Add(request.RequestUri!.AbsoluteUri);
             Assert.Equal(key == null ? null : "Bearer test-key", request.Headers.Authorization?.ToString());
             return addresses.Count == 1 ? Reply("""
-                {"data":[{"id":"zed"},{"id":"vendor/a:b"}],"has_more":true,"last_id":"vendor/a:b","next":"https://other.invalid"}
+                {"data":[{"id":"zed"},{"id":"vendor/a:b"}],"has_more":true,
+                    "last_id":"vendor/a:b","next":"https://other.invalid"}
                 """) : Reply("""
                 {"data":[{"id":"zed"},{"id":"audio"},{"id":"Audio"},{"id":"another"},{"id":"  "},{"id":"bad\nname"},{}]}
                 """);
         });
         IReadOnlyList<string> result = await new CaptionTranslator(http).ListModelsAsync(Cloud, key, default);
         Assert.Equal(["Audio", "another", "audio", "vendor/a:b", "zed"], result);
-        Assert.Equal(["https://example.invalid/sub/v1/models", "https://example.invalid/sub/v1/models?after=vendor%2Fa%3Ab"], addresses);
+        Assert.Equal(
+        [
+            "https://example.invalid/sub/v1/models",
+            "https://example.invalid/sub/v1/models?after=vendor%2Fa%3Ab"
+        ], addresses);
         Assert.Null(http.DefaultRequestHeaders.Authorization);
     }
 
@@ -82,11 +89,13 @@ public sealed class ModelListTests
             Cloud with { Endpoint = "https://example.invalid/v1?key=secret" }
         })
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListModelsAsync(options, "test-key", default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                client.ListModelsAsync(options, "test-key", default));
         }
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListModelsAsync(Cloud, "bad\nkey", default));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ListModelsAsync(Cloud, null, new CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            client.ListModelsAsync(Cloud, null, new CancellationToken(true)));
     }
 
     [Fact]

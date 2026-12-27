@@ -18,7 +18,9 @@ internal sealed class TranslationHandler(string reply, HttpStatusCode status = H
         Assert.False(request.Headers.Contains("Cookie"));
         Endpoint = request.RequestUri;
         Authorization = request.Headers.Authorization?.ToString();
-        GoogleKey = request.Headers.TryGetValues("X-Goog-Api-Key", out IEnumerable<string>? values) ? values.Single() : null;
+        GoogleKey = request.Headers.TryGetValues("X-Goog-Api-Key", out IEnumerable<string>? values)
+            ? values.Single()
+            : null;
         string content = await request.Content!.ReadAsStringAsync(ct);
         if (request.Content.Headers.ContentType?.MediaType == "application/x-www-form-urlencoded")
         {

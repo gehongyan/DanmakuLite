@@ -135,7 +135,8 @@ public sealed class FfmpegSetupTests
             attempts.Add(source);
             throw new InvalidOperationException();
         });
-        await Assert.ThrowsAsync<InvalidOperationException>(() => setup.EnsureAsync(null, (_, _) => true, _ => { }, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            setup.EnsureAsync(null, (_, _) => true, _ => { }, default));
         Assert.Equal([WinGet, Chocolatey, Portable], attempts);
     }
 

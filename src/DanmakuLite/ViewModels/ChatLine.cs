@@ -55,8 +55,15 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
         message.Category is LiveEventKind.Chat or LiveEventKind.EmoticonChat or LiveEventKind.GuardChat
             or LiveEventKind.GuardEmoticonChat or LiveEventKind.Mirror or LiveEventKind.Gift or LiveEventKind.SuperChat
             or LiveEventKind.Guard or LiveEventKind.GuardRenew or LiveEventKind.Follow or LiveEventKind.Share
-            or LiveEventKind.Enter or LiveEventKind.EntryEffect or LiveEventKind.GuardEntry or LiveEventKind.Like or LiveEventKind.Mvp
-            or LiveEventKind.LotteryStart or LiveEventKind.RedPacketStart or LiveEventKind.Effect or LiveEventKind.Activity;
+            or LiveEventKind.Enter
+            or LiveEventKind.EntryEffect
+            or LiveEventKind.GuardEntry
+            or LiveEventKind.Like
+            or LiveEventKind.Mvp
+            or LiveEventKind.LotteryStart
+            or LiveEventKind.RedPacketStart
+            or LiveEventKind.Effect
+            or LiveEventKind.Activity;
 
     /// <summary>用于显示的昵称，无发起人的互动允许留空。</summary>
     public string Nickname => !string.IsNullOrWhiteSpace(entry.Message.Nickname) ? entry.Message.Nickname :

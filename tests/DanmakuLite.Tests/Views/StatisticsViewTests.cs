@@ -12,7 +12,8 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class StatisticsViewTests(WpfTestHost host)
 {
-    private static readonly LiveEventKind[] Kinds = Enum.GetValues<LiveEventKind>().Where(MessageTimeline.IsStatistic).ToArray();
+    private static readonly LiveEventKind[] Kinds = Enum.GetValues<LiveEventKind>().Where(MessageTimeline.IsStatistic)
+        .ToArray();
     private static readonly string LongName = new('夏', 48);
 
     private static ChatView Open(MessageTimeline timeline, AppSettings settings)

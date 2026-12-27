@@ -27,7 +27,8 @@ public sealed class PinnedStripTests(WpfTestHost host)
         (HeaderedContentControl)strip.PinnedRows.Children[index];
     private static HeaderedContentControl RowFor(PinnedStrip strip, ChatLine line) =>
         strip.PinnedRows.Children.Cast<HeaderedContentControl>().Single(row => row.DataContext == line);
-    private static Button FindButton(HeaderedContentControl row, string name) => (Button)row.Template.FindName(name, row);
+    private static Button FindButton(HeaderedContentControl row, string name) =>
+        (Button)row.Template.FindName(name, row);
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
@@ -152,7 +153,12 @@ public sealed class PinnedStripTests(WpfTestHost host)
     public Task ReadUndoAndUnpinTargetTheCorrectLineInANarrowPane() => host.RunAsync(() =>
     {
         MessageTimeline timeline = new();
-        timeline.Accept(new LiveMessage(MessageKind.SuperChat, "观众", new string('字', 180), DateTimeOffset.UnixEpoch, Price: 30));
+        timeline.Accept(new LiveMessage(
+            MessageKind.SuperChat,
+            "观众",
+            new string('字', 180),
+            DateTimeOffset.UnixEpoch,
+            Price: 30));
         ChatLine manual = new(Assert.Single(timeline.Read())) { ReadMode = ReadMode.Manual };
         ChatViewModel model = new();
         PinnedStrip strip = new();
@@ -225,8 +231,10 @@ public sealed class PinnedStripTests(WpfTestHost host)
     [Fact]
     public Task PreviewAndTooltipRespectNameGiftAndSuperChatSwitches() => host.RunAsync(() =>
     {
-        ChatLine gift = Line(3, new LiveMessage(MessageKind.Gift, "甲", "星星", DateTimeOffset.UnixEpoch, Count: 4, Price: 12)
-        { BoxName = "盲盒", BoxUnitPrice = 3 });
+        ChatLine gift = Line(
+            3,
+            new LiveMessage(MessageKind.Gift, "甲", "星星", DateTimeOffset.UnixEpoch, Count: 4, Price: 12)
+            { BoxName = "盲盒", BoxUnitPrice = 3 });
         ChatLine sc = Line(2, new LiveMessage(MessageKind.SuperChat, "乙", "加油", DateTimeOffset.UnixEpoch, Price: 30));
         ChatLine welcome = Line(1, new LiveMessage(MessageKind.Interaction, "丙", "欢迎丙", DateTimeOffset.UnixEpoch)
         { Event = LiveEventKind.EntryEffect });

@@ -81,7 +81,14 @@ public sealed class FanMedalTests
         };
         FanMedal expected = new("歌友", 24, 3, "https://i0.hdslb.com/guard.png", "#1177FF99");
         Assert.Equal(expected, Chat(new { medal, guard = new { level = 2 } }, badge).Medal);
-        var missing = new { medal.name, medal.level, medal.guard_icon, medal.v2_medal_color_start, guard_level = (int?)null };
+        var missing = new
+        {
+            medal.name,
+            medal.level,
+            medal.guard_icon,
+            medal.v2_medal_color_start,
+            guard_level = (int?)null
+        };
         Assert.Equal(expected, Chat(new { medal = missing }, badge[..11]).Medal);
     }
 
@@ -153,7 +160,8 @@ public sealed class FanMedalTests
         Assert.Equal(modern, Read(new { cmd = "SEND_GIFT", data = gift }).Medal);
         Assert.Equal(modern, Read(new { cmd = "SUPER_CHAT_MESSAGE", data = sc }).Medal);
         Assert.Equal(new FanMedal("小花", 15, ColorStart: "#BBDDFF"),
-            Read(new { cmd = "SUPER_CHAT_MESSAGE", data = new { sc.id, sc.price, sc.message, medal_info = medalInfo } }).Medal);
+            Read(new { cmd = "SUPER_CHAT_MESSAGE", data = new { sc.id, sc.price, sc.message, medal_info = medalInfo } })
+                .Medal);
     }
 
     [Fact]
@@ -165,7 +173,9 @@ public sealed class FanMedalTests
         const string sender = "7A161A140A03E6AD8C101958027A09234137373346313939";
         Assert.Equal(new FanMedal("歌", 24, 3, ColorStart: "#00007F", ColorEnd: "#000008",
             ColorBorder: "#000009"), ReadProto("SEND_GIFT_V2", legacy + gift));
-        Assert.Equal(new FanMedal("歌", 25, 2, ColorStart: "#A773F199"), ReadProto("SEND_GIFT_V2", legacy + gift + sender));
+        Assert.Equal(
+            new FanMedal("歌", 25, 2, ColorStart: "#A773F199"),
+            ReadProto("SEND_GIFT_V2", legacy + gift + sender));
     }
 
     [Theory]

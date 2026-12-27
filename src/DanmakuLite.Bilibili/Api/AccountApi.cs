@@ -37,12 +37,15 @@ internal sealed class AccountApi(BilibiliTransport transport)
             _pendingKey = null;
         }
 
-        JsonElement reply = await transport.RequestAsync(pending, Passport + "generate", ct, Site).ConfigureAwait(false);
+        JsonElement reply = await transport.RequestAsync(pending, Passport + "generate", ct, Site)
+            .ConfigureAwait(false);
         JsonElement data = Field(reply, "data");
         string url = Text(data, "url");
         string key = Text(data, "qrcode_key");
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme != "https" ||
-            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Host is not ("passport.bilibili.com" or "account.bilibili.com") ||
+            !uri.IsDefaultPort
+            || uri.UserInfo.Length != 0
+            || uri.Host is not ("passport.bilibili.com" or "account.bilibili.com") ||
             string.IsNullOrWhiteSpace(key))
         {
             throw new BilibiliException(-1, "未取得有效的哔哩哔哩登录二维码。");

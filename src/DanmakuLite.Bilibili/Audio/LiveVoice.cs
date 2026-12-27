@@ -44,7 +44,10 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
         {
             try
             {
-                HttpResponseMessage response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, ct)
+                HttpResponseMessage response = await client.GetAsync(
+                    source,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    ct)
                     .ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
                 {
@@ -85,7 +88,8 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
                     continue;
                 }
 
-                foreach (JsonElement codec in Items(format, "codec").OrderBy(c => Number(c, "current_qn") ?? long.MaxValue))
+                foreach (JsonElement codec in Items(format, "codec").OrderBy(c =>
+                    Number(c, "current_qn") ?? long.MaxValue))
                 {
                     if (Enabled(codec, "drm_tech_type") || Enabled(codec, "is_drm"))
                     {

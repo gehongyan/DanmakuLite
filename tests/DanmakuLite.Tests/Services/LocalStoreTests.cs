@@ -43,8 +43,10 @@ public sealed class LocalStoreTests : IDisposable
         profile = store.ReadTranslation();
         Assert.Equal(options, profile.For(area));
         Assert.Equal("example-baidu", profile.KeyFor(profile.Captions.Mode));
-        Assert.Throws<InvalidOperationException>(() => profile.Change(area, options with { BaiduAppId = "67890" }, null));
-        Assert.Throws<InvalidOperationException>(() => profile.Change(area, options with { Endpoint = "https://example.com" }, null));
+        Assert.Throws<InvalidOperationException>(() =>
+            profile.Change(area, options with { BaiduAppId = "67890" }, null));
+        Assert.Throws<InvalidOperationException>(() =>
+            profile.Change(area, options with { Endpoint = "https://example.com" }, null));
         profile = profile.Change(area, options with { Mode = TranslationMode.OpenAi }, null, "");
         Assert.Equal("example-compatible", profile.KeyFor(profile.Captions.Mode));
         Assert.Empty(profile.BaiduSecret!);
@@ -142,7 +144,8 @@ public sealed class LocalStoreTests : IDisposable
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), """
             {"CurrentPreset":"主播","Opacity":45,
-             "EventVisibility":{"Chat":false,"RoomChange":true,"Unknown":true,"0":false,"follow":true,"Like":null,"GuardEntry":"bad"},
+             "EventVisibility":{"Chat":false,"RoomChange":true,"Unknown":true,"0":false,
+                 "follow":true,"Like":null,"GuardEntry":"bad"},
              "EventReadModes":{"Chat":2,"Gift":0,"Like":99,"Enter":null,
               "SuperChat":"bad","LikeCount":1,"Unknown":1,"Guard":{},"0":1}}
             """);
@@ -179,7 +182,9 @@ public sealed class LocalStoreTests : IDisposable
     [InlineData("""{"Opacity":45,"ChatLayout":{"Workspace":{"Root":"bad"}}}""")]
     [InlineData("""{"Opacity":45,"ChatLayout":{"Workspace":{"Root":{"Groups":1},"Floating":[]}}}""")]
     [InlineData("""{"Opacity":45,"ChatLayout":false}""")]
-    [InlineData("""{"Opacity":45,"ChatLayout":{"Columns":0,"Chat":4,"Gift":-1,"SuperChat":null,"Guard":10,"Entrance":"x","Interaction":0}}""")]
+    [InlineData(
+        """{"Opacity":45,"ChatLayout":{"Columns":0,"Chat":4,"Gift":-1"""
+            + ""","SuperChat":null,"Guard":10,"Entrance":"x","Interaction":0}}""")]
     public void MalformedReadModeAndColumnsFallBackWithoutLosingOtherPreferences(string json)
     {
         Directory.CreateDirectory(_folder);
@@ -197,7 +202,9 @@ public sealed class LocalStoreTests : IDisposable
         LocalStore store = new(_folder);
         AppSettings fresh = store.ReadSettings();
         Directory.CreateDirectory(_folder);
-        File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowNickname":false,"EventVisibility":null}""");
+        File.WriteAllText(
+            Path.Combine(_folder, "settings.json"),
+            """{"Version":1,"ShowNickname":false,"EventVisibility":null}""");
         AppSettings legacy = store.ReadSettings();
         Assert.False(legacy.ShowNickname);
         Assert.Equal("观众", fresh.CurrentPreset);
@@ -310,7 +317,8 @@ public sealed class LocalStoreTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), $$"""
-            {"CurrentPreset":"观众","FontSize":17,"Owner":{{owner}},"MaintainPresence":true,"StreamerMaintainPresence":true,
+            {"CurrentPreset":"观众","FontSize":17,"Owner":{{owner}},
+             "MaintainPresence":true,"StreamerMaintainPresence":true,
              "Stars":[123],"Recent":[456],"Visits":{"456":4},"HotKey":"Ctrl+F9",
              "AlternateLayout":{"Opacity":55,"ShowComposer":true} }
             """);
@@ -434,7 +442,8 @@ public sealed class LocalStoreTests : IDisposable
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(_folder, "settings.json")));
         JsonElement other = document.RootElement.GetProperty("AlternateLayout");
         Assert.False(other.GetProperty(nameof(AppSettings.ShowMessagePins)).GetBoolean());
-        Assert.False(other.GetProperty(nameof(AppSettings.EventVisibility)).GetProperty(nameof(LiveEventKind.Online)).GetBoolean());
+        Assert.False(other.GetProperty(nameof(AppSettings.EventVisibility)).GetProperty(nameof(LiveEventKind.Online))
+            .GetBoolean());
         Assert.False(other.TryGetProperty(nameof(AppSettings.FontSize), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.Width), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.OnTop), out _));
@@ -574,17 +583,26 @@ public sealed class LocalStoreTests : IDisposable
     public void PreviousTimeAndMedalChoicesSurviveUpgradeAndNewComponentsDefaultToVisible()
     {
         Directory.CreateDirectory(_folder);
-        File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowTime":true,"ShowMedals":false}""");
+        File.WriteAllText(
+            Path.Combine(_folder, "settings.json"),
+            """{"Version":1,"ShowTime":true,"ShowMedals":false}""");
         LocalStore store = new(_folder);
         AppSettings settings = store.ReadSettings();
         Assert.True(settings.ShowTime);
         Assert.False(settings.ShowMedals);
-        Assert.True(settings.ShowNickname && settings.ShowGuardIcon && settings.ShowMedalLevel && settings.ShowEmoticons);
-        Assert.True(settings.ShowGiftIcon && settings.ShowGiftCount && settings.ShowSuperChatLabel && settings.ShowSuperChatPrice);
+        Assert.True(settings.ShowNickname
+            && settings.ShowGuardIcon
+            && settings.ShowMedalLevel
+            && settings.ShowEmoticons);
+        Assert.True(settings.ShowGiftIcon
+            && settings.ShowGiftCount
+            && settings.ShowSuperChatLabel
+            && settings.ShowSuperChatPrice);
         Assert.True(settings.ShowGiftPrice && settings.ShowBlindBox);
 
         settings.ShowNickname = settings.ShowGuardIcon = settings.ShowMedalLevel = settings.ShowEmoticons = false;
-        settings.ShowGiftIcon = settings.ShowGiftCount = settings.ShowSuperChatLabel = settings.ShowSuperChatPrice = false;
+        settings.ShowGiftIcon = settings.ShowGiftCount = settings.ShowSuperChatLabel =
+            settings.ShowSuperChatPrice = false;
         settings.ShowGiftPrice = settings.ShowBlindBox = false;
         store.SaveSettings(settings);
         AppSettings saved = new LocalStore(_folder).ReadSettings();

@@ -26,7 +26,11 @@ internal static class RoomStatisticReader
             }
 
             string first = ranking.Count == 0 ? "暂无" : ranking[0].Name;
-            publish(new LiveMessage(MessageKind.Statistic, "", first, now) { Event = LiveEventKind.Rank, Ranking = ranking });
+            publish(new LiveMessage(MessageKind.Statistic, "", first, now)
+            {
+                Event = LiveEventKind.Rank,
+                Ranking = ranking
+            });
         }
 
         switch (command)
@@ -60,7 +64,8 @@ internal static class RoomStatisticReader
     private static string? Counter(JsonElement data, string field, string? displayField = null)
     {
         if (displayField != null && Text(data, displayField).Trim() is { Length: > 0 and <= 24 } value &&
-            value.Any(char.IsAsciiDigit) && value.All(c => char.IsAsciiDigit(c) || c is '.' or ',' or '+' or '万' or '亿'))
+            value.Any(char.IsAsciiDigit)
+            && value.All(c => char.IsAsciiDigit(c) || c is '.' or ',' or '+' or '万' or '亿'))
         {
             return value;
         }

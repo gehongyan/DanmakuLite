@@ -15,16 +15,24 @@ internal partial class PaneSurface
     internal event Action? CancelDrag;
     internal event Action<FeedGroup, ContextMenu>? MenuRequested;
 
-    internal PaneSurface(MessagePane pane, bool floating, IReadOnlyList<EventGroup>? custom = null) : this(pane.Groups, pane.Content, floating, custom)
+    internal PaneSurface(
+        MessagePane pane,
+        bool floating,
+        IReadOnlyList<EventGroup>? custom = null) : this(pane.Groups, pane.Content, floating, custom)
     {
         _pane = pane;
     }
 
-    internal PaneSurface(FeedGroup groups, FrameworkElement content, bool floating, IReadOnlyList<EventGroup>? custom = null)
+    internal PaneSurface(
+        FeedGroup groups,
+        FrameworkElement content,
+        bool floating,
+        IReadOnlyList<EventGroup>? custom = null)
     {
         InitializeComponent();
         Groups = groups;
-        (FeedGroup Group, string Name)[] labels = EventGroup.BuiltIn.Concat((custom ?? []).Select(item => (Group: item.Id, item.Name)))
+        (FeedGroup Group, string Name)[] labels = EventGroup.BuiltIn.Concat((custom ?? []).Select(item =>
+            (Group: item.Id, item.Name)))
             .Where(item => groups.HasFlag(item.Group)).ToArray();
         Title = string.Join(" · ", labels.Select(item => item.Name));
         Floating = floating;

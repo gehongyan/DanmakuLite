@@ -10,7 +10,10 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
 {
     private const int MaxManifestBytes = 16 * 1024;
     private readonly Uri _root = root.IsAbsoluteUri && root.Scheme == Uri.UriSchemeHttps &&
-        root.AbsolutePath.EndsWith('/') && root.UserInfo.Length == 0 && root.Query.Length == 0 && root.Fragment.Length == 0
+        root.AbsolutePath.EndsWith('/')
+        && root.UserInfo.Length == 0
+        && root.Query.Length == 0
+        && root.Fragment.Length == 0
             ? root : throw new ArgumentException("更新源必须是以 / 结尾的 HTTPS 目录。", nameof(root));
 
     public async Task<UpdateRelease?> CheckAsync(Version current, CancellationToken ct)

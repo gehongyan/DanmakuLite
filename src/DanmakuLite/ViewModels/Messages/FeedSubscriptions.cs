@@ -82,7 +82,8 @@ internal sealed class FeedSubscriptions
         }
 
         SilentEntrances = ModeFor(LiveEventKind.Enter) == ReadMode.Silent &&
-            ModeFor(LiveEventKind.EntryEffect) == ReadMode.Silent && ModeFor(LiveEventKind.GuardEntry) == ReadMode.Silent;
+            ModeFor(LiveEventKind.EntryEffect) == ReadMode.Silent
+            && ModeFor(LiveEventKind.GuardEntry) == ReadMode.Silent;
 
         // 全部静默时暂停筛选，切回有未读的模式后沿用原选择。
         bool onlyUnread = CanFilterUnread && settings.OnlyUnread;

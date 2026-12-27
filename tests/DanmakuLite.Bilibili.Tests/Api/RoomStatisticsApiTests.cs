@@ -91,7 +91,10 @@ public sealed class RoomStatisticsApiTests
             return Task.FromResult(ApiHandler.Reply(PublicPage));
         });
         using BilibiliClient client = new(handler);
-        IReadOnlyDictionary<LiveEventKind, string> values = await client.GetRoomStatisticsAsync(123, timeline.MissingStatistics(), default);
+        IReadOnlyDictionary<LiveEventKind, string> values = await client.GetRoomStatisticsAsync(
+            123,
+            timeline.MissingStatistics(),
+            default);
         Assert.Equal(2, values.Count);
         timeline.SeedStatistics(values);
         Dictionary<LiveEventKind, string> actual = timeline.ReadStatistics();

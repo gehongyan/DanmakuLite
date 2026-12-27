@@ -28,7 +28,9 @@ internal sealed class SuperChatHeader : Panel
         double height = _wrapPrice
             ? Label.DesiredSize.Height + LineGap + Price.DesiredSize.Height
             : Math.Max(Label.DesiredSize.Height, Price.DesiredSize.Height);
-        height = _wrapSender ? height + LineGap + Sender.DesiredSize.Height : Math.Max(height, Sender.DesiredSize.Height);
+        height = _wrapSender
+            ? height + LineGap + Sender.DesiredSize.Height
+            : Math.Max(height, Sender.DesiredSize.Height);
         return new Size(Math.Min(available.Width, total), height > 0 ? height + 4 : 0);
     }
 

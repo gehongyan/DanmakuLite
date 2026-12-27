@@ -12,7 +12,11 @@ internal static class PortableFfmpeg
 {
     internal const string Version = "9.1";
     private const string Build = "ffmpeg-" + Version + "-essentials_build";
-    private const string Source = "https://github.com/GyanD/codexffmpeg/releases/download/" + Version + "/" + Build + ".zip";
+    private const string Source = "https://github.com/GyanD/codexffmpeg/releases/download/"
+        + Version
+        + "/"
+        + Build
+        + ".zip";
     // Gyan 发行文件和 WinGet 的 Gyan.FFmpeg.Essentials 清单共同确认，升级版本时一起更新。
     private const int PackageSize = 119_467_219;
     private const string PackageHash = "B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD";
@@ -51,7 +55,12 @@ internal static class PortableFfmpeg
         return InstallAsync(Http, folder, PackageSize, PackageHash, ct);
     }
 
-    internal static async Task InstallAsync(HttpClient client, string directory, long size, string sha256, CancellationToken ct)
+    internal static async Task InstallAsync(
+        HttpClient client,
+        string directory,
+        long size,
+        string sha256,
+        CancellationToken ct)
     {
         await InstallLock.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -107,7 +116,8 @@ internal static class PortableFfmpeg
 
     private static async Task DownloadAsync(HttpClient client, Stream zip, long size, CancellationToken ct)
     {
-        using HttpResponseMessage response = await client.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.Found)
         {
             // GitHub 的发布附件使用临时签名链接。仅允许跳转一次，且必须仍是官方的 HTTPS 资源域。
@@ -118,7 +128,8 @@ internal static class PortableFfmpeg
                 throw new InvalidOperationException("FFmpeg 下载地址异常，已停止安装。");
             }
 
-            using HttpResponseMessage asset = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using HttpResponseMessage asset = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct)
+                .ConfigureAwait(false);
             await SaveAsync(asset, zip, size, ct).ConfigureAwait(false);
         }
         else
@@ -151,7 +162,8 @@ internal static class PortableFfmpeg
         {
             await using (output)
             {
-                await PackageTransfer.CopyExactlyAsync(input, output, entry.Length, CorruptPackage, ct).ConfigureAwait(false);
+                await PackageTransfer.CopyExactlyAsync(input, output, entry.Length, CorruptPackage, ct)
+                    .ConfigureAwait(false);
             }
 
             ct.ThrowIfCancellationRequested();

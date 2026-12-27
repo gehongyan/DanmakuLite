@@ -43,7 +43,12 @@ public sealed partial class LiveApiTests
         Assert.Equal(789, connection.UserId);
         Assert.Equal("test-ticket", connection.Token);
         Assert.Equal("test-device", connection.Buvid);
-        Assert.Equal(["wss://one.chat.bilibili.com/sub", "wss://four.chat.bilibili.com:2245/sub", "wss://three.chat.bilibili.com/sub"],
+        Assert.Equal(
+        [
+            "wss://one.chat.bilibili.com/sub",
+            "wss://four.chat.bilibili.com:2245/sub",
+            "wss://three.chat.bilibili.com/sub"
+        ],
             connection.Servers.Select(s => s.AbsoluteUri));
         Assert.DoesNotContain(connection.Token, connection.ToString());
     }
@@ -54,7 +59,8 @@ public sealed partial class LiveApiTests
         ApiHandler handler = new();
         handler.Queue("""{"code":-101,"data":{"isLogin":false}}""");
         using BilibiliClient client = handler.SignedIn();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetDanmakuConnectionAsync(567, default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.GetDanmakuConnectionAsync(567, default));
         Assert.Equal(-101, error.Code);
         Assert.Equal(1, handler.RequestCount);
     }
@@ -76,7 +82,8 @@ public sealed partial class LiveApiTests
     {
         ApiHandler handler = new();
         using BilibiliClient client = new(handler);
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SendAsync(321, "你好", default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.SendAsync(321, "你好", default));
         Assert.Equal(-101, error.Code);
         await Assert.ThrowsAsync<BilibiliException>(() => client.GetEmoticonsAsync(321, default));
         await Assert.ThrowsAsync<BilibiliException>(() => client.GetLiveFollowingsAsync(default));
@@ -96,7 +103,8 @@ public sealed partial class LiveApiTests
         ApiHandler handler = new();
         using BilibiliClient client = new(handler);
         client.ImportSession("""[{"Name":"SESSDATA","Value":"test-session"}]""");
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SendAsync(321, "你好", default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.SendAsync(321, "你好", default));
         Assert.Equal(-101, error.Code);
         Assert.Equal(0, handler.RequestCount);
     }
@@ -142,7 +150,9 @@ public sealed partial class LiveApiTests
         handler.Queue((req, _) =>
         {
             Assert.Equal(HttpMethod.Get, req.Method);
-            Assert.Equal("https://api.live.bilibili.com/xlive/web-ucenter/v2/emoticon/GetEmoticons?platform=android&mobi_app=android&build=8500000&room_id=321",
+            Assert.Equal(
+                "https://api.live.bilibili.com/xlive/web-ucenter/v2/emoticon/GetEmoticons"
+                    + "?platform=android&mobi_app=android&build=8500000&room_id=321",
                 req.RequestUri!.AbsoluteUri);
             Assert.Contains("SESSDATA=test-session", req.Headers.GetValues("Cookie").Single());
             Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer!.AbsoluteUri);
@@ -263,7 +273,8 @@ public sealed partial class LiveApiTests
         ApiHandler handler = new();
         handler.Queue($$$"""{"code":0,"data":{"mid":{{{userId}}},"isLogin":true}}""");
         using BilibiliClient client = handler.SignedIn();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SendAsync(321, "你好", default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.SendAsync(321, "你好", default));
         Assert.Equal(expectedCode, error.Code);
         Assert.Equal(1, handler.RequestCount);
     }
@@ -274,7 +285,8 @@ public sealed partial class LiveApiTests
         ApiHandler handler = new();
         handler.Queue(Navigation.Replace("\"isLogin\":true", "\"isLogin\":false"));
         using BilibiliClient client = handler.SignedIn();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SendAsync(321, "你好", default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.SendAsync(321, "你好", default));
         Assert.Equal(-101, error.Code);
         Assert.Equal(1, handler.RequestCount);
     }
@@ -304,7 +316,8 @@ public sealed partial class LiveApiTests
         handler.Queue(Navigation);
         handler.Queue($$"""{"code":{{code}},"message":"discard-me"}""");
         using BilibiliClient client = handler.SignedIn();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SendAsync(321, "discard-me", default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.SendAsync(321, "discard-me", default));
         Assert.Equal(code == 0 ? -1 : code, error.Code);
         Assert.DoesNotContain("discard-me", error.Message);
         Assert.Equal(2, handler.RequestCount);
@@ -317,7 +330,8 @@ public sealed partial class LiveApiTests
         handler.Queue((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)));
         handler.Queue((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
         using BilibiliClient client = handler.SignedIn();
-        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetLiveFollowingsAsync(default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
+            client.GetLiveFollowingsAsync(default));
         Assert.Equal(403, error.Code);
         await Assert.ThrowsAsync<HttpRequestException>(() => client.GetLiveFollowingsAsync(default));
     }

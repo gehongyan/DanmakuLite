@@ -184,7 +184,10 @@ public sealed class EntranceViewTests(WpfTestHost host)
         ChatView view = CreateView(timeline, settings);
         view.Configure(settings, compact);
         CaptionLayout layout = new(false, compact, true, false, view.ExtraRowsHeight);
-        timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "120", DateTimeOffset.Now) { Event = LiveEventKind.Online });
+        timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "120", DateTimeOffset.Now)
+        {
+            Event = LiveEventKind.Online
+        });
         timeline.Accept(Entrance("夏"));
         view.Refresh();
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
@@ -206,7 +209,9 @@ public sealed class EntranceViewTests(WpfTestHost host)
     [Theory]
     [InlineData(LiveEventKind.Enter, LiveEventKind.EntryEffect)]
     [InlineData(LiveEventKind.EntryEffect, LiveEventKind.Enter)]
-    public Task OnlyEnabledEntrancesReachTheBarAndHistory(LiveEventKind enabled, LiveEventKind disabled) => host.RunAsync(() =>
+    public Task OnlyEnabledEntrancesReachTheBarAndHistory(
+        LiveEventKind enabled,
+        LiveEventKind disabled) => host.RunAsync(() =>
     {
         MessageTimeline timeline = new();
         AppSettings settings = new();
@@ -259,7 +264,8 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Equal(TextTrimming.CharacterEllipsis, view.EntryName.TextTrimming);
         Assert.Contains("进入", view.EntryAction.Text);
         Assert.True(view.EntryAction.ActualWidth > 0);
-        Assert.True(view.EntryAction.TranslatePoint(new Point(view.EntryAction.ActualWidth, 0), view).X <= view.ActualWidth);
+        Assert.True(view.EntryAction.TranslatePoint(new Point(view.EntryAction.ActualWidth, 0), view)
+            .X <= view.ActualWidth);
         settings.ShowNickname = false;
         view.Configure(settings, compact: true);
         Layout(view, 238);
@@ -328,7 +334,13 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Contains("1 条新消息", Assert.IsType<string>(view.Jump.Content));
         view.Jump.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(["关注了主播", "早上好"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Text));
-        foreach (MessageTab? tab in new[] { view.Tabs[FeedGroup.Chat], view.Tabs[FeedGroup.Gift], view.Tabs[FeedGroup.SuperChat], view.Tabs[FeedGroup.Interaction] })
+        foreach (MessageTab? tab in new[]
+        {
+            view.Tabs[FeedGroup.Chat],
+            view.Tabs[FeedGroup.Gift],
+            view.Tabs[FeedGroup.SuperChat],
+            view.Tabs[FeedGroup.Interaction]
+        })
         {
             tab.IsChecked = true;
             Layout(view);
@@ -425,7 +437,8 @@ public sealed class EntranceViewTests(WpfTestHost host)
     [InlineData(LiveEventKind.Enter, "进场")]
     [InlineData(LiveEventKind.EntryEffect, "欢迎")]
     [InlineData(LiveEventKind.GuardEntry, "大航海进场")]
-    public Task EachEntranceShowsItsOwnLabelTimeMedalAndPrivacySettings(LiveEventKind kind, string label) => host.RunAsync(() =>
+    public Task EachEntranceShowsItsOwnLabelTimeMedalAndPrivacySettings(LiveEventKind kind, string label) =>
+        host.RunAsync(() =>
     {
         AppSettings settings = new()
         { ShowTime = true };

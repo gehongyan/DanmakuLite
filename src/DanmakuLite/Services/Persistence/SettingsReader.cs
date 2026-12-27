@@ -97,7 +97,8 @@ internal static class SettingsReader
 
     private static void SanitizeAccount(JsonObject json)
     {
-        if (json.TryGetPropertyValue(nameof(AppSettings.Owner), out JsonNode? owner) && owner.Scalar<long>() is not >= 0)
+        if (json.TryGetPropertyValue(nameof(AppSettings.Owner), out JsonNode? owner)
+            && owner.Scalar<long>() is not >= 0)
         {
             // 无法确定历史记录归属时，不将其或账号在线状态带给下次登录的用户。
             json.Remove(nameof(AppSettings.Owner));

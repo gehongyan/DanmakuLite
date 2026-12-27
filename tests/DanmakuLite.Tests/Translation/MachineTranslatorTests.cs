@@ -89,7 +89,8 @@ public sealed class MachineTranslatorTests
             (Baidu with { Target = "无效" }, "key", "hello"), (Baidu, "key", new string('花', 2001))
         })
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.TranslateAsync(options, key, text, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.TranslateAsync(options, key, text, default));
         }
 
         Assert.Null(handler.Endpoint);

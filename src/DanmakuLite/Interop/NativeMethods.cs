@@ -58,5 +58,12 @@ internal static partial class NativeMethods
     internal static partial uint GetPixel(ScreenDc context, int x, int y);
 
     [LibraryImport("user32.dll", SetLastError = true)]
-    public static partial int SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
+    public static partial int SetWindowPos(
+        nint window,
+        nint insertAfter,
+        int x,
+        int y,
+        int width,
+        int height,
+        uint flags);
 }

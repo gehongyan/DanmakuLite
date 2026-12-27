@@ -159,7 +159,8 @@ public sealed class CaptionTranslatorTests
                 cancel();
             }
         });
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new CaptionTranslator(http).PullAsync(progress, stop.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new CaptionTranslator(http).PullAsync(progress, stop.Token));
     }
 
     [Theory]

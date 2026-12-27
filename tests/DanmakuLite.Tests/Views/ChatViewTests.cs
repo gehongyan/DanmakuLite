@@ -85,7 +85,9 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Collapsed, view.Composer.TextEntry.Visibility);
         Assert.Equal(Visibility.Visible, view.Composer.LoginPrompt.Visibility);
         Assert.True(view.Composer.LoginPrompt.IsEnabled);
-        Point promptEnd = view.Composer.LoginPrompt.TranslatePoint(new Point(view.Composer.LoginPrompt.ActualWidth, 0), view);
+        Point promptEnd = view.Composer.LoginPrompt.TranslatePoint(
+            new Point(view.Composer.LoginPrompt.ActualWidth, 0),
+            view);
         Button next = inputOnly ? view.Composer.Send : view.Composer.EmojiButton;
         Assert.True(promptEnd.X <= next.TranslatePoint(new Point(), view).X);
         Click(view.Composer.Send);
@@ -239,7 +241,11 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, picker.Hint.Visibility);
         Assert.Equal(Visibility.Visible, picker.SearchBox.Visibility);
         picker.Search.Text = "比心";
-        Assert.Equal(["upower_1", "upower_3"], picker.Rows.Items.Cast<EmoticonRow>().SelectMany(r => r.Items).Select(i => i.Unique));
+        Assert.Equal(
+        [
+            "upower_1",
+            "upower_3"
+        ], picker.Rows.Items.Cast<EmoticonRow>().SelectMany(r => r.Items).Select(i => i.Unique));
         Click(picker.ClearSearch);
         Assert.Equal(Visibility.Visible, picker.Packages.Visibility);
         Assert.Empty(picker.Search.Text);
@@ -304,7 +310,8 @@ public class ChatViewTests(WpfTestHost host)
         {
             pending = token;
             requested = room;
-            TaskCompletionSource<IReadOnlyList<LiveEmoticon>> source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<IReadOnlyList<LiveEmoticon>> source =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
             token.Register(() => source.SetCanceled(token));
             return source.Task;
         };
@@ -381,7 +388,12 @@ public class ChatViewTests(WpfTestHost host)
         view.Configure(settings, compact: false);
         Assert.True(view.Tabs.All.IsChecked);
         Assert.Equal(Visibility.Collapsed, view.Tabs[FeedGroup.Gift].Visibility);
-        Assert.Equal([MessageKind.Chat, MessageKind.SuperChat, MessageKind.Interaction], Lines(view).Select(line => line.Kind));
+        Assert.Equal(
+        [
+            MessageKind.Chat,
+            MessageKind.SuperChat,
+            MessageKind.Interaction
+        ], Lines(view).Select(line => line.Kind));
         settings.ResetEventVisibility();
         view.Configure(settings, compact: false);
         Assert.Equal(Visibility.Visible, view.Tabs[FeedGroup.Gift].Visibility);
@@ -398,7 +410,10 @@ public class ChatViewTests(WpfTestHost host)
         MessageTimeline timeline = new();
         ChatView view = CreateView(timeline);
         void Set(LiveEventKind kind, string text) =>
-            timeline.Accept(new LiveMessage(MessageKind.Statistic, "", text, DateTimeOffset.UnixEpoch) { Event = kind });
+            timeline.Accept(new LiveMessage(MessageKind.Statistic, "", text, DateTimeOffset.UnixEpoch)
+            {
+                Event = kind
+            });
         Set(LiveEventKind.Online, "129");
         Set(LiveEventKind.Watched, "1.2万");
         Set(LiveEventKind.LikeCount, "301");
@@ -513,7 +528,8 @@ public class ChatViewTests(WpfTestHost host)
         TextBlock unit = texts.Single(item => item.Text == "¥ 5/盒");
         DockPanel source = Assert.IsType<DockPanel>(texts.Single(item => item.Text == "来自 惊喜盲盒").Parent);
         Assert.Same(source, unit.Parent);
-        Assert.All(new FrameworkElement[] { total, unit, source }, item => Assert.Equal(Visibility.Visible, item.Visibility));
+        Assert.All(new FrameworkElement[] { total, unit, source }, item =>
+            Assert.Equal(Visibility.Visible, item.Visibility));
         Assert.DoesNotContain(texts, item => item.Text == "¥ 0");
 
         AppSettings settings = new()
@@ -535,7 +551,8 @@ public class ChatViewTests(WpfTestHost host)
         view.UpdateLayout();
         TextBlock[] filtered = Texts(view.Feed).ToArray();
         Assert.Equal(Visibility.Visible, filtered.Single(item => item.Text == "¥ 19.8").Visibility);
-        Assert.Equal(Visibility.Collapsed, Assert.IsType<DockPanel>(filtered.Single(item => item.Text == "¥ 5/盒").Parent).Visibility);
+        Assert.Equal(Visibility.Collapsed, Assert.IsType<DockPanel>(filtered.Single(item =>
+            item.Text == "¥ 5/盒").Parent).Visibility);
     });
 
     [Fact]
@@ -553,7 +570,8 @@ public class ChatViewTests(WpfTestHost host)
         MessageText[] messages = texts.OfType<MessageText>().ToArray();
         Assert.Equal(3, messages.Length);
         Assert.All(time, item => Assert.Equal(Visibility.Collapsed, item.Visibility));
-        Assert.All(new FrameworkElement[] { count, price, label }, item => Assert.Equal(Visibility.Visible, item.Visibility));
+        Assert.All(new FrameworkElement[] { count, price, label }, item =>
+            Assert.Equal(Visibility.Visible, item.Visibility));
 
         AppSettings settings = new()
         {
@@ -753,7 +771,10 @@ public class ChatViewTests(WpfTestHost host)
         view.SendRequested += _ => drafts.Add(view.Draft);
         view.Composer.Input.Text = "回车发送";
         using HwndSource source = new(new HwndSourceParameters("Composer") { WindowStyle = 0 });
-        KeyEventArgs composing = new(Keyboard.PrimaryDevice, source, 0, Key.ImeProcessed) { RoutedEvent = Keyboard.KeyDownEvent };
+        KeyEventArgs composing = new(Keyboard.PrimaryDevice, source, 0, Key.ImeProcessed)
+        {
+            RoutedEvent = Keyboard.KeyDownEvent
+        };
         view.Composer.Input.RaiseEvent(composing);
         Assert.False(composing.Handled);
         Assert.Empty(drafts);
@@ -969,8 +990,9 @@ public class ChatViewTests(WpfTestHost host)
         ChatView view = CreateView();
         view.Configure(new AppSettings(), compact, inputOnly);
         using HwndSource source = new(new HwndSourceParameters("Composer") { WindowStyle = 0 });
-        void PressEnter() => view.Composer.Input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
-        { RoutedEvent = Keyboard.KeyDownEvent });
+        void PressEnter() =>
+            view.Composer.Input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
+            { RoutedEvent = Keyboard.KeyDownEvent });
         List<string> drafts = new();
         view.SendRequested += _ =>
         {

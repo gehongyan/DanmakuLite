@@ -27,7 +27,9 @@ public sealed class WbiTests
     public void SignFiltersSpecialCharactersAndEncodesUtf8BeforeSigning()
     {
         string query = Signer.Sign(Timestamp, ("tag name", "弹幕 !'()*+&=%"));
-        Assert.Equal("tag%20name=%E5%BC%B9%E5%B9%95%20%2B%26%3D%25&wts=1702204169&w_rid=cfef17bdc13dc25e346ae7f12cb77740", query);
+        Assert.Equal(
+            "tag%20name=%E5%BC%B9%E5%B9%95%20%2B%26%3D%25&wts=1702204169&w_rid=cfef17bdc13dc25e346ae7f12cb77740",
+            query);
     }
 
     [Fact]

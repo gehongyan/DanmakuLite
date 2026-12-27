@@ -14,7 +14,8 @@ internal sealed class ScriptedRoomDirectory : IRoomDirectory
 
     internal void QueueFollowingPage(bool more, int? liveCount, long[] live, params long[] offline)
     {
-        IEnumerable<Room> rooms = live.Select(LiveRoom).Concat(offline.Select(id => new Room(id, id, $"主播{id}", "", false, null)));
+        IEnumerable<Room> rooms = live.Select(LiveRoom).Concat(offline.Select(id =>
+            new Room(id, id, $"主播{id}", "", false, null)));
         _pages.Enqueue(Task.FromResult(new RoomPage(rooms.ToArray(), more, liveCount)));
     }
 

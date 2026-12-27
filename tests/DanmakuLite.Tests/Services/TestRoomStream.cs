@@ -40,6 +40,7 @@ internal sealed class TestRoomStream(Room current) : IRoomStream
         CancellationToken token)
     {
         SnapshotCount++;
-        return Task.FromResult<IReadOnlyDictionary<LiveEventKind, string>>(missing.ToDictionary(kind => kind, _ => "0"));
+        return Task.FromResult<IReadOnlyDictionary<LiveEventKind, string>>(missing.ToDictionary(kind =>
+            kind, _ => "0"));
     }
 }

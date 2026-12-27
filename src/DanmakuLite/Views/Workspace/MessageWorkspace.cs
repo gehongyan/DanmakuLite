@@ -116,7 +116,12 @@ internal sealed class MessageWorkspace
         }
     }
 
-    internal void ApplyAppearance(bool light, Brush background, double foregroundOpacity, bool highContrast, ThemeColors? colors = null)
+    internal void ApplyAppearance(
+        bool light,
+        Brush background,
+        double foregroundOpacity,
+        bool highContrast,
+        ThemeColors? colors = null)
     {
         Commands.ApplyAppearance(light, colors);
         Themes.ThemePalette.Apply(Actions, light, colors);
@@ -251,7 +256,8 @@ internal sealed class MessageWorkspace
                 return null;
             }
 
-            WorkspaceLayout current = _settings.Workspace ?? WorkspaceLayout.Create(_settings, _mode == WorkspaceMode.ThreeColumns ? 3 : 2);
+            WorkspaceLayout current = _settings.Workspace
+                ?? WorkspaceLayout.Create(_settings, _mode == WorkspaceMode.ThreeColumns ? 3 : 2);
             foreach (bool below in new[] { false, true })
             {
                 WorkspaceLayout withTool = current.AddTool(group, below);
@@ -419,7 +425,10 @@ internal sealed class MessageWorkspace
             return Captions;
         }
         Ranking = new RankPane();
-        Ranking.SetBinding(Control.FontSizeProperty, new System.Windows.Data.Binding(nameof(ChatViewModel.TextSize)) { Source = _model });
+        Ranking.SetBinding(Control.FontSizeProperty, new System.Windows.Data.Binding(nameof(ChatViewModel.TextSize))
+        {
+            Source = _model
+        });
         return Ranking;
     }
 
@@ -548,7 +557,9 @@ internal sealed class MessageWorkspace
             }
 
             DockPosition position = surface.Position(point);
-            if (position == DockPosition.Center && !surface.Floating && ((source | surface.Groups) & FeedGroup.Tools) != 0)
+            if (position == DockPosition.Center
+                && !surface.Floating
+                && ((source | surface.Groups) & FeedGroup.Tools) != 0)
             {
                 position = DockPosition.Right;
             }

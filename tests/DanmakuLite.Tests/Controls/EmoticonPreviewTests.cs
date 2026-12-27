@@ -44,7 +44,10 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
     [InlineData(0, 0.05, false)]
     [InlineData(127, 0.72, true)]
     [InlineData(255, 1.0, false)]
-    public Task PreviewsKeepThePaletteAndEnforceThePickerReadabilityThresholds(int alpha, double opacity, bool contrast) =>
+    public Task PreviewsKeepThePaletteAndEnforceThePickerReadabilityThresholds(
+        int alpha,
+        double opacity,
+        bool contrast) =>
         host.RunAsync(() =>
         {
             EmoticonPicker picker = new();

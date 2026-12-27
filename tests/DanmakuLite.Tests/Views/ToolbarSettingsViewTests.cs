@@ -111,7 +111,8 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
         Assert.Equal(original[0].Action, settings.Toolbar[1].Action);
         Assert.Equal(ToolbarVisibility.OnHover, settings.Toolbar[1].Visibility);
         Assert.Equal(original[0].Label, Label(Row(view, 1)).Text);
-        Assert.Equal(ToolbarVisibility.OnHover, Assert.Single(Choices(Row(view, 1)), button => button.IsChecked == true).Tag);
+        Assert.Equal(ToolbarVisibility.OnHover, Assert.Single(Choices(Row(view, 1)), button =>
+            button.IsChecked == true).Tag);
         Click(Up(Row(view, 1)));
         Assert.Equal(original[0].Label, Label(Row(view, 0)).Text);
         Assert.Equal(ToolbarVisibility.OnHover, settings.Toolbar[0].Visibility);
@@ -173,7 +174,8 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
         {
             TextBlock label = Label(row);
             Assert.True(label.ActualWidth > 0);
-            Assert.True(label.TranslatePoint(new Point(label.ActualWidth, 0), row).X <= Up(row).TranslatePoint(default, row).X);
+            Assert.True(label.TranslatePoint(new Point(label.ActualWidth, 0), row)
+                .X <= Up(row).TranslatePoint(default, row).X);
             foreach (ButtonBase? button in Choices(row).Cast<ButtonBase>().Append(Up(row)).Append(Down(row)))
             {
                 Assert.True(button.ActualWidth >= 24);

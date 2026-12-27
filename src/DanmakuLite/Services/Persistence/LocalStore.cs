@@ -88,7 +88,8 @@ internal sealed class LocalStore
         try
         {
             TranslationProfile? profile = ReadProtected(
-                TranslationPath, static bytes => JsonSerializer.Deserialize<TranslationProfile>(bytes, TranslationJsonOptions));
+                TranslationPath, static bytes =>
+                    JsonSerializer.Deserialize<TranslationProfile>(bytes, TranslationJsonOptions));
             if (profile != null &&
                 Enum.IsDefined(profile.Captions.Mode) && Enum.IsDefined(profile.Incoming.Mode) &&
                 Enum.IsDefined(profile.Draft.Mode))

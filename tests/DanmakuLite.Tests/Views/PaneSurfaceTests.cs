@@ -63,7 +63,8 @@ public sealed class PaneSurfaceTests(WpfTestHost host)
         Button button = surface.MarkPaneRead;
         Assert.Equal("待处理 1500", surface.Pending.Text);
         Assert.True(surface.Pending.ActualWidth > 0);
-        Assert.True(badge.TranslatePoint(default, surface).Y >= first.TranslatePoint(new Point(0, first.ActualHeight), surface).Y);
+        Assert.True(badge.TranslatePoint(default, surface)
+            .Y >= first.TranslatePoint(new Point(0, first.ActualHeight), surface).Y);
         Point badgeEnd = badge.TranslatePoint(new Point(badge.ActualWidth, badge.ActualHeight / 2), surface);
         Point buttonStart = button.TranslatePoint(new Point(0, button.ActualHeight / 2), surface);
         Assert.InRange(buttonStart.X - badgeEnd.X, 0, 6);

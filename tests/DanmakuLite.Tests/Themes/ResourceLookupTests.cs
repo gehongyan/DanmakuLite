@@ -14,12 +14,14 @@ public sealed class ResourceLookupTests(WpfTestHost host)
     public Task RequiredResourceRejectsAnIncompleteDictionaryBeforeRendering() => host.RunAsync(() =>
     {
         ResourceDictionary resources = new();
-        InvalidOperationException missing = Assert.Throws<InvalidOperationException>(() => resources.Require<DataTemplate>("Chat"));
+        InvalidOperationException missing = Assert.Throws<InvalidOperationException>(() =>
+            resources.Require<DataTemplate>("Chat"));
         Assert.Contains("Chat", missing.Message);
         Assert.Contains(nameof(DataTemplate), missing.Message);
 
         resources["Chat"] = new Style();
-        InvalidOperationException wrong = Assert.Throws<InvalidOperationException>(() => resources.Require<DataTemplate>("Chat"));
+        InvalidOperationException wrong = Assert.Throws<InvalidOperationException>(() =>
+            resources.Require<DataTemplate>("Chat"));
         Assert.Contains(nameof(Style), wrong.Message);
         Assert.Contains(nameof(DataTemplate), wrong.Message);
     });

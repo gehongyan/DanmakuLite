@@ -7,7 +7,8 @@ namespace DanmakuLite.Controls;
 public sealed class MessageText : TextBlock
 {
     private static DependencyProperty DisplayOption(string name, bool enabled = true) => DependencyProperty.Register(
-        name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) => ((MessageText)sender).Rebuild()));
+        name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) =>
+            ((MessageText)sender).Rebuild()));
 
     /// <summary>标识 <see cref="ShowWealthLevel"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowWealthLevelProperty = DisplayOption(nameof(ShowWealthLevel), false);

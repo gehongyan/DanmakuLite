@@ -4,7 +4,9 @@ internal sealed class EntranceTracker(TimeProvider clock)
 {
     private const int UserLimit = 2_000;
     private static readonly TimeSpan PairWindow = TimeSpan.FromSeconds(2);
-    private readonly Dictionary<long, (LiveEventKind Kind, DateTimeOffset Sent, long Received, long Sequence)?> _users = [];
+    private readonly Dictionary<long, (LiveEventKind Kind, DateTimeOffset Sent, long Received, long Sequence)?> _users =
+    [
+        ];
     private readonly Queue<long> _order = new();
     private readonly Dictionary<LiveEventKind, (LiveMessage Message, long Received, long Sequence)> _recent = [];
     private (bool Enter, bool Effect, bool Guard, bool CaptainOnly) _enabled = (true, true, true, false);
@@ -13,7 +15,8 @@ internal sealed class EntranceTracker(TimeProvider clock)
 
     public LiveMessage? Recent(TimeSpan lifetime, LiveEventKind? kind)
     {
-        return (kind ?? _latest) is { } selected && _recent.TryGetValue(selected, out (LiveMessage Message, long Received, long Sequence) recent) &&
+        return (kind ?? _latest) is { } selected
+            && _recent.TryGetValue(selected, out (LiveMessage Message, long Received, long Sequence) recent) &&
             clock.GetElapsedTime(recent.Received) < lifetime ? recent.Message : null;
     }
 
@@ -40,7 +43,8 @@ internal sealed class EntranceTracker(TimeProvider clock)
     public void SetVisibleEvents(HashSet<LiveEventKind> visible, bool captainOnly)
     {
         bool guard = visible.Contains(LiveEventKind.GuardEntry);
-        (bool, bool, bool guard, bool) current = (visible.Contains(LiveEventKind.Enter), visible.Contains(LiveEventKind.EntryEffect),
+        (bool, bool, bool guard, bool) current =
+            (visible.Contains(LiveEventKind.Enter), visible.Contains(LiveEventKind.EntryEffect),
             guard, guard && captainOnly);
         if (current == _enabled)
         {
@@ -58,7 +62,10 @@ internal sealed class EntranceTracker(TimeProvider clock)
             _recent.Remove(LiveEventKind.EntryEffect);
         }
 
-        if (!_enabled.Guard || _recent.TryGetValue(LiveEventKind.GuardEntry, out (LiveMessage Message, long Received, long Sequence) tip) && !IncludesGuard(tip.Message))
+        if (!_enabled.Guard
+            || _recent.TryGetValue(
+                LiveEventKind.GuardEntry,
+                out (LiveMessage Message, long Received, long Sequence) tip) && !IncludesGuard(tip.Message))
         {
             _recent.Remove(LiveEventKind.GuardEntry);
         }
@@ -95,7 +102,9 @@ internal sealed class EntranceTracker(TimeProvider clock)
         if (_pair && uid > 0 && !message.IsAnonymous)
         {
             // 同次进场优先保留大航海通知，其余组合保留先到的一条。
-            if (_users.TryGetValue(uid, out (LiveEventKind Kind, DateTimeOffset Sent, long Received, long Sequence)? pending))
+            if (_users.TryGetValue(
+                uid,
+                out (LiveEventKind Kind, DateTimeOffset Sent, long Received, long Sequence)? pending))
             {
                 if (pending is { } prior && prior.Kind != kind
                     && (prior.Sent - message.SentAt).Duration() <= PairWindow
@@ -109,7 +118,8 @@ internal sealed class EntranceTracker(TimeProvider clock)
                     }
 
                     replaced = prior.Sequence;
-                    if (_recent.TryGetValue(prior.Kind, out (LiveMessage Message, long Received, long Sequence) tip) && tip.Sequence == replaced)
+                    if (_recent.TryGetValue(prior.Kind, out (LiveMessage Message, long Received, long Sequence) tip)
+                        && tip.Sequence == replaced)
                     {
                         _recent.Remove(prior.Kind);
                     }

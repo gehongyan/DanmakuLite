@@ -18,7 +18,8 @@ internal static class ChatTranslator
     internal static Uri OpenAiEndpoint(string endpoint, string route)
     {
         if (string.IsNullOrWhiteSpace(endpoint) || endpoint.Length > 2048 ||
-            endpoint.IndexOfAny(['?', '#', '@', '\\']) >= 0 || endpoint.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)) ||
+            endpoint.IndexOfAny(['?', '#', '@', '\\']) >= 0
+            || endpoint.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)) ||
             !Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) || !uri.IsWellFormedOriginalString() ||
             uri.Host.Length == 0 || uri.Port == 0 || uri.UserInfo.Length != 0 ||
             (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && IsLocal(uri))))
@@ -76,7 +77,17 @@ internal static class ChatTranslator
         HttpRequestMessage request = new(HttpMethod.Post, endpoint)
         {
             Content = local
-                ? JsonContent.Create(new { model, messages, stream = false, think = false, options = new { num_predict = 512 } })
+                ? JsonContent.Create(new
+                {
+                    model,
+                    messages,
+                    stream = false,
+                    think = false,
+                    options = new
+                    {
+                        num_predict = 512
+                    }
+                })
                 : JsonContent.Create(new { model, messages, stream = false })
         };
         request.Headers.Authorization = authorization;

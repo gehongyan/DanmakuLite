@@ -39,7 +39,8 @@ public partial class ModelHelpWindow
             using Process? process = Process.Start(new ProcessStartInfo(_info.Folder) { UseShellExecute = true });
             Hint.Text = "请将文件直接放入此目录。";
         }
-        catch (Exception ex) when (ex is Win32Exception or UnauthorizedAccessException or IOException or InvalidOperationException)
+        catch (Exception ex)
+            when (ex is Win32Exception or UnauthorizedAccessException or IOException or InvalidOperationException)
         {
             Hint.Text = "无法打开目录，请复制路径并检查写入权限。";
         }
@@ -49,7 +50,13 @@ public partial class ModelHelpWindow
     {
         try
         {
-            Clipboard.SetText(string.Join(Environment.NewLine, ModelTitle.Text, Sizes.Text, _info.Folder, "", _info.ManualInstructions));
+            Clipboard.SetText(string.Join(
+                Environment.NewLine,
+                ModelTitle.Text,
+                Sizes.Text,
+                _info.Folder,
+                "",
+                _info.ManualInstructions));
             Hint.Text = "已复制步骤、安装目录和下载地址。";
         }
         catch (ExternalException)

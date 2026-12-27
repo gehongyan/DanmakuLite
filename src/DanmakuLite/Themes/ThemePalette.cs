@@ -14,9 +14,16 @@ internal static class ThemePalette
 
     internal static ThemeColors Defaults(bool light)
     {
-        ResourceDictionary resources = light ? new ResourceDictionary { Source = LightSource } : Application.Current.Resources;
+        ResourceDictionary resources = light
+            ? new ResourceDictionary { Source = LightSource }
+            : Application.Current.Resources;
         string BrushColor(string key) => ThemeColors.Hex(resources.Require<SolidColorBrush>(key).Color);
-        return new(ThemeColors.Hex(Background(light)), BrushColor("Ink"), BrushColor("Muted"), BrushColor("Mint"), BrushColor("Gold"));
+        return new(
+            ThemeColors.Hex(Background(light)),
+            BrushColor("Ink"),
+            BrushColor("Muted"),
+            BrushColor("Mint"),
+            BrushColor("Gold"));
     }
 
     public static void Apply(FrameworkElement target, bool light, ThemeColors? colors = null)

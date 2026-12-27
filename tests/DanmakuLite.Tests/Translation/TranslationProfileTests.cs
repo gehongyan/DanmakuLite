@@ -7,13 +7,17 @@ public sealed class TranslationProfileTests
     [Fact]
     public void OldProfilesKeepTheDefaultAndChangingOllamaOnlyAffectsLocalRoutes()
     {
-        TranslationProfile original = System.Text.Json.JsonSerializer.Deserialize<TranslationProfile>("""{"Model":"chat-remote"}""")!;
+        TranslationProfile original =
+            System.Text.Json.JsonSerializer.Deserialize<TranslationProfile>("""{"Model":"chat-remote"}""")!;
         TranslationOptions local = original.For(TranslationArea.Incoming) with { Mode = TranslationMode.Ollama };
         Assert.Equal("qwen3:1.7b", local.OllamaModel);
         TranslationProfile profile = original.Change(TranslationArea.Captions, local, null)
             .Change(TranslationArea.Incoming, local, null)
             .Change(TranslationArea.Draft, local with { Mode = TranslationMode.OpenAi }, "example");
-        TranslationProfile changed = profile.Change(TranslationArea.Incoming, local with { OllamaModel = "other:latest" }, null);
+        TranslationProfile changed = profile.Change(TranslationArea.Incoming, local with
+        {
+            OllamaModel = "other:latest"
+        }, null);
         Assert.False(profile.SameService(changed, TranslationArea.Captions));
         Assert.False(profile.SameService(changed, TranslationArea.Incoming));
         Assert.True(profile.SameService(changed, TranslationArea.Draft));
@@ -39,10 +43,16 @@ public sealed class TranslationProfileTests
         Assert.Equal(caption, next.For(TranslationArea.Captions));
         Assert.Equal(incoming, next.For(TranslationArea.Incoming));
         Assert.Equal(draft, next.For(TranslationArea.Draft));
-        TranslationProfile disabled = next.Change(TranslationArea.Incoming, incoming with { Mode = TranslationMode.Off }, null);
+        TranslationProfile disabled = next.Change(TranslationArea.Incoming, incoming with
+        {
+            Mode = TranslationMode.Off
+        }, null);
         Assert.True(next.SameService(disabled, TranslationArea.Draft));
         Assert.Equal("example-google", disabled.GoogleKey);
-        TranslationProfile cleared = next.Change(TranslationArea.Incoming, incoming with { Mode = TranslationMode.Off }, null, newGoogleKey: "");
+        TranslationProfile cleared = next.Change(TranslationArea.Incoming, incoming with
+        {
+            Mode = TranslationMode.Off
+        }, null, newGoogleKey: "");
         Assert.False(next.SameService(cleared, TranslationArea.Draft));
         Assert.Equal(TranslationMode.Off, cleared.Draft.Mode);
         Assert.True(next.SameService(cleared, TranslationArea.Captions));

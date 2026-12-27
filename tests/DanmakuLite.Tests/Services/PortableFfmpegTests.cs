@@ -18,7 +18,8 @@ public sealed class PortableFfmpegTests : IDisposable
     public void MissingOrRemoteProfileCannotReceivePortableDownloads(string root) =>
         Assert.Null(PortableFfmpeg.GetInstallDirectory(root));
 
-    private const string Source = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip";
+    private const string Source =
+        "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip";
     private const string Binary = "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe";
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("DanmakuLite-portable-");
     private string DirectoryPath => Path.Combine(_root.FullName, "9.1");
@@ -40,7 +41,12 @@ public sealed class PortableFfmpegTests : IDisposable
     }
 
     private Task InstallAsync(HttpClient client, byte[] expected, CancellationToken ct = default) =>
-        PortableFfmpeg.InstallAsync(client, DirectoryPath, expected.Length, Convert.ToHexString(SHA256.HashData(expected)), ct);
+        PortableFfmpeg.InstallAsync(
+            client,
+            DirectoryPath,
+            expected.Length,
+            Convert.ToHexString(SHA256.HashData(expected)),
+            ct);
 
     private void AssertNoFiles() => Assert.Empty(_root.EnumerateFiles("*", SearchOption.AllDirectories));
 
@@ -104,7 +110,8 @@ public sealed class PortableFfmpegTests : IDisposable
         ByteArrayContent content = new(actual);
         content.Headers.ContentLength = null;
         using HttpClient client = new(new UpdateHandler(content));
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(client, expected));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            InstallAsync(client, expected));
         Assert.Contains("校验失败", error.Message);
         AssertNoFiles();
     }
@@ -136,9 +143,13 @@ public sealed class PortableFfmpegTests : IDisposable
         {
             Assert.True(during);
             File.WriteAllText(Target, "保留");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(package) });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(package)
+            });
         }));
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(client, package));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            InstallAsync(client, package));
         Assert.Contains("未覆盖", error.Message);
         Assert.Equal("保留", File.ReadAllText(Target));
         Assert.Single(_root.GetFiles("*", SearchOption.AllDirectories));
@@ -148,7 +159,8 @@ public sealed class PortableFfmpegTests : IDisposable
     public async Task TimeoutIsReportedAsAnInstallationFailure()
     {
         using HttpClient client = new(new TranslationRequestHandler((_, _) => throw new TaskCanceledException()));
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(client, Package(Binary)));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            InstallAsync(client, Package(Binary)));
         Assert.Contains("超时", error.Message);
         AssertNoFiles();
     }

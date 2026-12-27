@@ -75,7 +75,8 @@ internal sealed class FloatingFeedWindow : Window
         });
         header.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.LeftButton != MouseButtonState.Pressed || !WindowDrag.CanStart(header, e.OriginalSource as DependencyObject))
+            if (e.LeftButton != MouseButtonState.Pressed
+                || !WindowDrag.CanStart(header, e.OriginalSource as DependencyObject))
             {
                 return;
             }
@@ -93,7 +94,12 @@ internal sealed class FloatingFeedWindow : Window
         SizeChanged += (_, _) => QueueBounds();
     }
 
-    internal void ApplyAppearance(bool light, Brush background, double foregroundOpacity, bool highContrast, ThemeColors? colors = null)
+    internal void ApplyAppearance(
+        bool light,
+        Brush background,
+        double foregroundOpacity,
+        bool highContrast,
+        ThemeColors? colors = null)
     {
         ThemePalette.Apply(this, light, colors);
         _frame.Background = background;
@@ -150,12 +156,22 @@ internal sealed class FloatingFeedWindow : Window
         }
 
         System.Drawing.Rectangle target = rect.ConstrainTo(area);
-        if (target.Left == rect.Left && target.Right == rect.Right && target.Top == rect.Top && target.Bottom == rect.Bottom)
+        if (target.Left == rect.Left
+            && target.Right == rect.Right
+            && target.Top == rect.Top
+            && target.Bottom == rect.Bottom)
         {
             return;
         }
 
-        SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height, SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
+        SetWindowPos(
+            handle,
+            0,
+            target.X,
+            target.Y,
+            target.Width,
+            target.Height,
+            SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
     }
 
     private bool CanSaveBounds => !_dismissed && !_moving && IsVisible && WindowState == WindowState.Normal &&

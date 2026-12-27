@@ -180,7 +180,8 @@ internal sealed class DanmakuProtocol
 
     private bool ReadCompressed(ReadOnlyMemory<byte> payload, ushort version, DateTimeOffset now)
     {
-        using MemoryStream source = MemoryMarshal.TryGetArray(payload, out ArraySegment<byte> bytes) && bytes.Array is { } array
+        using MemoryStream source = MemoryMarshal.TryGetArray(payload, out ArraySegment<byte> bytes)
+            && bytes.Array is { } array
             ? new MemoryStream(array, bytes.Offset, bytes.Count, writable: false)
             : new MemoryStream(payload.ToArray());
         using Stream decoder = version == 3

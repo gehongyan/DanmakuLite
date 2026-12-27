@@ -65,7 +65,13 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
             Click(editor.SelectAll);
             editor.SearchInput.Text = "基础消息";
             Click(editor.ClearSelection);
-            Assert.Equal([LiveEventKind.Share, LiveEventKind.Enter, LiveEventKind.GuardEntry, LiveEventKind.EntryEffect],
+            Assert.Equal(
+            [
+                LiveEventKind.Share,
+                LiveEventKind.Enter,
+                LiveEventKind.GuardEntry,
+                LiveEventKind.EntryEffect
+            ],
                 editor.Selection);
             editor.SearchInput.Text = "不存在的事件";
             Assert.Equal(Visibility.Visible, editor.NoResults.Visibility);
@@ -88,7 +94,8 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
         EventGroupWindow editor = new("提醒", [], [], _ => null);
         try
         {
-            IEnumerable<CheckBox> options = editor.Sections.Children.Cast<StackPanel>().SelectMany(group => group.Children.OfType<CheckBox>());
+            IEnumerable<CheckBox> options = editor.Sections.Children.Cast<StackPanel>().SelectMany(group =>
+                group.Children.OfType<CheckBox>());
             CheckBox gift = options.Single(box => Equals(box.Content, "礼物"));
             gift.IsChecked = true;
             gift.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

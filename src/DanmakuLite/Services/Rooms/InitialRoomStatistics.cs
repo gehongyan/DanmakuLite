@@ -12,7 +12,8 @@ internal sealed class InitialRoomStatistics(MessageTimeline timeline)
 
     internal async Task SeedAsync(
         Room room,
-        Func<long, IReadOnlyCollection<LiveEventKind>, CancellationToken, Task<IReadOnlyDictionary<LiveEventKind, string>>> fetch,
+        Func<long, IReadOnlyCollection<LiveEventKind>, CancellationToken,
+            Task<IReadOnlyDictionary<LiveEventKind, string>>> fetch,
         CancellationToken connection)
     {
         if (!room.IsLive || connection.IsCancellationRequested)
@@ -33,7 +34,10 @@ internal sealed class InitialRoomStatistics(MessageTimeline timeline)
         }
 
         LiveEventKind[] missing = timeline.MissingStatistics().Where(kind =>
-            (kind is LiveEventKind.LikeCount or LiveEventKind.Watched or LiveEventKind.Followers or LiveEventKind.FanClub)
+            (kind is LiveEventKind.LikeCount
+                or LiveEventKind.Watched
+                or LiveEventKind.Followers
+                or LiveEventKind.FanClub)
             && _requested.Add(kind)).ToArray();
         if (missing.Length == 0)
         {

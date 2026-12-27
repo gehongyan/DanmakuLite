@@ -26,7 +26,8 @@ internal static class EmoticonPackages
             foreach (long[] ids in missing.Chunk(50))
             {
                 string url = "https://api.bilibili.com/x/emote/package?business=reply&ids=" + string.Join(",", ids);
-                JsonElement reply = await transport.RequestAsync(session, url, timeout.Token, referer).ConfigureAwait(false);
+                JsonElement reply = await transport.RequestAsync(session, url, timeout.Token, referer)
+                    .ConfigureAwait(false);
                 JsonElement packages = Field(Field(reply, "data"), "packages");
                 if (packages.ValueKind != JsonValueKind.Array)
                 {
@@ -48,7 +49,8 @@ internal static class EmoticonPackages
                 }
             }
         }
-        catch (Exception error) when (error is BilibiliException or HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception error)
+            when (error is BilibiliException or HttpRequestException or IOException or OperationCanceledException)
         {
             // 名称查询失败时仍可通过封面和包号选择表情。
             ct.ThrowIfCancellationRequested();

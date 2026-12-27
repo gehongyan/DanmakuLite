@@ -64,7 +64,10 @@ public sealed class DraftTranslationTests(WpfTestHost host)
             Assert.False(view.Composer.Send.IsEnabled);
             Click(view.Composer.Send);
             using HwndSource hwnd = new(new HwndSourceParameters("DraftPreview") { WindowStyle = 0 });
-            KeyEventArgs enter = new(Keyboard.PrimaryDevice, hwnd, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
+            KeyEventArgs enter = new(Keyboard.PrimaryDevice, hwnd, 0, Key.Enter)
+            {
+                RoutedEvent = Keyboard.KeyDownEvent
+            };
             view.Composer.Input.RaiseEvent(enter);
             Assert.True(enter.Handled);
             Assert.Empty(sent);
@@ -210,7 +213,8 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     {
         ChatView view = Create();
         view.Composer.Input.Text = "原文";
-        view.Composer.ConfigureDraftTranslation((_, _) => Task.FromException<string>(new Exception("raw response")), google: true);
+        view.Composer.ConfigureDraftTranslation((_, _) =>
+            Task.FromException<string>(new Exception("raw response")), google: true);
         Click(view.Composer.TranslateDraft);
         Assert.False(view.Composer.AdoptTranslation.IsEnabled);
         Assert.Equal(Visibility.Collapsed, view.Composer.DraftGoogleBadge.Visibility);

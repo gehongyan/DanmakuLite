@@ -79,7 +79,8 @@ public sealed class BulkReadTests(WpfTestHost host)
     public Task EveryFeedEventCanIndependentlyRequireManualReading() => host.RunAsync(() =>
     {
         AppSettings settings = new();
-        LiveEventKind[] kinds = Enum.GetValues<LiveEventKind>().Where(k => LiveEventOptions.Feed(k) != FeedGroup.None).ToArray();
+        LiveEventKind[] kinds = Enum.GetValues<LiveEventKind>().Where(k =>
+            LiveEventOptions.Feed(k) != FeedGroup.None).ToArray();
         foreach (LiveEventKind kind in kinds)
         {
             settings.SetEventVisible(kind, true);
@@ -309,7 +310,11 @@ public sealed class BulkReadTests(WpfTestHost host)
         view.Tabs[FeedGroup.Interaction].IsChecked = true;
         Layout(view);
         Counts(view, interaction: 1);
-        Assert.Equal([LiveEventKind.Like, LiveEventKind.Follow], view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));
+        Assert.Equal(
+        [
+            LiveEventKind.Like,
+            LiveEventKind.Follow
+        ], view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));
         Assert.True(Assert.Single(ReadButtons(view)).DataContext is ChatLine { Event: LiveEventKind.Follow });
         settings.SetReadMode(LiveEventKind.Follow, null);
         view.Configure(settings, compact: false);

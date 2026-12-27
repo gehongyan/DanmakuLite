@@ -42,7 +42,11 @@ public static class RoomSearch
     /// <param name="recent">从新到旧的访问记录。</param>
     /// <param name="visits">访问次数。</param>
     /// <returns>优先在播、收藏和最近常看的房间序列。</returns>
-    public static IEnumerable<Room> Filter(IEnumerable<Room> rooms, string query, IReadOnlySet<long> stars, List<long> recent,
+    public static IEnumerable<Room> Filter(
+        IEnumerable<Room> rooms,
+        string query,
+        IReadOnlySet<long> stars,
+        List<long> recent,
         IReadOnlyDictionary<long, int>? visits = null)
     {
         string term = query.Trim();
