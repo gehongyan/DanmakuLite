@@ -113,6 +113,23 @@
 
 默认在启动后及每 6 小时检查一次，可在「设置 → 更新与关于」关闭。点「更新至」下载完整安装包，确认后安装并重启。单文件版在没有安装记录时打开安装向导。更新源优先使用阿里云 OSS，失败时回退到 GitHub Releases。客户端验证清单的 ECDSA 签名和安装包的 SHA-256。详见[更新与卸载](docs/usage.md#更新与卸载)。
 
+## Avalonia 本地预览
+
+上方的安装包和自动更新适用于 WPF 客户端。仓库另有 [Avalonia 客户端](src/DanmakuLite.Avalonia)，
+目前面向 Windows x64，使用 .NET 10 运行时。已有 .NET 10 桌面运行时即可直接运行。
+
+安装 .NET 10 SDK 后，可在仓库根目录从源码启动或生成本地预览包。
+
+```powershell
+dotnet run --project src/DanmakuLite.Avalonia -c Release -- --demo
+./scripts/preview-avalonia.ps1
+```
+
+- 解压 `artifacts` 内生成的预览包，图形库 DLL 与主程序放在同一个目录。
+- 双击 `离线演示.cmd` 预览模拟房间、收发、分栏和字幕。演示不连接平台、不读写账号和设置，可以与 WPF 同时打开。
+- 退出 WPF 后运行 `DanmakuLite.Avalonia.exe` 即可正常使用。两端共用本机账号、偏好和单实例入口，
+  启动第二个普通实例会唤回原窗口。预览版的「发布记录」只打开项目页面。
+
 ## 本地构建
 
 日常开发可运行 `./scripts/check.ps1` 完成构建、格式检查和测试。模块入口、数据保存与全量格式化见[开发指南](docs/development.md)。
@@ -126,13 +143,16 @@ dotnet publish src/DanmakuLite/DanmakuLite.csproj -c Release -r win-x64 --self-c
     -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false --no-restore -o artifacts/win-x64
 ```
 
-单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。项目使用 WPF，平台接入和本地转写分别位于 [DanmakuLite.Bilibili](src/DanmakuLite.Bilibili) 和 [DanmakuLite.Speech](src/DanmakuLite.Speech)。
+WPF 单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。
+两端共享 [DanmakuLite.Core](src/DanmakuLite.Core) 的业务逻辑、
+[DanmakuLite.Bilibili](src/DanmakuLite.Bilibili) 的平台接入和
+[DanmakuLite.Speech](src/DanmakuLite.Speech) 的本地转写。
 
 首个公开版本是 `v0.2.0`。MinVer 8.0.0 从 Git 标签 `vX.Y.Z` 推导稳定版版本号。NSIS 打包、更新清单签名和正式发布流程见[发布指南](docs/release.md)。
 
 ## 许可与致谢
 
-项目自有代码采用 [MIT 许可证](LICENSE)。协议实现参考了 [@laplace.live/ws](https://github.com/laplace-live/ws)。依赖和按需下载的模型分别遵循各自的许可条款，详见[第三方声明](THIRD-PARTY-NOTICES.txt)和[语音组件与模型许可](src/DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt)，也可在「设置 → 开源许可」离线查阅。
+项目自有代码采用 [MIT 许可证](LICENSE)。协议实现参考了 [@laplace.live/ws](https://github.com/laplace-live/ws)。依赖和按需下载的模型分别遵循各自的许可条款，详见[第三方声明](THIRD-PARTY-NOTICES.txt)、[Avalonia 依赖](src/DanmakuLite.Avalonia/THIRD-PARTY-NOTICES.txt)和[语音组件与模型许可](src/DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt)，也可在「设置 → 开源许可」离线查阅。
 
 平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
 

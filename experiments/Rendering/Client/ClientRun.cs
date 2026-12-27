@@ -101,6 +101,8 @@ internal sealed class ClientRun(string target)
             _window.Width = 345;
             _window.Context.Settings.Theme = WindowTheme.Light;
             _window.Shell.ApplySettings();
+            // 避开主题切换中的按钮背景过渡。截图等待不计入各场景耗时。
+            await Task.Delay(150, token);
             await Settle();
             Capture("light");
             await File.WriteAllTextAsync(Path.Combine(target, "results.json"),

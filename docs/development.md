@@ -11,7 +11,7 @@
 命名空间与目录保持一致。可命名的局部变量使用显式类型，声明已给出类型时可使用 `new()`。
 使用大括号组织分支，C# 和 XAML 以 120 字符为行宽上限。生产项目启用了可空引用和 XML 文档检查。
 
-[根目录配置](../Directory.Build.props)为五个项目启用可空检查、全部 .NET 安全分析规则和构建时样式检查。
+[根目录配置](../Directory.Build.props)为解决方案内的项目启用可空检查、全部 .NET 安全分析规则和构建时样式检查。
 MSBuild 从项目向上寻找最近的 `Directory.Build.props`。
 [生产配置](../src/Directory.Build.props)与[测试配置](../tests/Directory.Build.props)都先导入根配置，
 再分别补充版本与文档选项、测试依赖。项目文件保留具体的目标框架和平台选项。
@@ -19,6 +19,8 @@ MSBuild 从项目向上寻找最近的 `Directory.Build.props`。
 在工作区没有其他未完成的编辑时，可以一次格式化整个解决方案，再检查差异。
 
 ```powershell
+$env:Configuration = 'Release'
+dotnet build DanmakuLite.slnx -c Release --no-restore -m:1
 dotnet format DanmakuLite.slnx --no-restore
 git diff --check
 ```
@@ -34,23 +36,37 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 长调用优先按参数分行，复杂条件将逻辑运算符放在续行开头。
 在 WPF 中，相邻的 `Run` 标签之间换行可能增加可见空格。修改行内文本后检查实际渲染。
 
+## 两个桌面入口
+
+[WPF](../src/DanmakuLite) 和 [Avalonia](../src/DanmakuLite.Avalonia) 分别管理自己的控件、绘制和系统托盘。
+[共享层](../src/DanmakuLite.Core) 不引用这两个 UI 框架。它面向 Windows，复用 DPAPI、全局快捷键和桌面取色。
+账号恢复、选房、连接、发送、消息状态和偏好只在共享层维护。新增业务优先通过 `IRoomHost` 等接口接入两个窗口。
+
+- WPF 保留虚拟列表与消息模板，文字使用 [ChatBody](../src/DanmakuLite/Controls/Chat/ChatBody.cs) 绘制。
+- Avalonia 的 [FeedPanel](../src/DanmakuLite.Avalonia/Controls/Virtualization/FeedPanel.cs) 按可见范围复用消息行。
+  [MessageRow](../src/DanmakuLite.Avalonia/Views/Feed/MessageRow.cs) 自绘正文和徽章，已读和置顶按钮保留原生控件。
+  最近离开屏幕的排版最多保留 64 份，包含图片、译文和长文本的行不进入该缓存。
+- `./scripts/preview-avalonia.ps1 -OutputRoot artifacts/preview` 生成预览目录和压缩包。相同提交再次打包需换输出目录。
+  预览脚本不使用签名密钥，也不进入 WPF 的安装和自动更新流程。性能回放见[渲染实验](../experiments/Rendering)。
+
 ## 模块入口
 
 | 改动范围 | 主要入口 | 关注点 |
 | --- | --- | --- |
-| 登录与选房 | [账号会话](../src/DanmakuLite/Services/Accounts/AccountSession.cs)、[房间协调](../src/DanmakuLite/Shell/RoomCoordinator.cs) | 旧请求不能改变新账号或新房间 |
+| 登录与选房 | [账号会话](../src/DanmakuLite.Core/Services/Accounts/AccountSession.cs)、[房间协调](../src/DanmakuLite.Core/Shell/RoomCoordinator.cs) | 旧请求不能改变新账号或新房间 |
 | 收包与解析 | [连接协议](../src/DanmakuLite.Bilibili/Protocol)、[事件解析](../src/DanmakuLite.Bilibili/Messages/LiveMessageReader.cs) | 校验数据长度和事件字段，隔离损坏负载 |
-| 已读与置顶 | [消息时间线](../src/DanmakuLite.Bilibili/Messages/MessageTimeline.cs)、[视图投影](../src/DanmakuLite/ViewModels/Messages/FeedProjection.cs) | 一条消息在多个位置共享状态 |
-| 订阅与布局 | [事件规则](../src/DanmakuLite/Models/Settings/LiveEventOptions.cs)、[工作台](../src/DanmakuLite/Views/Workspace/MessageWorkspace.cs) | 分开保存模式偏好和窗口当前能容纳的布局 |
-| 标题栏和菜单 | [快捷操作](../src/DanmakuLite/Shell/ShortcutCoordinator.cs)、[控件样式](../src/DanmakuLite/Themes) | 菜单与快捷按钮共用可用状态 |
-| 字幕和翻译 | [本地识别](../src/DanmakuLite.Speech/Recognition)、[字幕服务](../src/DanmakuLite/Services/Captions)、[翻译](../src/DanmakuLite/Translation) | 切换房间和服务时取消旧任务，凭据只交给对应服务 |
-| 下载和更新 | [下载传输](../src/DanmakuLite/Services/Downloads/PackageTransfer.cs)、[更新流程](../src/DanmakuLite/Updates/UpdateWorkflow.cs) | 区分后台检查与手动安装，验证下载结果 |
+| 已读与置顶 | [消息时间线](../src/DanmakuLite.Bilibili/Messages/MessageTimeline.cs)、[视图投影](../src/DanmakuLite.Core/ViewModels/Messages/FeedProjection.cs) | 一条消息在多个位置共享状态 |
+| 订阅与布局 | [事件规则](../src/DanmakuLite.Core/Models/Settings/LiveEventOptions.cs)、[WPF 工作台](../src/DanmakuLite/Views/Workspace/MessageWorkspace.cs)、[Avalonia 工作台](../src/DanmakuLite.Avalonia/Views/Workspace/ChatWorkspace.cs) | 分开保存模式偏好和窗口当前能容纳的布局 |
+| 标题栏和菜单 | [WPF 快捷操作](../src/DanmakuLite/Shell/ShortcutCoordinator.cs)、[Avalonia 窗口命令](../src/DanmakuLite.Avalonia/Shell/WindowCommands.cs) | 菜单与快捷按钮共用可用状态 |
+| 字幕和翻译 | [本地识别](../src/DanmakuLite.Speech/Recognition)、[字幕服务](../src/DanmakuLite.Core/Services/Captions)、[翻译](../src/DanmakuLite.Core/Translation) | 切换房间和服务时取消旧任务，凭据只交给对应服务 |
+| 下载和更新 | [下载传输](../src/DanmakuLite.Core/Services/Downloads/PackageTransfer.cs)、[更新流程](../src/DanmakuLite/Updates/UpdateWorkflow.cs) | 区分后台检查与手动安装，验证下载结果 |
 
 ## 消息如何到达窗口
 
-1. [房间会话](../src/DanmakuLite/Services/Rooms/RoomSession.cs) 管理连接、重试和统计快照。
+1. [房间会话](../src/DanmakuLite.Core/Services/Rooms/RoomSession.cs) 管理连接、重试和统计快照。
    后台接收的消息写入时间线。连接状态、标题和分区变更单独送回 UI 线程。
-2. [聊天视图](../src/DanmakuLite/Views/ChatView.xaml.cs) 在可见的消息区按 120 毫秒的计时周期刷新。
+2. 消息区可见时，[WPF](../src/DanmakuLite/Views/ChatView.xaml.cs) 每 120 毫秒、
+   [Avalonia](../src/DanmakuLite.Avalonia/Views/Feed/ChatPage.cs) 每 80 毫秒检查一轮更新。
    这是界面刷新间隔。实际显示延迟还受平台推送、网络和 UI 调度影响。
 3. 单栏、分栏和浮窗通过事件筛选读取同一时间线。新事件应同时检查解析、订阅默认值、阅读策略和分类归属。
    新增显示模板时检查虚拟化复用、窄窗、重置和主题切换。避免为每条消息创建独立计时器或动效。
@@ -59,18 +75,19 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 
 桌面程序集的直接系统调用限定在 System32。语音识别运行库由语音模块单独校验并按绝对路径加载。
 [WBI](../src/DanmakuLite.Bilibili/Authentication/Wbi.cs) 和
-[百度通用翻译](../src/DanmakuLite/Translation/BaiduSignature.cs) 的协议字段仍使用 MD5。
+[百度通用翻译](../src/DanmakuLite.Core/Translation/BaiduSignature.cs) 的协议字段仍使用 MD5。
 分段输入和清零临时字节只用于减少敏感数据副本，不会增强算法本身。
 这些实现仅供对应接口使用。修改时核对固定请求样例，避免把该算法用于新的数据保护或更新校验。
 参见 [Microsoft CA5351](https://learn.microsoft.com/zh-cn/dotnet/fundamentals/code-analysis/quality-rules/ca5351)。
 
-[本地存储](../src/DanmakuLite/Services/Persistence/LocalStore.cs) 使用 `%LOCALAPPDATA%\DanmakuLite`。
+[本地存储](../src/DanmakuLite.Core/Services/Persistence/LocalStore.cs) 使用 `%LOCALAPPDATA%\DanmakuLite`。
 `settings.json` 保存设置和房间偏好。`session.dat` 和 `translation.dat` 分别保存登录和翻译配置，
 使用当前 Windows 用户的 DPAPI 保护。单个文件上限为 4 MiB。设置文件因占用、权限或大小无法读取时，
 本次运行关闭自动观看上报并暂停写回。恢复可读后重启应用。格式损坏的 JSON 可以重新设置并保存。
 
 测试使用合成事件、模拟传输和临时目录。WPF 测试通过 `WpfTestHost` 在 STA 线程调度控件操作。
 涉及主窗口生命周期时可注入临时 `LocalStore` 与 `IRoomStream`，无需加载用户的真实账号。
-离屏测试不能覆盖系统输入法、托盘、全局热键冲突和真实平台的进房可见性，这些需要在对应环境另行验证。
+[Avalonia 测试](../tests/DanmakuLite.Avalonia.Tests) 在 Headless 环境使用 Skia 排版和渲染，
+设置环境变量 `DANMAKU_TEST_IMAGES` 指定目录可保存截图。离屏测试不能覆盖系统输入法、托盘、全局热键冲突和真实平台的进房可见性，这些需要在对应环境另行验证。
 
 打包、签名和发布步骤见[发布指南](release.md)。
