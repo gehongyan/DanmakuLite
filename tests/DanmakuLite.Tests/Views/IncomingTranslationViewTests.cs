@@ -39,7 +39,7 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
         Assert.Equal(showOriginal, runs.Contains("hello"));
         Assert.Equal(showOriginal, message.Inlines.OfType<LineBreak>().Any());
         if (!showOriginal) Assert.Equal("hello", message.ToolTip);
-        view.ConfigureIncomingTranslation(null, false, false);
+        view.ConfigureIncomingTranslation(null, showOriginal: false);
         view.UpdateLayout();
         Assert.Null(line.Translation);
         Assert.Null(message.ToolTip);

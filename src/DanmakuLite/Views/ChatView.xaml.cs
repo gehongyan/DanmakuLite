@@ -145,8 +145,9 @@ public partial class ChatView : UserControl
         Configure(new AppSettings(), compact: false);
     }
 
-    internal void ConfigureIncomingTranslation(Func<string, CancellationToken, Task<string>>? translate,
-        bool google, bool showOriginal = false)
+    internal void ConfigureIncomingTranslation(
+        Func<string, CancellationToken, Task<string>>? translate,
+        bool showOriginal)
     {
         _incoming.Configure(translate, showOriginal);
         ClearTranslations();

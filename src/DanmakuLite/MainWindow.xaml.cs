@@ -587,7 +587,7 @@ public partial class MainWindow : Window
                     _speech.ConfigureTranslation(translate, keepHistory: options.Mode != TranslationMode.Baidu);
                     break;
                 case TranslationArea.Incoming:
-                    Chat.ConfigureIncomingTranslation(translate, options.Mode == TranslationMode.Google, options.ShowOriginal);
+                    Chat.ConfigureIncomingTranslation(translate, options.ShowOriginal);
                     break;
                 case TranslationArea.Draft:
                     Chat.ConfigureDraftTranslation(translate, options.Mode == TranslationMode.Google);

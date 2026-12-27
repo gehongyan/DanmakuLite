@@ -249,7 +249,7 @@ public partial class TranslationWindow : Window
         else if (next.Mode == TranslationMode.OpenAI)
         {
             next = next with { Endpoint = Endpoint.Text.Trim(), Model = Model.Text.Trim() };
-            try { _ = CaptionTranslator.ChatEndpoint(next.Endpoint); }
+            try { _ = ChatTranslator.ChatEndpoint(next.Endpoint); }
             catch (InvalidOperationException error) { return Fail(error.Message); }
             catch (UriFormatException) { return Fail("请填写有效的 API 地址，例如 https://api.openai.com/v1。"); }
             if (key == null && HasSavedKey && EndpointModified) return Fail("地址已修改，请输入新密钥或点「清除密钥」。");
@@ -471,7 +471,7 @@ public partial class TranslationWindow : Window
             await _translator(_original with { Mode = TranslationMode.Ollama }).PullAsync(progress, request.Token);
             request.Token.ThrowIfCancellationRequested();
             SetModels(LocalModel, null);
-            LocalModel.Text = CaptionTranslator.DefaultOllamaModel;
+            LocalModel.Text = ChatTranslator.DefaultOllamaModel;
             UpdateModelHint();
             DownloadStatus.Text = "模型已就绪";
         }

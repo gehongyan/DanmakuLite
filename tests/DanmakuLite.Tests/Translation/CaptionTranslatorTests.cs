@@ -16,7 +16,7 @@ public sealed class CaptionTranslatorTests
     [InlineData("http://[::1]:3000/")]
     public void EndpointsAppendOnlyTheChatRoute(string root)
     {
-        Assert.Equal(root + "chat/completions", CaptionTranslator.ChatEndpoint(root).AbsoluteUri);
+        Assert.Equal(root + "chat/completions", ChatTranslator.ChatEndpoint(root).AbsoluteUri);
     }
 
     [Theory]
@@ -31,7 +31,7 @@ public sealed class CaptionTranslatorTests
     [InlineData("https://example.invalid/v1/chat/completions")]
     public void UnsafeOrAmbiguousBaseAddressesAreRejected(string endpoint)
     {
-        Assert.Throws<InvalidOperationException>(() => CaptionTranslator.ChatEndpoint(endpoint));
+        Assert.Throws<InvalidOperationException>(() => ChatTranslator.ChatEndpoint(endpoint));
     }
 
     [Theory]

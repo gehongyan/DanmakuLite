@@ -7,7 +7,7 @@ internal sealed class TranslationProfile
     public TranslationRoute Draft { get; init; } = new(Source: "中文", Target: "日语");
     public string Endpoint { get; init; } = "https://api.openai.com/v1";
     public string Model { get; init; } = "";
-    public string OllamaModel { get; init; } = CaptionTranslator.DefaultOllamaModel;
+    public string OllamaModel { get; init; } = ChatTranslator.DefaultOllamaModel;
     public string BaiduAppId { get; init; } = "";
     public string? ApiKey { get; init; }
     public string? BaiduSecret { get; init; }
@@ -51,7 +51,7 @@ internal sealed class TranslationProfile
         // 旧密钥与服务地址一起保存。切换服务时绝不把旧密钥转发到新地址。
         if (newKey == null && next.Endpoint != Endpoint && !string.IsNullOrEmpty(ApiKey))
             throw new InvalidOperationException("服务地址已变更，请重新输入或清除密钥。");
-        if (next.Mode == TranslationMode.OpenAI) CaptionTranslator.ChatEndpoint(next.Endpoint);
+        if (next.Mode == TranslationMode.OpenAI) ChatTranslator.ChatEndpoint(next.Endpoint);
         if (newBaiduSecret == null && next.BaiduAppId != BaiduAppId && !string.IsNullOrEmpty(BaiduSecret))
             throw new InvalidOperationException("百度 App ID 已变更，请重新输入或清除密钥。");
         TranslationRoute ChangeRoute(TranslationArea target, TranslationRoute old)
