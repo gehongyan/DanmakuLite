@@ -33,19 +33,19 @@ internal sealed class BackdropMonitor
     private async void Refresh()
     {
         if (_sampling || !_timer.IsEnabled || !_window.IsVisible || _window.WindowState == WindowState.Minimized) return;
-        var hwnd = new WindowInteropHelper(_window).Handle;
-        if (hwnd == 0 || NativeMethods.GetWindowRect(hwnd, out var bounds) == 0) return;
+        nint hwnd = new WindowInteropHelper(_window).Handle;
+        if (hwnd == 0 || NativeMethods.GetWindowRect(hwnd, out WindowRect bounds) == 0) return;
         if (!_window.IsLoaded || !_window.IsArrangeValid || _window.Frame.Background is not SolidColorBrush brush) return;
-        var fill = brush.Color;
-        var points = fill.A < BackdropSampler.MaxFillAlpha ? BackdropPoints.ForWindow(_window) : [];
+        Color fill = brush.Color;
+        Point[] points = fill.A < BackdropSampler.MaxFillAlpha ? BackdropPoints.ForWindow(_window) : [];
         int generation = _generation;
         _sampling = true;
         try
         {
-            var samples = await Task.Run(() => BackdropSampler.Sample(bounds, fill, points));
+            byte[] samples = await Task.Run(() => BackdropSampler.Sample(bounds, fill, points));
             if (generation != _generation || !_timer.IsEnabled ||
                 _window.Frame.Background is not SolidColorBrush current || current.Color != fill ||
-                NativeMethods.GetWindowRect(hwnd, out var now) == 0 || !bounds.Equals(now)) return;
+                NativeMethods.GetWindowRect(hwnd, out WindowRect now) == 0 || !bounds.Equals(now)) return;
             if (_selector.Update(samples)) Changed?.Invoke();
         }
         finally { _sampling = false; }

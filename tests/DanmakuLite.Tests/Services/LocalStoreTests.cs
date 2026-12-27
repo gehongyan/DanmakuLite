@@ -1,11 +1,11 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Services.Persistence;
 using System.IO;
 using System.Text;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Persistence;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Tests.Services;
@@ -17,11 +17,11 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void SessionIsProtectedOnDiskAndErasedOnLogout()
     {
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         Assert.Null(store.ReadSession());
         const string example = "test-only-synthetic-session-123";
         store.SaveSession(example);
-        var encrypted = File.ReadAllBytes(Path.Combine(_folder, "session.dat"));
+        byte[] encrypted = File.ReadAllBytes(Path.Combine(_folder, "session.dat"));
         Assert.DoesNotContain(example, Encoding.UTF8.GetString(encrypted));
         Assert.Equal(example, new LocalStore(_folder).ReadSession());
         store.ClearSession();
@@ -31,14 +31,14 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void TranslationCredentialsAreProtectedAndBoundToTheirServices()
     {
-        var store = new LocalStore(_folder);
-        var profile = store.ReadTranslation();
+        LocalStore store = new(_folder);
+        TranslationProfile profile = store.ReadTranslation();
         const TranslationArea area = TranslationArea.Captions;
         Assert.Equal(TranslationMode.Off, profile.Captions.Mode);
-        var options = new TranslationOptions(TranslationMode.Baidu, "日语", BaiduAppId: "12345");
+        TranslationOptions options = new(TranslationMode.Baidu, "日语", BaiduAppId: "12345");
         profile = profile.Change(area, options, "example-compatible", "example-baidu", "example-google");
         store.SaveTranslation(profile);
-        var path = Path.Combine(_folder, "translation.dat");
+        string path = Path.Combine(_folder, "translation.dat");
         Assert.DoesNotContain("example-", Encoding.UTF8.GetString(File.ReadAllBytes(path)));
         profile = store.ReadTranslation();
         Assert.Equal(options, profile.For(area));
@@ -57,7 +57,7 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void NewInstallDoesNotClaimAGlobalShortcut()
     {
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Empty(settings.HotKey);
         Assert.Equal(100, settings.ForegroundOpacity);
     }
@@ -72,7 +72,7 @@ public sealed class LocalStoreTests : IDisposable
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"),
             $$"""{"Opacity":45,"HotKey":"{{previous}}","Stars":[123],"FontSize":17}""");
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(expected, settings.HotKey);
         Assert.Equal(45, settings.Opacity);
         Assert.Equal(100, settings.ForegroundOpacity);
@@ -87,9 +87,9 @@ public sealed class LocalStoreTests : IDisposable
     [InlineData("Ctrl+Shift+F9", 110, 100)]
     public void ExplicitHotKeyAndIndependentOpacitySurviveRestart(string key, int requested, int expected)
     {
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         store.SaveSettings(new AppSettings { HotKey = key, Opacity = 52, ForegroundOpacity = requested });
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(key, settings.HotKey);
         Assert.Equal(52, settings.Opacity);
         Assert.Equal(expected, settings.ForegroundOpacity);
@@ -110,13 +110,13 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void EventReadModesAreSavedIndependentlyOfVisibilityAndRestoredPerEvent()
     {
-        var store = new LocalStore(_folder);
-        var settings = new AppSettings();
+        LocalStore store = new(_folder);
+        AppSettings settings = new();
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Silent);
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
         settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
         store.SaveSettings(settings);
-        var restored = store.ReadSettings();
+        AppSettings restored = store.ReadSettings();
         Assert.Equal(3, restored.EventReadModes.Count);
         Assert.Equal(ReadMode.Silent, restored.GetReadMode(LiveEventKind.Gift));
         Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Chat));
@@ -129,7 +129,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.Equal(ReadMode.Silent, restored.GetReadMode(LiveEventKind.Gift));
         restored.SetReadMode(LiveEventKind.Gift, null);
         store.SaveSettings(restored);
-        var saved = store.ReadSettings();
+        AppSettings saved = store.ReadSettings();
         Assert.Equal(ReadMode.Manual, saved.GetReadMode(LiveEventKind.Gift));
         saved.SwitchPreset("观众");
         Assert.Equal(3, saved.EventReadModes.Count);
@@ -146,7 +146,7 @@ public sealed class LocalStoreTests : IDisposable
              "EventReadModes":{"Chat":2,"Gift":0,"Like":99,"Enter":null,
               "SuperChat":"bad","LikeCount":1,"Unknown":1,"Guard":{},"0":1}}
             """);
-        var restored = new LocalStore(_folder).ReadSettings();
+        AppSettings restored = new LocalStore(_folder).ReadSettings();
         Assert.Equal(45, restored.Opacity);
         Assert.Equal(nameof(LiveEventKind.Chat), Assert.Single(restored.EventVisibility).Key);
         Assert.False(restored.IsEventVisible(LiveEventKind.Chat));
@@ -160,12 +160,14 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void CustomColumnsAndEventReadModeSurviveRestart()
     {
-        var store = new LocalStore(_folder);
-        var layout = new ChatLayout { Columns = 3, Chat = 2, Gift = 1, SuperChat = 3, Guard = 1, Entrance = 2, Interaction = 1 };
-        var original = new AppSettings { ChatLayout = layout };
+        LocalStore store = new(_folder);
+        ChatLayout layout = new()
+        { Columns = 3, Chat = 2, Gift = 1, SuperChat = 3, Guard = 1, Entrance = 2, Interaction = 1 };
+        AppSettings original = new()
+        { ChatLayout = layout };
         original.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         store.SaveSettings(original);
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(layout, settings.ChatLayout);
         Assert.Equal(ReadMode.Manual, settings.GetReadMode(LiveEventKind.Gift));
     }
@@ -182,7 +184,7 @@ public sealed class LocalStoreTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), json);
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(45, settings.Opacity);
         Assert.Empty(settings.EventReadModes);
         Assert.Equal(ReadMode.Silent, settings.GetReadMode(LiveEventKind.Follow));
@@ -192,11 +194,11 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void NewAndLegacySettingsWithoutPresenceUseTheModeDefaults()
     {
-        var store = new LocalStore(_folder);
-        var fresh = store.ReadSettings();
+        LocalStore store = new(_folder);
+        AppSettings fresh = store.ReadSettings();
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowNickname":false,"EventVisibility":null}""");
-        var legacy = store.ReadSettings();
+        AppSettings legacy = store.ReadSettings();
         Assert.False(legacy.ShowNickname);
         Assert.Equal("观众", fresh.CurrentPreset);
         Assert.Equal(1, fresh.ChatLayout.Columns);
@@ -204,7 +206,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.Equal("观众", legacy.CurrentPreset);
         Assert.Equal(fresh.ChatLayout, legacy.ChatLayout);
         Assert.Equal(ReadMode.Silent, legacy.GetReadMode(LiveEventKind.Follow));
-        foreach (var settings in new[] { fresh, legacy })
+        foreach (AppSettings? settings in new[] { fresh, legacy })
         {
             Assert.Empty(settings.EventReadModes);
             Assert.True(settings.MaintainPresence);
@@ -232,17 +234,17 @@ public sealed class LocalStoreTests : IDisposable
     public void ExistingPresenceIsTheViewerPreferenceEvenWhenLoadingInStreamerMode(string value, bool expectedViewer)
     {
         Directory.CreateDirectory(_folder);
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), $$"""
             {"CurrentPreset":"主播","MaintainPresence":{{value}},"Owner":7}
             """);
-        var settings = store.ReadSettings();
+        AppSettings settings = store.ReadSettings();
         Assert.Equal("主播", settings.CurrentPreset);
         Assert.False(settings.MaintainPresence);
         settings.MaintainPresence = true;
         store.SaveSettings(settings);
 
-        var restored = store.ReadSettings();
+        AppSettings restored = store.ReadSettings();
         restored.SwitchAccount(7);
         Assert.True(restored.MaintainPresence);
         restored.SwitchPreset("观众");
@@ -257,7 +259,7 @@ public sealed class LocalStoreTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), json);
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         settings.SwitchAccount(7);
         Assert.False(settings.MaintainPresence);
         settings.SwitchPreset("主播");
@@ -269,14 +271,14 @@ public sealed class LocalStoreTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         string path = Path.Combine(_folder, "settings.json");
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         File.WriteAllText(path, """{"Version":1,"FontSize":15}""");
-        var migrated = store.ReadSettings();
+        AppSettings migrated = store.ReadSettings();
         Assert.Equal(15, migrated.FontSize);
         Assert.Equal(1, migrated.ChatLayout.Columns);
         Assert.Equal(ReadMode.Silent, migrated.GetReadMode(LiveEventKind.Follow));
         store.SaveSettings(migrated);
-        var restored = store.ReadSettings();
+        AppSettings restored = store.ReadSettings();
         Assert.Equal(migrated.CurrentPreset, restored.CurrentPreset);
         Assert.Equal("观众", restored.CurrentPreset);
         Assert.Equal(15, restored.FontSize);
@@ -288,11 +290,11 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void ExplicitSilentFollowSurvivesRestartEvenWhenItMatchesTheTemplate()
     {
-        var store = new LocalStore(_folder);
-        var settings = new AppSettings();
+        LocalStore store = new(_folder);
+        AppSettings settings = new();
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Silent);
         store.SaveSettings(settings);
-        var restored = store.ReadSettings();
+        AppSettings restored = store.ReadSettings();
         restored.SwitchPreset("主播");
         Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Follow));
         restored.SwitchPreset("观众");
@@ -312,7 +314,7 @@ public sealed class LocalStoreTests : IDisposable
              "Stars":[123],"Recent":[456],"Visits":{"456":4},"HotKey":"Ctrl+F9",
              "AlternateLayout":{"Opacity":55,"ShowComposer":true} }
             """);
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal("观众", settings.CurrentPreset);
         Assert.Equal(17, settings.FontSize);
         Assert.Equal(0, settings.Owner);
@@ -338,8 +340,8 @@ public sealed class LocalStoreTests : IDisposable
              "HotKey":42,"CheckForUpdates":false,"MaintainPresence":"yes","Left":"x","Top":-5,
              "SpeechLanguage":null,"FfmpegPath":[],"AlternateLayout":{"FontSize":16,"ChatLayout":{"Columns":3}}}
             """);
-        var store = new LocalStore(_folder);
-        var settings = store.ReadSettings();
+        LocalStore store = new(_folder);
+        AppSettings settings = store.ReadSettings();
         Assert.Equal(42, settings.Owner);
         Assert.Empty(settings.Stars);
         Assert.Equal(123, Assert.Single(settings.Recent));
@@ -351,7 +353,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.Equal(-5, settings.Top!.Value);
         Assert.Null(settings.FfmpegPath);
         store.SaveSettings(settings);
-        var restored = store.ReadSettings();
+        AppSettings restored = store.ReadSettings();
         restored.SwitchPreset("主播");
         Assert.Equal(3, restored.ChatLayout.Columns);
         Assert.Equal(14, restored.FontSize);
@@ -361,8 +363,8 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void BothModesSurviveRestartsAndResetOnlyAffectsTheSelectedMode()
     {
-        var store = new LocalStore(_folder);
-        var settings = new AppSettings
+        LocalStore store = new(_folder);
+        AppSettings settings = new()
         {
             HotKey = "Ctrl+Alt+H", Owner = 42, Stars = [123], MaintainPresence = false,
             Left = 91, Top = 35, ShowTime = true, ShowWealthLevel = false, OnlyUnread = true,
@@ -392,7 +394,7 @@ public sealed class LocalStoreTests : IDisposable
             Assert.Equal(ReadMode.Manual, saved.GetReadMode(LiveEventKind.Follow));
         }
 
-        var saved = store.ReadSettings();
+        AppSettings saved = store.ReadSettings();
         AssertStreamer(saved);
         saved.SwitchPreset("观众");
         Assert.False(saved.ShowComposer);
@@ -409,7 +411,7 @@ public sealed class LocalStoreTests : IDisposable
         saved.ResetPreset();
         store.SaveSettings(saved);
 
-        var viewer = store.ReadSettings();
+        AppSettings viewer = store.ReadSettings();
         Assert.Equal("观众", viewer.CurrentPreset);
         Assert.True(viewer.ShowComposer && viewer.ShowWealthLevel && viewer.MaintainPresence);
         Assert.False(viewer.ShowMessagePins || viewer.ShowTime || viewer.OnlyUnread);
@@ -421,8 +423,8 @@ public sealed class LocalStoreTests : IDisposable
         Assert.Equal(123, Assert.Single(viewer.Stars));
         viewer.SwitchPreset("主播");
         AssertStreamer(viewer);
-        using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(_folder, "settings.json")));
-        var other = document.RootElement.GetProperty("AlternateLayout");
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(_folder, "settings.json")));
+        JsonElement other = document.RootElement.GetProperty("AlternateLayout");
         Assert.False(other.GetProperty(nameof(AppSettings.ShowMessagePins)).GetBoolean());
         Assert.False(other.GetProperty(nameof(AppSettings.EventVisibility)).GetProperty(nameof(LiveEventKind.Online)).GetBoolean());
         Assert.False(other.TryGetProperty(nameof(AppSettings.FontSize), out _));
@@ -434,19 +436,21 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void FloatingWorkspaceAndExplicitReadModesSurviveSwitchingAndRestarting()
     {
-        var settings = new AppSettings { FontSize = 16 };
+        AppSettings settings = new()
+        { FontSize = 16 };
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Silent);
         settings.SetReadMode(LiveEventKind.Like, ReadMode.Manual);
         settings.SetEventVisible(LiveEventKind.Enter, true);
-        var layout = new ChatLayout { Columns = 3 };
+        ChatLayout layout = new()
+        { Columns = 3 };
         settings.ChatLayout = layout with
         {
             Workspace = WorkspaceLayout.Create(layout, 3).Float(FeedGroup.Gift, -180, 24)
         };
         settings.SwitchPreset("主播");
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         store.SaveSettings(settings);
-        var restored = store.ReadSettings();
+        AppSettings restored = store.ReadSettings();
         Assert.Equal("主播", restored.CurrentPreset);
         Assert.Null(restored.ChatLayout.Workspace);
         Assert.Equal(ReadMode.OnDisplay, restored.GetReadMode(LiveEventKind.Follow));
@@ -471,7 +475,7 @@ public sealed class LocalStoreTests : IDisposable
               "EventReadModes":{"GuardChat":0,"RoomChange":2,"LikeCount":2},
               "ChatLayout":{"Columns":1,"Workspace":{"Root":null}}}}
             """);
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal("观众", settings.CurrentPreset);
         Assert.False(settings.ShowComposer);
         Assert.True(settings.ShowGiftIcon);
@@ -496,14 +500,15 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void OnlyEventOverridesPersistAndResetDoesNotChangeAccountPresence()
     {
-        var store = new LocalStore(_folder);
-        var settings = new AppSettings { MaintainPresence = false };
+        LocalStore store = new(_folder);
+        AppSettings settings = new()
+        { MaintainPresence = false };
         settings.SetEventVisible(LiveEventKind.Chat, true);
         settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SetEventVisible(LiveEventKind.Enter, true);
         settings.SetEventVisible(LiveEventKind.Online, true);
         store.SaveSettings(settings);
-        var saved = new LocalStore(_folder).ReadSettings();
+        AppSettings saved = new LocalStore(_folder).ReadSettings();
         Assert.Equal(3, saved.EventVisibility.Count);
         Assert.False(saved.MaintainPresence);
         Assert.True(saved.IsEventVisible(LiveEventKind.Follow));
@@ -515,7 +520,7 @@ public sealed class LocalStoreTests : IDisposable
         saved.ResetEventVisibility();
         store.SaveSettings(saved);
 
-        var reset = new LocalStore(_folder).ReadSettings();
+        AppSettings reset = new LocalStore(_folder).ReadSettings();
         Assert.Empty(reset.EventVisibility);
         Assert.False(reset.MaintainPresence);
         Assert.False(reset.IsEventVisible(LiveEventKind.Follow));
@@ -535,9 +540,9 @@ public sealed class LocalStoreTests : IDisposable
     [InlineData(false)]
     public void ContrastChoiceAndBothOpacityValuesSurviveRestart(bool enabled)
     {
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         store.SaveSettings(new AppSettings { HighContrast = enabled, Opacity = 0, ForegroundOpacity = 47 });
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(enabled, settings.HighContrast);
         Assert.Equal(0, settings.Opacity);
         Assert.Equal(47, settings.ForegroundOpacity);
@@ -552,7 +557,7 @@ public sealed class LocalStoreTests : IDisposable
     public void BackgroundOpacitySurvivesRestartAtMinimumForeground(int requested, int expected)
     {
         new LocalStore(_folder).SaveSettings(new AppSettings { Opacity = requested, ForegroundOpacity = 5 });
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(expected, settings.Opacity);
         Assert.Equal(5, settings.ForegroundOpacity);
     }
@@ -562,8 +567,8 @@ public sealed class LocalStoreTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), """{"Version":1,"ShowTime":true,"ShowMedals":false}""");
-        var store = new LocalStore(_folder);
-        var settings = store.ReadSettings();
+        LocalStore store = new(_folder);
+        AppSettings settings = store.ReadSettings();
         Assert.True(settings.ShowTime);
         Assert.False(settings.ShowMedals);
         Assert.True(settings.ShowNickname && settings.ShowGuardIcon && settings.ShowMedalLevel && settings.ShowEmoticons);
@@ -574,7 +579,7 @@ public sealed class LocalStoreTests : IDisposable
         settings.ShowGiftIcon = settings.ShowGiftCount = settings.ShowSuperChatLabel = settings.ShowSuperChatPrice = false;
         settings.ShowGiftPrice = settings.ShowBlindBox = false;
         store.SaveSettings(settings);
-        var saved = new LocalStore(_folder).ReadSettings();
+        AppSettings saved = new LocalStore(_folder).ReadSettings();
         Assert.True(saved.ShowTime);
         Assert.False(saved.ShowMedals);
         Assert.False(saved.ShowNickname || saved.ShowGuardIcon || saved.ShowMedalLevel || saved.ShowEmoticons);
@@ -615,12 +620,12 @@ public sealed class LocalStoreTests : IDisposable
     [Fact]
     public void InvalidSettingsDoNotPreventStartupOrTheNextSave()
     {
-        var store = new LocalStore(_folder);
+        LocalStore store = new(_folder);
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "settings.json"), "{");
         Assert.Equal(336, store.ReadSettings().Width);
         store.SaveSettings(new AppSettings { Stars = [123], FontSize = 999, Opacity = -1, Width = 50 });
-        var settings = store.ReadSettings();
+        AppSettings settings = store.ReadSettings();
         Assert.Equal(123, Assert.Single(settings.Stars));
         Assert.Equal(19, settings.FontSize);
         Assert.Equal(0, settings.Opacity);

@@ -16,11 +16,12 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
     public Task ContrastPreservesTransparentGapsAndOutlinesStrokesInBothThemes(bool light) => host.RunAsync(() =>
     {
         // 固定笔画位置，避免字体和抗锯齿差异。取中间一行，笔画占第 4 到 7 列（从 0 起）。
-        var layer = new Grid { Background = Brushes.Transparent };
+        Grid layer = new()
+        { Background = Brushes.Transparent };
         layer.Children.Add(new Border { Background = light ? Brushes.Black : Brushes.White, Margin = new Thickness(4) });
         layer.Measure(new Size(12, 12));
         layer.Arrange(new Rect(0, 0, 12, 12));
-        var row = RenderRow(layer, 1, light);
+        byte[] row = RenderRow(layer, 1, light);
 
         Assert.True(row[6 * 4 + 3] > 180);
         Assert.Equal(light ? 0 : row[6 * 4 + 3], row[6 * 4 + 2]);
@@ -34,7 +35,8 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
     [InlineData(true)]
     public Task ForegroundOpacityScalesInkOutlineAndTranslucentColorsTogether(bool light) => host.RunAsync(() =>
     {
-        var layer = new Grid { Background = Brushes.Transparent };
+        Grid layer = new()
+        { Background = Brushes.Transparent };
         layer.Children.Add(new Border { Background = light ? Brushes.Black : Brushes.White, Margin = new Thickness(4) });
         layer.Children.Add(new Border
         {
@@ -43,7 +45,7 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
         });
         layer.Measure(new Size(12, 12));
         layer.Arrange(new Rect(0, 0, 12, 12));
-        var full = RenderRow(layer, 1, light);
+        byte[] full = RenderRow(layer, 1, light);
         Assert.Equal(255, full[6 * 4 + 3]);
         Assert.InRange(full[3 * 4 + 3], 220, 235);
         Assert.InRange(full[10 * 4 + 3], 90, 100);
@@ -51,7 +53,7 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
         ReadOnlySpan<double> opacities = [0.47, 0.15, 0.05, 1.0];
         foreach (double opacity in opacities)
         {
-            var row = RenderRow(layer, opacity, light);
+            byte[] row = RenderRow(layer, opacity, light);
             // 预乘颜色和透明度必须一起缩放，避免低不透明度下残留黑边或白边。
             for (int i = 0; i < row.Length; i++)
                 Assert.InRange(Math.Abs(row[i] - full[i] * opacity), 0, 2);
@@ -61,9 +63,9 @@ public sealed class TextContrastEffectTests(WpfTestHost host)
     private static byte[] RenderRow(Grid layer, double opacity, bool light)
     {
         TextContrastEffect.Apply(layer, true, opacity, light);
-        var image = new RenderTargetBitmap(12, 12, 96, 96, PixelFormats.Pbgra32);
+        RenderTargetBitmap image = new(12, 12, 96, 96, PixelFormats.Pbgra32);
         image.Render(layer);
-        var row = new byte[12 * 4];
+        byte[] row = new byte[12 * 4];
         image.CopyPixels(new Int32Rect(0, 6, 12, 1), row, row.Length, 0);
         return row;
     }

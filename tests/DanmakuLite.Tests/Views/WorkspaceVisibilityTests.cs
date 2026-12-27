@@ -1,10 +1,10 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using DanmakuLite.Models.Layout;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -27,17 +27,18 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
     [Fact]
     public Task HiddenBranchDoesNotConsumeWidthAndResizingUpdatesTheOriginalBranch() => host.RunAsync(() =>
     {
-        var grid = new Grid();
-        var workspace = Create(grid);
-        var layout = WorkspaceLayout.Create(new(), 3);
-        var settings = new ChatLayout { Workspace = layout };
+        Grid grid = new();
+        MessageWorkspace workspace = Create(grid);
+        WorkspaceLayout layout = WorkspaceLayout.Create(new(), 3);
+        ChatLayout settings = new()
+        { Workspace = layout };
         workspace.LayoutEdited += next => settings = next;
         workspace.Configure(settings, false, false, FeedGroup.Gift | FeedGroup.Interaction);
         Arrange(grid, 620);
         Assert.Same(layout, settings.Workspace);
         Assert.Equal([FeedGroup.Gift, FeedGroup.Interaction], workspace.Panes.Select(p => p.Groups));
-        var split = Assert.IsType<PaneSplit>(grid.Children[0]);
-        var splitter = Assert.IsType<GridSplitter>(split.Children[2]);
+        PaneSplit split = Assert.IsType<PaneSplit>(grid.Children[0]);
+        GridSplitter splitter = Assert.IsType<GridSplitter>(split.Children[2]);
         ReadOnlySpan<double> ratios = [.55, .45];
         foreach (double ratio in ratios)
         {
@@ -57,16 +58,17 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
     [Fact]
     public Task RemainingMixedPaneCanBeSplitWithoutMovingDisabledGroups() => host.RunAsync(() =>
     {
-        var grid = new Grid();
-        var workspace = Create(grid);
-        var layout = WorkspaceLayout.Create(new(), 2);
-        var settings = new ChatLayout { Workspace = layout };
+        Grid grid = new();
+        MessageWorkspace workspace = Create(grid);
+        WorkspaceLayout layout = WorkspaceLayout.Create(new(), 2);
+        ChatLayout settings = new()
+        { Workspace = layout };
         workspace.LayoutEdited += next => settings = next;
         const FeedGroup available = FeedGroup.Gift | FeedGroup.SuperChat;
         workspace.Configure(settings, false, false, available);
         Arrange(grid);
         Assert.True(workspace.IsSplit);
-        var surface = Assert.IsType<PaneSurface>(grid.Children[0]);
+        PaneSurface surface = Assert.IsType<PaneSurface>(grid.Children[0]);
         Assert.Equal(available, surface.Groups);
         Assert.Equal("礼物 · SC", surface.Title);
         Assert.Equal(["⠿", "礼物", "SC"], surface.Handles.Children.OfType<Thumb>().Select(t => (string)t.DataContext));
@@ -81,13 +83,15 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
     [Fact]
     public Task TurningOffEntireWindowsOrAllEventsRestoresTheSavedLayoutWhenReenabled() => host.RunAsync(() =>
     {
-        var grid = new Grid();
-        var workspace = Create(grid);
-        var owner = new Window { ShowInTaskbar = false, ShowActivated = false, Content = grid };
+        Grid grid = new();
+        MessageWorkspace workspace = Create(grid);
+        Window owner = new()
+        { ShowInTaskbar = false, ShowActivated = false, Content = grid };
         try
         {
-            var layout = WorkspaceLayout.Create(new(), 3).Float(Support, 20, 20).Float(Activity, 40, 40);
-            var settings = new ChatLayout { Workspace = layout };
+            WorkspaceLayout layout = WorkspaceLayout.Create(new(), 3).Float(Support, 20, 20).Float(Activity, 40, 40);
+            ChatLayout settings = new()
+            { Workspace = layout };
             workspace.LayoutEdited += next => settings = next;
             workspace.Configure(settings, false, false);
             Arrange(grid);
@@ -98,7 +102,7 @@ public sealed class WorkspaceVisibilityTests(WpfTestHost host)
             workspace.Configure(settings, false, false, FeedGroup.Gift | FeedGroup.Interaction);
             Assert.Equal("互动", Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>()).Title);
             Assert.Equal([FeedGroup.Gift, FeedGroup.Interaction], workspace.Panes.Select(p => p.Groups));
-            foreach (var available in new[] { FeedGroup.Gift, FeedGroup.None })
+            foreach (FeedGroup available in new[] { FeedGroup.Gift, FeedGroup.None })
             {
                 workspace.Configure(settings, false, false, available);
                 Assert.Empty(owner.OwnedWindows);

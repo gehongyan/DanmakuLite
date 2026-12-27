@@ -1,6 +1,3 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -8,8 +5,11 @@ using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -26,14 +26,14 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     private static IEnumerable<T> Children<T>(DependencyObject parent) where T : FrameworkElement
     {
         if (parent is T element) yield return element;
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (var item in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return item;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            foreach (T item in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return item;
     }
 
     private static ChatView Create(AppSettings settings, MessageTimeline timeline)
     {
         settings.SetEventVisible(LiveEventKind.Enter, true);
-        var view = new ChatView();
+        ChatView view = new();
         view.LayoutEdited += layout => settings.ChatLayout = layout;
         view.Configure(settings, false);
         view.Attach(123, timeline);
@@ -50,13 +50,13 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task ResizingAndFocusingTabsKeepsEachEventOnceAndPreservesReadMarks() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
         settings.ChatLayout = new() { Columns = 3 };
-        var view = Create(settings, new MessageTimeline());
-        var workspace = view.Workspace;
-        foreach (var (width, expected) in new[] { (336, 1), (640, 2), (920, 3) })
+        ChatView view = Create(settings, new MessageTimeline());
+        MessageWorkspace workspace = view.Workspace;
+        foreach ((int width, int expected) in new[] { (336, 1), (640, 2), (920, 3) })
         {
             Arrange(view, width);
             Assert.Equal(expected, workspace.Panes.Count);
@@ -67,8 +67,8 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
             Assert.All(workspace.Panes, pane => Assert.True(VirtualizingPanel.GetIsVirtualizing(pane.Feed)));
         }
         Assert.Equal([1, 2, 1], workspace.Panes.Select(p => p.Feed.Items.Count));
-        var line = Assert.IsType<ChatLine>(workspace.For(FeedGroup.Gift).Feed.Items[0]);
-        var markRead = Children<Button>(workspace.For(FeedGroup.Gift).Feed)
+        ChatLine line = Assert.IsType<ChatLine>(workspace.For(FeedGroup.Gift).Feed.Items[0]);
+        Button markRead = Children<Button>(workspace.For(FeedGroup.Gift).Feed)
             .Single(b => b.Name == "MarkRead" && b.DataContext == line);
         markRead.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(2, view.Tabs.All.Unread);
@@ -91,13 +91,14 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task OnePaneCanPauseWhileTheOtherStillReceivesMessages() => host.RunAsync(() =>
     {
-        var timeline = new MessageTimeline();
-        var settings = new AppSettings { ChatLayout = new() };
+        MessageTimeline timeline = new();
+        AppSettings settings = new()
+        { ChatLayout = new() };
         settings.SetEventVisible(LiveEventKind.SuperChatRecall, false);
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
-        var view = Create(settings, timeline);
+        ChatView view = Create(settings, timeline);
         Arrange(view, 650);
-        var right = view.Workspace.For(FeedGroup.Gift);
+        MessagePane right = view.Workspace.For(FeedGroup.Gift);
         right.Paused = true;
         timeline.Accept(new LiveMessage(MessageKind.Chat, "春", "弹幕", DateTimeOffset.UnixEpoch));
         timeline.Accept(new LiveMessage(MessageKind.Gift, "夏", "花束", DateTimeOffset.UnixEpoch));
@@ -118,9 +119,10 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task AddingAPanelUsesTheRightEdgeThenFallsBackBelowAndNeverDuplicatesMessages() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ChatLayout = new() };
-        var view = Create(settings, new());
-        var workspace = view.Workspace;
+        AppSettings settings = new()
+        { ChatLayout = new() };
+        ChatView view = Create(settings, new());
+        MessageWorkspace workspace = view.Workspace;
         Arrange(view, 336);
         Assert.False(workspace.AddPanel(FeedGroup.SuperChat));
         Arrange(view, 920);
@@ -130,7 +132,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         Assert.True(workspace.CanAddPanel(FeedGroup.SuperChat));
         Assert.Null(settings.ChatLayout.Workspace);
         Assert.True(workspace.AddPanel(FeedGroup.SuperChat));
-        var saved = settings.ChatLayout.Workspace!;
+        WorkspaceLayout saved = settings.ChatLayout.Workspace!;
         Assert.False(saved.Root.Second!.Vertical);
         Assert.Equal(FeedGroup.SuperChat, saved.Root.Second.Second!.Groups);
         Assert.True(workspace.IsSeparatePanel(FeedGroup.SuperChat));
@@ -146,16 +148,17 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task AddingAPanelPreservesDisabledGroupsAndProtectsTheSavedLayoutDuringFallback() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ChatLayout = new() };
+        AppSettings settings = new()
+        { ChatLayout = new() };
         settings.SetEventVisible(LiveEventKind.Guard, false);
         settings.SetEventVisible(LiveEventKind.GuardRenew, false);
-        var view = Create(settings, new());
-        var workspace = view.Workspace;
+        ChatView view = Create(settings, new());
+        MessageWorkspace workspace = view.Workspace;
         Arrange(view, 920);
         Assert.Equal(FeedGroup.All & ~(FeedGroup.Guard | FeedGroup.Interaction), workspace.AvailablePanels);
         Assert.False(workspace.AddPanel(FeedGroup.Guard));
         Assert.True(workspace.AddPanel(FeedGroup.Gift));
-        var saved = settings.ChatLayout.Workspace!;
+        WorkspaceLayout saved = settings.ChatLayout.Workspace!;
         Assert.True(saved.IsValid());
         Arrange(view, 610);
         Assert.False(workspace.AddPanel(FeedGroup.SuperChat));
@@ -192,21 +195,22 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task DroppingAtEdgesSplitsAndDividerSavesTheResizedTree() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ChatLayout = new() };
-        var view = Create(settings, new());
+        AppSettings settings = new()
+        { ChatLayout = new() };
+        ChatView view = Create(settings, new());
         Arrange(view, 680);
-        var surfaces = Children<PaneSurface>(view).ToArray();
+        PaneSurface[] surfaces = Children<PaneSurface>(view).ToArray();
         Assert.Equal(2, surfaces.Length);
-        var right = surfaces[1];
-        var position = right.Position(new Point(right.ActualWidth / 2, 1));
+        PaneSurface right = surfaces[1];
+        DockPosition position = right.Position(new Point(right.ActualWidth / 2, 1));
         Assert.Equal(DockPosition.Top, position);
-        var initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
+        WorkspaceLayout initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
         view.Workspace.Edit(initial.Dock(FeedGroup.Gift, right.Groups, position));
         Arrange(view, 680);
         Assert.Equal(3, view.Workspace.Panes.Count);
         Assert.True(settings.ChatLayout.Workspace!.Root.Second!.Vertical);
-        var grid = Assert.IsType<PaneSplit>(view.PaneHost.Children[0]);
-        var splitter = Assert.IsType<GridSplitter>(grid.Children[2]);
+        PaneSplit grid = Assert.IsType<PaneSplit>(view.PaneHost.Children[0]);
+        GridSplitter splitter = Assert.IsType<GridSplitter>(grid.Children[2]);
         grid.ColumnDefinitions[0].Width = new GridLength(2, GridUnitType.Star);
         grid.UpdateLayout();
         splitter.RaiseEvent(new DragCompletedEventArgs(60, 0, false) { RoutedEvent = Thumb.DragCompletedEvent });
@@ -219,7 +223,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         view.Workspace.Edit(settings.ChatLayout.Workspace.Dock(FeedGroup.Gift, FeedGroup.Chat, DockPosition.Center));
         Assert.Equal(2, view.Workspace.Panes.Count);
         Assert.Same(view.Feed, view.Workspace.For(FeedGroup.Gift).Feed);
-        var options = new SettingsView();
+        SettingsView options = new();
         options.Open(settings, null, true);
         options.Changed += () => view.Configure(settings, compact: false);
         options.SingleColumn.IsChecked = true;
@@ -243,14 +247,16 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task SplittingOneGiftFromAFloatingGroupKeepsTheOtherFloating() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ChatLayout = new() };
-        var view = Create(settings, new());
-        var owner = new Window { ShowInTaskbar = false, ShowActivated = false, Content = view };
+        AppSettings settings = new()
+        { ChatLayout = new() };
+        ChatView view = Create(settings, new());
+        Window owner = new()
+        { ShowInTaskbar = false, ShowActivated = false, Content = view };
         try
         {
             Arrange(view, 920);
-            var workspace = view.Workspace;
-            var initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
+            MessageWorkspace workspace = view.Workspace;
+            WorkspaceLayout initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
             workspace.Edit(initial.Float(FeedGroup.Gift | FeedGroup.SuperChat, 20, 20));
             Assert.True(workspace.AddPanel(FeedGroup.Gift));
             Assert.Equal(FeedGroup.SuperChat, Assert.Single(settings.ChatLayout.Workspace!.Floating).Groups);
@@ -275,16 +281,16 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         {
             await host.RunAsync(() =>
             {
-                var settings = new AppSettings();
+                AppSettings settings = new();
                 settings.SwitchPreset("主播");
                 settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
                 view = Create(settings, new());
                 owner = new Window { ShowInTaskbar = false, ShowActivated = false, Content = view };
                 Arrange(view, 720);
-                var initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
+                WorkspaceLayout initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
                 view.Workspace.Edit(initial.Float(FeedGroup.Gift, 20, 20));
-                var floating = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
-                var pane = view.Workspace.For(FeedGroup.Gift);
+                FloatingFeedWindow floating = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+                MessagePane pane = view.Workspace.For(FeedGroup.Gift);
                 Assert.NotSame(pane.Feed, view.Feed);
                 Assert.Single(pane.Feed.Items.Cast<ChatLine>());
                 Assert.Equal(3, view.Workspace.Panes.Count);
@@ -306,12 +312,12 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task LongMessagesInThreePanesOnlyRealizeRowsNearTheViewport() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.KeepImportantUnread = true;
         settings.ChatLayout = new ChatLayout { Columns = 3 };
-        var timeline = new MessageTimeline();
-        var view = new ChatView();
+        MessageTimeline timeline = new();
+        ChatView view = new();
         view.Configure(settings, false);
         view.Attach(101, timeline);
         view.Status(true, true);
@@ -324,11 +330,11 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         view.Refresh();
         Arrange(view, 962);
         Assert.Equal([375, 1000, 125], view.Workspace.Panes.Select(p => p.Feed.Items.Count));
-        foreach (var pane in view.Workspace.Panes)
+        foreach (MessagePane pane in view.Workspace.Panes)
         {
             Assert.True(VirtualizingPanel.GetIsVirtualizing(pane.Feed));
             Assert.Equal(VirtualizationMode.Recycling, VirtualizingPanel.GetVirtualizationMode(pane.Feed));
-            var scroll = Children<ScrollViewer>(pane.Feed).First();
+            ScrollViewer scroll = Children<ScrollViewer>(pane.Feed).First();
             foreach (double position in new[] { 0, .5, 1 })
             {
                 scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * position);
@@ -342,14 +348,15 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task NarrowCardsLeaveSpaceForTheNameAndTheReadButton() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { FontSize = 19, ShowTime = true, ChatLayout = new() };
+        AppSettings settings = new()
+        { FontSize = 19, ShowTime = true, ChatLayout = new() };
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
-        var view = new ChatView();
+        ChatView view = new();
         view.Configure(settings, true);
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         view.Attach(123, timeline);
-        foreach (var kind in new[] { MessageKind.Gift, MessageKind.SuperChat })
+        foreach (MessageKind kind in new[] { MessageKind.Gift, MessageKind.SuperChat })
             timeline.Accept(new LiveMessage(kind, "夏日演奏会", "花束", DateTimeOffset.Now, Count: 999, Price: 9999.99m));
         view.Refresh();
         Arrange(view, 240);
@@ -357,7 +364,7 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         Assert.All(Children<MessageText>(view.Feed), text =>
         {
             // SC 的 WrapPanel 按昵称的实际字宽安排行内元素，剩余空间留给整行。
-            var row = text.Parent as WrapPanel;
+            WrapPanel? row = text.Parent as WrapPanel;
             Assert.True((row?.ActualWidth ?? text.ActualWidth) > 90);
             Assert.True(text.ActualWidth >= 90);
         });

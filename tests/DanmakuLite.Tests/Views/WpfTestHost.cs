@@ -11,7 +11,7 @@ public sealed class WpfTestHost : IAsyncLifetime
 
     public Task InitializeAsync()
     {
-        var thread = new Thread(Run) { IsBackground = true, Name = "WPF controls" };
+        Thread thread = new(Run) { IsBackground = true, Name = "WPF controls" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return _ready.Task.WaitAsync(Timeout);
@@ -21,7 +21,7 @@ public sealed class WpfTestHost : IAsyncLifetime
     {
         try
         {
-            var application = new Application
+            Application application = new()
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown,
                 Resources = new ResourceDictionary
@@ -41,7 +41,7 @@ public sealed class WpfTestHost : IAsyncLifetime
 
     public async Task RunAsync(Action action)
     {
-        var application = await _ready.Task;
+        Application application = await _ready.Task;
         await application.Dispatcher.InvokeAsync(action).Task.WaitAsync(Timeout);
     }
 
@@ -54,7 +54,7 @@ public sealed class WpfTestHost : IAsyncLifetime
     public async Task DisposeAsync()
     {
         if (!_ready.Task.IsCompletedSuccessfully) return;
-        var application = await _ready.Task;
+        Application application = await _ready.Task;
         await application.Dispatcher.InvokeAsync(application.Shutdown).Task.WaitAsync(Timeout);
         await _stopped.Task.WaitAsync(Timeout);
     }

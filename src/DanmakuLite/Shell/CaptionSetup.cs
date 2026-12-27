@@ -1,6 +1,7 @@
+using DanmakuLite.Models;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Services.Ffmpeg;
-using DanmakuLite.Models;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Speech;
 using DanmakuLite.Views;
 
@@ -88,14 +89,14 @@ internal sealed class CaptionSetup
             return;
         }
         if (Speech.Listening || Speech.Installing || _window.ClosingDown) return;
-        var session = _window.Session;
-        var page = _window.Page;
-        var model = _model;
-        var preferred = _settings.FfmpegPath;
+        RoomSession? session = _window.Session;
+        Screen page = _window.Page;
+        SpeechModel model = _model;
+        string? preferred = _settings.FfmpegPath;
         bool Current() => !_window.ClosingDown && _window.IsVisible && _window.Page == page && !Speech.Installing && !Speech.Listening &&
             preferred == _settings.FfmpegPath &&
             (!startCaptions || session == _window.Session && session?.Room.IsLive == true && _model == model && Speech.Installed);
-        using var pending = _pending = CancellationTokenSource.CreateLinkedTokenSource(_window.Lifetime);
+        using CancellationTokenSource pending = _pending = CancellationTokenSource.CreateLinkedTokenSource(_window.Lifetime);
         _window.Settings.ShowFfmpegProgress("正在检查 FFmpeg…");
         PreparationChanged?.Invoke();
         bool installing = false;
@@ -144,7 +145,7 @@ internal sealed class CaptionSetup
     private void ShowModelHelp()
     {
         if (Speech.Listening || Speech.Installing) return;
-        var dialog = new ModelHelpWindow(_model) { Owner = _window };
+        ModelHelpWindow dialog = new(_model) { Owner = _window };
         if (Speech.Error is { } failure && !Speech.StreamError) dialog.Hint.Text = failure + " 可按上方步骤手动安装。";
         dialog.ShowDialog();
         if (!_window.ClosingDown) Speech.RefreshModel();
@@ -170,7 +171,7 @@ internal sealed class CaptionSetup
 
     private async Task InstallModelAsync()
     {
-        var info = _model.InstallInfo;
+        SpeechModelInstallInfo info = _model.InstallInfo;
         if (MessageBox.Show(_window,
             $"下载并安装「{_model.DisplayName}」？\n\n含本机识别组件，首次下载{info.DownloadSize}，安装后{info.InstalledSize}。\n已有的完整文件将复用。\n\n安装目录\n{info.Folder}",
             "下载语音模型", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel)

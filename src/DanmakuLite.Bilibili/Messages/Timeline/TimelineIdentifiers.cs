@@ -31,7 +31,7 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
         _recent.Enqueue(id);
         if (_recent.Count > _limit)
         {
-            var expired = _recent.Dequeue();
+            string expired = _recent.Dequeue();
             _ids.Remove(expired);
             if (_purchases.Count > 0) _purchases.Remove(expired);
         }
@@ -43,14 +43,14 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
 
     internal void SetPurchaseRead(string id, TimelineEntry entry, bool read)
     {
-        if (_purchases.TryGetValue(id, out var purchase) &&
+        if (_purchases.TryGetValue(id, out (WeakReference<TimelineEntry> Entry, bool Read) purchase) &&
             purchase.Entry.TryGetTarget(out TimelineEntry? original) && ReferenceEquals(original, entry))
             _purchases[id] = (purchase.Entry, read);
     }
 
     internal bool TakePurchase(string id, out TimelineEntry? entry, out bool read)
     {
-        if (_purchases.Remove(id, out var purchase))
+        if (_purchases.Remove(id, out (WeakReference<TimelineEntry> Entry, bool Read) purchase))
         {
             purchase.Entry.TryGetTarget(out entry);
             read = purchase.Read;

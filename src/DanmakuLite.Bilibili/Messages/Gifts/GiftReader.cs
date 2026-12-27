@@ -1,5 +1,5 @@
-using DanmakuLite.Bilibili.Messages.Senders;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 using static DanmakuLite.Bilibili.Messages.MessageFields;
 
@@ -9,15 +9,15 @@ internal static class GiftReader
 {
     internal static LiveMessage? Read(JsonElement data, DateTimeOffset now)
     {
-        var blind = Field(data, "blind_gift");
-        var box = blind.ValueKind == JsonValueKind.Object ? new BlindBox
+        JsonElement blind = Field(data, "blind_gift");
+        BlindBox? box = blind.ValueKind == JsonValueKind.Object ? new BlindBox
         {
             Name = Text(Field(blind, "original_gift_name")),
             UnitPrice = Number(Field(blind, "original_gift_price"))
         } : null;
-        var unitPrice = Number(Field(data, "price"));
-        var images = Field(data, "gift_info");
-        var item = new GiftItem
+        long unitPrice = Number(Field(data, "price"));
+        JsonElement images = Field(data, "gift_info");
+        GiftItem item = new()
         {
             Name = Text(Field(data, "giftName")) ?? Text(Field(data, "gift_name")),
             Count = Number(Field(data, "num")),
@@ -31,10 +31,10 @@ internal static class GiftReader
                 Gif = Text(Field(images, "gif"))
             } : null
         };
-        var giftUid = Number(Field(data, "uid"));
-        var payer = Field(data, "sender_uinfo");
-        var giftSender = SenderInfo.Read(data, payer, giftUid, Number(Field(data, "wealth_level")));
-        var badge = FanMedal.Read(Field(data, "medal_info"), payer, giftUid);
+        long giftUid = Number(Field(data, "uid"));
+        JsonElement payer = Field(data, "sender_uinfo");
+        SenderInfo giftSender = SenderInfo.Read(data, payer, giftUid, Number(Field(data, "wealth_level")));
+        FanMedal? badge = FanMedal.Read(Field(data, "medal_info"), payer, giftUid);
         return CreateMessage(item, Text(Field(data, "uname")), giftUid, now, badge, box, giftSender);
     }
 
@@ -68,8 +68,8 @@ internal static class GiftReader
         string? id = OpaqueId("gift", item.Transaction);
         // total_coin 可能受折扣或盲盒影响。礼物显示标价合计，盲盒只显示每盒标价。
         bool gold = item.CoinType == "gold";
-        var price = gold && item.UnitPrice > 0 ? item.UnitPrice / 1000m * item.Count : 0;
-        var boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl) ? title : null;
+        decimal price = gold && item.UnitPrice > 0 ? item.UnitPrice / 1000m * item.Count : 0;
+        string? boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl) ? title : null;
         return new(MessageKind.Gift, Name(nickname), label, SentAt(item.Timestamp, now), id,
             (int)item.Count, price, uid)
         {

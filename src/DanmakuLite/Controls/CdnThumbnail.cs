@@ -72,7 +72,7 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private static async void OnSourceChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
-        var control = (CdnThumbnail)sender;
+        CdnThumbnail control = (CdnThumbnail)sender;
         if (e.Property == UrlProperty || !control.IsVisible) control.Reset();
         await control.RefreshAsync();
     }
@@ -90,11 +90,11 @@ public abstract class CdnThumbnail : FrameworkElement
         if (!IsLoaded || !IsVisible || Thumbnail != null || _request != null || SourceUri is not { } uri)
             return;
 
-        using var request = new CancellationTokenSource();
+        using CancellationTokenSource request = new();
         _request = request;
         try
         {
-            var bitmap = await GetImageAsync(uri, request.Token);
+            BitmapSource? bitmap = await GetImageAsync(uri, request.Token);
             // 列表项可以复用，迟到的响应不能覆盖新图片。
             if (_request != request || bitmap == null) return;
             Thumbnail = new ImageBrush(bitmap) { Stretch = _stretch };
@@ -112,7 +112,7 @@ public abstract class CdnThumbnail : FrameworkElement
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 2048) return null;
         if (value.StartsWith("//", StringComparison.Ordinal)) value = "https:" + value;
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+        if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.HostNameType != UriHostNameType.Dns)
             return null;
 
@@ -155,7 +155,7 @@ public abstract class CdnThumbnail : FrameworkElement
 
     internal static void CacheImage(Uri uri, int size, BitmapSource image)
     {
-        var key = (uri.AbsoluteUri, size);
+        (string AbsoluteUri, int size) key = (uri.AbsoluteUri, size);
         lock (Images)
         {
             if (!Images.TryAdd(key, image)) return;
@@ -164,8 +164,8 @@ public abstract class CdnThumbnail : FrameworkElement
             // 大图和缩略图分别缓存，共用原有的项数和像素预算。
             while (ImageKeys.Count > MaxEntries || _cachedPixels > MaxEntries * ThumbnailSize * ThumbnailSize)
             {
-                var oldest = ImageKeys.Dequeue();
-                var removed = Images[oldest];
+                (string Url, int Size) oldest = ImageKeys.Dequeue();
+                BitmapSource removed = Images[oldest];
                 _cachedPixels -= removed.PixelWidth * removed.PixelHeight;
                 Images.Remove(oldest);
             }
@@ -174,19 +174,19 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private static async Task<BitmapSource?> DownloadAsync(Uri uri, int size, CancellationToken token)
     {
-        var key = (uri.AbsoluteUri, size);
+        (string AbsoluteUri, int size) key = (uri.AbsoluteUri, size);
         lock (Images)
-            if (Images.TryGetValue(key, out var cached)) return cached;
+            if (Images.TryGetValue(key, out BitmapSource? cached)) return cached;
 
         await Slots.WaitAsync(token).ConfigureAwait(false);
         try
         {
             lock (Images)
-                if (Images.TryGetValue(key, out var cached)) return cached;
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                if (Images.TryGetValue(key, out BitmapSource? cached)) return cached;
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
-            var ct = timeout.Token;
-            using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct)
+            CancellationToken ct = timeout.Token;
+            using HttpResponseMessage response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct)
                 .ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK ||
                 response.Content.Headers.ContentLength is <= 0 or > MaxBytes ||
@@ -194,7 +194,7 @@ public abstract class CdnThumbnail : FrameworkElement
                 return null;
 
             await response.Content.LoadIntoBufferAsync(MaxBytes, ct).ConfigureAwait(false);
-            using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             // 网络读取同步完成时也不在 UI 线程解码，且整个解码过程都在流的有效期内。
             if (!Thread.CurrentThread.IsThreadPoolThread)
                 await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -212,7 +212,7 @@ public abstract class CdnThumbnail : FrameworkElement
 
     internal static BitmapSource? Decode(Stream stream, int size)
     {
-        var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation |
+        BitmapFrame frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation |
             BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
         int width = frame.PixelWidth;
         int height = frame.PixelHeight;
@@ -220,7 +220,7 @@ public abstract class CdnThumbnail : FrameworkElement
             return null;
 
         stream.Position = 0;
-        var bitmap = new BitmapImage();
+        BitmapImage bitmap = new();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
@@ -230,7 +230,7 @@ public abstract class CdnThumbnail : FrameworkElement
         bitmap.EndInit();
 
         // 只缓存解码后的像素，避免 BitmapImage 长期持有整段响应流。
-        var thumbnail = new WriteableBitmap(bitmap);
+        WriteableBitmap thumbnail = new(bitmap);
         thumbnail.Freeze();
         return thumbnail;
     }

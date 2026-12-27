@@ -13,7 +13,7 @@ internal sealed class SuperChatHeader : Panel
 
     protected override Size MeasureOverride(Size available)
     {
-        var limit = new Size(available.Width, double.PositiveInfinity);
+        Size limit = new(available.Width, double.PositiveInfinity);
         Label.Measure(limit);
         Price.Measure(limit);
         Sender.Measure(limit);

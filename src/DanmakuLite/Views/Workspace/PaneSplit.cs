@@ -12,12 +12,12 @@ internal sealed class PaneSplit : Grid
         Action<double> resized)
     {
         const double divider = WorkspaceViewport.Divider;
-        var (firstNode, secondNode) = node.Branches();
+        (PaneNode? firstNode, PaneNode? secondNode) = node.Branches();
         Size a = WorkspaceViewport.Minimum(firstNode, available);
         Size b = WorkspaceViewport.Minimum(secondNode, available);
-        var ratio = new GridLength(node.Ratio, GridUnitType.Star);
-        var rest = new GridLength(1 - node.Ratio, GridUnitType.Star);
-        var handle = new GridSplitter
+        GridLength ratio = new(node.Ratio, GridUnitType.Star);
+        GridLength rest = new(1 - node.Ratio, GridUnitType.Star);
+        GridSplitter handle = new()
         {
             ResizeBehavior = GridResizeBehavior.PreviousAndNext,
             HorizontalAlignment = HorizontalAlignment.Stretch,

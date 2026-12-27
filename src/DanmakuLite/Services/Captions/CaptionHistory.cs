@@ -20,7 +20,7 @@ internal sealed class CaptionHistory
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         long? id = final ? ++_sequence : null;
-        var line = new CaptionLine(id, text, null);
+        CaptionLine line = new(id, text, null);
         if (_lines.Count > 0 && _lines[^1].Id == null) _lines[^1] = line;
         else
         {

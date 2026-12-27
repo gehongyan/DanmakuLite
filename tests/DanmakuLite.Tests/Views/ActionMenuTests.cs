@@ -1,14 +1,14 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Messages;
-using DanmakuLite.Views.Toolbar;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Messages;
+using DanmakuLite.Views.Toolbar;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -28,26 +28,26 @@ public sealed class ActionMenuTests(WpfTestHost host)
     [Fact]
     public Task RoomMessageAndShortcutMenusUseTheSameRowsAndPreserveCommandStates() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
+        ShortcutBar bar = new();
         bar.Configure(new AppSettings().Toolbar, Screen.Chat, 480, true);
         bar.UpdateAction(ToolbarAction.Pin, true, "窗口置顶", true);
         bar.UpdateAction(ToolbarAction.MarkRead, false, "全部已读", false);
-        var messages = new MessageMenu();
+        MessageMenu messages = new();
         messages.Prepare(new LiveMessage(MessageKind.Chat, "春", "你好", DateTimeOffset.UnixEpoch), true);
-        var room = new RoomMenu(() => 101, _ => { }, (_, _) => { });
-        foreach (var menu in new[] { room, messages, bar.Menu })
+        RoomMenu room = new(() => 101, _ => { }, (_, _) => { });
+        foreach (ContextMenu? menu in new[] { room, messages, bar.Menu })
         {
             Arrange(menu);
             Assert.Same(menu.FindResource("ActionMenu"), menu.Style);
-            var item = menu.Items.OfType<MenuItem>().First(i => i.Visibility == Visibility.Visible);
+            MenuItem item = menu.Items.OfType<MenuItem>().First(i => i.Visibility == Visibility.Visible);
             Assert.Equal(32, Part<Border>(item, "Row").ActualHeight);
             Assert.Same(menu.FindResource("Ink"), item.Foreground);
         }
 
-        var pin = bar.Menu.Items.Cast<MenuItem>().Single(i => Equals(i.Tag, ToolbarAction.Pin));
+        MenuItem pin = bar.Menu.Items.Cast<MenuItem>().Single(i => Equals(i.Tag, ToolbarAction.Pin));
         Assert.Equal(ShortcutBar.Glyph(ToolbarAction.Pin), pin.Icon);
         Assert.Equal(Visibility.Visible, Part<FrameworkElement>(pin, "Check").Visibility);
-        var disabled = bar.Menu.Items.Cast<MenuItem>().Single(i => Equals(i.Tag, ToolbarAction.MarkRead));
+        MenuItem disabled = bar.Menu.Items.Cast<MenuItem>().Single(i => Equals(i.Tag, ToolbarAction.MarkRead));
         Assert.True(Part<Border>(disabled, "Row").Opacity < 1);
     });
 
@@ -56,20 +56,20 @@ public sealed class ActionMenuTests(WpfTestHost host)
     [InlineData(true)]
     public Task SubmenuShowsSubscriptionStatusAndFollowsTheCurrentPalette(bool light) => host.RunAsync(() =>
     {
-        var view = new ChatView();
-        var menu = new ContextMenu();
-        var colors = new ThemeColors(Foreground: "#536AB3", Accent: "#308653");
+        ChatView view = new();
+        ContextMenu menu = new();
+        ThemeColors colors = new(Foreground: "#536AB3", Accent: "#308653");
         view.Workspace.ApplyAppearance(light, Brushes.Transparent, 1, false, colors);
         view.Workspace.Commands.Populate(menu);
         Arrange(menu);
-        var chat = menu.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, FeedGroup.Chat));
+        MenuItem chat = menu.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, FeedGroup.Chat));
         Assert.Equal(Visibility.Visible, Part<FrameworkElement>(chat, "Arrow").Visibility);
         Assert.Equal(chat.InputGestureText, Part<TextBlock>(chat, "Hint").Text);
         Assert.Equal(ThemeColors.Parse(colors.Foreground), ((SolidColorBrush)chat.Foreground).Color);
-        var popup = Part<Popup>(chat, "PART_Popup");
+        Popup popup = Part<Popup>(chat, "PART_Popup");
         Assert.Same(chat, popup.PlacementTarget);
         Arrange(popup.Child);
-        var active = chat.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, LiveEventKind.Chat));
+        MenuItem active = chat.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, LiveEventKind.Chat));
         Assert.Equal(Visibility.Visible, Part<FrameworkElement>(active, "Check").Visibility);
         Assert.Same(menu.FindResource("Ink"), active.Foreground);
         Assert.Same(menu.FindResource("Panel"), Assert.IsType<Border>(popup.Child).Background);
@@ -77,7 +77,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         view.Workspace.ApplyAppearance(!light, Brushes.Transparent, 1, false);
         view.Workspace.Commands.PopulateCategory(FeedGroup.Chat, menu);
         Arrange(menu);
-        var row = menu.Items.OfType<MenuItem>().First();
+        MenuItem row = menu.Items.OfType<MenuItem>().First();
         Assert.Same(menu.FindResource("Ink"), row.Foreground);
         Assert.NotEqual(ThemeColors.Parse(colors.Foreground), ((SolidColorBrush)row.Foreground).Color);
     });
@@ -85,14 +85,14 @@ public sealed class ActionMenuTests(WpfTestHost host)
     [Fact]
     public Task LongSubscriptionMenuScrollsWithoutDroppingItems() => host.RunAsync(() =>
     {
-        var menu = new ContextMenu();
-        var view = new ChatView();
-        var id = EventGroup.NextId([]);
-        var kinds = Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode).ToArray();
+        ContextMenu menu = new();
+        ChatView view = new();
+        FeedGroup id = EventGroup.NextId([]);
+        LiveEventKind[] kinds = Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode).ToArray();
         view.Workspace.Commands.SaveGroup(new EventGroup(id, "全部事件", kinds), false);
         view.Workspace.Commands.PopulateCategory(id, menu);
         Arrange(menu);
-        var scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Border>(VisualTreeHelper.GetChild(menu, 0)).Child);
+        ScrollViewer scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Border>(VisualTreeHelper.GetChild(menu, 0)).Child);
         Assert.True(scroll.ScrollableHeight > 0);
         Assert.Equal(kinds.Length, menu.Items.OfType<MenuItem>().Count(i => i.Tag is LiveEventKind));
         scroll.ScrollToBottom();

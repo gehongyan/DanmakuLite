@@ -1,11 +1,11 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Services.Captions;
-using DanmakuLite.Views.Captions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using DanmakuLite.Services.Captions;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -18,9 +18,9 @@ public sealed class CaptionPaneTests(WpfTestHost host)
     [InlineData(true, "取消安装 FFmpeg")]
     public Task IdlePaneDelegatesToTheExistingCaptionAction(bool installed, string action) => host.RunAsync(() =>
     {
-        var speech = new SpeechController(() => installed, (_, _) => throw new InvalidOperationException(),
+        SpeechController speech = new(() => installed, (_, _) => throw new InvalidOperationException(),
             (_, _, _) => throw new InvalidOperationException());
-        var pane = new CaptionPane();
+        CaptionPane pane = new();
         int requested = 0;
         pane.ToggleRequested += () => requested++;
         pane.Display(speech, action, TranslationMode.Off);
@@ -42,8 +42,8 @@ public sealed class CaptionPaneTests(WpfTestHost host)
     [InlineData(false)]
     public async Task ReviewUsesVirtualizedHistoryAndKeepsProviderAttributionInANarrowPane(bool google)
     {
-        var mode = google ? TranslationMode.Google : TranslationMode.Baidu;
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, emit, ct) =>
+        TranslationMode mode = google ? TranslationMode.Google : TranslationMode.Baidu;
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, emit, ct) =>
         {
             for (int i = 1; i <= 100; i++) emit($"原文 {i}", true);
             return Task.Delay(Timeout.Infinite, ct);
@@ -58,10 +58,10 @@ public sealed class CaptionPaneTests(WpfTestHost host)
             });
             await host.RunAsync(() =>
             {
-                var pane = new CaptionPane();
+                CaptionPane pane = new();
                 pane.Display(speech, "关闭字幕", mode);
                 Layout(pane);
-                var rows = pane.CaptionRows.Rows;
+                ListBox rows = pane.CaptionRows.Rows;
                 Assert.Same(speech.CaptionLines, rows.ItemsSource);
                 Assert.True(VirtualizingPanel.GetIsVirtualizing(rows));
                 Assert.Equal(VirtualizationMode.Recycling, VirtualizingPanel.GetVirtualizationMode(rows));
@@ -77,7 +77,7 @@ public sealed class CaptionPaneTests(WpfTestHost host)
                 Assert.Equal(google ? Visibility.Visible : Visibility.Collapsed, pane.GoogleBadge.Visibility);
                 if (google)
                 {
-                    var end = pane.GoogleBadge.TranslatePoint(new Point(pane.GoogleBadge.ActualWidth, 0), pane);
+                    Point end = pane.GoogleBadge.TranslatePoint(new Point(pane.GoogleBadge.ActualWidth, 0), pane);
                     Assert.True(end.X <= pane.Resume.TranslatePoint(default, pane).X + 1);
                 }
                 else

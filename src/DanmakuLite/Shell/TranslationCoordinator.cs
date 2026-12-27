@@ -1,7 +1,7 @@
-using DanmakuLite.Services.Captions;
-using DanmakuLite.Services.Persistence;
 using System.IO;
 using System.Security.Cryptography;
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Persistence;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
 
@@ -29,13 +29,13 @@ internal sealed class TranslationCoordinator : IDisposable
 
     private void OpenTranslation(TranslationArea area)
     {
-        var dialog = new TranslationWindow(Profile, area, _clients.Get) { Owner = _window };
+        TranslationWindow dialog = new(Profile, area, _clients.Get) { Owner = _window };
         if (dialog.ShowDialog() != true || _window.ClosingDown) return;
         try
         {
-            var previous = Profile;
-            var next = previous.Change(area, dialog.Result, dialog.NewApiKey, dialog.NewBaiduSecret, dialog.NewGoogleKey);
-            var affected = Enum.GetValues<TranslationArea>().Where(other => area != other && !previous.SameService(next, other))
+            TranslationProfile previous = Profile;
+            TranslationProfile next = previous.Change(area, dialog.Result, dialog.NewApiKey, dialog.NewBaiduSecret, dialog.NewGoogleKey);
+            string[] affected = Enum.GetValues<TranslationArea>().Where(other => area != other && !previous.SameService(next, other))
                 .Select(other => other switch
                 {
                     TranslationArea.Captions => "主播字幕",
@@ -60,9 +60,9 @@ internal sealed class TranslationCoordinator : IDisposable
 
     internal void Configure(TranslationProfile? previous = null)
     {
-        foreach (var area in Enum.GetValues<TranslationArea>())
+        foreach (TranslationArea area in Enum.GetValues<TranslationArea>())
         {
-            var options = Profile.For(area);
+            TranslationOptions options = Profile.For(area);
             _window.Settings.ShowTranslation(area, options);
             if (previous != null && previous.SameService(Profile, area) &&
                 (area != TranslationArea.Incoming || previous.Incoming.ShowOriginal == options.ShowOriginal)) continue;

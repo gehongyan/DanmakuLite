@@ -16,7 +16,7 @@ internal sealed class FfmpegDecoder
 
     private ProcessStartInfo CreateStartInfo()
     {
-        var info = new ProcessStartInfo(_executable)
+        ProcessStartInfo info = new(_executable)
         {
             WorkingDirectory = Path.GetDirectoryName(_executable),
             CreateNoWindow = true,
@@ -34,7 +34,7 @@ internal sealed class FfmpegDecoder
             "-probesize", "524288", "-i", "pipe:0", "-map", "0:a:0", "-vn", "-sn", "-dn",
             "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"
         ];
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+        foreach (string argument in arguments) info.ArgumentList.Add(argument);
         return info;
     }
 
@@ -53,7 +53,7 @@ internal sealed class FfmpegDecoder
             throw new BilibiliException(-1, "无法启动 FFmpeg，请在设置中检查所选的 ffmpeg.exe。");
         }
 
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         using CancellationTokenRegistration registration = stop.Token.Register(static state =>
         {
             if (state is not Process running) return;
@@ -66,8 +66,8 @@ internal sealed class FfmpegDecoder
                 // 取消与进程自行退出可能同时发生。
             }
         }, process);
-        var drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null, stop.Token);
-        var feed = FeedAsync(input, process.StandardInput.BaseStream, stop);
+        Task drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null, stop.Token);
+        Task feed = FeedAsync(input, process.StandardInput.BaseStream, stop);
         try
         {
             await consumePcm(process.StandardOutput.BaseStream, stop.Token).ConfigureAwait(false);
@@ -100,7 +100,7 @@ internal sealed class FfmpegDecoder
     {
         await using (pipe.ConfigureAwait(false))
         {
-            var buffer = new byte[32 * 1024];
+            byte[] buffer = new byte[32 * 1024];
             while (true)
             {
                 stop.CancelAfter(TimeSpan.FromSeconds(30));

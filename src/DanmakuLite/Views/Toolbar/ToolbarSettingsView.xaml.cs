@@ -1,6 +1,6 @@
-using DanmakuLite.Models.Settings;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Views.Toolbar;
 
@@ -78,7 +78,7 @@ internal partial class ToolbarSettingsView
     private void RefreshSummary()
     {
         if (_settings == null) return;
-        var items = _settings.Toolbar;
+        ToolbarItem[] items = _settings.Toolbar;
         int visible = items.Count(i => i.Visibility == ToolbarVisibility.Visible);
         int hover = items.Count(i => i.Visibility == ToolbarVisibility.OnHover);
         ShortcutsToggle.Tag = $"显示 {visible} · 悬停 {hover}";
@@ -128,8 +128,8 @@ internal partial class ToolbarSettingsView
         if (_settings == null || from == to) return;
         int count = _settings.Toolbar.Length;
         if ((uint)from >= (uint)count || (uint)to >= (uint)count) return;
-        var items = _settings.Toolbar.ToList();
-        var item = items[from];
+        List<ToolbarItem> items = _settings.Toolbar.ToList();
+        ToolbarItem item = items[from];
         items.RemoveAt(from);
         items.Insert(to, item);
         _settings.Toolbar = [.. items];

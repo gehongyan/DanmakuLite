@@ -37,19 +37,19 @@ public sealed class DanmakuSocket
         if (connection.RoomId <= 0 || connection.UserId < 0 || string.IsNullOrWhiteSpace(connection.Token))
             throw new InvalidDataException("直播间连接信息不完整。");
 
-        var servers = connection.Servers.Where(DanmakuConnection.IsChatServer).Distinct().Take(3).ToArray();
+        Uri[] servers = connection.Servers.Where(DanmakuConnection.IsChatServer).Distinct().Take(3).ToArray();
         if (servers.Length == 0) throw new InvalidDataException("暂未取得可用的直播弹幕服务。");
 
-        using var transport = new HttpMessageInvoker(new SocketsHttpHandler
+        using HttpMessageInvoker transport = new(new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false
         });
-        for (var i = 0; i < servers.Length; i++)
+        for (int i = 0; i < servers.Length; i++)
         {
-            using var socket = new ClientWebSocket();
+            using ClientWebSocket socket = new();
             socket.Options.SetRequestHeader("Origin", "https://live.bilibili.com");
-            using (var connect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            using (CancellationTokenSource connect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 connect.CancelAfter(ConnectTimeout);
                 try
@@ -74,11 +74,11 @@ public sealed class DanmakuSocket
     internal async Task ListenAsync(WebSocket socket, DanmakuConnection connection,
         Action connected, Action<LiveMessage> receive, CancellationToken cancellationToken)
     {
-        using var session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using CancellationTokenSource session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         session.CancelAfter(ConnectTimeout);
-        var token = session.Token;
-        var protocol = new DanmakuProtocol();
-        var heartbeat = Task.CompletedTask;
+        CancellationToken token = session.Token;
+        DanmakuProtocol protocol = new();
+        Task heartbeat = Task.CompletedTask;
         using PacketBuffer buffer = new();
         try
         {
@@ -95,7 +95,7 @@ public sealed class DanmakuSocket
                 {
                     token.ThrowIfCancellationRequested();
                     session.CancelAfter(HeartbeatTimeout);
-                    var ping = DanmakuProtocol.Heartbeat();
+                    byte[] ping = DanmakuProtocol.Heartbeat();
                     await socket.SendAsync(ping, WebSocketMessageType.Binary, true, token).ConfigureAwait(false);
                     heartbeat = HeartbeatAsync(socket, ping, session);
                     connected();
@@ -158,7 +158,7 @@ public sealed class DanmakuSocket
 
     private static async Task HeartbeatAsync(WebSocket socket, byte[] ping, CancellationTokenSource session)
     {
-        var token = session.Token;
+        CancellationToken token = session.Token;
         try
         {
             while (true)

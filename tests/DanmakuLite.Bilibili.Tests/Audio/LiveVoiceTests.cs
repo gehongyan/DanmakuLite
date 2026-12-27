@@ -28,8 +28,8 @@ public sealed class LiveVoiceTests
     [Fact]
     public void LowBandwidthFlvComesFirstAndQuerySeparatorsArePreserved()
     {
-        using var info = JsonDocument.Parse(Play);
-        var sources = LiveVoice.Sources(info.RootElement.GetProperty("data"), 321);
+        using JsonDocument info = JsonDocument.Parse(Play);
+        IEnumerable<Uri> sources = LiveVoice.Sources(info.RootElement.GetProperty("data"), 321);
         Assert.Equal(["https://one.bilivideo.com/live-bvc/voice.flv?test=first",
             "https://two.bilivideo.cn/live-bvc/voice.flv?test=second"], sources.Select(s => s.AbsoluteUri));
     }
@@ -44,8 +44,8 @@ public sealed class LiveVoiceTests
     [InlineData("file:///tmp/media")]
     public void UntrustedHostsNeverReachMediaClient(string host)
     {
-        var invalid = Play.Replace("https://one.bilivideo.com", host).Replace("https://two.bilivideo.cn", host);
-        using var info = JsonDocument.Parse(invalid);
+        string invalid = Play.Replace("https://one.bilivideo.com", host).Replace("https://two.bilivideo.cn", host);
+        using JsonDocument info = JsonDocument.Parse(invalid);
         Assert.Empty(LiveVoice.Sources(info.RootElement.GetProperty("data"), 321));
     }
 
@@ -62,11 +62,11 @@ public sealed class LiveVoiceTests
     [InlineData("\"current_qn\":", "\"is_drm\":true,\"current_qn\":")]
     public async Task IneligibleRoomsOrStreamsStopAtMetadata(string original, string replacement)
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue(Play.Replace(original, replacement));
-        using var client = handler.SignedIn();
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+        using BilibiliClient client = handler.SignedIn();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.StreamVoiceAsync(321, (_, _) => throw new InvalidOperationException(), default));
         Assert.Equal("当前直播间没有可用的语音流。", error.Message);
         Assert.Equal(2, handler.RequestCount);
@@ -75,8 +75,8 @@ public sealed class LiveVoiceTests
     [Fact]
     public async Task InvalidOrCancelledRequestsDoNotStartNetworkActivity()
     {
-        var handler = new ApiHandler();
-        using var client = handler.SignedIn();
+        ApiHandler handler = new();
+        using BilibiliClient client = handler.SignedIn();
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             client.StreamVoiceAsync(0, (_, _) => Task.CompletedTask, default));
         await Assert.ThrowsAsync<ArgumentNullException>(() => client.StreamVoiceAsync(1, null!, default));
@@ -88,11 +88,11 @@ public sealed class LiveVoiceTests
     [Fact]
     public async Task SignedQueryIsNotIncludedInMetadataFailure()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue((req, _) => throw new HttpRequestException(req.RequestUri!.AbsoluteUri));
-        using var client = handler.SignedIn();
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+        using BilibiliClient client = handler.SignedIn();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default));
         Assert.Equal("未能获取直播间语音信息，请检查网络。", error.Message);
         Assert.Null(error.InnerException);
@@ -101,8 +101,8 @@ public sealed class LiveVoiceTests
     [Fact]
     public async Task AccountChangeDuringLookupDoesNotOpenMedia()
     {
-        var handler = new ApiHandler();
-        using var client = handler.SignedIn();
+        ApiHandler handler = new();
+        using BilibiliClient client = handler.SignedIn();
         handler.Queue(Navigation);
         RequestGate gate = handler.PauseNext(Play);
         Task request = client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default);
@@ -117,7 +117,7 @@ public sealed class LiveVoiceTests
     [WithFfmpeg]
     public async Task SendsSignedAudioRequestAndDecodesOfflineFlvWithoutForwardingCookies()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue((req, _) =>
         {
@@ -142,9 +142,9 @@ public sealed class LiveVoiceTests
             Assert.Equal("https://live.bilibili.com/321", req.Headers.Referrer!.AbsoluteUri);
             return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(EmptyFlv()) });
         });
-        using var client = handler.SignedIn();
-        using var pcm = new MemoryStream();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using BilibiliClient client = handler.SignedIn();
+        using MemoryStream pcm = new();
+        using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(10));
         await client.StreamVoiceAsync(321, (input, token) => input.CopyToAsync(pcm, token), deadline.Token);
         Assert.Equal(32_000, pcm.Length);
         Assert.Equal(new byte[32_000], pcm.ToArray());
@@ -155,10 +155,10 @@ public sealed class LiveVoiceTests
     public async Task ExplicitDecoderCanDecodeOfflineFlv()
     {
         string path = Assert.IsType<string>(FfmpegLocator.Find());
-        var decoder = new FfmpegDecoder(path);
-        using var input = new MemoryStream(EmptyFlv());
-        using var output = new MemoryStream();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        FfmpegDecoder decoder = new(path);
+        using MemoryStream input = new(EmptyFlv());
+        using MemoryStream output = new();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
         await decoder.RunAsync(input, (pcm, ct) => pcm.CopyToAsync(output, ct), timeout.Token);
         Assert.Equal(32000, output.Length);
     }
@@ -166,11 +166,11 @@ public sealed class LiveVoiceTests
     [Fact]
     public async Task InvalidManualChoiceStopsBeforeOpeningTheLiveStream()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue(Play);
-        using var client = handler.SignedIn();
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+        using BilibiliClient client = handler.SignedIn();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default, "ffmpeg.cmd"));
         Assert.Contains("选择 ffmpeg.exe", error.Message);
         Assert.Equal(2, handler.RequestCount);
@@ -179,13 +179,13 @@ public sealed class LiveVoiceTests
     [WithFfmpeg]
     public async Task MediaConnectionErrorsDoNotLeakSignedAddresses()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue(Play);
         handler.Queue((req, _) => throw new HttpRequestException(req.RequestUri!.AbsoluteUri));
         handler.Queue((_, _) => throw new TaskCanceledException("do-not-log"));
-        using var client = handler.SignedIn();
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+        using BilibiliClient client = handler.SignedIn();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default));
         Assert.Equal("直播间语音连接失败，请稍后重试。", error.Message);
         Assert.Null(error.InnerException);
@@ -195,9 +195,9 @@ public sealed class LiveVoiceTests
     [WithFfmpeg]
     public async Task InvalidFlvReportsSafeDecodeFailure()
     {
-        using var input = new MemoryStream(new byte[32]);
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
+        using MemoryStream input = new(new byte[32]);
+        using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(10));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() =>
             new FfmpegDecoder().RunAsync(input, (stream, ct) => stream.CopyToAsync(Stream.Null, ct), deadline.Token));
         Assert.Equal("无法解码直播间语音，请确认直播间正在播出。", error.Message);
         Assert.Null(error.InnerException);
@@ -206,9 +206,9 @@ public sealed class LiveVoiceTests
     [WithFfmpeg]
     public async Task ModelFailurePropagatesWhileClosingDecoder()
     {
-        using var input = new MemoryStream(EmptyFlv());
-        var expected = new InvalidOperationException("模型加载失败");
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        using MemoryStream input = new(EmptyFlv());
+        InvalidOperationException expected = new("模型加载失败");
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new FfmpegDecoder().RunAsync(input, (_, _) => throw expected, default));
         Assert.Same(expected, error);
     }
@@ -216,8 +216,8 @@ public sealed class LiveVoiceTests
     [WithFfmpeg]
     public async Task CancellationInterruptsDecoderAndReader()
     {
-        using var input = new MemoryStream(EmptyFlv());
-        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using MemoryStream input = new(EmptyFlv());
+        using CancellationTokenSource cancel = new(TimeSpan.FromSeconds(10));
         RequestGate reader = new();
         Task decoding = new FfmpegDecoder().RunAsync(input, async (_, token) =>
         {
@@ -235,7 +235,7 @@ public sealed class LiveVoiceTests
     {
         const int bytes = 44_100 * 2;
         byte[] header = [70, 76, 86, 1, 4, 0, 0, 0, 9, 0, 0, 0, 0, 8, 1, 0x58, 0x89, 0, 0, 0, 0, 0, 0, 0, 0x3e];
-        var flv = new byte[header.Length + bytes + 4];
+        byte[] flv = new byte[header.Length + bytes + 4];
         header.CopyTo(flv, 0);
         BinaryPrimitives.WriteInt32BigEndian(flv.AsSpan(^4), 11 + 1 + bytes);
         return flv;

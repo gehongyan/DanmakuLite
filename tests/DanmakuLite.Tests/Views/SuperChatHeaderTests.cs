@@ -1,4 +1,3 @@
-using DanmakuLite.Models.Settings;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -6,6 +5,7 @@ using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -15,8 +15,8 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
 {
     private static ChatView Open(AppSettings settings, string nickname = "小夏", decimal price = 30)
     {
-        var view = new ChatView();
-        var timeline = new MessageTimeline();
+        ChatView view = new();
+        MessageTimeline timeline = new();
         view.Configure(settings, compact: false);
         view.Attach(101, timeline);
         view.Status(live: true, loggedIn: true);
@@ -30,7 +30,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
     {
         if (parent is SuperChatHeader header) yield return header;
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (var child in Headers(VisualTreeHelper.GetChild(parent, i))) yield return child;
+            foreach (SuperChatHeader child in Headers(VisualTreeHelper.GetChild(parent, i))) yield return child;
     }
 
     private static SuperChatHeader Layout(ChatView view, AppSettings settings, int width = 336)
@@ -47,9 +47,9 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
 
     private static void AssertOneRow(SuperChatHeader header)
     {
-        var label = Bounds(Assert.IsType<Border>(header.Children[0]), header);
-        var sender = Bounds(Assert.IsType<WrapPanel>(header.Children[1]), header);
-        var price = Bounds(Assert.IsType<TextBlock>(header.Children[2]), header);
+        Rect label = Bounds(Assert.IsType<Border>(header.Children[0]), header);
+        Rect sender = Bounds(Assert.IsType<WrapPanel>(header.Children[1]), header);
+        Rect price = Bounds(Assert.IsType<TextBlock>(header.Children[2]), header);
         Assert.True(label.Width > 0 && sender.Width > 0 && price.Width > 0);
         Assert.True(label.Right < sender.Left && sender.Right < price.Left);
         Assert.InRange(Math.Abs(price.Right - header.ActualWidth), 0, 1);
@@ -63,12 +63,13 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
     [InlineData(true)]
     public Task ShortNameAndMedalShareTheCenteredRowWithRightAlignedPrice(bool showTime) => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ShowTime = showTime };
-        var header = Layout(Open(settings), settings);
+        AppSettings settings = new()
+        { ShowTime = showTime };
+        SuperChatHeader header = Layout(Open(settings), settings);
         AssertOneRow(header);
-        var sender = Assert.IsType<WrapPanel>(header.Children[1]);
-        var time = Assert.IsType<TextBlock>(sender.Children[0]);
-        var name = Assert.IsType<MessageText>(sender.Children[1]);
+        WrapPanel sender = Assert.IsType<WrapPanel>(header.Children[1]);
+        TextBlock time = Assert.IsType<TextBlock>(sender.Children[0]);
+        MessageText name = Assert.IsType<MessageText>(sender.Children[1]);
         Assert.Equal(showTime ? Visibility.Visible : Visibility.Collapsed, time.Visibility);
         Assert.IsType<MedalBadge>(Assert.Single(name.Inlines.OfType<InlineUIContainer>()).Child);
         Assert.Equal("小夏", Assert.Single(name.Inlines.OfType<Run>()).Text);
@@ -78,13 +79,14 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
     [Fact]
     public Task LongSenderGetsTheWholeNextRowAndReturnsToOneLineWhenWidened() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { FontSize = 18 };
+        AppSettings settings = new()
+        { FontSize = 18 };
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
-        var view = Open(settings, "今天也想听一首夏天的吉他曲");
-        var header = Layout(view, settings, 248);
-        var label = Bounds((Border)header.Children[0], header);
-        var sender = Bounds((WrapPanel)header.Children[1], header);
-        var price = Bounds((TextBlock)header.Children[2], header);
+        ChatView view = Open(settings, "今天也想听一首夏天的吉他曲");
+        SuperChatHeader header = Layout(view, settings, 248);
+        Rect label = Bounds((Border)header.Children[0], header);
+        Rect sender = Bounds((WrapPanel)header.Children[1], header);
+        Rect price = Bounds((TextBlock)header.Children[2], header);
         Assert.True(sender.Top > Math.Max(label.Bottom, price.Bottom));
         Assert.InRange(Math.Abs(sender.Left), 0, 1);
         Assert.InRange(Math.Abs(sender.Width - header.ActualWidth), 0, 1);
@@ -96,30 +98,32 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
     [Fact]
     public Task APriceTooWideToShareWithTheLabelDoesNotOverlapTheSenderOrBody() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { FontSize = 20 };
+        AppSettings settings = new()
+        { FontSize = 20 };
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
-        var header = Layout(Open(settings, price: 12345678901234567890m), settings, 240);
-        var label = Bounds((Border)header.Children[0], header);
-        var sender = Bounds((WrapPanel)header.Children[1], header);
-        var price = Bounds((TextBlock)header.Children[2], header);
+        SuperChatHeader header = Layout(Open(settings, price: 12345678901234567890m), settings, 240);
+        Rect label = Bounds((Border)header.Children[0], header);
+        Rect sender = Bounds((WrapPanel)header.Children[1], header);
+        Rect price = Bounds((TextBlock)header.Children[2], header);
         Assert.True(price.Top > label.Bottom);
         Assert.True(sender.Top > price.Bottom);
         Assert.InRange(Math.Abs(price.Right - header.ActualWidth), 0, 1);
-        var body = Assert.IsType<TextBlock>(Assert.IsType<StackPanel>(header.Parent).Children[1]);
+        TextBlock body = Assert.IsType<TextBlock>(Assert.IsType<StackPanel>(header.Parent).Children[1]);
         Assert.True(Bounds(body, header).Top > sender.Bottom);
     });
 
     [Fact]
     public Task ChangingDetailsOnAnExistingMessageLeavesNoEmptyRowOrLeadingGap() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ShowTime = true };
-        var view = Open(settings);
-        var original = Layout(view, settings);
+        AppSettings settings = new()
+        { ShowTime = true };
+        ChatView view = Open(settings);
+        SuperChatHeader original = Layout(view, settings);
         AssertOneRow(original);
         settings.ShowSuperChatLabel = settings.ShowSuperChatPrice = settings.ShowNickname = false;
-        var header = Layout(view, settings);
-        var sender = Assert.IsType<WrapPanel>(header.Children[1]);
-        var name = Assert.IsType<MessageText>(sender.Children[1]);
+        SuperChatHeader header = Layout(view, settings);
+        WrapPanel sender = Assert.IsType<WrapPanel>(header.Children[1]);
+        MessageText name = Assert.IsType<MessageText>(sender.Children[1]);
         Assert.Equal(Visibility.Collapsed, header.Children[0].Visibility);
         Assert.Equal(Visibility.Collapsed, header.Children[2].Visibility);
         Assert.Empty(name.Inlines.OfType<Run>());
@@ -135,18 +139,18 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         settings.ShowTime = false;
         header = Layout(view, settings);
         Assert.Equal(0, header.ActualHeight);
-        var card = Assert.IsType<StackPanel>(header.Parent);
-        var body = Assert.IsType<TextBlock>(card.Children[1]);
+        StackPanel card = Assert.IsType<StackPanel>(header.Parent);
+        TextBlock body = Assert.IsType<TextBlock>(card.Children[1]);
         Assert.Equal("今晚演出顺利！", body.Text);
         Assert.Equal(0, Bounds(body, card).Top);
 
         settings.ShowSuperChatPrice = true;
         header = Layout(view, settings);
-        var price = Bounds((TextBlock)header.Children[2], header);
+        Rect price = Bounds((TextBlock)header.Children[2], header);
         Assert.True(price.Width > 0);
         Assert.InRange(Math.Abs(price.Right - header.ActualWidth), 0, 1);
         settings.ShowSuperChatLabel = settings.ShowNickname = settings.ShowMedals = true;
-        var restored = Layout(view, settings);
+        SuperChatHeader restored = Layout(view, settings);
         Assert.Same(original.DataContext, restored.DataContext);
         AssertOneRow(restored);
     });

@@ -22,7 +22,7 @@ internal sealed class PresenceMonitor(
         if (_target == (connectedRoomId, userId)) return;
         Stop();
         _target = (connectedRoomId, userId);
-        var active = _active = new CancellationTokenSource();
+        CancellationTokenSource active = _active = new CancellationTokenSource();
         CancellationToken token = active.Token;
         if (session != null && session.Room.RoomId == connectedRoomId && showEntrance != null)
         {
@@ -48,7 +48,7 @@ internal sealed class PresenceMonitor(
         _detach?.Invoke();
         _detach = null;
         showEntrance?.Invoke("");
-        var previous = _active;
+        CancellationTokenSource? previous = _active;
         _active = null;
         previous?.Cancel();
     }
@@ -59,7 +59,7 @@ internal sealed class PresenceMonitor(
         {
             show($"正在以当前账号进入 {roomId}…");
             CancellationToken token = active.Token;
-            var progress = new Progress<string>(message =>
+            Progress<string> progress = new(message =>
             {
                 if (_active?.Token == token) show(message);
             });

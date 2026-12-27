@@ -8,8 +8,8 @@ internal static class RoomEventText
 {
     internal static string? Score(JsonElement data)
     {
-        var left = Number(Field(data, "init_info"), "votes");
-        var right = Number(Field(data, "match_info"), "votes");
+        long? left = Number(Field(data, "init_info"), "votes");
+        long? right = Number(Field(data, "match_info"), "votes");
         return left >= 0 && right >= 0 ? $"{left} 比 {right}" : null;
     }
 
@@ -18,22 +18,22 @@ internal static class RoomEventText
 
     internal static string? Winners(JsonElement list, out string? summary, long? total = null)
     {
-        var count = list.ValueKind == JsonValueKind.Array ? list.GetArrayLength() : 0;
+        int count = list.ValueKind == JsonValueKind.Array ? list.GetArrayLength() : 0;
         if (total == null || total < count) total = count;
         summary = total > 0 ? $"{total} 人中奖" : null;
         if (summary == null) return null;
-        var names = new List<string>(3);
+        List<string> names = new(3);
         for (int i = 0; i < Math.Min(3, count); ++i)
         {
-            var user = list[i];
+            JsonElement user = list[i];
             if (IsMystery(user)) continue;
             // 新旧红包名单都使用数组的第二项，天选名单则为对象。
-            var name = user.ValueKind == JsonValueKind.Array && user.GetArrayLength() >= 2 &&
+            string? name = user.ValueKind == JsonValueKind.Array && user.GetArrayLength() >= 2 &&
                 user[1].ValueKind == JsonValueKind.String ? Clean(user[1].GetString(), 64) : Value(user, "uname", 64);
             if (name != null) names.Add(name);
         }
         if (names.Count == 0) return summary;
-        var suffix = names.Count < total ? $"等 {total} 人" : "";
+        string suffix = names.Count < total ? $"等 {total} 人" : "";
         return $"{string.Join("、", names)}{suffix}中奖";
     }
 
@@ -41,10 +41,10 @@ internal static class RoomEventText
     {
         if (parts.ValueKind != JsonValueKind.Array || parts.GetArrayLength() > 64) return null;
         StringBuilder content = new();
-        foreach (var part in parts.EnumerateArray())
+        foreach (JsonElement part in parts.EnumerateArray())
         {
             if (Number(part, "type") == 2) continue;
-            var text = Text(part, "text");
+            string text = Text(part, "text");
             if (text.Length + content.Length > 512) return null;
             content.Append(text);
         }

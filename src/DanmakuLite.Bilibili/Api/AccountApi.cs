@@ -30,18 +30,18 @@ internal sealed class AccountApi(BilibiliTransport transport)
 
     internal async Task<QrLogin> CreateQrAsync(CancellationToken ct)
     {
-        var pending = new LoginSession();
+        LoginSession pending = new();
         lock (_loginLock)
         {
             _pending = pending;
             _pendingKey = null;
         }
 
-        var reply = await transport.RequestAsync(pending, Passport + "generate", ct, Site).ConfigureAwait(false);
-        var data = Field(reply, "data");
-        var url = Text(data, "url");
-        var key = Text(data, "qrcode_key");
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+        JsonElement reply = await transport.RequestAsync(pending, Passport + "generate", ct, Site).ConfigureAwait(false);
+        JsonElement data = Field(reply, "data");
+        string url = Text(data, "url");
+        string key = Text(data, "qrcode_key");
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme != "https" ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Host is not ("passport.bilibili.com" or "account.bilibili.com") ||
             string.IsNullOrWhiteSpace(key))
             throw new BilibiliException(-1, "未取得有效的哔哩哔哩登录二维码。");
@@ -64,9 +64,9 @@ internal sealed class AccountApi(BilibiliTransport transport)
             pending = _pending;
         }
 
-        var reply = await transport.RequestAsync(pending,
+        JsonElement reply = await transport.RequestAsync(pending,
             Passport + "poll?qrcode_key=" + Uri.EscapeDataString(key), ct, Site).ConfigureAwait(false);
-        var state = Number(Field(reply, "data"), "code") switch
+        QrState state = Number(Field(reply, "data"), "code") switch
         {
             86101 => QrState.Waiting,
             86090 => QrState.Scanned,
@@ -97,13 +97,13 @@ internal sealed class AccountApi(BilibiliTransport transport)
 
     internal async Task<Account?> GetAccountAsync(CancellationToken ct)
     {
-        var session = _session;
-        var root = await transport.RequestAsync(session, Navigation, ct, Site, allowGuest: true)
+        LoginSession session = _session;
+        JsonElement root = await transport.RequestAsync(session, Navigation, ct, Site, allowGuest: true)
             .ConfigureAwait(false);
         if (Number(root, "code") == -101) return null;
-        var profile = Field(root, "data");
+        JsonElement profile = Field(root, "data");
         if (Field(profile, "isLogin").ValueKind == JsonValueKind.False) return null;
-        var id = Number(profile, "mid") ?? 0;
+        long id = Number(profile, "mid") ?? 0;
         if (id <= 0 || !session.IsSignedIn) throw BilibiliException.InvalidResponse();
         EnsureIdentity(session, id);
         return new Account(id, Text(profile, "uname"), Avatar(profile));
@@ -120,22 +120,22 @@ internal sealed class AccountApi(BilibiliTransport transport)
 
     internal async Task<(long UserId, Wbi Signer)> RefreshSignerAsync(LoginSession session, CancellationToken ct)
     {
-        var signedIn = session.IsSignedIn;
-        var nav = await transport.RequestAsync(session, Navigation, ct, Site, allowGuest: !signedIn)
+        bool signedIn = session.IsSignedIn;
+        JsonElement nav = await transport.RequestAsync(session, Navigation, ct, Site, allowGuest: !signedIn)
             .ConfigureAwait(false);
-        var profile = Field(nav, "data");
-        var userId = Number(profile, "mid") ?? 0;
+        JsonElement profile = Field(nav, "data");
+        long userId = Number(profile, "mid") ?? 0;
         if (signedIn && Field(profile, "isLogin").ValueKind == JsonValueKind.False)
             throw BilibiliException.FromCode(-101);
         if (signedIn) EnsureIdentity(session, userId);
-        var signer = new Wbi(profile, DateTimeOffset.UtcNow);
+        Wbi signer = new(profile, DateTimeOffset.UtcNow);
         session.Signer = signer;
         return (userId, signer);
     }
 
     internal static void EnsureIdentity(LoginSession session, long id)
     {
-        if (id <= 0 || long.TryParse(session.Get("DedeUserID"), out var expected) && expected != id)
+        if (id <= 0 || long.TryParse(session.Get("DedeUserID"), out long expected) && expected != id)
             throw new BilibiliException(-101, "账号登录信息不一致，请重新扫码。");
     }
 }

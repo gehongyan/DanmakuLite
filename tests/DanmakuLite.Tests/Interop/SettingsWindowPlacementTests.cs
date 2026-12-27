@@ -16,8 +16,8 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     [InlineData(2.0, 1600, 1640)]
     public void PreferredSizeIsCenteredInTheCurrentMonitorWorkArea(double scale, int width, int height)
     {
-        var area = new Rectangle(-2560, -1760, 2560, 1760);
-        var target = SettingsWindowPlacement.Fit(area, new DpiScale(scale, scale), SettingsWindowPlacement.Preferred);
+        Rectangle area = new(-2560, -1760, 2560, 1760);
+        Rectangle target = SettingsWindowPlacement.Fit(area, new DpiScale(scale, scale), SettingsWindowPlacement.Preferred);
 
         Assert.Equal(new Rectangle(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2,
             width, height), target);
@@ -29,8 +29,8 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     [InlineData(240, 320, 240, 320)]
     public void OnlyTheConstrainedAxesShrink(int width, int height, int expectedWidth, int expectedHeight)
     {
-        var area = new Rectangle(1920, 48, width, height);
-        var target = SettingsWindowPlacement.Fit(area, new DpiScale(1, 1), SettingsWindowPlacement.Preferred);
+        Rectangle area = new(1920, 48, width, height);
+        Rectangle target = SettingsWindowPlacement.Fit(area, new DpiScale(1, 1), SettingsWindowPlacement.Preferred);
 
         Assert.True(area.Contains(target));
         Assert.Equal(expectedWidth, target.Width);
@@ -40,9 +40,9 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     [Fact]
     public void RestoringUsesTheDestinationHeightAndKeepsACompactStripAtTheBottomEdge()
     {
-        var area = new Rectangle(-1920, 0, 1920, 1040);
-        var strip = new Rectangle(-430, 986, 430, 54);
-        var dpi = new DpiScale(1, 1);
+        Rectangle area = new(-1920, 0, 1920, 1040);
+        Rectangle strip = new(-430, 986, 430, 54);
+        DpiScale dpi = new(1, 1);
         Assert.Equal(strip, SettingsWindowPlacement.Fit(area, dpi, new Size(430, 54), strip));
         Assert.Equal(new Rectangle(-430, 960, 430, 80),
             SettingsWindowPlacement.Fit(area, dpi, new Size(430, 80), strip));
@@ -53,9 +53,9 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     [Fact]
     public void RemovingTheOriginalMonitorClampsTheReturnPositionAndResetCentersTheSmallWindow()
     {
-        var area = new Rectangle(0, 40, 1920, 1040);
-        var origin = new Rectangle(-1600, -540, 336, 448);
-        var dpi = new DpiScale(1.25, 1.25);
+        Rectangle area = new(0, 40, 1920, 1040);
+        Rectangle origin = new(-1600, -540, 336, 448);
+        DpiScale dpi = new(1.25, 1.25);
 
         Assert.Equal(new Rectangle(0, 40, 420, 560),
             SettingsWindowPlacement.Fit(area, dpi, SettingsWindowPlacement.Default, origin));
@@ -66,7 +66,7 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
     [Fact]
     public Task SettingsAndLoginCanBorrowTheSameWindowWithoutLosingStripBoundsOrTopmost() => host.RunAsync(() =>
     {
-        var window = new Window
+        Window window = new()
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false,
             ShowActivated = false, Width = 360, Height = 54, MinWidth = 240, Topmost = true
@@ -74,12 +74,12 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
         try
         {
             new WindowInteropHelper(window).EnsureHandle();
-            var size = new Size(360, 54);
+            Size size = new(360, 54);
             SettingsWindowPlacement.Center(window, size);
-            var origin = SettingsWindowPlacement.Capture(window, strip: true);
+            SettingsWindowPlacement origin = SettingsWindowPlacement.Capture(window, strip: true);
             Assert.Equal(window.Width, origin.StripWidth);
             SettingsWindowPlacement.Center(window, SettingsWindowPlacement.Preferred);
-            var settings = SettingsWindowPlacement.Capture(window, strip: false);
+            SettingsWindowPlacement settings = SettingsWindowPlacement.Capture(window, strip: false);
             Assert.Null(settings.StripWidth);
             Assert.True(settings.Origin.Height > origin.Origin.Height);
             SettingsWindowPlacement.Center(window, SettingsWindowPlacement.Default);

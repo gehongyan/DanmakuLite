@@ -1,7 +1,7 @@
-using System.Windows.Controls.Primitives;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Tests.Translation;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
@@ -16,7 +16,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     private static TranslationWindow Create(TranslationOptions? options = null, string? apiKey = "saved-openai",
         string? baiduSecret = null, string? googleKey = null)
     {
-        var profile = new TranslationProfile().Change(TranslationArea.Captions, options ?? Saved, apiKey, baiduSecret, googleKey);
+        TranslationProfile profile = new TranslationProfile().Change(TranslationArea.Captions, options ?? Saved, apiKey, baiduSecret, googleKey);
         return new(profile, TranslationArea.Captions, _ => throw new InvalidOperationException("不能自动下载模型"));
     }
 
@@ -27,9 +27,9 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [Fact]
     public Task BaiduHistoryNoticeIsSpecificToCaptionSettings() => host.RunAsync(() =>
     {
-        foreach (var area in Enum.GetValues<TranslationArea>())
+        foreach (TranslationArea area in Enum.GetValues<TranslationArea>())
         {
-            var view = new TranslationWindow(new TranslationProfile(), area, _ => throw new InvalidOperationException());
+            TranslationWindow view = new(new TranslationProfile(), area, _ => throw new InvalidOperationException());
             try
             {
                 view.Baidu.IsChecked = true;
@@ -46,7 +46,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [Fact]
     public Task SavedKeyIsNeverDisplayedAndOnlyRetainedOnItsOriginalEndpoint() => host.RunAsync(() =>
     {
-        var view = Create();
+        TranslationWindow view = Create();
         try
         {
             Assert.Empty(view.ApiKey.Password);
@@ -70,7 +70,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [Fact]
     public Task ClearingTheKeyAllowsAnUnauthenticatedServiceButStillChecksModelAndUrl() => host.RunAsync(() =>
     {
-        var view = Create();
+        TranslationWindow view = Create();
         try
         {
             view.Endpoint.Text = "http://translate.example.org/v1";
@@ -90,7 +90,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [Fact]
     public Task LocalTranslationPreservesThePreviousServiceAndPreventsIdenticalLanguages() => host.RunAsync(() =>
     {
-        var view = Create();
+        TranslationWindow view = Create();
         try
         {
             view.Endpoint.Text = "https://other.example.org/v1";
@@ -115,8 +115,8 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [Fact]
     public Task BaiduRequiresAMatchingAppIdAndNeverUsesAnotherServicesKey() => host.RunAsync(() =>
     {
-        var options = Saved with { Mode = TranslationMode.Baidu, BaiduAppId = "12345" };
-        var view = Create(options, baiduSecret: "saved-baidu");
+        TranslationOptions options = Saved with { Mode = TranslationMode.Baidu, BaiduAppId = "12345" };
+        TranslationWindow view = Create(options, baiduSecret: "saved-baidu");
         try
         {
             Assert.Equal(Visibility.Visible, view.BaiduSettings.Visibility);
@@ -156,7 +156,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData(false)]
     public Task OnlyTheActiveServiceCanClearItsOwnKey(bool baidu) => host.RunAsync(() =>
     {
-        var view = Create(Saved with { BaiduAppId = "123" }, baiduSecret: "saved-baidu", googleKey: "saved-google");
+        TranslationWindow view = Create(Saved with { BaiduAppId = "123" }, baiduSecret: "saved-baidu", googleKey: "saved-google");
         try
         {
             view.ClearKey.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -180,7 +180,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData("自动检测", "粤语")]
     public Task GoogleRejectsCantoneseForEitherLanguage(string source, string target) => host.RunAsync(() =>
     {
-        var view = Create(new(TranslationMode.Google, source, target), apiKey: null, googleKey: "saved-google");
+        TranslationWindow view = Create(new(TranslationMode.Google, source, target), apiKey: null, googleKey: "saved-google");
         try
         {
             Assert.Equal(Visibility.Visible, view.GoogleSettings.Visibility);
@@ -188,7 +188,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
             Assert.Empty(view.GoogleKey.Password);
             Assert.False(view.TrySave());
             Assert.Contains("粤语", view.Error.Text);
-            var cantonese = view.Sources.Children.OfType<RadioButton>().Single(b => b.Content is "粤语");
+            RadioButton cantonese = view.Sources.Children.OfType<RadioButton>().Single(b => b.Content is "粤语");
             Assert.False(cantonese.IsEnabled);
             view.Ollama.IsChecked = true;
             Assert.True(view.TrySave());
@@ -202,12 +202,12 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     public Task PullIsExplicitAndAFailureOffersManualInstallation() => host.RunAsync(() =>
     {
         int calls = 0;
-        using var http = new HttpClient(new TranslationRequestHandler((_, _) =>
+        using HttpClient http = new(new TranslationRequestHandler((_, _) =>
         {
             calls++;
             return Task.FromException<HttpResponseMessage>(new HttpRequestException());
         }));
-        var view = CreateOllama(http);
+        TranslationWindow view = CreateOllama(http);
         try
         {
             string prompt = "";
@@ -232,9 +232,9 @@ public sealed class TranslationWindowTests(WpfTestHost host)
     [InlineData(false)]
     public async Task BothClosingAndCancellingStopTheModelDownload(bool close)
     {
-        var pull = Task.CompletedTask;
+        Task pull = Task.CompletedTask;
         CancellationToken token = default;
-        using var http = new HttpClient(new TranslationRequestHandler(async (_, ct) =>
+        using HttpClient http = new(new TranslationRequestHandler(async (_, ct) =>
         {
             token = ct;
             await Task.Delay(Timeout.Infinite, ct);
@@ -242,7 +242,7 @@ public sealed class TranslationWindowTests(WpfTestHost host)
         }));
         await host.RunAsync(() =>
         {
-            var view = CreateOllama(http);
+            TranslationWindow view = CreateOllama(http);
             try
             {
                 pull = view.RequestDownloadAsync(_ => true);

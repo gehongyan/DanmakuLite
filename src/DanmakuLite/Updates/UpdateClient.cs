@@ -35,7 +35,7 @@ internal sealed class UpdateClient : IDisposable
         ct.ThrowIfCancellationRequested();
         string key = PublicKey.Value;
         Version current = AppVersion.Current;
-        var mirror = new UpdateFeed(_github, new Uri(GitHub + "latest/download/"), key);
+        UpdateFeed mirror = new(_github, new Uri(GitHub + "latest/download/"), key);
         UpdateRelease? release;
         try
         {
@@ -55,7 +55,7 @@ internal sealed class UpdateClient : IDisposable
     {
         ct.ThrowIfCancellationRequested();
         string key = PublicKey.Value;
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DanmakuLite", "Updates");
         try
         {
@@ -63,7 +63,7 @@ internal sealed class UpdateClient : IDisposable
         }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested)
         {
-            var root = new Uri($"{GitHub}download/v{update.Version}/");
+            Uri root = new($"{GitHub}download/v{update.Version}/");
             return await new UpdateFeed(_github, root, key).DownloadAsync(update, folder, ct);
         }
     }
@@ -71,11 +71,11 @@ internal sealed class UpdateClient : IDisposable
     public static void Launch(string path, UpdateRelease update)
     {
         // 保持只读句柄直到创建安装进程，阻止校验后被改写或替换。
-        using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using FileStream file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (update.Version <= AppVersion.Current || file.Length != update.Size ||
             Convert.ToHexStringLower(SHA256.HashData(file)) != update.Sha256)
             throw new InvalidOperationException("安装包已变化，请重新下载。");
-        using var process = Process.Start(new ProcessStartInfo(path)
+        using Process process = Process.Start(new ProcessStartInfo(path)
         {
             UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path),
             ArgumentList = { "/UPDATE" }

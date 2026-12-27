@@ -1,9 +1,9 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Services.Persistence;
 using System.IO;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Services.Persistence;
 
 namespace DanmakuLite.Tests.Services;
 
@@ -24,7 +24,7 @@ public sealed class EventGroupStoreTests : IDisposable
         Directory.CreateDirectory(_folder);
         File.WriteAllBytes(Path.Combine(_folder, "settings.json"),
             JsonSerializer.SerializeToUtf8Bytes(new { Opacity = 47, ChatLayout = layout }));
-        var settings = new LocalStore(_folder).ReadSettings();
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(47, settings.Opacity);
         return settings;
     }
@@ -32,15 +32,16 @@ public sealed class EventGroupStoreTests : IDisposable
     [Fact]
     public void GroupsAndTheirDockedOrFloatingLocationsSurviveModeChangesAndRestarts()
     {
-        var layout = new ChatLayout
+        ChatLayout layout = new()
         {
             Columns = 3,
             Groups = [new(Last, "打赏", [LiveEventKind.Gift, LiveEventKind.SuperChat], false),
                 new(First, "欢迎", [LiveEventKind.Enter])]
         };
-        var workspace = WorkspaceLayout.Create(layout, 3).Float(Last, -58, 24)
+        WorkspaceLayout workspace = WorkspaceLayout.Create(layout, 3).Float(Last, -58, 24)
             .AddTool(FeedGroup.Rank, false).AddTool(FeedGroup.Captions, true);
-        var settings = new AppSettings { ChatLayout = layout with { Workspace = workspace } };
+        AppSettings settings = new()
+        { ChatLayout = layout with { Workspace = workspace } };
         settings.SwitchPreset("主播");
         Assert.Empty(settings.ChatLayout.Groups);
         settings.ChatLayout = new ChatLayout { Groups = [new(Last, "提醒", [LiveEventKind.Warning])] };
@@ -49,12 +50,12 @@ public sealed class EventGroupStoreTests : IDisposable
         settings.SwitchPreset("观众");
         settings = Restart(settings);
         Assert.Equal([Last, First], settings.ChatLayout.Groups.Select(group => group.Id));
-        var group = settings.ChatLayout.Groups[0];
+        EventGroup group = settings.ChatLayout.Groups[0];
         Assert.Equal("打赏", group.Name);
         Assert.Equal(new[] { LiveEventKind.Gift, LiveEventKind.SuperChat }, group.Events);
         Assert.False(group.KeepOriginal);
         Assert.True(settings.ChatLayout.Groups[1].KeepOriginal);
-        var restored = settings.ChatLayout.Workspace;
+        WorkspaceLayout? restored = settings.ChatLayout.Workspace;
         Assert.NotNull(restored);
         Assert.Equal(workspace.Root, restored.Root);
         Assert.Equal(Last, Assert.Single(restored.Floating).Groups);
@@ -87,7 +88,7 @@ public sealed class EventGroupStoreTests : IDisposable
             new { Id = Last, Name = "末组", Events = "bad" },
             new { Id = Last, Name = "末组", Events = events, KeepOriginal = "bad" }
         ];
-        var layout = Read(new { Groups = groups }).ChatLayout;
+        ChatLayout layout = Read(new { Groups = groups }).ChatLayout;
         Assert.Equal(["VIP", "末组"], layout.Groups.Select(group => group.Name));
         Assert.Equal([First, Last], layout.Groups.Select(group => group.Id));
         Assert.Equal(new[] { LiveEventKind.Gift, LiveEventKind.Chat }, layout.Groups[0].Events);
@@ -99,12 +100,12 @@ public sealed class EventGroupStoreTests : IDisposable
     [InlineData(true)]
     public void MissingOrExtraCustomPaneDiscardsOnlyTheWorkspace(bool extra)
     {
-        var groups = new[] { new EventGroup(First, "礼物提醒", [LiveEventKind.Gift]) };
-        var workspace = extra
+        EventGroup[] groups = new[] { new EventGroup(First, "礼物提醒", [LiveEventKind.Gift]) };
+        WorkspaceLayout workspace = extra
             ? new WorkspaceLayout(new PaneNode(FeedGroup.All | First), [new FloatingPane(Last, 25, 33)])
             : new WorkspaceLayout(new PaneNode(FeedGroup.All), []);
         Assert.True(workspace.IsValid());
-        var layout = Read(new { Groups = groups, Workspace = workspace, Columns = 3 }).ChatLayout;
+        ChatLayout layout = Read(new { Groups = groups, Workspace = workspace, Columns = 3 }).ChatLayout;
         Assert.Null(layout.Workspace);
         Assert.Equal(3, layout.Columns);
         Assert.Equal(First, Assert.Single(layout.Groups).Id);
@@ -114,8 +115,8 @@ public sealed class EventGroupStoreTests : IDisposable
     [Fact]
     public void MalformedGroupsDoNotDiscardIndependentToolPanels()
     {
-        var workspace = WorkspaceLayout.Create(new(), 2).AddTool(FeedGroup.Captions, true);
-        var layout = Read(new { Groups = "bad", Workspace = workspace }).ChatLayout;
+        WorkspaceLayout workspace = WorkspaceLayout.Create(new(), 2).AddTool(FeedGroup.Captions, true);
+        ChatLayout layout = Read(new { Groups = "bad", Workspace = workspace }).ChatLayout;
         Assert.Empty(layout.Groups);
         Assert.NotNull(layout.Workspace);
         Assert.True(layout.Workspace.Contains(FeedGroup.Captions));

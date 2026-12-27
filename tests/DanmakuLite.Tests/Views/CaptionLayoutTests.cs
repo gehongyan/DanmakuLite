@@ -10,7 +10,7 @@ public sealed class CaptionLayoutTests
     [InlineData(true, false, 80)]
     public void StripOnlyReservesASingleLineWhileListening(bool listening, bool failed, int height)
     {
-        var layout = new CaptionLayout(true, false, listening, failed);
+        CaptionLayout layout = new(true, false, listening, failed);
         Assert.Equal(listening, layout.Visible);
         Assert.True(layout.SingleLine);
         Assert.Equal(height, layout.StripHeight);
@@ -19,7 +19,7 @@ public sealed class CaptionLayoutTests
     [Fact]
     public void ExpandedStripAddsRoomForSeveralCaptionsWithoutChangingTheComposerHeight()
     {
-        var strip = new CaptionLayout(true, false, true, false);
+        CaptionLayout strip = new(true, false, true, false);
         Assert.Equal(144, strip.ListHeight(80, false, false));
         Assert.Equal(80, strip.StripHeight);
         Assert.Equal(0, (strip with { Listening = false }).ListHeight(224, false, false));
@@ -35,14 +35,14 @@ public sealed class CaptionLayoutTests
     public void ExpandedListLeavesRoomForTheComposerAndWindowControls(
         double height, bool compact, bool badge, bool alert, double expected)
     {
-        var layout = new CaptionLayout(false, compact, true, false);
+        CaptionLayout layout = new(false, compact, true, false);
         Assert.Equal(expected, layout.ListHeight(height, badge, alert));
     }
 
     [Fact]
     public void StatisticsAndEntranceRowsDoNotConsumeTheFeedOrComposer()
     {
-        var layout = new CaptionLayout(false, false, true, false, 56);
+        CaptionLayout layout = new(false, false, true, false, 56);
         Assert.Equal(364, layout.MinimumHeight(true));
         Assert.Equal(210, layout.MinimumHeight(false));
         Assert.Equal(86, layout.ListHeight(364, true, false));
@@ -52,9 +52,9 @@ public sealed class CaptionLayoutTests
     [Fact]
     public void StripKeepsTheLatestWordsOnResizeWithoutBreakingEmoji()
     {
-        var strip = new CaptionLayout(true, false, true, false);
+        CaptionLayout strip = new(true, false, true, false);
         const string phrase = "今天的新消息已经收到，大家好，明天晚上七点见";
-        var shortLine = strip.Fit(phrase, 240);
+        string shortLine = strip.Fit(phrase, 240);
         Assert.StartsWith("…", shortLine);
         Assert.EndsWith("明天晚上七点见", shortLine);
         Assert.Equal(phrase, strip.Fit(phrase, 520));
@@ -65,7 +65,7 @@ public sealed class CaptionLayoutTests
     [Fact]
     public void FailureIsStillVisibleOutsideTheStrip()
     {
-        var normal = new CaptionLayout(false, false, false, true);
+        CaptionLayout normal = new(false, false, false, true);
         Assert.True(normal.Visible);
         Assert.False(normal.SingleLine);
         Assert.True((normal with { Compact = true }).SingleLine);

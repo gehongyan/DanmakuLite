@@ -24,15 +24,15 @@ internal sealed class InitialRoomStatistics(MessageTimeline timeline)
         }
         // 切走预设期间返回的值仍可复用。时间线只填当前开启且尚无实时值的项目。
         if (_values.Count != 0) timeline.SeedStatistics(_values);
-        var missing = timeline.MissingStatistics().Where(kind =>
+        LiveEventKind[] missing = timeline.MissingStatistics().Where(kind =>
             (kind is LiveEventKind.LikeCount or LiveEventKind.Watched or LiveEventKind.Followers or LiveEventKind.FanClub)
             && _requested.Add(kind)).ToArray();
         if (missing.Length == 0) return;
         try
         {
-            var values = await fetch(room.RoomId, missing, connection);
+            IReadOnlyDictionary<LiveEventKind, string> values = await fetch(room.RoomId, missing, connection);
             if (connection.IsCancellationRequested || _connection != connection) return;
-            foreach (var (kind, value) in values) _values.TryAdd(kind, value);
+            foreach ((LiveEventKind kind, string? value) in values) _values.TryAdd(kind, value);
             timeline.SeedStatistics(values);
         }
         catch (Exception e) when (e is BilibiliException or HttpRequestException or OperationCanceledException

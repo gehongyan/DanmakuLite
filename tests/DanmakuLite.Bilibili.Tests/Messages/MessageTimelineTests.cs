@@ -39,12 +39,12 @@ public class MessageTimelineTests
     [Fact]
     public void IndividualActivitiesKeepEachPersonsLevel()
     {
-        foreach (var kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardEntry })
+        foreach (LiveEventKind kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardEntry })
         {
-            var history = new MessageTimeline();
-            var first = new LiveMessage(MessageKind.Interaction, "小夏", "互动", DateTimeOffset.UnixEpoch, UserId: 21)
+            MessageTimeline history = new();
+            LiveMessage first = new(MessageKind.Interaction, "小夏", "互动", DateTimeOffset.UnixEpoch, UserId: 21)
                 { Event = kind, WealthLevel = 28 };
-            var second = first with { UserId = 22, Nickname = "小秋", WealthLevel = 11 };
+            LiveMessage second = first with { UserId = 22, Nickname = "小秋", WealthLevel = 11 };
             history.Accept(first);
             history.Accept(second);
             Assert.Equal([first, second], history.Read().Select(row => row.Message));
@@ -54,12 +54,12 @@ public class MessageTimelineTests
     [Fact]
     public void DisabledSuperChatNoticesDoNotAffectDeliveryOrReadState()
     {
-        var history = new MessageTimeline();
+        MessageTimeline history = new();
         history.SetVisibleEvents([LiveEventKind.SuperChat]);
         history.Accept(Event(MessageKind.SuperChatDelete, "sc1"));
         history.Accept(Event(MessageKind.SuperChat, "sc1"));
         history.Accept(Event(MessageKind.SuperChat, "sc2"));
-        var rows = history.Read();
+        TimelineEntry[] rows = history.Read();
         Assert.Equal(["sc1", "sc2"], rows.Select(row => row.Message.Id));
         history.SetRead(rows[1], true);
         long revision = history.Revision;
@@ -74,11 +74,11 @@ public class MessageTimelineTests
     [Fact]
     public void EachSuperChatRecallHasAnIndependentNoticeAndMissingOriginalsUseTheId()
     {
-        var history = new MessageTimeline();
+        MessageTimeline history = new();
         history.SetVisibleEvents([LiveEventKind.SuperChat, LiveEventKind.SuperChatRecall]);
-        var original = Event(MessageKind.SuperChat, "sc-7") with { UserId = 48 };
+        LiveMessage original = Event(MessageKind.SuperChat, "sc-7") with { UserId = 48 };
         history.Accept(original);
-        var sc = Assert.Single(history.Read());
+        TimelineEntry sc = Assert.Single(history.Read());
         history.SetRead(sc, true);
         for (int i = 0; i < 2; i++)
         {
@@ -86,7 +86,7 @@ public class MessageTimelineTests
             history.Accept(Event(MessageKind.SuperChatDelete, "sc-12"));
         }
         history.Accept(Event(MessageKind.SuperChat, "sc-12"));
-        var notices = history.Read(MessageKind.Interaction);
+        TimelineEntry[] notices = history.Read(MessageKind.Interaction);
         Assert.Equal(2, notices.Length);
         Assert.All(notices, row =>
         {
@@ -108,8 +108,8 @@ public class MessageTimelineTests
     [Fact]
     public void DeduplicationDoesNotSuppressRepeatedTextWithNoIdentifier()
     {
-        var history = new MessageTimeline();
-        for (var i = 0; i < 2; i++)
+        MessageTimeline history = new();
+        for (int i = 0; i < 2; i++)
         {
             history.Accept(Event(MessageKind.Gift, "gift:1"));
             history.Accept(Event(MessageKind.Chat, null));
@@ -121,7 +121,7 @@ public class MessageTimelineTests
     [Fact]
     public void BufferSizeIsBoundedUnderConcurrentDelivery()
     {
-        var history = new MessageTimeline(30);
+        MessageTimeline history = new(30);
         Parallel.For(0, 2000, i => history.Accept(Event(MessageKind.Chat, i.ToString())));
         Assert.Equal(Enumerable.Range(1971, 30).Select(i => (long)i), history.Read().Select(m => m.Sequence));
     }

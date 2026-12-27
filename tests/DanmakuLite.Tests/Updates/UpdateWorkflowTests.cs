@@ -35,7 +35,7 @@ public sealed class UpdateWorkflowTests
         await workflow.RunAsync(true, false, default);
         Assert.Equal(2, checks);
         Assert.Same(latest, Assert.Single(downloads));
-        var installed = Assert.Single(installations);
+        (string Path, UpdateRelease Release) installed = Assert.Single(installations);
         Assert.Equal("offline", installed.Path);
         Assert.Same(latest, installed.Release);
         Assert.Equal("忙碌中", workflow.Status);

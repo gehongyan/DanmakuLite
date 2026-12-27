@@ -1,6 +1,6 @@
-using DanmakuLite.Speech.Installation;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using DanmakuLite.Speech.Installation;
 using SherpaOnnx;
 
 namespace DanmakuLite.Speech.Recognition;

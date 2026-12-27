@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Media.Effects;
 
 namespace DanmakuLite.Effects;
@@ -6,9 +7,9 @@ internal sealed class TextContrastEffect : ShaderEffect
 {
     private static readonly Lazy<PixelShader> Shader = new(() =>
     {
-        using var source = typeof(TextContrastEffect).Assembly.GetManifestResourceStream("TextContrast.ps")
+        using Stream source = typeof(TextContrastEffect).Assembly.GetManifestResourceStream("TextContrast.ps")
             ?? throw new InvalidOperationException("缺少高对比文字资源。");
-        var shader = new PixelShader();
+        PixelShader shader = new();
         shader.SetStreamSource(source);
         shader.Freeze();
         return shader;

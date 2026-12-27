@@ -1,7 +1,7 @@
-using System.Windows.Controls.Primitives;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Tests.Translation;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
@@ -26,19 +26,19 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
     [Fact]
     public Task PickingAListedModelTestsUnsavedValuesAndPreservesManualNames() => host.RunAsync(() =>
     {
-        var requests = new List<string>();
-        using var http = new HttpClient(new TranslationRequestHandler(async (request, ct) =>
+        List<string> requests = new();
+        using HttpClient http = new(new TranslationRequestHandler(async (request, ct) =>
         {
             requests.Add(request.RequestUri!.AbsoluteUri);
             Assert.Equal("Bearer entered-key", request.Headers.Authorization?.ToString());
             if (request.Method == HttpMethod.Get)
                 return Reply("""{"data":[{"id":"alpha"},{"id":"beta"}]}""");
-            var body = await request.Content!.ReadAsStringAsync(ct);
+            string body = await request.Content!.ReadAsStringAsync(ct);
             Assert.Contains("\"model\":\"beta\"", body);
             return Reply("""{"choices":[{"message":{"content":"译文"}}]}""");
         }));
         CaptionTranslator translator = new(http);
-        var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => translator);
+        TranslationWindow view = new(Saved, TranslationArea.Captions, _ => translator);
         try
         {
             view.Model.ApplyTemplate();
@@ -76,7 +76,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
     public Task OllamaSelectionIsIndependentOfOpenAiAndSurvivesAnEmptyRefresh() => host.RunAsync(() =>
     {
         int calls = 0;
-        using var http = new HttpClient(new TranslationRequestHandler(async (request, ct) =>
+        using HttpClient http = new(new TranslationRequestHandler(async (request, ct) =>
         {
             Assert.True(request.RequestUri!.IsLoopback);
             Assert.Null(request.Headers.Authorization);
@@ -86,7 +86,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
             return Reply("""{"message":{"content":"欢迎"}}""");
         }));
         CaptionTranslator translator = new(http);
-        var view = new TranslationWindow(Saved, TranslationArea.Incoming, _ => translator);
+        TranslationWindow view = new(Saved, TranslationArea.Incoming, _ => translator);
         try
         {
             Assert.True(view.LoadModelsAsync().IsCompletedSuccessfully);
@@ -112,13 +112,13 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
     [Fact]
     public Task MachineTestsUseTheSelectedCredentialsAndNeverSaveOrSendTheDraft() => host.RunAsync(() =>
     {
-        var baidu = new TranslationHandler("""{"trans_result":[{"dst":"Hello"}]}""");
-        var google = new TranslationHandler("""{"data":{"translations":[{"translatedText":"Welcome"}]}}""");
-        using var first = new HttpClient(baidu);
-        using var second = new HttpClient(google);
+        TranslationHandler baidu = new("""{"trans_result":[{"dst":"Hello"}]}""");
+        TranslationHandler google = new("""{"data":{"translations":[{"translatedText":"Welcome"}]}}""");
+        using HttpClient first = new(baidu);
+        using HttpClient second = new(google);
         CaptionTranslator baiduClient = new(first);
         CaptionTranslator googleClient = new(second);
-        var view = new TranslationWindow(Saved, TranslationArea.Draft,
+        TranslationWindow view = new(Saved, TranslationArea.Draft,
             options => options.Mode == TranslationMode.Baidu ? baiduClient : googleClient);
         try
         {
@@ -151,14 +151,14 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
     [Fact]
     public Task UnsupportedListingAllowsAManualModelAndFailedTestKeepsTheDialogEditable() => host.RunAsync(() =>
     {
-        using var http = new HttpClient(new TranslationRequestHandler((request, _) =>
+        using HttpClient http = new(new TranslationRequestHandler((request, _) =>
         {
             Assert.Equal("Bearer previous-key", request.Headers.Authorization?.ToString());
             return Task.FromResult(Reply("private", request.Method == HttpMethod.Get
                 ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden));
         }));
         CaptionTranslator translator = new(http);
-        var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => translator);
+        TranslationWindow view = new(Saved, TranslationArea.Captions, _ => translator);
         try
         {
             Assert.True(view.LoadModelsAsync().IsCompletedSuccessfully);
@@ -180,7 +180,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
     public async Task ClosingOrChangingServiceCancelsOutstandingRequests(bool close)
     {
         CancellationToken token = default;
-        using var http = new HttpClient(new TranslationRequestHandler(async (_, ct) =>
+        using HttpClient http = new(new TranslationRequestHandler(async (_, ct) =>
         {
             token = ct;
             await Task.Delay(Timeout.Infinite, ct);
@@ -190,7 +190,7 @@ public sealed class TranslationPreviewTests(WpfTestHost host)
         Task lookup = Task.CompletedTask, test = Task.CompletedTask;
         await host.RunAsync(() =>
         {
-            var view = new TranslationWindow(Saved, TranslationArea.Captions, _ => translator);
+            TranslationWindow view = new(Saved, TranslationArea.Captions, _ => translator);
             try
             {
                 lookup = view.LoadModelsAsync();

@@ -1,9 +1,9 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Settings;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -34,9 +34,10 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task SwitchingRefreshesAllControlsWithoutChangingGlobalPreferences() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var panel = view.PresetPanel;
-        var settings = new AppSettings { HotKey = "Ctrl+F9" };
+        SettingsView view = new();
+        PresetSettingsView panel = view.PresetPanel;
+        AppSettings settings = new()
+        { HotKey = "Ctrl+F9" };
         int changes = 0;
         int switches = 0;
         panel.Changed += () => switches++;
@@ -86,8 +87,8 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ResetRestoresAccountPresenceOnlyForTheActiveMode() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
         Assert.True(view.MaintainPresence.IsChecked);
         Switch(view.PresetPanel, "主播");
@@ -110,16 +111,17 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task BothModesSaveEditsAndResetOnlyTheActiveMode() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { Width = 943, Height = 624, OnTop = false };
+        AppSettings settings = new()
+        { Width = 943, Height = 624, OnTop = false };
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
-        var view = new SettingsView();
-        var panel = view.PresetPanel;
+        SettingsView view = new();
+        PresetSettingsView panel = view.PresetPanel;
         view.Open(settings, null, true);
         Toggle(view.ShowComposer);
         Toggle(view.ShowMessagePins);
         Toggle(view.OnlyUnread);
         settings.Toolbar = [.. settings.Toolbar.Reverse()];
-        var viewerButtons = settings.Toolbar.ToArray();
+        ToolbarItem[] viewerButtons = settings.Toolbar.ToArray();
         settings.ChatLayout = new() { Columns = 3 };
         Switch(panel, "主播");
         Assert.False(view.OnlyUnread.IsChecked);
@@ -172,10 +174,10 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task AppearanceIsSharedWhileEachModeRetainsItsMessageDetails() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = new SettingsView();
+        AppSettings settings = new();
+        SettingsView view = new();
         view.Open(settings, null, true);
-        var panel = view.PresetPanel;
+        PresetSettingsView panel = view.PresetPanel;
         view.LightMode.IsChecked = true;
         view.LightMode.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.OpacitySlider.Value = 57;
@@ -220,16 +222,16 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task RestoringRecommendationsKeepsReadingEditsButResettingTheModeClearsThem() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = new SettingsView();
+        AppSettings settings = new();
+        SettingsView view = new();
         view.Open(settings, null, true);
         Switch(view.PresetPanel, "主播");
-        var panel = view.EventsPanel;
-        var rows = panel.EventSections.Children.Cast<StackPanel>().SelectMany(group => group.Children.Cast<EventSettingRow>())
+        EventSettingsView panel = view.EventsPanel;
+        Dictionary<LiveEventKind, EventSettingRow> rows = panel.EventSections.Children.Cast<StackPanel>().SelectMany(group => group.Children.Cast<EventSettingRow>())
             .ToDictionary(row => row.Kind);
-        var entry = rows[LiveEventKind.Enter];
-        var follow = rows[LiveEventKind.Follow];
-        var online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box => (LiveEventKind)box.Tag == LiveEventKind.Online);
+        EventSettingRow entry = rows[LiveEventKind.Enter];
+        EventSettingRow follow = rows[LiveEventKind.Follow];
+        CheckBox online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box => (LiveEventKind)box.Tag == LiveEventKind.Online);
         Assert.True(entry.VisibilityToggle.IsChecked);
         Assert.True(online.IsChecked);
         Assert.True(entry.OnDisplay.IsChecked);
@@ -284,22 +286,24 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
     [InlineData(334)]
     public Task PresetsAndReadingSwitchesFitTheSettingsViewport(int width) => host.RunAsync(() =>
     {
-        var view = new SettingsView { FontSize = 13 };
-        var settings = new AppSettings();
+        SettingsView view = new()
+        { FontSize = 13 };
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         view.Open(settings, null, true);
-        var panel = view.PresetPanel;
+        PresetSettingsView panel = view.PresetPanel;
         view.Measure(new Size(width, 518));
         view.Arrange(new Rect(0, 0, width, 518));
         view.UpdateLayout();
-        foreach (var option in new[] { view.ShowComposer, view.OnlyUnread, view.KeepImportantUnread })
+        foreach (CheckBox? option in new[] { view.ShowComposer, view.OnlyUnread, view.KeepImportantUnread })
         {
-            var label = new TextBlock { Text = (string)option.Content, FontSize = option.FontSize, FontFamily = option.FontFamily };
+            TextBlock label = new()
+            { Text = (string)option.Content, FontSize = option.FontSize, FontFamily = option.FontFamily };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Assert.True(label.DesiredSize.Width + 34 <= option.ActualWidth);
             Assert.True(option.TranslatePoint(new Point(option.ActualWidth, 0), view).X <= width);
         }
-        foreach (var item in new FrameworkElement[] { panel.Viewer, panel.Streamer, panel.Reset, view.Shortcuts })
+        foreach (FrameworkElement item in new FrameworkElement[] { panel.Viewer, panel.Streamer, panel.Reset, view.Shortcuts })
         {
             Assert.True(item.ActualWidth > 0);
             Assert.True(item.TranslatePoint(new Point(item.ActualWidth, 0), view).X <= width);

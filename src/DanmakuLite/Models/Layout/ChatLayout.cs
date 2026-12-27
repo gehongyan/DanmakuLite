@@ -45,9 +45,9 @@ internal sealed record ChatLayout
 
     internal FeedGroup Route(LiveEventKind kind)
     {
-        var original = LiveEventOptions.Feed(kind);
-        var groups = original;
-        foreach (var item in Groups)
+        FeedGroup original = LiveEventOptions.Feed(kind);
+        FeedGroup groups = original;
+        foreach (EventGroup item in Groups)
         {
             if (!item.Events.Contains(kind)) continue;
             groups |= item.Id;

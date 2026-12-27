@@ -96,11 +96,11 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(page);
         ct.ThrowIfCancellationRequested();
 
-        var session = _account.Current;
+        LoginSession session = _account.Current;
         Wbi signer = await _account.GetSignerAsync(session, ct).ConfigureAwait(false);
 
         if (session != _account.Current) throw new BilibiliException(-101, "账号已切换，请重新搜索。");
-        var result = await RoomSearchApi.FetchAsync(_transport, session, signer, keyword.Trim(), page, ct)
+        RoomPage result = await RoomSearchApi.FetchAsync(_transport, session, signer, keyword.Trim(), page, ct)
             .ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         if (session != _account.Current) throw new BilibiliException(-101, "账号已切换，请重新搜索。");
@@ -143,13 +143,13 @@ public sealed class BilibiliClient : IRoomDirectory, IDisposable
         ArgumentNullException.ThrowIfNull(consumePcm);
         ct.ThrowIfCancellationRequested();
 
-        var session = _account.Current;
+        LoginSession session = _account.Current;
         JsonElement reply;
         try
         {
             Wbi signer = await _account.GetSignerAsync(session, ct).ConfigureAwait(false);
 
-            var query = LiveVoice.PlayQuery(signer, roomId, LiveLocation);
+            string query = LiveVoice.PlayQuery(signer, roomId, LiveLocation);
             reply = await _transport.RequestAsync(session, LiveApi + "/xlive/web-room/v2/index/getRoomPlayInfo?" + query,
                 ct, $"https://live.bilibili.com/{roomId}").ConfigureAwait(false);
         }

@@ -1,8 +1,8 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Settings;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -15,7 +15,7 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
     [Fact]
     public Task NewGroupRequiresAnAvailableNameAndAtLeastOneMessageEvent() => host.RunAsync(() =>
     {
-        var editor = new EventGroupWindow("", [], ["SC", "礼物"], _ => null);
+        EventGroupWindow editor = new("", [], ["SC", "礼物"], _ => null);
         try
         {
             Assert.True(editor.EnableSelected && editor.KeepOriginal);
@@ -45,7 +45,7 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
     public Task FilteredActionsChangeOnlyMatchesAndEditingLeavesInputsUntouched() => host.RunAsync(() =>
     {
         LiveEventKind[] original = [LiveEventKind.Gift];
-        var editor = new EventGroupWindow("支持", original, ["支持", "提醒"],
+        EventGroupWindow editor = new("支持", original, ["支持", "提醒"],
             kind => kind == LiveEventKind.Share ? "已关闭" : null) { KeepOriginal = false };
         try
         {
@@ -78,11 +78,11 @@ public sealed class EventGroupWindowTests(WpfTestHost host)
     [Fact]
     public Task IndividualChoicesRefreshTheCountAndSaveButton() => host.RunAsync(() =>
     {
-        var editor = new EventGroupWindow("提醒", [], [], _ => null);
+        EventGroupWindow editor = new("提醒", [], [], _ => null);
         try
         {
-            var options = editor.Sections.Children.Cast<StackPanel>().SelectMany(group => group.Children.OfType<CheckBox>());
-            var gift = options.Single(box => Equals(box.Content, "礼物"));
+            IEnumerable<CheckBox> options = editor.Sections.Children.Cast<StackPanel>().SelectMany(group => group.Children.OfType<CheckBox>());
+            CheckBox gift = options.Single(box => Equals(box.Content, "礼物"));
             gift.IsChecked = true;
             gift.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.True(editor.Save.IsEnabled);

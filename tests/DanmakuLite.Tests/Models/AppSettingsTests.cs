@@ -1,8 +1,8 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Tests.Models;
 
@@ -25,13 +25,13 @@ public class AppSettingsTests
     [Fact]
     public void ExistingSettingsUseSilentViewerDefaultsAndKeepOnlyExplicitChoices()
     {
-        var settings = JsonSerializer.Deserialize<AppSettings>("""{"EventVisibility":{"Enter":true}}""")!;
+        AppSettings settings = JsonSerializer.Deserialize<AppSettings>("""{"EventVisibility":{"Enter":true}}""")!;
         Assert.Empty(settings.EventReadModes);
         Assert.All(Enum.GetValues<LiveEventKind>(), kind => Assert.Equal(ReadMode.Silent, settings.GetReadMode(kind)));
-        foreach (var mode in Enum.GetValues<ReadMode>())
+        foreach (ReadMode mode in Enum.GetValues<ReadMode>())
         {
             settings.SetReadMode(LiveEventKind.Enter, mode);
-            var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+            AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
             Assert.Equal(mode, Assert.Single(restored.EventReadModes).Value);
             Assert.Equal(mode, restored.GetReadMode(LiveEventKind.Enter));
             Assert.True(restored.IsEventVisible(LiveEventKind.Enter));
@@ -42,9 +42,9 @@ public class AppSettingsTests
     [Fact]
     public void StreamerUsesManualReadingForSupportAndGuardsAndKeepsBackgroundEventsSilent()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var events = Enum.GetValues<LiveEventKind>();
+        LiveEventKind[] events = Enum.GetValues<LiveEventKind>();
         LiveEventKind[] manual = [LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard,
             LiveEventKind.GuardRenew, LiveEventKind.GuardChat, LiveEventKind.GuardEmoticonChat, LiveEventKind.GuardEntry];
         LiveEventKind[] silent = [LiveEventKind.Mirror, LiveEventKind.Recall, LiveEventKind.Mvp, LiveEventKind.Battle,
@@ -53,7 +53,7 @@ public class AppSettingsTests
         Assert.All(silent, kind => Assert.Equal(ReadMode.Silent, settings.GetReadMode(kind)));
         Assert.All(events.Except(manual).Except(silent).Where(LiveEventOptions.HasReadMode),
             kind => Assert.Equal(ReadMode.OnDisplay, settings.GetReadMode(kind)));
-        foreach (var kind in events.Where(kind => !LiveEventOptions.HasReadMode(kind)))
+        foreach (LiveEventKind kind in events.Where(kind => !LiveEventOptions.HasReadMode(kind)))
         {
             settings.SetReadMode(kind, ReadMode.Manual);
             Assert.Equal(ReadMode.Silent, settings.GetReadMode(kind));
@@ -66,7 +66,8 @@ public class AppSettingsTests
     [Fact]
     public void OnlyVisibleEventsThatCanBeUnreadEnableTheFilter()
     {
-        var settings = new AppSettings { OnlyUnread = true };
+        AppSettings settings = new()
+        { OnlyUnread = true };
         Assert.False(settings.CanFilterUnread);
         settings.SetEventVisible(LiveEventKind.Online, true);
         settings.SetReadMode(LiveEventKind.Like, ReadMode.Manual);
@@ -80,7 +81,7 @@ public class AppSettingsTests
         settings.SwitchPreset("主播");
         Assert.False(settings.OnlyUnread);
         Assert.True(settings.CanFilterUnread);
-        foreach (var kind in Enum.GetValues<LiveEventKind>())
+        foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
             settings.SetEventVisible(kind, LiveEventOptions.IsStatistic(kind));
         Assert.False(settings.CanFilterUnread);
         settings.SwitchPreset("观众");
@@ -92,7 +93,7 @@ public class AppSettingsTests
     [Fact]
     public void ExplicitModesKeepTheirValueUntilRestoredToTheActiveMode()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
         settings.SetReadMode(LiveEventKind.Like, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.LikeCount, ReadMode.Manual);
@@ -113,7 +114,7 @@ public class AppSettingsTests
     [Fact]
     public void ViewerAndStreamerRecommendDifferentInteractions()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.Equal("观众", settings.CurrentPreset);
         Assert.Equal(1, settings.ChatLayout.Columns);
         Assert.True(settings.ShowComposer);
@@ -130,7 +131,7 @@ public class AppSettingsTests
             LiveEventKind.RedPacketAward, LiveEventKind.LiveStart, LiveEventKind.LiveEnd, LiveEventKind.Warning,
             LiveEventKind.CutOff, LiveEventKind.SilentOn, LiveEventKind.SilentOff, LiveEventKind.Block
         ];
-        var kinds = Enum.GetValues<LiveEventKind>();
+        LiveEventKind[] kinds = Enum.GetValues<LiveEventKind>();
         Assert.Equal(common.Order(), kinds.Where(settings.IsEventVisible));
 
         settings.SwitchPreset("主播");
@@ -168,12 +169,12 @@ public class AppSettingsTests
     [InlineData(LiveEventKind.Activity)]
     public void EventOverridesBelongToTheSelectedMode(LiveEventKind kind)
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEventVisible(kind, true);
         settings.SwitchPreset("主播");
         Assert.Empty(settings.EventVisibility);
         settings.SetEventVisible(kind, false);
-        var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
         Assert.False(restored.IsEventVisible(kind));
         restored.ResetEventVisibility();
         Assert.True(restored.IsEventVisible(kind));
@@ -187,7 +188,7 @@ public class AppSettingsTests
     [Fact]
     public void PresenceFollowsTheSelectedModeAndIsUnaffectedByResettingSubscriptionsAlone()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.True(settings.MaintainPresence);
         settings.MaintainPresence = false;
         settings.SwitchPreset("主播");
@@ -196,7 +197,7 @@ public class AppSettingsTests
         settings.ResetEventVisibility();
         Assert.True(settings.MaintainPresence);
 
-        var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
         Assert.True(restored.MaintainPresence);
         restored.SwitchPreset("观众");
         restored.ResetEventVisibility();
@@ -212,7 +213,8 @@ public class AppSettingsTests
     [Fact]
     public void ModeResetRestoresMessagePinsAndUnreadRetentionWithoutChangingWindowPinning()
     {
-        var settings = new AppSettings { OnTop = false, KeepImportantUnread = true, ShowMessagePins = true };
+        AppSettings settings = new()
+        { OnTop = false, KeepImportantUnread = true, ShowMessagePins = true };
         settings.SwitchPreset("主播");
         Assert.True(settings.ShowMessagePins);
         settings.ShowMessagePins = false;
@@ -233,7 +235,7 @@ public class AppSettingsTests
     [Fact]
     public void EventVisibilityStatisticsAndUnreadSettingsResetOnlyInTheActiveMode()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEventVisible(LiveEventKind.Online, true);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.OnDisplay);
         settings.SwitchPreset("主播");
@@ -273,7 +275,7 @@ public class AppSettingsTests
     [Fact]
     public void AppearanceIsSharedWhileMessageDetailsBelongToEachMode()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.Width = 628;
         settings.Height = 381;
         settings.OnTop = false;
@@ -337,13 +339,14 @@ public class AppSettingsTests
     [Fact]
     public void ResetRestoresTheActiveLayoutAndKeepsWindowAndAccountSettings()
     {
-        var settings = new AppSettings
+        AppSettings settings = new()
         {
             ShowComposer = false, HotKey = "Ctrl+Alt+H", MaintainPresence = true, CheckForUpdates = false,
             Owner = 42, Stars = [123], FfmpegPath = "ffmpeg.exe"
         };
         settings.Visit(123);
-        var columns = new ChatLayout { Columns = 3 };
+        ChatLayout columns = new()
+        { Columns = 3 };
         settings.ChatLayout = columns with
         {
             Workspace = WorkspaceLayout.Create(columns, 3).Float(FeedGroup.Gift, 30, 80)
@@ -388,7 +391,7 @@ public class AppSettingsTests
     [Fact]
     public void ExplicitFollowModeIsLocalToTheSelectedPreset()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.Equal(ReadMode.Silent, settings.GetReadMode(LiveEventKind.Follow));
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Silent);
         settings.SwitchPreset("主播");
@@ -405,10 +408,10 @@ public class AppSettingsTests
     [Fact]
     public void WealthLevelDefaultsOnAndPersistsIndependentlyOfNicknameAndMedals()
     {
-        var settings = JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""")!;
+        AppSettings settings = JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""")!;
         Assert.True(settings.ShowWealthLevel);
         settings.ShowWealthLevel = false;
-        var restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
         Assert.False(restored.ShowWealthLevel);
         Assert.False(restored.ShowNickname);
         Assert.False(restored.ShowMedals);
@@ -421,7 +424,7 @@ public class AppSettingsTests
     [InlineData(88)]
     public void SigningOutOrChangingAccountClearsOnlyAccountData(long newOwner)
     {
-        var settings = new AppSettings
+        AppSettings settings = new()
         {
             Owner = 42, Stars = [201, 202], Recent = [202, 301],
             Opacity = 65, FontSize = 17, HotKey = "Alt+Shift+M", MaintainPresence = false
@@ -449,7 +452,8 @@ public class AppSettingsTests
     [Fact]
     public void RestoringTheSameAccountPreservesStarsAndVisitOrder()
     {
-        var settings = new AppSettings { Owner = 42, Stars = [201], Recent = [302, 201] };
+        AppSettings settings = new()
+        { Owner = 42, Stars = [201], Recent = [302, 201] };
 
         settings.SwitchAccount(42);
 
@@ -460,7 +464,8 @@ public class AppSettingsTests
     [Fact]
     public void RevisitsMoveToTheFrontAndOnlyTheFiftyNewestDistinctRoomsRemain()
     {
-        var settings = new AppSettings { Stars = [2] };
+        AppSettings settings = new()
+        { Stars = [2] };
         for (int room = 1; room <= 50; room++) settings.Visit(room);
 
         settings.Visit(1);

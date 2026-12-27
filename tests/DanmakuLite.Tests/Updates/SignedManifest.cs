@@ -13,9 +13,9 @@ internal sealed class SignedManifest : IDisposable
 
     internal string Manifest(string version = "0.2.1", long size = 7)
     {
-        var sha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Package)));
-        var data = Encoding.UTF8.GetBytes($"DanmakuLite/win-x64\n{version}\n{size}\n{sha256}\n");
-        var signature = Convert.ToBase64String(_signer.SignData(data, HashAlgorithmName.SHA256,
+        string sha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Package)));
+        byte[] data = Encoding.UTF8.GetBytes($"DanmakuLite/win-x64\n{version}\n{size}\n{sha256}\n");
+        string signature = Convert.ToBase64String(_signer.SignData(data, HashAlgorithmName.SHA256,
             DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
         return JsonSerializer.Serialize(new { version, size, sha256, signature, url = "https://other.invalid/other.exe" });
     }

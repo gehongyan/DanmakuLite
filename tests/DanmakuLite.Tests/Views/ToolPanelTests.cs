@@ -1,15 +1,15 @@
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Translation;
+using DanmakuLite.Views;
 using DanmakuLite.Views.Captions;
 using DanmakuLite.Views.Toolbar;
 using DanmakuLite.Views.Workspace;
-using System.Windows;
-using System.Windows.Controls;
-using DanmakuLite.Bilibili.Messages;
-using DanmakuLite.Models;
-using DanmakuLite.Translation;
-using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -19,7 +19,7 @@ public sealed class ToolPanelTests(WpfTestHost host)
     private static ChatView Open(AppSettings settings, MessageTimeline timeline)
     {
         settings.ChatLayout = new ChatLayout { Columns = 2 };
-        var view = new ChatView();
+        ChatView view = new();
         view.Configure(settings, false);
         view.Attach(101, timeline);
         view.Status(true, true);
@@ -36,14 +36,14 @@ public sealed class ToolPanelTests(WpfTestHost host)
 
     private static MenuItem Tool(ChatView view, FeedGroup id)
     {
-        var bar = new ShortcutBar();
+        ShortcutBar bar = new();
         bar.PopulatePanelMenu(view.Workspace);
         return bar.PanelMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, id));
     }
 
     private static void Select(ChatView view, FeedGroup id, string action)
     {
-        var menu = new ContextMenu();
+        ContextMenu menu = new();
         view.Workspace.Commands.PopulateCategory(id, menu);
         Click(menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, action)));
     }
@@ -106,7 +106,7 @@ public sealed class ToolPanelTests(WpfTestHost host)
         }
         Assert.Equal(0, changes);
         if (split) return;
-        var saved = settings.ChatLayout.Workspace;
+        WorkspaceLayout? saved = settings.ChatLayout.Workspace;
         view.Workspace.Commands.PopulateTool(FeedGroup.Rank, menu);
         MenuItem existing = Assert.Single(menu.Items.OfType<MenuItem>());
         Assert.Equal("切换到独立标签", existing.Header);
@@ -118,21 +118,21 @@ public sealed class ToolPanelTests(WpfTestHost host)
     [Fact]
     public Task AddingToolsEnablesOnlyTheRankSubscriptionAndLeavesCaptionStartupExplicit() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = Open(settings, new());
+        AppSettings settings = new();
+        ChatView view = Open(settings, new());
         int subscriptions = 0, toggles = 0;
         view.SubscriptionsEdited += () => subscriptions++;
         view.Workspace.ToggleCaptions += () => toggles++;
         Click(Tool(view, FeedGroup.Captions));
-        var captions = Assert.IsType<CaptionPane>(view.Workspace.Captions);
+        CaptionPane captions = Assert.IsType<CaptionPane>(view.Workspace.Captions);
         Assert.Equal(0, toggles);
         Assert.Equal(0, subscriptions);
-        var speech = new SpeechController(() => true, (_, _) => throw new InvalidOperationException(),
+        SpeechController speech = new(() => true, (_, _) => throw new InvalidOperationException(),
             (_, _, _) => throw new InvalidOperationException());
         captions.Display(speech, "开启字幕", TranslationMode.Off);
         captions.ToggleAction.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(1, toggles);
-        var addRank = Tool(view, FeedGroup.Rank);
+        MenuItem addRank = Tool(view, FeedGroup.Rank);
         Assert.Equal("开启高能榜统计", addRank.InputGestureText);
         Click(addRank);
         Assert.True(settings.IsEventVisible(LiveEventKind.Rank));
@@ -153,11 +153,11 @@ public sealed class ToolPanelTests(WpfTestHost host)
     [Fact]
     public Task RankRowsRefreshBelowTheLeaderAndRespectNicknameVisibilityAndRoomChanges() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        AppSettings settings = new();
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         Click(Tool(view, FeedGroup.Rank));
-        var panel = Assert.IsType<RankPane>(view.Workspace.Ranking);
+        RankPane panel = Assert.IsType<RankPane>(view.Workspace.Ranking);
         Push(timeline, new(1, "小夏"), new(3, "神秘人"));
         view.Refresh();
         Assert.Equal(new[] { new RankEntry(1, "小夏"), new(3, "神秘人") }, panel.Rows.Items.Cast<RankEntry>());
@@ -191,10 +191,10 @@ public sealed class ToolPanelTests(WpfTestHost host)
     [Fact]
     public Task RankCanReturnToTheSummaryOrUnsubscribeWithoutAffectingOtherCounters() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEventVisible(LiveEventKind.Watched, true);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "42", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.Watched });
         Push(timeline, new(1, "夏"), new(2, "秋"));
@@ -217,14 +217,14 @@ public sealed class ToolPanelTests(WpfTestHost host)
     [Fact]
     public Task NarrowWindowsTemporarilyReturnRankToTheSummaryWithoutOverwritingTools() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        AppSettings settings = new();
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         Click(Tool(view, FeedGroup.Rank));
         Click(Tool(view, FeedGroup.Captions));
         Push(timeline, new(1, "夏"), new(2, "秋"));
         view.Refresh();
-        var saved = settings.ChatLayout.Workspace;
+        WorkspaceLayout? saved = settings.ChatLayout.Workspace;
         Arrange(view, 336);
         Assert.False(view.Workspace.CanManagePanels);
         Assert.Null(view.Workspace.Captions);
@@ -240,10 +240,11 @@ public sealed class ToolPanelTests(WpfTestHost host)
     [Fact]
     public Task DetachedRankUsesOneFloatingWindowAndTheSameLiveSnapshot() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
-        var owner = new Window { ShowInTaskbar = false, ShowActivated = false, Content = view };
+        AppSettings settings = new();
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
+        Window owner = new()
+        { ShowInTaskbar = false, ShowActivated = false, Content = view };
         try
         {
             Arrange(view, 1100);
@@ -252,7 +253,7 @@ public sealed class ToolPanelTests(WpfTestHost host)
             view.Refresh();
             view.Workspace.Edit(settings.ChatLayout.Workspace!.Float(FeedGroup.Rank, 20, 20));
             Assert.Equal("高能榜", Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>()).Title);
-            var panel = Assert.IsType<RankPane>(view.Workspace.Ranking);
+            RankPane panel = Assert.IsType<RankPane>(view.Workspace.Ranking);
             Assert.Single(panel.Rows.Items);
             Push(timeline, new(1, "夏"), new(2, "秋"));
             view.Refresh();

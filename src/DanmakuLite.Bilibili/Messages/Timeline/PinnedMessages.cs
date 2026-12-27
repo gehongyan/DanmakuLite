@@ -39,9 +39,9 @@ internal sealed class PinnedMessages
 
     internal IEnumerable<TimelineEntry> Merge(IEnumerable<TimelineEntry> rows)
     {
-        var pins = _entries.Values;
+        IList<TimelineEntry> pins = _entries.Values;
         int index = 0;
-        foreach (var row in rows)
+        foreach (TimelineEntry row in rows)
         {
             while (index < pins.Count && pins[index].Sequence <= row.Sequence) yield return pins[index++];
             if (row.PinOrder == 0) yield return row;

@@ -155,7 +155,7 @@ public sealed class MessageTimeline
         lock (_gate)
         {
             bool changed = false;
-            foreach (var entry in entries) changed |= SetReadCore(entry, true);
+            foreach (TimelineEntry entry in entries) changed |= SetReadCore(entry, true);
             if (changed) Changed();
         }
     }

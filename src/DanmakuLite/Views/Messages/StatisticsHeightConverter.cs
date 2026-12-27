@@ -11,8 +11,8 @@ internal sealed class StatisticsHeightConverter : IValueConverter
         // 只看外层分配给弹幕页的高度，避免按统计内容反复修改窗口最小高度。
         // 为选项卡、输入框、进场、提示、一行弹幕和统计内边距预留空间。
         const double reserved = 35 + 56 + 30 + 42 + 36 + 8;
-        var height = value is double available ? available : 0;
-        var rows = Math.Clamp(Math.Floor((height - reserved) / StatisticsPanel.RowHeight), 1, 3);
+        double height = value is double available ? available : 0;
+        double rows = Math.Clamp(Math.Floor((height - reserved) / StatisticsPanel.RowHeight), 1, 3);
         return rows * StatisticsPanel.RowHeight;
     }
 

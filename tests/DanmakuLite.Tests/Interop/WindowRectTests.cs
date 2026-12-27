@@ -13,8 +13,9 @@ public class WindowRectTests
     [InlineData(3000, 200, -336, -448)]
     public void ConstrainToKeepsTheWindowInsideTheRemainingWorkArea(int x, int y, int left, int top)
     {
-        var window = new WindowRect { Left = x, Top = y, Right = x + 336, Bottom = y + 448 };
-        var workArea = new Rectangle(-1920, -1040, 1920, 1040);
+        WindowRect window = new()
+        { Left = x, Top = y, Right = x + 336, Bottom = y + 448 };
+        Rectangle workArea = new(-1920, -1040, 1920, 1040);
 
         Assert.Equal(new Rectangle(left, top, 336, 448), window.ConstrainTo(workArea));
     }
@@ -22,8 +23,9 @@ public class WindowRectTests
     [Fact]
     public void ComposerStripResizesOnlyFromLeftAndRight()
     {
-        var bounds = new WindowRect { Right = 240, Bottom = 54 };
-        var scale = new DpiScale(1, 1);
+        WindowRect bounds = new()
+        { Right = 240, Bottom = 54 };
+        DpiScale scale = new(1, 1);
         Assert.Equal(WindowHit.Left, bounds.HitTest(1, scale, true));
         Assert.Equal(WindowHit.Right, bounds.HitTest((52 << 16) | 239, scale, true));
         Assert.Equal(WindowHit.Client, bounds.HitTest(16, scale, true));
@@ -33,9 +35,10 @@ public class WindowRectTests
     [Fact]
     public void OversizedWindowShrinksOnlyAlongTheConstrainedAxis()
     {
-        var window = new WindowRect { Left = 42, Top = -75, Right = 378, Bottom = 1300 };
+        WindowRect window = new()
+        { Left = 42, Top = -75, Right = 378, Bottom = 1300 };
 
-        var target = window.ConstrainTo(new Rectangle(0, 36, 1280, 684));
+        Rectangle target = window.ConstrainTo(new Rectangle(0, 36, 1280, 684));
 
         Assert.Equal(new Rectangle(42, 36, 336, 684), target);
     }
@@ -47,10 +50,11 @@ public class WindowRectTests
     [InlineData(2)]
     public void HitTestScalesAllEightResizeTargetsOnNegativeCoordinates(double scale)
     {
-        var window = new WindowRect { Left = -1920, Top = -1040, Right = -1520, Bottom = -640 };
-        var dpi = new DpiScale(scale, scale);
-        var edge = (int)Math.Ceiling(5 * scale);
-        var corner = (int)Math.Ceiling(16 * scale);
+        WindowRect window = new()
+        { Left = -1920, Top = -1040, Right = -1520, Bottom = -640 };
+        DpiScale dpi = new(scale, scale);
+        int edge = (int)Math.Ceiling(5 * scale);
+        int corner = (int)Math.Ceiling(16 * scale);
 
         WindowHit At(int dx, int dy)
         {

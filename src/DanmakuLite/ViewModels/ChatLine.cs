@@ -1,7 +1,7 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DanmakuLite.ViewModels;
 

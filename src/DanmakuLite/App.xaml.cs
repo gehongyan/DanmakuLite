@@ -16,7 +16,7 @@ public partial class App
         }
 
         base.OnStartup(e);
-        var window = new MainWindow();
+        MainWindow window = new();
         MainWindow = window;
         window.Show();
         _instance.Listen(() => Dispatcher.InvokeAsync(() =>

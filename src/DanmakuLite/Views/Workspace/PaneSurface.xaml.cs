@@ -1,6 +1,6 @@
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models.Layout;
 using AutomationProperties = System.Windows.Automation.AutomationProperties;
-using System.Windows.Controls.Primitives;
 
 namespace DanmakuLite.Views.Workspace;
 
@@ -24,7 +24,7 @@ internal partial class PaneSurface
     {
         InitializeComponent();
         Groups = groups;
-        var labels = EventGroup.BuiltIn.Concat((custom ?? []).Select(item => (Group: item.Id, item.Name)))
+        (FeedGroup Group, string Name)[] labels = EventGroup.BuiltIn.Concat((custom ?? []).Select(item => (Group: item.Id, item.Name)))
             .Where(item => groups.HasFlag(item.Group)).ToArray();
         Title = string.Join(" · ", labels.Select(item => item.Name));
         Floating = floating;
@@ -33,7 +33,7 @@ internal partial class PaneSurface
         Body.Children.Add(content);
         MarkPaneRead.Visibility = Visibility.Collapsed;
         if (!System.Numerics.BitOperations.IsPow2((uint)Groups)) AddHandle(Groups, "⠿", "整栏");
-        foreach (var (group, label) in labels) AddHandle(group, label, label);
+        foreach ((FeedGroup group, string? label) in labels) AddHandle(group, label, label);
     }
 
     internal void UpdateUnread(bool manual)
@@ -51,7 +51,7 @@ internal partial class PaneSurface
 
     private void AddHandle(FeedGroup group, string label, string name)
     {
-        var handle = new Thumb
+        Thumb handle = new()
         {
             DataContext = label, Focusable = false,
             ToolTip = (group & FeedGroup.Tools) != 0 ? $"拖动{name}到边缘拆分，窗外浮动 · 点击管理面板" :
@@ -59,7 +59,7 @@ internal partial class PaneSurface
         };
         if (System.Numerics.BitOperations.IsPow2((uint)group))
         {
-            var menu = new ContextMenu();
+            ContextMenu menu = new();
             handle.ContextMenu = menu;
             handle.ContextMenuOpening += (_, _) => MenuRequested?.Invoke(group, menu);
         }
@@ -102,8 +102,8 @@ internal partial class PaneSurface
         DropHint.Visibility = label == null ? Visibility.Collapsed : Visibility.Visible;
         if (label == null) return;
         Hint.Text = label;
-        var w = ActualWidth / 2;
-        var h = ActualHeight / 2;
+        double w = ActualWidth / 2;
+        double h = ActualHeight / 2;
         DropHint.Margin = position switch
         {
             DockPosition.Left => new Thickness(3, 3, w, 3),

@@ -21,9 +21,10 @@ public sealed class MessageTextTests(WpfTestHost host)
     [Fact]
     public Task HostAndWealthPrecedeTheMedalAndAreIndependentOfNameVisibility() => host.RunAsync(() =>
     {
-        var message = new LiveMessage(MessageKind.Chat, "小夏", "大家晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
+        LiveMessage message = new(MessageKind.Chat, "小夏", "大家晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
             { Medal = new FanMedal("晚间", 12), WealthLevel = 36 };
-        var block = new MessageText { DataContext = new ChatLine(new TimelineEntry(1, message), 18) };
+        MessageText block = new()
+        { DataContext = new ChatLine(new TimelineEntry(1, message), 18) };
         IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
             .Select(container => AutomationProperties.GetName(container.Child));
         Assert.Equal(["主播", "晚间 · 12 级"], Badges());
@@ -43,9 +44,10 @@ public sealed class MessageTextTests(WpfTestHost host)
     [Fact]
     public Task ActivityStartsWithHostAndRecycledScHeaderOnlyKeepsVisibleBadges() => host.RunAsync(() =>
     {
-        var message = new LiveMessage(MessageKind.Interaction, "小夏", "发放了红包", DateTimeOffset.UnixEpoch, UserId: 18)
+        LiveMessage message = new(MessageKind.Interaction, "小夏", "发放了红包", DateTimeOffset.UnixEpoch, UserId: 18)
             { Event = LiveEventKind.RedPacketStart, WealthLevel = 25 };
-        var block = new MessageText { ShowWealthLevel = true, ShowNickname = false };
+        MessageText block = new()
+        { ShowWealthLevel = true, ShowNickname = false };
         void Show(LiveMessage item) => block.DataContext = new ChatLine(new TimelineEntry(1, item), 18);
         IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
             .Select(container => AutomationProperties.GetName(container.Child));
@@ -66,17 +68,18 @@ public sealed class MessageTextTests(WpfTestHost host)
     [Fact]
     public Task MedalDetailsToggleIndependentlyIncludingAccessibleText() => host.RunAsync(() =>
     {
-        var message = new LiveMessage(MessageKind.Chat, "听众", "你好", DateTimeOffset.UtcNow)
+        LiveMessage message = new(MessageKind.Chat, "听众", "你好", DateTimeOffset.UtcNow)
         {
             Medal = new FanMedal("听歌", 12, 3, "https://i0.hdslb.com/guard.png")
         };
-        var block = new MessageText { DataContext = Line(message), ShowNickname = false };
+        MessageText block = new()
+        { DataContext = Line(message), ShowNickname = false };
         StackPanel Row(string description)
         {
-            var badge = Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+            MedalBadge badge = Assert.IsType<MedalBadge>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
             Assert.Equal(description, badge.ToolTip);
             Assert.Equal(description, AutomationProperties.GetName(badge));
-            var row = Assert.Single(badge.Children.OfType<StackPanel>());
+            StackPanel row = Assert.Single(badge.Children.OfType<StackPanel>());
             Assert.Equal("听歌", Assert.Single(row.Children.OfType<TextBlock>()).Text);
             return row;
         }
@@ -96,9 +99,10 @@ public sealed class MessageTextTests(WpfTestHost host)
     public Task GiftArtworkUsesTheGiftSwitchAndIsRemovedWhenTheRowIsRecycled() => host.RunAsync(() =>
     {
         const string url = "https://s1.hdslb.com/bfs/live/flower.png";
-        var gift = new LiveMessage(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UnixEpoch) { GiftIconUrl = url };
-        var block = new MessageText { ShowEmoticons = false, DataContext = Line(gift) };
-        var icon = Assert.IsType<EmoticonImage>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
+        LiveMessage gift = new(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UnixEpoch) { GiftIconUrl = url };
+        MessageText block = new()
+        { ShowEmoticons = false, DataContext = Line(gift) };
+        EmoticonImage icon = Assert.IsType<EmoticonImage>(Assert.Single(block.Inlines.OfType<InlineUIContainer>()).Child);
         Assert.Equal(url, icon.Url);
         Assert.Equal("🎁", icon.Label);
         Assert.Equal(gift.Text, AutomationProperties.GetName(icon));
@@ -116,7 +120,8 @@ public sealed class MessageTextTests(WpfTestHost host)
     [Fact]
     public Task HidingNicknameKeepsGiftNameWithoutAnOrphanVerb() => host.RunAsync(() =>
     {
-        var block = new MessageText { DataContext = Line(new LiveMessage(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UtcNow)) };
+        MessageText block = new()
+        { DataContext = Line(new LiveMessage(MessageKind.Gift, "听众", "小花花", DateTimeOffset.UtcNow)) };
         Assert.Equal(["🎁 ", "听众", " 送出 ", "小花花"], Runs(block));
         block.ShowNickname = false;
         Assert.Equal(["🎁 ", "小花花"], Runs(block));
@@ -129,8 +134,9 @@ public sealed class MessageTextTests(WpfTestHost host)
     [Fact]
     public Task EmptySuperChatHeaderCollapsesAndReappearsWhenRecycled() => host.RunAsync(() =>
     {
-        var message = new LiveMessage(MessageKind.SuperChat, "听众", "晚上好", DateTimeOffset.UtcNow);
-        var block = new MessageText { DataContext = Line(message), ShowNickname = false };
+        LiveMessage message = new(MessageKind.SuperChat, "听众", "晚上好", DateTimeOffset.UtcNow);
+        MessageText block = new()
+        { DataContext = Line(message), ShowNickname = false };
         Assert.Equal(Visibility.Collapsed, block.Visibility);
         Assert.Empty(block.Inlines);
         block.DataContext = Line(message with { Medal = new FanMedal("听歌", 12) });
@@ -153,11 +159,12 @@ public sealed class MessageTextTests(WpfTestHost host)
     [InlineData(false)]
     public Task HiddenEmoticonsKeepShortcodesAndTranslationWithoutLeadingSpaces(bool bilingual) => host.RunAsync(() =>
     {
-        var line = Line(new LiveMessage(MessageKind.Chat, "听众", "hello[花]", DateTimeOffset.UtcNow)
+        ChatLine line = Line(new LiveMessage(MessageKind.Chat, "听众", "hello[花]", DateTimeOffset.UtcNow)
         {
             Emoticons = [new ChatEmoticon("[花]", "https://i0.hdslb.com/flower.png")]
         });
-        var block = new MessageText { ShowNickname = false, ShowEmoticons = false, DataContext = line };
+        MessageText block = new()
+        { ShowNickname = false, ShowEmoticons = false, DataContext = line };
         Assert.Equal(["hello[花]"], Runs(block));
         Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
         block.ShowEmoticons = true;
@@ -188,39 +195,41 @@ public sealed class MessageTextTests(WpfTestHost host)
     public Task GuardIconPrecedesNameAndLevelInsideTheBadge() => host.RunAsync(() =>
     {
         const string url = "https://i0.hdslb.com/guard.png";
-        var badge = new MedalBadge(new FanMedal("晚间", 32, 3, url));
-        var row = Assert.Single(badge.Children.OfType<StackPanel>());
-        var guard = Assert.IsType<EmoticonImage>(row.Children[0]);
+        MedalBadge badge = new(new FanMedal("晚间", 32, 3, url));
+        StackPanel row = Assert.Single(badge.Children.OfType<StackPanel>());
+        EmoticonImage guard = Assert.IsType<EmoticonImage>(row.Children[0]);
         Assert.Equal(url, guard.Url);
         Assert.Equal("舰长", guard.Label);
         Assert.Equal("晚间", Assert.IsType<TextBlock>(row.Children[1]).Text);
         Assert.Equal("32", Assert.IsType<TextBlock>(Assert.IsType<Border>(row.Children[2]).Child).Text);
-        var fallback = new MedalBadge(new FanMedal("晚间", 32, 3));
-        var fallbackRow = Assert.Single(fallback.Children.OfType<StackPanel>());
+        MedalBadge fallback = new(new FanMedal("晚间", 32, 3));
+        StackPanel fallbackRow = Assert.Single(fallback.Children.OfType<StackPanel>());
         Assert.Equal("舰长", Assert.IsType<TextBlock>(fallbackRow.Children[0]).Text);
     });
 
     [Fact]
     public Task RepeatedImagesAndUnknownShortcodesRetainTheirOrderWhenRecycling() => host.RunAsync(() =>
     {
-        var message = new LiveMessage(MessageKind.Chat, "小海", "来[花][花]啦[微笑]", DateTimeOffset.Now)
+        LiveMessage message = new(MessageKind.Chat, "小海", "来[花][花]啦[微笑]", DateTimeOffset.Now)
         {
             Emoticons = [new ChatEmoticon("[花]", "https://i0.hdslb.com/flower.png")],
             Medal = new FanMedal("小花", 16, ColorStart: "#A773F199", ColorEnd: "#1177FF99")
         };
-        var block = new MessageText { DataContext = Line(message) };
-        var root = new Grid { Children = { block } };
+        MessageText block = new()
+        { DataContext = Line(message) };
+        Grid root = new()
+        { Children = { block } };
         root.Measure(new Size(210, 110));
         root.Arrange(new Rect(0, 0, 210, 110));
         root.UpdateLayout();
-        var visuals = block.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
-        var badge = Assert.IsType<MedalBadge>(visuals[0]);
+        UIElement[] visuals = block.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
+        MedalBadge badge = Assert.IsType<MedalBadge>(visuals[0]);
         Assert.Equal("小花 · 16 级", badge.ToolTip);
         Assert.True(WindowDrag.CanStart(root, badge));
         Assert.Equal(3, visuals.Length);
-        foreach (var visual in visuals.Skip(1))
+        foreach (UIElement? visual in visuals.Skip(1))
         {
-            var image = Assert.IsType<EmoticonImage>(visual);
+            EmoticonImage image = Assert.IsType<EmoticonImage>(visual);
             Assert.Equal("[花]", image.Label);
             Assert.IsType<EmoticonPreview>(image.ToolTip);
             Assert.True(WindowDrag.CanStart(root, image));
@@ -240,7 +249,7 @@ public sealed class MessageTextTests(WpfTestHost host)
     [InlineData(MessageKind.SuperChat)]
     public Task MedalVisibilityCanChangeForExistingMessages(MessageKind kind) => host.RunAsync(() =>
     {
-        var block = new MessageText
+        MessageText block = new()
         {
             DataContext = Line(new LiveMessage(kind, "小鹿", "你好", DateTimeOffset.Now)
             {
@@ -257,12 +266,12 @@ public sealed class MessageTextTests(WpfTestHost host)
     [Fact]
     public Task TogglingTheSettingUpdatesTheRenderedList() => host.RunAsync(() =>
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Chat, "听众", "早上好", DateTimeOffset.UtcNow)
         {
             Medal = new FanMedal("歌友", 42)
         });
-        var chat = new ChatView();
+        ChatView chat = new();
         chat.Attach(1, timeline);
         chat.Measure(new Size(336, 380));
         chat.Arrange(new Rect(0, 0, 336, 380));
@@ -274,7 +283,7 @@ public sealed class MessageTextTests(WpfTestHost host)
                 if (FindText(VisualTreeHelper.GetChild(element, i)) is { } found) return found;
             return null;
         }
-        var block = Assert.IsType<MessageText>(FindText(chat.Feed));
+        MessageText block = Assert.IsType<MessageText>(FindText(chat.Feed));
         Assert.Single(block.Inlines.OfType<InlineUIContainer>());
         chat.Configure(new AppSettings { ShowMedals = false }, false);
         chat.UpdateLayout();

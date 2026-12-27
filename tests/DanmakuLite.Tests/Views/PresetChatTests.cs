@@ -1,15 +1,15 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Messages;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Messages;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -18,7 +18,7 @@ public sealed class PresetChatTests(WpfTestHost host)
 {
     private static ChatView Open(AppSettings settings, MessageTimeline timeline)
     {
-        var view = new ChatView();
+        ChatView view = new();
         view.Configure(settings, compact: false);
         view.Attach(101, timeline);
         view.Status(live: true, loggedIn: true);
@@ -41,7 +41,7 @@ public sealed class PresetChatTests(WpfTestHost host)
     {
         if (parent is T item) yield return item;
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (var child in Descendants<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
+            foreach (T child in Descendants<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
     }
 
     private static void Click(Button button)
@@ -56,9 +56,9 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task SplitWorkspaceReclaimsTheWholeTabRowAndRestoresItInSingleColumn() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = Open(settings, new MessageTimeline());
-        var singleHeight = view.Messages.ActualHeight;
+        AppSettings settings = new();
+        ChatView view = Open(settings, new MessageTimeline());
+        double singleHeight = view.Messages.ActualHeight;
         List<bool> transitions = [];
         view.SplitChanged += () => transitions.Add(view.Workspace.IsSplit);
         Assert.Equal(Visibility.Visible, view.Tabs.Visibility);
@@ -91,14 +91,14 @@ public sealed class PresetChatTests(WpfTestHost host)
     [InlineData(LiveEventKind.GuardEmoticonChat)]
     public Task TabsFollowTheirEventSourcesAndSelectedCategoryFallsBackToAll(LiveEventKind source) => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         Layout(view, 336);
         view.Tabs[FeedGroup.Gift].IsChecked = true;
         timeline.Accept(Message(MessageKind.Gift, "gift"));
-        foreach (var kind in Enum.GetValues<LiveEventKind>())
+        foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
             settings.SetEventVisible(kind, kind == source || kind is LiveEventKind.Online or LiveEventKind.GuardRenew);
         view.Configure(settings, false);
         Layout(view);
@@ -138,10 +138,10 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task StreamerLeavesOnlyManualKindsUnreadInTheirOwnTabs() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "chat"));
         timeline.Accept(Message(MessageKind.Chat, "emote", LiveEventKind.EmoticonChat));
         timeline.Accept(Message(MessageKind.Chat, "guard-chat", LiveEventKind.GuardChat));
@@ -176,12 +176,12 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task BulkActionOnlyOccupiesSpaceForManualEventsOrActualUnreadInEachScope() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
-        var chat = Descendants<PaneSurface>(view).Single(s => s.Groups == FeedGroup.Chat);
-        var support = Descendants<PaneSurface>(view).Single(s => s.Groups.HasFlag(FeedGroup.Gift));
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
+        PaneSurface chat = Descendants<PaneSurface>(view).Single(s => s.Groups == FeedGroup.Chat);
+        PaneSurface support = Descendants<PaneSurface>(view).Single(s => s.Groups.HasFlag(FeedGroup.Gift));
         // 两种大航海弹幕都改成即读后，左栏只在有未读时占用按钮位置。
         Assert.Equal(Visibility.Visible, chat.MarkPaneRead.Visibility);
         Assert.False(chat.MarkPaneRead.IsEnabled);
@@ -228,14 +228,14 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task PinningTheMiddleRowKeepsTheOriginalInPlaceAndSharesItsStateWithTheStrip() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         ReadOnlySpan<string> chatIds = ["first", "middle", "last"];
         foreach (string id in chatIds) timeline.Accept(Message(MessageKind.Chat, id));
         Layout(view);
-        var original = Assert.IsType<ChatLine>(view.Feed.Items[1]);
+        ChatLine original = Assert.IsType<ChatLine>(view.Feed.Items[1]);
         Click(Descendants<Button>(view.Feed).Single(button => button.Name == "PinMessage" &&
             button.DataContext is ChatLine { Id: "middle" }));
         Layout(view);
@@ -243,7 +243,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.Same(original, view.Feed.Items[1]);
         Assert.Same(original, Assert.Single(view.Workspace.For(FeedGroup.Chat).Pinned));
         Assert.True(original.IsPinned);
-        var strip = Assert.Single(Descendants<PinnedStrip>(view));
+        PinnedStrip strip = Assert.Single(Descendants<PinnedStrip>(view));
         Assert.Equal("已置顶 1 条", strip.CountLabel.Text);
         Click(Descendants<Button>(strip).Single(button => button.Name == "Unpin"));
         Layout(view);
@@ -256,14 +256,14 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task PinnedMessagesSurviveReadsModeChangesAndSuperChatRecallUntilLeavingTheRoom() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         timeline.Accept(Message(MessageKind.SuperChat, "sc"));
         Layout(view);
-        var right = view.Workspace.For(FeedGroup.Gift);
+        MessagePane right = view.Workspace.For(FeedGroup.Gift);
         ReadOnlySpan<string> messageIds = ["gift", "sc"];
         foreach (string id in messageIds)
         {
@@ -299,7 +299,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.Equal(["sc", "gift"], right.Pinned.Select(line => line.Id));
         Assert.All(right.Pinned, line => Assert.True(line.IsMarkedRead));
-        var notice = Assert.Single(right.Feed.Items.Cast<ChatLine>());
+        ChatLine notice = Assert.Single(right.Feed.Items.Cast<ChatLine>());
         Assert.Equal(LiveEventKind.SuperChatRecall, notice.Event);
         Assert.Contains("晚上好", notice.Text);
         Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
@@ -312,24 +312,25 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task EachModeRestoresItsOwnSettingsWithoutLosingTheDraftOrSharedAppearance() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ShowTime = true, MaintainPresence = false, FontSize = 17 };
-        var viewerButtons = settings.Toolbar = Enumerable.Reverse(settings.Toolbar).ToArray();
+        AppSettings settings = new()
+        { ShowTime = true, MaintainPresence = false, FontSize = 17 };
+        ToolbarItem[] viewerButtons = settings.Toolbar = Enumerable.Reverse(settings.Toolbar).ToArray();
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
-        var view = Open(settings, new());
-        var model = Assert.IsType<ChatViewModel>(view.DataContext);
+        ChatView view = Open(settings, new());
+        ChatViewModel model = Assert.IsType<ChatViewModel>(view.DataContext);
         Assert.True(model.ShowTime);
         Assert.Equal(17, model.TextSize);
         view.Composer.Input.Text = "稍后发送";
         Assert.Equal("观众", settings.CurrentPreset);
         Assert.False(view.Workspace.IsSplit);
-        var options = new SettingsView();
+        SettingsView options = new();
         options.Open(settings, null, true);
         options.Changed += () => view.Configure(settings, compact: false);
         options.SplitColumns.IsChecked = true;
         options.SplitColumns.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Layout(view);
         Assert.True(view.Workspace.IsSplit);
-        var layout = WorkspaceLayout.Create(settings.ChatLayout, 2)
+        WorkspaceLayout layout = WorkspaceLayout.Create(settings.ChatLayout, 2)
             .Dock(FeedGroup.Gift, FeedGroup.Chat, DockPosition.Center);
         view.Workspace.Edit(layout);
         view.ToggleComposer();
@@ -412,9 +413,9 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task InputOnlyTemporarilyShowsTheComposerAndComposeSavesItsVisibility() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var view = Open(settings, new());
+        ChatView view = Open(settings, new());
         view.Composer.Input.Text = "稍后发送";
         Assert.Equal(Visibility.Visible, view.Composer.Visibility);
         view.ToggleComposer();
@@ -435,10 +436,10 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task SilentViewerSuspendsTheUnreadFilterAndSwitchingBackRestoresIt() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "chat"));
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         Layout(view);
@@ -472,10 +473,11 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task CompactFilterTracksTheLastEnabledNonSilentEvent() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { OnlyUnread = true };
+        AppSettings settings = new()
+        { OnlyUnread = true };
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "chat"));
         view.Configure(settings, compact: true);
         Layout(view, 336);
@@ -501,13 +503,13 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task UnreadFilterFollowRulesAndStatisticsBelongToTheSelectedMode() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.False(settings.IsEventVisible(LiveEventKind.Follow));
         settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
         settings.SetEventVisible(LiveEventKind.LikeCount, true);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "seen"));
         timeline.Accept(Message(MessageKind.Interaction, "follow", LiveEventKind.Follow));
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "42", DateTimeOffset.UnixEpoch)
@@ -566,13 +568,13 @@ public sealed class PresetChatTests(WpfTestHost host)
     [InlineData(false)]
     public Task BurstBeforeFirstRefreshPreservesImportantUnreadAcrossModesAndSuperChatRecall(bool showRecall) => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.KeepImportantUnread = true;
         settings.SetEventVisible(LiveEventKind.SuperChatRecall, showRecall);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         Assert.True(view.Workspace.IsSplit);
         Assert.Equal(Visibility.Visible, view.Composer.Visibility);
         timeline.Accept(Message(MessageKind.Gift, "flower"));
@@ -582,7 +584,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         for (int i = 0; i < 650; i++) timeline.Accept(Message(MessageKind.Chat, $"c-{i}"));
         Layout(view);
         Assert.Equal(500, view.Feed.Items.Count);
-        var surface = Descendants<PaneSurface>(view).Single(item => item.Groups.HasFlag(FeedGroup.Gift));
+        PaneSurface surface = Descendants<PaneSurface>(view).Single(item => item.Groups.HasFlag(FeedGroup.Gift));
         Assert.Equal("待处理 3", surface.Pending.Text);
         Assert.Equal(FontWeights.SemiBold, surface.Pending.FontWeight);
         Assert.Equal(3, view.Tabs.All.Unread);
@@ -601,7 +603,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         view.Configure(settings, compact: false);
         Layout(view);
         Assert.Equal(3, view.Tabs.All.Unread);
-        var support = view.Workspace.For(FeedGroup.Gift).Feed;
+        ListBox support = view.Workspace.For(FeedGroup.Gift).Feed;
         Assert.Equal(["flower", "sc", "guard"], support.Items.Cast<ChatLine>().Select(line => line.Id));
         timeline.Accept(Message(MessageKind.SuperChatDelete, "sc"));
         Layout(view);
@@ -622,13 +624,13 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task ExplicitReadPersistsWhenAGuardPurchaseIsCorrectedToAnAutoReadRenewal() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.KeepImportantUnread = true;
         settings.OnlyUnread = true;
         settings.SetReadMode(LiveEventKind.GuardRenew, ReadMode.OnDisplay);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Interaction, "order", LiveEventKind.Guard));
         Layout(view);
         view.MarkCurrentRead();
@@ -642,11 +644,12 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task FilterDuringPauseRemovesExpiredRowsAndExplicitReadSurvivesSwitching() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { OnlyUnread = true };
+        AppSettings settings = new()
+        { OnlyUnread = true };
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
-        var timeline = new MessageTimeline(1);
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new(1);
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "first"));
         Layout(view);
         view.TogglePause();
@@ -680,13 +683,13 @@ public sealed class PresetChatTests(WpfTestHost host)
     [Fact]
     public Task FilterHidesReadAndSilentRowsAndAllowsPendingDisplayRowsToBeReadInPlace() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.KeepImportantUnread = true;
         settings.SetEventVisible(LiveEventKind.Like, true);
         settings.SetReadMode(LiveEventKind.Like, ReadMode.Silent);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Chat, "seen"));
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         timeline.Accept(Message(MessageKind.Interaction, "like", LiveEventKind.Like));
@@ -696,7 +699,7 @@ public sealed class PresetChatTests(WpfTestHost host)
         Layout(view);
         Assert.Equal(2, view.Tabs.All.Unread);
         Assert.Equal("new", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Id);
-        var gifts = view.Workspace.For(FeedGroup.Gift).Feed;
+        ListBox gifts = view.Workspace.For(FeedGroup.Gift).Feed;
         Assert.Equal("gift", Assert.Single(gifts.Items.Cast<ChatLine>()).Id);
         Click(Descendants<Button>(gifts).Single(button => button.Name == "MarkRead"));
         Assert.Empty(gifts.Items);

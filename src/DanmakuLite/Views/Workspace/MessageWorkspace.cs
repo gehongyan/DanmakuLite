@@ -1,9 +1,9 @@
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
+using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Captions;
 using DanmakuLite.Views.Messages;
-using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views.Workspace;
 
@@ -63,7 +63,7 @@ internal sealed class MessageWorkspace
 
     private FeedGroup VisibleTools(WorkspaceLayout? layout)
     {
-        var tools = FeedGroup.None;
+        FeedGroup tools = FeedGroup.None;
         if (layout?.Contains(FeedGroup.Captions) == true) tools |= FeedGroup.Captions;
         if (_rankEnabled && layout?.Contains(FeedGroup.Rank) == true) tools |= FeedGroup.Rank;
         return tools;
@@ -95,7 +95,7 @@ internal sealed class MessageWorkspace
 
     internal void UpdateUnread(FeedGroup manual)
     {
-        foreach (var surface in _surfaces)
+        foreach (PaneSurface surface in _surfaces)
             surface.UpdateUnread((surface.Groups & manual) != 0);
     }
 
@@ -104,14 +104,14 @@ internal sealed class MessageWorkspace
         Commands.ApplyAppearance(light, colors);
         Themes.ThemePalette.Apply(Actions, light, colors);
         _appearance = window => window.ApplyAppearance(light, background, foregroundOpacity, highContrast, colors);
-        foreach (var window in _windows) _appearance(window);
+        foreach (FloatingFeedWindow window in _windows) _appearance(window);
     }
 
     internal void SetVisible(bool visible)
     {
         _visible = visible;
         if (!visible) Actions.Dismiss();
-        foreach (var window in _windows)
+        foreach (FloatingFeedWindow window in _windows)
         {
             if (visible && !window.IsVisible) window.Show();
             else if (!visible && window.IsVisible) window.Hide();
@@ -120,7 +120,7 @@ internal sealed class MessageWorkspace
 
     internal MessagePane For(FeedGroup group)
     {
-        foreach (var pane in _panes)
+        foreach (MessagePane pane in _panes)
             if ((pane.Groups & group) != 0) return pane;
         throw new InvalidOperationException("消息分类没有对应的面板。");
     }
@@ -144,7 +144,7 @@ internal sealed class MessageWorkspace
         if (!IsSplit || !System.Numerics.BitOperations.IsPow2((uint)group) ||
             IsFallback || Window.GetWindow(_host) is not { } owner)
             return null;
-        var layout = Displayed;
+        WorkspaceLayout layout = Displayed;
         if (group is FeedGroup.Captions or FeedGroup.Rank)
         {
             if (group == FeedGroup.Rank && !_rankEnabled) return null;
@@ -157,7 +157,7 @@ internal sealed class MessageWorkspace
         double left = double.IsFinite(owner.Left) ? owner.Left : 0;
         double top = double.IsFinite(owner.Top) ? owner.Top : 0;
         double offset = 24 * (_windows.Count % 6 + 1);
-        var next = layout.Float(group, left + Math.Max(0, owner.ActualWidth - 64) + offset, top + offset);
+        WorkspaceLayout next = layout.Float(group, left + Math.Max(0, owner.ActualWidth - 64) + offset, top + offset);
         return next != layout && Viewport.Fits(next) ? next : null;
     }
 
@@ -182,10 +182,10 @@ internal sealed class MessageWorkspace
         if (group is FeedGroup.Captions or FeedGroup.Rank)
         {
             if (IsSeparatePanel(group) || (_available & group) != 0) return null;
-            var current = _settings.Workspace ?? WorkspaceLayout.Create(_settings, _mode == WorkspaceMode.ThreeColumns ? 3 : 2);
+            WorkspaceLayout current = _settings.Workspace ?? WorkspaceLayout.Create(_settings, _mode == WorkspaceMode.ThreeColumns ? 3 : 2);
             foreach (bool below in new[] { false, true })
             {
-                var withTool = current.AddTool(group, below);
+                WorkspaceLayout withTool = current.AddTool(group, below);
                 if (!CanManagePanels || Viewport.Fits(withTool, group)) return withTool;
             }
             return null;
@@ -193,13 +193,13 @@ internal sealed class MessageWorkspace
         // 已保存的布局暂时放不下时，不能用自动回退的分栏覆盖它。
         if (!IsSplit || !System.Numerics.BitOperations.IsPow2((uint)group) ||
             IsFallback) return null;
-        var source = _surfaces.FirstOrDefault(surface => (surface.Groups & group) != 0);
+        PaneSurface? source = _surfaces.FirstOrDefault(surface => (surface.Groups & group) != 0);
         if (source == null || source.Groups == group) return null;
 
         // 浮窗不支持嵌套，拆出的分类停靠到主窗。使用完整布局保留未订阅分类的位置。
-        var target = source.Floating ? _surfaces.First(s => !s.Floating).Groups : source.Groups;
-        var layout = Displayed;
-        var next = layout.Dock(group, target, DockPosition.Right);
+        FeedGroup target = source.Floating ? _surfaces.First(s => !s.Floating).Groups : source.Groups;
+        WorkspaceLayout layout = Displayed;
+        WorkspaceLayout next = layout.Dock(group, target, DockPosition.Right);
         if (next != layout && Viewport.Fits(next)) return next;
         next = layout.Dock(group, target, DockPosition.Bottom);
         return next != layout && Viewport.Fits(next) ? next : null;
@@ -230,7 +230,7 @@ internal sealed class MessageWorkspace
         _host.Children.Clear();
         if (mode == WorkspaceMode.Single)
         {
-            var feed = NewPane(_available & FeedGroup.Messages);
+            MessagePane feed = NewPane(_available & FeedGroup.Messages);
             if ((_available & _selectedTool) != 0)
                 _host.Children.Add(Tool(_selectedTool));
             else _host.Children.Add(feed.Content);
@@ -255,7 +255,7 @@ internal sealed class MessageWorkspace
 
     private MessagePane NewPane(FeedGroup groups)
     {
-        var pane = new MessagePane(groups, _model, _templates, _refresh);
+        MessagePane pane = new(groups, _model, _templates, _refresh);
         Actions.Attach(pane.Content, _model);
         pane.UnpinRequested += line => UnpinRequested?.Invoke(line);
         pane.ReadRequested += line => ReadRequested?.Invoke(line);
@@ -266,17 +266,17 @@ internal sealed class MessageWorkspace
 
     internal void CloseWindows()
     {
-        foreach (var window in _windows) window.Dismiss();
+        foreach (FloatingFeedWindow window in _windows) window.Dismiss();
         _windows.Clear();
     }
 
     private FrameworkElement Build(Func<PaneNode> current)
     {
-        var node = current();
+        PaneNode node = current();
         if (node.Groups != FeedGroup.None) return Surface(node.Groups & _available, false);
         PaneNode First() => current().Branches().First;
         PaneNode Second() => current().Branches().Second;
-        var (first, second) = node.Branches();
+        (PaneNode? first, PaneNode? second) = node.Branches();
         if (!first.HasAny(_available)) return Build(Second);
         if (!second.HasAny(_available)) return Build(First);
 
@@ -304,7 +304,7 @@ internal sealed class MessageWorkspace
 
     private PaneSurface Surface(FeedGroup groups, bool floating)
     {
-        var surface = (groups & FeedGroup.Tools) != 0
+        PaneSurface surface = (groups & FeedGroup.Tools) != 0
             ? new PaneSurface(groups, Tool(groups), floating)
             : new PaneSurface(NewPane(groups), floating, _settings.Groups);
         surface.MenuRequested += Commands.PopulateCategory;
@@ -317,21 +317,21 @@ internal sealed class MessageWorkspace
 
     private void OpenWindow(Window owner, FloatingPane pane)
     {
-        var surface = Surface(pane.Groups & _available, true);
-        var window = new FloatingFeedWindow(owner, pane, surface, surface.Title);
+        PaneSurface surface = Surface(pane.Groups & _available, true);
+        FloatingFeedWindow window = new(owner, pane, surface, surface.Title);
         _appearance?.Invoke(window);
         window.DockRequested += () =>
         {
             if (!_windows.Contains(window)) return;
-            var target = _surfaces.FirstOrDefault(s => !s.Floating && (s.Groups & pane.ReturnTo) != 0);
+            PaneSurface? target = _surfaces.FirstOrDefault(s => !s.Floating && (s.Groups & pane.ReturnTo) != 0);
             target ??= _surfaces.FirstOrDefault(s => !s.Floating && (s.Groups & FeedGroup.Messages) != 0);
             target ??= _surfaces.First(s => !s.Floating);
-            var layout = Displayed;
+            WorkspaceLayout layout = Displayed;
             if (((surface.Groups | target.Groups) & FeedGroup.Tools) == 0)
                 Edit(layout.Dock(surface.Groups, target.Groups, DockPosition.Center));
             else
             {
-                var docked = layout.Dock(surface.Groups, target.Groups, DockPosition.Right);
+                WorkspaceLayout docked = layout.Dock(surface.Groups, target.Groups, DockPosition.Right);
                 if (!Viewport.Fits(docked)) docked = layout.Dock(surface.Groups, target.Groups, DockPosition.Bottom);
                 // 分栏过窄时收回工具浮窗仍能还原为字幕条或统计栏，保留原有订阅。
                 if (!Viewport.Fits(docked) && (surface.Groups & FeedGroup.Tools) != 0) RemoveTool(surface.Groups);
@@ -341,7 +341,7 @@ internal sealed class MessageWorkspace
         window.BoundsChanged += bounds =>
         {
             if (!_windows.Contains(window) || !_visible) return;
-            var updated = _layout.Floating.Select(p => p.Groups == bounds.Groups ? bounds : p).ToArray();
+            FloatingPane[] updated = _layout.Floating.Select(p => p.Groups == bounds.Groups ? bounds : p).ToArray();
             Save(_layout with { Floating = updated });
         };
         _windows.Add(window);
@@ -368,7 +368,7 @@ internal sealed class MessageWorkspace
 
     private void ClearHints()
     {
-        foreach (var surface in _surfaces) surface.Preview(null, null);
+        foreach (PaneSurface surface in _surfaces) surface.Preview(null, null);
     }
 
     private void Drag(FeedGroup source, bool dropped)
@@ -380,27 +380,27 @@ internal sealed class MessageWorkspace
                 _surfaces.First(s => s.Groups.HasFlag(source)).Preview(null, "拉大窗口恢复原布局后可拖放");
             return;
         }
-        var layout = Displayed;
+        WorkspaceLayout layout = Displayed;
         // 使用捕获鼠标的 Thumb，在不同窗口间移动也无需导出剪贴板或接受外部拖放。
-        foreach (var surface in _surfaces.OrderByDescending(s => s.Floating))
+        foreach (PaneSurface? surface in _surfaces.OrderByDescending(s => s.Floating))
         {
-            var point = Mouse.GetPosition(surface);
+            Point point = Mouse.GetPosition(surface);
             if (!new Rect(surface.RenderSize).Contains(point)) continue;
-            var position = surface.Position(point);
+            DockPosition position = surface.Position(point);
             if (position == DockPosition.Center && !surface.Floating && ((source | surface.Groups) & FeedGroup.Tools) != 0)
                 position = DockPosition.Right;
             if (source == surface.Groups) return;
-            var next = layout.Dock(source, surface.Groups, position);
+            WorkspaceLayout next = layout.Dock(source, surface.Groups, position);
             if (next == layout || !next.Root.HasAny(_available)) return;
             if (dropped) Edit(next);
             else surface.Preview(position, !Viewport.Fits(next) ? "空间不足，请拉大窗口" :
                 position == DockPosition.Center ? "合并到此处" : "拆分到此处");
             return;
         }
-        var owner = Window.GetWindow(_host);
+        Window owner = Window.GetWindow(_host);
         if (owner == null || new Rect(owner.RenderSize).Contains(Mouse.GetPosition(owner))) return;
-        var cursor = Mouse.GetPosition(owner);
-        var floating = layout.Float(source, owner.Left + cursor.X - 45, owner.Top + cursor.Y - 14);
+        Point cursor = Mouse.GetPosition(owner);
+        WorkspaceLayout floating = layout.Float(source, owner.Left + cursor.X - 45, owner.Top + cursor.Y - 14);
         if (floating == layout || !floating.Root.HasAny(_available)) return;
         if (dropped) Edit(floating);
         else

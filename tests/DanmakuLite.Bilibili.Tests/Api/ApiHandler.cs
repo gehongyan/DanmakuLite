@@ -26,7 +26,7 @@ internal sealed class ApiHandler : HttpMessageHandler
 
     internal BilibiliClient SignedIn()
     {
-        var client = new BilibiliClient(this);
+        BilibiliClient client = new(this);
         client.ImportSession("""
             [
               {"Name":"SESSDATA","Value":"test-session"},
@@ -46,11 +46,11 @@ internal sealed class ApiHandler : HttpMessageHandler
 
     internal static HttpResponseMessage Reply(string json, params string[] cookies)
     {
-        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        HttpResponseMessage response = new(HttpStatusCode.OK)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
-        foreach (var cookie in cookies)
+        foreach (string cookie in cookies)
             response.Headers.TryAddWithoutValidation("Set-Cookie", cookie + "; Domain=.bilibili.com; Path=/; Secure; HttpOnly");
         return response;
     }

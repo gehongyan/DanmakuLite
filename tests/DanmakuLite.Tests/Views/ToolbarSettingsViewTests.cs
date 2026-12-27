@@ -1,9 +1,9 @@
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Toolbar;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Views.Toolbar;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -20,7 +20,7 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
 
     private static void Select(Grid row, ToolbarVisibility mode)
     {
-        var option = Choices(row).Single(button => (ToolbarVisibility)button.Tag == mode);
+        RadioButton option = Choices(row).Single(button => (ToolbarVisibility)button.Tag == mode);
         option.IsChecked = true;
         option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
@@ -36,9 +36,9 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ShortcutNamesAreNonInteractiveAndAllItemsCanMoveToOverflow() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var original = settings.Toolbar;
-        var view = new ToolbarSettingsView();
+        AppSettings settings = new();
+        ToolbarItem[] original = settings.Toolbar;
+        ToolbarSettingsView view = new();
         int changes = 0;
         view.Changed += () => changes++;
         view.Open(settings);
@@ -49,16 +49,16 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
         Arrange(view, 290);
         for (int i = 0; i < original.Length; i++)
         {
-            var row = Row(view, i);
-            var caption = Assert.IsType<StackPanel>(row.Children[1]);
+            Grid row = Row(view, i);
+            StackPanel caption = Assert.IsType<StackPanel>(row.Children[1]);
             Assert.Equal(Orientation.Horizontal, caption.Orientation);
             Assert.False(caption.IsHitTestVisible);
             Assert.Collection(caption.Children.Cast<UIElement>(),
                 icon => Assert.False(string.IsNullOrWhiteSpace(Assert.IsType<TextBlock>(icon).Text)),
                 name => Assert.Equal(original[i].Label, Assert.IsType<TextBlock>(name).Text));
-            var label = Label(row);
+            TextBlock label = Label(row);
             Assert.False(label.Focusable);
-            var center = label.TranslatePoint(new Point(label.ActualWidth / 2, label.ActualHeight / 2), row);
+            Point center = label.TranslatePoint(new Point(label.ActualWidth / 2, label.ActualHeight / 2), row);
             Assert.Null(row.InputHitTest(center));
             Assert.Equal(original[i].Visibility, Assert.Single(Choices(row), button => button.IsChecked == true).Tag);
             Select(row, ToolbarVisibility.Overflow);
@@ -73,13 +73,13 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task OpenActionsRemainsAvailableWhenEveryShortcutIsInOverflow() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.Toolbar = [.. settings.Toolbar.Select(item => item with { Visibility = ToolbarVisibility.Overflow })];
-        var original = settings.Toolbar;
-        var view = new ToolbarSettingsView();
+        ToolbarItem[] original = settings.Toolbar;
+        ToolbarSettingsView view = new();
         view.Open(settings);
         Arrange(view, 184);
-        var open = view.OpenActions;
+        Button open = view.OpenActions;
         Assert.True(open.IsEnabled);
         Assert.True(open.IsHitTestVisible);
         Assert.True(open.ActualWidth > 0 && open.ActualHeight > 0);
@@ -94,17 +94,17 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ReorderingPreservesVisibilityAndResetRestoresOnlyTheActiveToolbar() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.ShowMessagePins = false;
-        var original = settings.Toolbar;
-        var view = new ToolbarSettingsView();
+        ToolbarItem[] original = settings.Toolbar;
+        ToolbarSettingsView view = new();
         int changes = 0;
         view.Changed += () => changes++;
         view.Open(settings);
         Assert.False(Up(Row(view, 0)).IsEnabled);
         Assert.False(Down(Row(view, original.Length - 1)).IsEnabled);
-        var first = Row(view, 0);
+        Grid first = Row(view, 0);
         Assert.True(Down(first).IsEnabled);
         Select(first, ToolbarVisibility.OnHover);
         Click(Down(first));
@@ -163,17 +163,18 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
     [InlineData(300)]
     public Task NarrowAndWideRowsFitAndDragCommitsOnlyOnDrop(int width) => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var original = settings.Toolbar;
-        var view = new ToolbarSettingsView { FontSize = 13 };
+        AppSettings settings = new();
+        ToolbarItem[] original = settings.Toolbar;
+        ToolbarSettingsView view = new()
+        { FontSize = 13 };
         view.Open(settings);
         Arrange(view, width);
         foreach (Grid row in view.ShortcutRows.Children)
         {
-            var label = Label(row);
+            TextBlock label = Label(row);
             Assert.True(label.ActualWidth > 0);
             Assert.True(label.TranslatePoint(new Point(label.ActualWidth, 0), row).X <= Up(row).TranslatePoint(default, row).X);
-            foreach (var button in Choices(row).Cast<ButtonBase>().Append(Up(row)).Append(Down(row)))
+            foreach (ButtonBase? button in Choices(row).Cast<ButtonBase>().Append(Up(row)).Append(Down(row)))
             {
                 Assert.True(button.ActualWidth >= 24);
                 Assert.True(button.TranslatePoint(new Point(button.ActualWidth, 0), view).X <= width);
@@ -181,8 +182,8 @@ public sealed class ToolbarSettingsViewTests(WpfTestHost host)
         }
         int changes = 0;
         view.Changed += () => changes++;
-        var first = Row(view, 0);
-        var grip = (Thumb)first.Children[0];
+        Grid first = Row(view, 0);
+        Thumb grip = (Thumb)first.Children[0];
         double distance = first.ActualHeight * 2;
         ReadOnlySpan<bool> cancellationCases = [true, false];
         foreach (bool cancel in cancellationCases)

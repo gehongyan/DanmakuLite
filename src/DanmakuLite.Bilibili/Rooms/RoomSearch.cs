@@ -15,7 +15,7 @@ public static class RoomSearch
         string value = text.Trim();
         if (value.StartsWith("live.bilibili.com/", StringComparison.OrdinalIgnoreCase))
             value = "https://" + value;
-        if (Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
             if (uri.Scheme is not ("https" or "http") || uri.Host != "live.bilibili.com" ||
                 uri.UserInfo.Length != 0 || !uri.IsDefaultPort) return false;
@@ -35,7 +35,7 @@ public static class RoomSearch
     public static IEnumerable<Room> Filter(IEnumerable<Room> rooms, string query, IReadOnlySet<long> stars, List<long> recent,
         IReadOnlyDictionary<long, int>? visits = null)
     {
-        var term = query.Trim();
+        string term = query.Trim();
         return rooms.Where(r => r.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || r.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || r.RoomId.ToString().Contains(term, StringComparison.Ordinal))

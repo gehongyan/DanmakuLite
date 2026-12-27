@@ -1,11 +1,11 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
 using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using DanmakuLite.Effects;
 using DanmakuLite.Interop;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
 using static DanmakuLite.Interop.NativeMethods;
 using FormsScreen = System.Windows.Forms.Screen;
@@ -54,8 +54,10 @@ internal sealed class FloatingFeedWindow : Window
 
         // 与主窗口一样，背景透明时仍保留命中区域，前景效果不参与背景合成。
         Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
-        var header = new DockPanel { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 0, 3) };
-        var close = new Button { Content = "收回", ToolTip = "关闭浮窗并停靠回主窗口", MinWidth = 48 };
+        DockPanel header = new()
+        { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 0, 3) };
+        Button close = new()
+        { Content = "收回", ToolTip = "关闭浮窗并停靠回主窗口", MinWidth = 48 };
         close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
@@ -90,7 +92,7 @@ internal sealed class FloatingFeedWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var handle = new WindowInteropHelper(this).Handle;
+        nint handle = new WindowInteropHelper(this).Handle;
         _source = HwndSource.FromHwnd(handle);
         _source?.AddHook(WindowProc);
         DesktopIntegration.DisableMaximize(handle);
@@ -101,7 +103,7 @@ internal sealed class FloatingFeedWindow : Window
     {
         switch (message)
         {
-            case WmNcHitTest when GetWindowRect(hwnd, out var bounds) != 0:
+            case WmNcHitTest when GetWindowRect(hwnd, out WindowRect bounds) != 0:
                 handled = true;
                 return (int)bounds.HitTest(lParam, VisualTreeHelper.GetDpi(this));
             case WmSysCommand when (int)(wParam & 0xFFF0) is ScMinimize or ScMaximize:
@@ -125,10 +127,10 @@ internal sealed class FloatingFeedWindow : Window
 
     private static void KeepOnScreen(nint handle)
     {
-        if (GetWindowRect(handle, out var rect) == 0) return;
-        var area = FormsScreen.FromHandle(handle).WorkingArea;
+        if (GetWindowRect(handle, out WindowRect rect) == 0) return;
+        System.Drawing.Rectangle area = FormsScreen.FromHandle(handle).WorkingArea;
         if (area.Width <= 0 || area.Height <= 0) return;
-        var target = rect.ConstrainTo(area);
+        System.Drawing.Rectangle target = rect.ConstrainTo(area);
         if (target.Left == rect.Left && target.Right == rect.Right && target.Top == rect.Top && target.Bottom == rect.Bottom) return;
         SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height, SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
     }
@@ -146,7 +148,7 @@ internal sealed class FloatingFeedWindow : Window
             if (!CanSaveBounds || _source is not { IsDisposed: false }) return;
             // 先等 WPF 应用新 DPI 和建议位置，再按目标屏幕的物理工作区约束窗口。
             KeepOnScreen(_source.Handle);
-            var next = _pane with { Left = Left, Top = Top, Width = ActualWidth, Height = ActualHeight };
+            FloatingPane next = _pane with { Left = Left, Top = Top, Width = ActualWidth, Height = ActualHeight };
             if (!next.HasValidBounds() || next == _pane) return;
             _pane = next;
             BoundsChanged?.Invoke(next);

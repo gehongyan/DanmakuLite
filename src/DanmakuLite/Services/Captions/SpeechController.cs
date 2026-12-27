@@ -77,13 +77,13 @@ internal sealed class SpeechController
     public async Task InstallAsync()
     {
         if (Installing || Installed) return;
-        using var download = _download = new CancellationTokenSource();
+        using CancellationTokenSource download = _download = new CancellationTokenSource();
         Error = null;
         StreamError = false;
         Percent = 0;
         Changed?.Invoke();
         CancellationToken token = download.Token;
-        var progress = new Progress<int>(value =>
+        Progress<int> progress = new(value =>
         {
             if (_download?.Token != token || token.IsCancellationRequested) return;
             Percent = Math.Clamp(value, 0, 100);
@@ -112,7 +112,7 @@ internal sealed class SpeechController
     public async Task ListenAsync(long roomId)
     {
         if (!Installed || Listening) return;
-        using var stream = _stream = new CancellationTokenSource();
+        using CancellationTokenSource stream = _stream = new CancellationTokenSource();
         Error = null;
         StreamError = false;
         _history.Clear();
@@ -121,7 +121,7 @@ internal sealed class SpeechController
         IProgress<(string Text, bool Final)> progress = new Progress<(string Text, bool Final)>(line =>
         {
             if (_stream?.Token != token || string.IsNullOrWhiteSpace(line.Text)) return;
-            var id = _history.Report(line.Text, line.Final);
+            long? id = _history.Report(line.Text, line.Final);
             if (id.HasValue)
                 _ = _translations.EnqueueAsync(id.Value, line.Text);
             Changed?.Invoke();
@@ -152,7 +152,7 @@ internal sealed class SpeechController
 
     public void Stop()
     {
-        var stream = _stream;
+        CancellationTokenSource? stream = _stream;
         _stream = null;
         _translations.Cancel();
         if (StreamError) Error = null;

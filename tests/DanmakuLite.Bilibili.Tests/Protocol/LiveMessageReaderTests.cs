@@ -9,7 +9,7 @@ public sealed class LiveMessageReaderTests
 
     private static List<LiveMessage> Read(object command)
     {
-        var messages = new List<LiveMessage>();
+        List<LiveMessage> messages = new();
         LiveMessageReader.Read(JsonSerializer.SerializeToElement(command), Now, messages.Add);
         return messages;
     }
@@ -22,7 +22,7 @@ public sealed class LiveMessageReaderTests
     public void NestedChatPreservesMaskedNamesAndOnlyFallsBackToThePublicSender(
         string name, int profileId, bool mystery, string expected)
     {
-        var meta = new object[16];
+        object[] meta = new object[16];
         meta[4] = 1_799_999_998;
         meta[13] = new { emoticon_unique = "sample" };
         meta[15] = new { user = new { uid = profileId, @base = new { name = "显示名", is_mystery = mystery } } };
@@ -39,8 +39,8 @@ public sealed class LiveMessageReaderTests
     [InlineData(513, false)]
     public void EmptyOrOversizeChatIsIgnoredAndClockSkewIsClamped(int length, bool accepted)
     {
-        var body = new string('字', length);
-        var messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new[] { 0, 0, 0, 0, long.MaxValue }, body } });
+        string body = new('字', length);
+        List<LiveMessage> messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new[] { 0, 0, 0, 0, long.MaxValue }, body } });
         if (accepted) Assert.Equal(new LiveMessage(MessageKind.Chat, "", body, Now), Assert.Single(messages));
         else Assert.Empty(messages);
     }
@@ -49,17 +49,17 @@ public sealed class LiveMessageReaderTests
     public void GiftWireVersionsShareAnOpaqueTransactionIdAndPreserveAllBatchItems()
     {
         // Fixed wire sample so changes to protobuf tag numbers cannot change the fixture in lockstep.
-        var bytes = Convert.FromHexString(
+        byte[] bytes = Convert.FromHexString(
             "08071203E794B2" +
             "521C1203E88AB1180228AC4D4204676F6C644A047469643150FFA3A7DA06" +
             "521D1203E6989F18032864420673696C7665724A047469643250FEA3A7DA06");
-        var batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
+        List<LiveMessage> batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         var data = new
         {
             giftName = "花", uid = 7, uname = "甲", num = 2, price = 9900, timestamp = 1799999999,
             tid = "tid1", coin_type = "gold"
         };
-        var direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        LiveMessage direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.NotNull(direct.Id);
         Assert.DoesNotContain("tid1", direct.Id);
         Assert.Equal(new LiveMessage(MessageKind.Gift, "甲", "花", Now.AddSeconds(-1), direct.Id, 2, 19.8m, 7), direct);
@@ -81,12 +81,12 @@ public sealed class LiveMessageReaderTests
             blind_gift = new { original_gift_name = "惊喜盲盒", img_basic = "https://i0.hdslb.com/box.png" },
             gift_info = new { img_basic = "http://i0.hdslb.com/flower.png?token=test", gif = "//i0.hdslb.com/flower.gif" }
         };
-        var gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.Equal("https://i0.hdslb.com/flower.png", gift.GiftIconUrl);
         Assert.Equal("惊喜盲盒", gift.BoxName);
 
         var malformed = data with { gift_info = new { img_basic = "https://invalid.test/x", gif = "" } };
-        var fallback = Assert.Single(Read(new { cmd = "SEND_GIFT", data = malformed }));
+        LiveMessage fallback = Assert.Single(Read(new { cmd = "SEND_GIFT", data = malformed }));
         Assert.Equal(gift with { GiftIconUrl = null }, fallback);
     }
 
@@ -94,12 +94,12 @@ public sealed class LiveMessageReaderTests
     public void EachBatchRewardHasItsOwnValidatedGiftImageOrFallback()
     {
         // gift_item[10].gift_info[35] 中的静态图[1]与动图[5]，第二件礼物仅动图地址有效。
-        var bytes = Convert.FromHexString(
+        byte[] bytes = Convert.FromHexString(
             "52201203E88AB118019A02160A142F2F69302E6864736C622E636F6D2F312E706E67" +
             "523C1203E6989F18019A02320A1A68747470733A2F2F696E76616C69642E746573742F32" +
             "2E706E672A142F2F69302E6864736C622E636F6D2F322E676966" +
             "52201203E69C8818019A02160A142F2F696E76616C69642E746573742F332E706E67");
-        var gifts = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
+        List<LiveMessage> gifts = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         Assert.Equal(["花", "星", "月"], gifts.Select(gift => gift.Text));
         Assert.Equal(["https://i0.hdslb.com/1.png", "https://i0.hdslb.com/2.gif", null],
             gifts.Select(gift => gift.GiftIconUrl));
@@ -109,26 +109,26 @@ public sealed class LiveMessageReaderTests
     public void BlindBoxBatchKeepsEachRewardValueAndDeduplicatesItsJsonDelivery()
     {
         // Broadcast field 9 is shared by both rewards (field 10). Their total_coin differs from their value.
-        var bytes = Convert.FromHexString(
+        byte[] bytes = Convert.FromHexString(
             "08071203E794B24A111A0CE6838AE5969CE79BB2E79B92308827" +
             "52191203E88AB1180228AC4D3888274204676F6C644A0474696431" +
             "52181203E6989F180328643888274204676F6C644A0474696432");
-        var batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
+        List<LiveMessage> batch = Read(new { cmd = "SEND_GIFT_V2", data = new { pb = Convert.ToBase64String(bytes) } });
         var data = new
         {
             giftName = "花", uid = 7, uname = "甲", num = 2, price = 9900, total_coin = 5000, coin_type = "gold", tid = "tid1",
             blind_gift = new { original_gift_name = "惊喜盲盒", original_gift_price = "5000", gift_tip_price = 1 }
         };
-        var direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        LiveMessage direct = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.Equal(direct, batch[0]);
         Assert.All(batch, gift =>
         {
             Assert.Equal("惊喜盲盒", gift.BoxName);
             Assert.Equal(5m, gift.BoxUnitPrice);
         });
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.Accept(direct);
-        foreach (var gift in batch) timeline.Accept(gift);
+        foreach (LiveMessage gift in batch) timeline.Accept(gift);
         Assert.Equal([19.8m, 0.3m], timeline.Read().Select(line => line.Message.Price));
     }
 
@@ -140,7 +140,7 @@ public sealed class LiveMessageReaderTests
             giftName = "花", num = 3, coin_type = "gold", total_coin = 15000,
             blind_gift = new { original_gift_name = "惊喜盲盒", gift_tip_price = "1250" }
         };
-        var gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.Equal(3.75m, gift.Price);
         Assert.Equal("惊喜盲盒", gift.BoxName);
         Assert.Null(gift.BoxUnitPrice);
@@ -158,7 +158,7 @@ public sealed class LiveMessageReaderTests
             giftName = "星", num = 2, coin_type = coinType, price, total_coin = 10000,
             blind_gift = new { original_gift_name = name, original_gift_price = boxPrice }
         };
-        var gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.Equal(new LiveMessage(MessageKind.Gift, "", "星", Now, Count: 2) { BoxName = expectedName }, gift);
     }
 
@@ -183,12 +183,12 @@ public sealed class LiveMessageReaderTests
             id = 25633924938475009L, message = "留言", price = 30, start_time = 1799999999,
             uid = 83, user_info = new { uname = "乙" }
         };
-        var message = Assert.Single(Read(new { cmd = "SUPER_CHAT_MESSAGE", data }));
+        LiveMessage message = Assert.Single(Read(new { cmd = "SUPER_CHAT_MESSAGE", data }));
         Assert.Equal(new LiveMessage(MessageKind.SuperChat, "乙", "留言", Now.AddSeconds(-1),
             "sc-25633924938475009", Price: 30, UserId: 83), message);
         Assert.Empty(Read(new { cmd = "SUPER_CHAT_MESSAGE_JPN", data }));
-        var ids = new object[] { "25633924938475009", 932, -1, "malformed" };
-        var removed = Read(new { cmd = "SUPER_CHAT_MESSAGE_DELETE", data = new { ids } });
+        object[] ids = new object[] { "25633924938475009", 932, -1, "malformed" };
+        List<LiveMessage> removed = Read(new { cmd = "SUPER_CHAT_MESSAGE_DELETE", data = new { ids } });
         Assert.Collection(removed,
             first => Assert.Equal(new LiveMessage(MessageKind.SuperChatDelete, "", "", Now, message.Id), first),
             second => Assert.Equal(new LiveMessage(MessageKind.SuperChatDelete, "", "", Now, "sc-932"), second));

@@ -51,7 +51,7 @@ internal sealed class SpeechSegment(Func<float[], string> decode, Action<string,
 
     private void Recognize(bool final)
     {
-        var frames = _count - Math.Max(0, _quiet - 2);
+        int frames = _count - Math.Max(0, _quiet - 2);
         string text = decode(_samples[..(frames * FrameSize)]);
         if (text.Length == 0 && final) text = _previous;
         if (text.Length == 0 || !final && text == _previous) return;

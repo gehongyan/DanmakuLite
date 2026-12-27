@@ -1,9 +1,9 @@
-using DanmakuLite.Models.Settings;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -32,11 +32,11 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task OnlyCaptainsIsAnOptionalFilterUnderGuardEntriesAndResetsWithSubscriptions() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = new SettingsView();
+        AppSettings settings = new();
+        SettingsView view = new();
         view.Open(settings, null, true);
-        var events = view.EventsPanel;
-        var guard = EventRows(events).Single(row => row.Kind == LiveEventKind.GuardEntry);
+        EventSettingsView events = view.EventsPanel;
+        EventSettingRow guard = EventRows(events).Single(row => row.Kind == LiveEventKind.GuardEntry);
         Assert.Equal(Visibility.Collapsed, events.CaptainOnly.Visibility);
         Toggle(guard.VisibilityToggle);
         Assert.Equal(Visibility.Visible, events.CaptainOnly.Visibility);
@@ -61,22 +61,22 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task EveryEventHasOneSwitchAndOnlyItsOwnSettingChanges() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         int changes = 0;
         view.Changed += () => changes++;
         view.Open(settings, null, true);
-        var panel = view.EventsPanel;
+        EventSettingsView panel = view.EventsPanel;
         Assert.True(view.MaintainPresence.IsChecked);
         Assert.Equal(Visibility.Collapsed, panel.EventDisplayOptions.Visibility);
         Assert.Equal(Visibility.Collapsed, panel.StatisticsOptions.Visibility);
-        var stats = panel.StatisticsGrid.Children.Cast<CheckBox>().ToArray();
+        CheckBox[] stats = panel.StatisticsGrid.Children.Cast<CheckBox>().ToArray();
         Assert.NotEmpty(stats);
         Assert.All(stats, box => Assert.False(box.IsChecked));
-        var options = EventOptions(panel).Concat(stats).ToDictionary(box => (LiveEventKind)box.Tag);
+        Dictionary<LiveEventKind, CheckBox> options = EventOptions(panel).Concat(stats).ToDictionary(box => (LiveEventKind)box.Tag);
         Assert.Equal(Enum.GetValues<LiveEventKind>().Where(kind => kind != LiveEventKind.RoomChange), options.Keys.Order());
         Assert.Equal(0, changes);
-        foreach (var (kind, box) in options)
+        foreach ((LiveEventKind kind, CheckBox? box) in options)
         {
             Assert.Equal(LiveEventOptions.Label(kind), box.Content);
             Assert.Equal(LiveEventOptions.DefaultVisible(kind), box.IsChecked);
@@ -94,10 +94,10 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task StreamerEnablesAllMessageRowsAndStatisticsWithQuietNotices() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
+        SettingsView view = new();
         view.Open(new AppSettings(), null, true);
         Select(view.PresetPanel.Streamer);
-        var rows = EventRows(view.EventsPanel).ToArray();
+        EventSettingRow[] rows = EventRows(view.EventsPanel).ToArray();
         Assert.All(rows, row => Assert.True(row.VisibilityToggle.IsChecked));
         Assert.All(view.EventsPanel.StatisticsGrid.Children.Cast<CheckBox>(), box => Assert.True(box.IsChecked));
         Assert.Equal("已开启 7 / 7 项", view.EventsPanel.StatisticsToggle.Tag);
@@ -109,11 +109,11 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ShareFollowsModeChangesUntilManuallySetAndResetRestoresModeDefaults() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
-        var panel = view.EventsPanel;
-        var share = EventRows(panel).Single(row => row.Kind == LiveEventKind.Share).VisibilityToggle;
+        EventSettingsView panel = view.EventsPanel;
+        CheckBox share = EventRows(panel).Single(row => row.Kind == LiveEventKind.Share).VisibilityToggle;
         Assert.False(share.IsChecked);
         Assert.Contains("观众模式推荐关闭", (string)share.ToolTip);
         Select(view.PresetPanel.Streamer);
@@ -145,15 +145,15 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task EveryMessageModeIsIndependentAndSurvivesHidingItsEvent() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
-        var rows = EventRows(view.EventsPanel).ToArray();
+        EventSettingRow[] rows = EventRows(view.EventsPanel).ToArray();
         Assert.Equal(Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode), rows.Select(row => row.Kind).Order());
         Assert.Equal(7, view.EventsPanel.StatisticsGrid.Children.Count);
-        foreach (var row in rows)
+        foreach (EventSettingRow? row in rows)
         {
-            var toggle = row.VisibilityToggle;
+            CheckBox toggle = row.VisibilityToggle;
             bool initiallyVisible = toggle.IsChecked == true;
             if (!initiallyVisible) Toggle(toggle);
             Assert.Equal(Visibility.Visible, row.ModeChoices.Visibility);
@@ -181,19 +181,19 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task GuardChatAndEntryCanBeConfiguredSeparatelyFromOtherMessages() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
-        var rows = EventRows(view.EventsPanel).ToDictionary(row => row.Kind);
+        Dictionary<LiveEventKind, EventSettingRow> rows = EventRows(view.EventsPanel).ToDictionary(row => row.Kind);
         Assert.Equal(["普通文字弹幕", "普通表情包弹幕", "大航海文字弹幕", "大航海表情包弹幕"],
             EventOptions(view.EventsPanel).Take(4).Select(box => (string)box.Content));
-        var chat = rows[LiveEventKind.Chat];
-        var emote = rows[LiveEventKind.EmoticonChat];
-        var guardChat = rows[LiveEventKind.GuardChat];
-        var guardEmote = rows[LiveEventKind.GuardEmoticonChat];
-        var entry = rows[LiveEventKind.Enter];
-        var effect = rows[LiveEventKind.EntryEffect];
-        var guardEntry = rows[LiveEventKind.GuardEntry];
+        EventSettingRow chat = rows[LiveEventKind.Chat];
+        EventSettingRow emote = rows[LiveEventKind.EmoticonChat];
+        EventSettingRow guardChat = rows[LiveEventKind.GuardChat];
+        EventSettingRow guardEmote = rows[LiveEventKind.GuardEmoticonChat];
+        EventSettingRow entry = rows[LiveEventKind.Enter];
+        EventSettingRow effect = rows[LiveEventKind.EntryEffect];
+        EventSettingRow guardEntry = rows[LiveEventKind.GuardEntry];
         Assert.Equal("大航海进场", guardEntry.VisibilityToggle.Content);
         Assert.All(new[] { chat, emote, guardChat, guardEmote }, row =>
         {
@@ -234,12 +234,12 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ExplicitChoicesRemainScopedToTheModeWhenReopeningOrResettingVisibility() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
-        var panel = view.EventsPanel;
-        var gift = EventRows(panel).Single(row => row.Kind == LiveEventKind.Gift);
-        var sc = EventRows(panel).Single(row => row.Kind == LiveEventKind.SuperChat);
+        EventSettingsView panel = view.EventsPanel;
+        EventSettingRow gift = EventRows(panel).Single(row => row.Kind == LiveEventKind.Gift);
+        EventSettingRow sc = EventRows(panel).Single(row => row.Kind == LiveEventKind.SuperChat);
         int changes = 0;
         view.Changed += () => changes++;
         Select(gift.OnDisplay);
@@ -270,12 +270,13 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ReadModesAreExclusiveAndDoNotEnableHiddenEventsOrAccountPresence() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings { MaintainPresence = false };
+        SettingsView view = new();
+        AppSettings settings = new()
+        { MaintainPresence = false };
         int changes = 0;
         view.Changed += () => changes++;
         view.Open(settings, null, true);
-        var chat = EventRows(view.EventsPanel).Single(row => row.Kind == LiveEventKind.Chat);
+        EventSettingRow chat = EventRows(view.EventsPanel).Single(row => row.Kind == LiveEventKind.Chat);
         Assert.True(chat.Silent.IsChecked);
         (RadioButton Option, ReadMode Mode)[] modes =
         [
@@ -284,7 +285,7 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
             (chat.OnDisplay, ReadMode.OnDisplay)
         ];
         int expectedChanges = 0;
-        foreach (var (option, mode) in modes)
+        foreach ((RadioButton? option, ReadMode mode) in modes)
         {
             Select(option);
             Assert.Equal(mode, settings.GetReadMode(LiveEventKind.Chat));
@@ -305,11 +306,12 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task OnlineStatisticsAndAccountPresenceHaveIndependentStatuses() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings { MaintainPresence = false };
+        SettingsView view = new();
+        AppSettings settings = new()
+        { MaintainPresence = false };
         view.Open(settings, null, true);
-        var panel = view.EventsPanel;
-        var online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box => (LiveEventKind)box.Tag == LiveEventKind.Online);
+        EventSettingsView panel = view.EventsPanel;
+        CheckBox online = panel.StatisticsGrid.Children.Cast<CheckBox>().Single(box => (LiveEventKind)box.Tag == LiveEventKind.Online);
         int changes = 0;
         view.Changed += () => changes++;
         Assert.Equal(Visibility.Collapsed, view.PresenceDetails.Visibility);
@@ -332,11 +334,12 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [Fact]
     public Task RestoreAffectsAllEventGroupsAndStatisticsButKeepsPresenceAndMessageDetails() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings { ShowNickname = false };
+        SettingsView view = new();
+        AppSettings settings = new()
+        { ShowNickname = false };
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         view.Open(settings, null, true);
-        var panel = view.EventsPanel;
+        EventSettingsView panel = view.EventsPanel;
         Toggle(view.MaintainPresence);
         Assert.False(settings.MaintainPresence);
         Assert.Empty(settings.EventVisibility);
@@ -367,15 +370,16 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     [InlineData(240)]
     public Task CategoriesKeepSwitchesInsideTheSettingsViewport(int width) => host.RunAsync(() =>
     {
-        var view = new SettingsView { FontSize = 13 };
-        var settings = new AppSettings();
-        foreach (var kind in Enum.GetValues<LiveEventKind>())
+        SettingsView view = new()
+        { FontSize = 13 };
+        AppSettings settings = new();
+        foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
         {
             settings.SetEventVisible(kind, true);
             settings.SetReadMode(kind, ReadMode.Silent);
         }
         view.Open(settings, null, true);
-        var panel = view.EventsPanel;
+        EventSettingsView panel = view.EventsPanel;
         panel.EventDisplayToggle.IsChecked = panel.StatisticsToggle.IsChecked = true;
         view.Measure(new Size(width, 518));
         view.Arrange(new Rect(0, 0, width, 518));
@@ -383,29 +387,31 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, panel.EventDisplayOptions.Visibility);
         Assert.Equal(Visibility.Visible, panel.StatisticsOptions.Visibility);
         Assert.True(panel.EventDisplayToggle.ActualHeight > 0);
-        foreach (var group in panel.EventGroups.Children.Cast<RadioButton>())
+        foreach (RadioButton group in panel.EventGroups.Children.Cast<RadioButton>())
         {
             group.IsChecked = true;
             view.UpdateLayout();
-            var visible = Assert.Single(panel.EventSections.Children.Cast<StackPanel>(),
+            StackPanel visible = Assert.Single(panel.EventSections.Children.Cast<StackPanel>(),
                 grid => grid.Visibility == Visibility.Visible);
-            var rows = visible.Children.Cast<EventSettingRow>().ToArray();
-            foreach (var row in rows)
+            EventSettingRow[] rows = visible.Children.Cast<EventSettingRow>().ToArray();
+            foreach (EventSettingRow? row in rows)
             {
                 Assert.Equal(group.Content, LiveEventOptions.Group(row.Kind));
                 Assert.Equal(width == 240 ? 1 : 0, Grid.GetRow(row.ModeChoices));
-                foreach (var button in new ButtonBase[] { row.Silent, row.OnDisplay, row.Manual, row.FollowPreset })
+                foreach (ButtonBase button in new ButtonBase[] { row.Silent, row.OnDisplay, row.Manual, row.FollowPreset })
                 {
-                    var label = new TextBlock { Text = (string)button.Content, FontSize = button.FontSize, FontFamily = button.FontFamily };
+                    TextBlock label = new()
+                    { Text = (string)button.Content, FontSize = button.FontSize, FontFamily = button.FontFamily };
                     label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     Assert.True(label.DesiredSize.Width <= button.ActualWidth);
                     Assert.True(button.TranslatePoint(new Point(button.ActualWidth, 0), view).X <= width);
                 }
             }
-            foreach (var box in rows.Select(row => row.VisibilityToggle).Concat(panel.StatisticsGrid.Children.Cast<CheckBox>()))
+            foreach (CheckBox? box in rows.Select(row => row.VisibilityToggle).Concat(panel.StatisticsGrid.Children.Cast<CheckBox>()))
             {
                 Assert.True(box.ActualHeight > 0);
-                var label = new TextBlock { Text = (string)box.Content, FontSize = box.FontSize, FontFamily = box.FontFamily };
+                TextBlock label = new()
+                { Text = (string)box.Content, FontSize = box.FontSize, FontFamily = box.FontFamily };
                 label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Assert.True(label.DesiredSize.Width + 34 <= box.ActualWidth);
                 Assert.True(box.TranslatePoint(new Point(box.ActualWidth, 0), view).X <= width);

@@ -38,7 +38,7 @@ internal sealed class ZipformerRecognizer(
         CancellationToken ct)
     {
         using OnlineRecognizer recognizer = new(CreateConfig(folder));
-        using var stream = recognizer.CreateStream();
+        using OnlineStream stream = recognizer.CreateStream();
         if (stream.Handle == 0)
             throw new InvalidOperationException("本地语音模型加载失败，请检查模型目录及运行库。");
         ZipformerRecognizer decoder = new(recognizer, stream, report, ct);

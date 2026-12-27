@@ -40,12 +40,12 @@ internal sealed class TranslationModelCatalog(Uri endpoint, bool local)
     private void CollectModels(JsonElement root, CancellationToken ct)
     {
         if (Field(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)) throw InvalidReply();
-        var rows = root.ValueKind == JsonValueKind.Array ? root : Field(root, local ? "models" : "data");
+        JsonElement rows = root.ValueKind == JsonValueKind.Array ? root : Field(root, local ? "models" : "data");
         if (rows.ValueKind != JsonValueKind.Array) throw InvalidReply();
-        foreach (var row in rows.EnumerateArray())
+        foreach (JsonElement row in rows.EnumerateArray())
         {
             ct.ThrowIfCancellationRequested();
-            var name = row.ValueKind == JsonValueKind.String ? row : Field(row, local ? "name" : "id");
+            JsonElement name = row.ValueKind == JsonValueKind.String ? row : Field(row, local ? "name" : "id");
             if (local && name.ValueKind != JsonValueKind.String) name = Field(row, "model");
             if (name.ValueKind != JsonValueKind.String || name.GetString()?.Trim() is not { Length: > 0 and <= 256 } id ||
                 id.Any(char.IsControl)) continue;

@@ -29,7 +29,7 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
     internal void Cancel()
     {
         _pending.Clear();
-        var request = _current;
+        CancellationTokenSource? request = _current;
         _current = null;
         request?.Cancel();
     }
@@ -40,7 +40,7 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
             line.Event is LiveEventKind.EmoticonChat or LiveEventKind.GuardEmoticonChat) return;
         string text = line.Text;
         if (line.Emoticons != null)
-            foreach (var item in line.Emoticons)
+            foreach (ChatEmoticon item in line.Emoticons)
                 if (item.Label.Length > 0) text = text.Replace(item.Label, " ", StringComparison.Ordinal);
         text = text.Trim();
         if (text.Length == 0 || !text.EnumerateRunes().Any(Rune.IsLetter)) return;
@@ -54,15 +54,15 @@ internal sealed class IncomingChatTranslation(Func<long>? milliseconds = null)
     internal async Task TickAsync(Func<ChatLine, bool> visible)
     {
         if (_translate == null || _current != null || _pending.Count == 0 || Now < _nextRequest) return;
-        while (_pending.TryDequeue(out var item))
+        while (_pending.TryDequeue(out (ChatLine Line, string Text) item))
         {
             if (!visible(item.Line)) continue;
-            using var request = _current = new CancellationTokenSource();
+            using CancellationTokenSource request = _current = new CancellationTokenSource();
             _filterChanged = false;
             _nextRequest = Now + 1000;
             try
             {
-                var result = await _translate(item.Text, request.Token);
+                string result = await _translate(item.Text, request.Token);
                 if (_current == request && (_filterChanged || visible(item.Line)) && !string.IsNullOrWhiteSpace(result))
                     item.Line.SetTranslation(result, _showOriginal);
             }

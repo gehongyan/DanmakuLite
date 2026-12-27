@@ -33,7 +33,7 @@ internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Lis
         int columns = Math.Max(8, (int)((windowWidth - (Strip ? 44 : 86)) / 14));
         int limit = SingleLine ? columns : columns * 2;
         if (text.Length <= limit) return text;
-        var starts = StringInfo.ParseCombiningCharacters(text);
+        int[] starts = StringInfo.ParseCombiningCharacters(text);
         return starts.Length <= limit ? text : "…" + text[starts[^(limit - 1)]..];
     }
 }

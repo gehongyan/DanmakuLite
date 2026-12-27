@@ -2,15 +2,15 @@ namespace DanmakuLite.Services.Rooms;
 
 internal interface IRoomStream
 {
-    Task<Room> GetRoomAsync(long roomId, CancellationToken token);
+    public Task<Room> GetRoomAsync(long roomId, CancellationToken token);
 
-    Task SendAsync(long roomId, string message, CancellationToken token);
+    public Task SendAsync(long roomId, string message, CancellationToken token);
 
-    Task SendAsync(long roomId, LiveEmoticon emoticon, CancellationToken token);
+    public Task SendAsync(long roomId, LiveEmoticon emoticon, CancellationToken token);
 
-    Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token);
+    public Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token);
 
-    Task<IReadOnlyDictionary<LiveEventKind, string>> GetStatisticsAsync(
+    public Task<IReadOnlyDictionary<LiveEventKind, string>> GetStatisticsAsync(
         long roomId,
         IReadOnlyCollection<LiveEventKind> missing,
         CancellationToken token);

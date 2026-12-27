@@ -14,9 +14,12 @@ internal sealed class MedalBadge : Grid
         Height = 18;
         TextElement.SetFontSize(this, 11);
         TextElement.SetFontWeight(this, FontWeights.Bold);
-        var surface = new Border { CornerRadius = new CornerRadius(9) };
-        var fill = new Border { CornerRadius = surface.CornerRadius };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, showLevel ? 2 : 7, 0) };
+        Border surface = new()
+        { CornerRadius = new CornerRadius(9) };
+        Border fill = new()
+        { CornerRadius = surface.CornerRadius };
+        StackPanel row = new()
+        { Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, showLevel ? 2 : 7, 0) };
         Children.Add(surface);
         Children.Add(fill);
         Children.Add(row);
@@ -70,7 +73,7 @@ internal sealed class MedalBadge : Grid
     internal static Color? ParseColor(string? value)
     {
         if (value is not { Length: 7 or 9 } || value[0] != '#' ||
-            !uint.TryParse(value.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgba))
+            !uint.TryParse(value.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgba))
             return null;
         if (value.Length == 7) rgba = (rgba << 8) | 255;
         return Color.FromArgb((byte)rgba, (byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8));

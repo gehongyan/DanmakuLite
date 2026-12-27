@@ -1,11 +1,11 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Messages;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
+using DanmakuLite.Views.Messages;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -33,9 +33,9 @@ public sealed class PinnedStripTests(WpfTestHost host)
     [Fact]
     public Task CompactLatestPreviewExpandsWithoutLosingScrollPositionOnRoutineUpdates() => host.RunAsync(() =>
     {
-        var model = new ChatViewModel();
-        var strip = new PinnedStrip();
-        var lines = Enumerable.Range(1, 10).Reverse().Select(Chat).ToList();
+        ChatViewModel model = new();
+        PinnedStrip strip = new();
+        List<ChatLine> lines = Enumerable.Range(1, 10).Reverse().Select(Chat).ToList();
         Assert.Equal(Visibility.Collapsed, strip.Visibility);
         strip.Update(lines, model);
         Layout(strip);
@@ -51,8 +51,8 @@ public sealed class PinnedStripTests(WpfTestHost host)
         Assert.True(strip.PinnedScroll.ScrollableHeight > 0);
         strip.PinnedScroll.ScrollToVerticalOffset(80);
         Layout(strip);
-        var anchor = lines[2];
-        var top = RowFor(strip, anchor);
+        ChatLine anchor = lines[2];
+        HeaderedContentControl top = RowFor(strip, anchor);
         double offset = strip.PinnedScroll.VerticalOffset;
         Assert.True(offset > 0);
         strip.Update(lines.ToArray(), model);
@@ -76,10 +76,10 @@ public sealed class PinnedStripTests(WpfTestHost host)
     [Fact]
     public Task ScrollingThroughFiftyPinsReusesRowsAndActionsFollowTheCurrentMessage() => host.RunAsync(() =>
     {
-        var model = new ChatViewModel();
-        var strip = new PinnedStrip();
-        var lines = Enumerable.Range(1, MessageTimeline.PinLimit).Select(Chat).ToArray();
-        var target = lines[20];
+        ChatViewModel model = new();
+        PinnedStrip strip = new();
+        ChatLine[] lines = Enumerable.Range(1, MessageTimeline.PinLimit).Select(Chat).ToArray();
+        ChatLine target = lines[20];
         target.ReadMode = ReadMode.Manual;
         target.SetTranslation("滚动之前");
         List<ChatLine> read = [], removed = [];
@@ -88,7 +88,7 @@ public sealed class PinnedStripTests(WpfTestHost host)
         strip.Update(lines, model);
         Click(strip.ExpandButton);
         Layout(strip);
-        var rows = strip.PinnedRows.Children.Cast<HeaderedContentControl>().ToArray();
+        HeaderedContentControl[] rows = strip.PinnedRows.Children.Cast<HeaderedContentControl>().ToArray();
         Assert.InRange(rows.Length, 3, 5);
         Assert.Equal(40 * lines.Length, strip.PinnedScroll.ExtentHeight);
         Assert.DoesNotContain(rows, row => row.DataContext == target);
@@ -96,9 +96,9 @@ public sealed class PinnedStripTests(WpfTestHost host)
         strip.PinnedScroll.ScrollToVerticalOffset(20 * 40 + 17);
         Layout(strip);
         Assert.Equal(rows, strip.PinnedRows.Children.Cast<HeaderedContentControl>());
-        var row = RowFor(strip, target);
+        HeaderedContentControl row = RowFor(strip, target);
         Assert.InRange(row.TranslatePoint(default, strip.PinnedScroll).Y, -18, -16);
-        var preview = Assert.IsType<TextBlock>(row.Template.FindName("Preview", row));
+        TextBlock preview = Assert.IsType<TextBlock>(row.Template.FindName("Preview", row));
         Assert.Same(target, preview.DataContext);
         Assert.Equal("滚动之前", preview.Text);
         lines[0].SetTranslation("屏外变动");
@@ -128,8 +128,8 @@ public sealed class PinnedStripTests(WpfTestHost host)
     [Fact]
     public Task ViewportHeightControlsTheNumberOfRowsAndCollapseAlwaysShowsTheLatest() => host.RunAsync(() =>
     {
-        var strip = new PinnedStrip();
-        var lines = Enumerable.Range(1, MessageTimeline.PinLimit).Select(Chat).ToArray();
+        PinnedStrip strip = new();
+        ChatLine[] lines = Enumerable.Range(1, MessageTimeline.PinLimit).Select(Chat).ToArray();
         strip.Update(lines, new ChatViewModel());
         Click(strip.ExpandButton);
         Layout(strip, height: 680);
@@ -151,11 +151,11 @@ public sealed class PinnedStripTests(WpfTestHost host)
     [Fact]
     public Task ReadUndoAndUnpinTargetTheCorrectLineInANarrowPane() => host.RunAsync(() =>
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.SuperChat, "观众", new string('字', 180), DateTimeOffset.UnixEpoch, Price: 30));
-        var manual = new ChatLine(Assert.Single(timeline.Read())) { ReadMode = ReadMode.Manual };
-        var model = new ChatViewModel();
-        var strip = new PinnedStrip();
+        ChatLine manual = new(Assert.Single(timeline.Read())) { ReadMode = ReadMode.Manual };
+        ChatViewModel model = new();
+        PinnedStrip strip = new();
         List<ChatLine> removed = [];
         strip.UnpinRequested += removed.Add;
         strip.ReadRequested += line =>
@@ -167,13 +167,13 @@ public sealed class PinnedStripTests(WpfTestHost host)
         Click(strip.ExpandButton);
         Layout(strip, 204);
         Assert.Equal(Visibility.Collapsed, FindButton(Row(strip), "MarkRead").Visibility);
-        var row = Row(strip, 1);
-        var read = FindButton(row, "MarkRead");
-        var stripe = Assert.IsType<Border>(row.Template.FindName("PendingBar", row));
-        var panel = Assert.IsType<DockPanel>(row.Template.FindName("PinRow", row));
+        HeaderedContentControl row = Row(strip, 1);
+        Button read = FindButton(row, "MarkRead");
+        Border stripe = Assert.IsType<Border>(row.Template.FindName("PendingBar", row));
+        DockPanel panel = Assert.IsType<DockPanel>(row.Template.FindName("PinRow", row));
         Assert.Same(row.FindResource("PendingPanel"), panel.Background);
         Assert.Equal(Visibility.Visible, stripe.Visibility);
-        var unpin = FindButton(row, "Unpin");
+        Button unpin = FindButton(row, "Unpin");
         Assert.Contains(manual.Text, Assert.IsType<TextBlock>(row.ToolTip).Text);
         Assert.Equal(Visibility.Visible, read.Visibility);
         Assert.True(read.ActualWidth >= 36);
@@ -194,14 +194,14 @@ public sealed class PinnedStripTests(WpfTestHost host)
     public Task GiftPictureDoesNotStayOnRecycledPinsOrWhenHidden() => host.RunAsync(() =>
     {
         const string url = "https://s1.hdslb.com/bfs/live/flower.png";
-        var message = new LiveMessage(MessageKind.Gift, "甲", "小花花", DateTimeOffset.UnixEpoch) { GiftIconUrl = url };
-        var gift = Line(1, message);
-        var model = new ChatViewModel();
-        var strip = new PinnedStrip();
+        LiveMessage message = new(MessageKind.Gift, "甲", "小花花", DateTimeOffset.UnixEpoch) { GiftIconUrl = url };
+        ChatLine gift = Line(1, message);
+        ChatViewModel model = new();
+        PinnedStrip strip = new();
         strip.Update([gift], model);
         Layout(strip);
-        var row = Row(strip);
-        var icon = Assert.IsType<EmoticonImage>(row.Template.FindName("GiftIcon", row));
+        HeaderedContentControl row = Row(strip);
+        EmoticonImage icon = Assert.IsType<EmoticonImage>(row.Template.FindName("GiftIcon", row));
         Assert.Equal(url, icon.Url);
         Assert.Equal(Visibility.Visible, icon.Visibility);
         Assert.DoesNotContain("🎁", (string)row.Header);
@@ -225,13 +225,13 @@ public sealed class PinnedStripTests(WpfTestHost host)
     [Fact]
     public Task PreviewAndTooltipRespectNameGiftAndSuperChatSwitches() => host.RunAsync(() =>
     {
-        var gift = Line(3, new LiveMessage(MessageKind.Gift, "甲", "星星", DateTimeOffset.UnixEpoch, Count: 4, Price: 12)
+        ChatLine gift = Line(3, new LiveMessage(MessageKind.Gift, "甲", "星星", DateTimeOffset.UnixEpoch, Count: 4, Price: 12)
             { BoxName = "盲盒", BoxUnitPrice = 3 });
-        var sc = Line(2, new LiveMessage(MessageKind.SuperChat, "乙", "加油", DateTimeOffset.UnixEpoch, Price: 30));
-        var welcome = Line(1, new LiveMessage(MessageKind.Interaction, "丙", "欢迎丙", DateTimeOffset.UnixEpoch)
+        ChatLine sc = Line(2, new LiveMessage(MessageKind.SuperChat, "乙", "加油", DateTimeOffset.UnixEpoch, Price: 30));
+        ChatLine welcome = Line(1, new LiveMessage(MessageKind.Interaction, "丙", "欢迎丙", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.EntryEffect });
-        var model = new ChatViewModel();
-        var strip = new PinnedStrip();
+        ChatViewModel model = new();
+        PinnedStrip strip = new();
         strip.Update([gift, sc, welcome], model);
         Click(strip.ExpandButton);
         string Detail(int index) => Assert.IsType<TextBlock>(Row(strip, index).ToolTip).Text;

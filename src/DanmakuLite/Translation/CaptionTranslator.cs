@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using static DanmakuLite.Translation.TranslationJson;
@@ -20,12 +21,12 @@ internal sealed class CaptionTranslator(HttpClient http)
         Uri endpoint = local
             ? new Uri(ChatTranslator.OllamaRoot + "tags")
             : ChatTranslator.OpenAiEndpoint(options.Endpoint, "models");
-        var authorization = local ? null : ChatTranslator.Authorization(apiKey);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        AuthenticationHeaderValue? authorization = local ? null : ChatTranslator.Authorization(apiKey);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            var token = timeout.Token;
+            CancellationToken token = timeout.Token;
             TranslationModelCatalog catalog = new(endpoint, local);
             Uri? page = endpoint;
             while (page != null)
@@ -58,18 +59,18 @@ internal sealed class CaptionTranslator(HttpClient http)
 
         bool local = options.Mode == TranslationMode.Ollama;
         bool machine = options.Mode is TranslationMode.Baidu or TranslationMode.Google;
-        using var request = machine
+        using HttpRequestMessage request = machine
             ? MachineTranslator.CreateRequest(options, apiKey, text)
             : ChatTranslator.CreateRequest(options, apiKey, text);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(local ? 45 : 25));
         try
         {
-            var bytes = await ReadReplyAsync(request, local, MaxResponseBytes, timeout.Token).ConfigureAwait(false);
-            using var json = Parse(bytes);
-            var root = json.RootElement;
+            byte[] bytes = await ReadReplyAsync(request, local, MaxResponseBytes, timeout.Token).ConfigureAwait(false);
+            using JsonDocument json = Parse(bytes);
+            JsonElement root = json.RootElement;
             if (Field(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)) throw InvalidReply();
-            var translated = machine ? MachineTranslator.ReadResponse(options.Mode, root) : ChatTranslator.ReadResponse(root, local);
+            string? translated = machine ? MachineTranslator.ReadResponse(options.Mode, root) : ChatTranslator.ReadResponse(root, local);
             if (translated?.Trim() is not { Length: > 0 and <= 4096 } line) throw InvalidReply();
             return line.ReplaceLineEndings(" ");
         }
@@ -86,7 +87,7 @@ internal sealed class CaptionTranslator(HttpClient http)
             throw new InvalidOperationException("翻译接口地址无效，请检查设置。");
         try
         {
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             CheckResponse(response, endpoint, local, listing: request.Method == HttpMethod.Get);
             if (response.Content.Headers.ContentLength > maxBytes) throw InvalidReply();
             await response.Content.LoadIntoBufferAsync(maxBytes, ct).ConfigureAwait(false);
@@ -102,18 +103,18 @@ internal sealed class CaptionTranslator(HttpClient http)
     public async Task PullAsync(IProgress<int> progress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromHours(1));
-        var token = timeout.Token;
-        var endpoint = new Uri(ChatTranslator.OllamaRoot + "pull");
+        CancellationToken token = timeout.Token;
+        Uri endpoint = new(ChatTranslator.OllamaRoot + "pull");
         using HttpRequestMessage request = new(HttpMethod.Post, endpoint);
         request.Content = JsonContent.Create(new { model = ChatTranslator.DefaultOllamaModel, stream = true });
         try
         {
             progress.Report(0);
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             CheckResponse(response, endpoint, true);
-            await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            await using Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             OllamaPullProgress reader = new(progress);
             await reader.ReadAsync(input, token).ConfigureAwait(false);
         }

@@ -12,11 +12,14 @@ public sealed class WindowDragTests(WpfTestHost host)
     [Fact]
     public Task EmptySpaceAndMessageTextInsideScrollableRowsAllowDragging() => host.RunAsync(() =>
     {
-        var message = new Run("晚上好");
-        var label = new TextBlock(message);
-        var row = new ListBoxItem { Content = label };
-        var feed = new ListBox { Items = { row } };
-        var root = new Grid { Children = { feed } };
+        Run message = new("晚上好");
+        TextBlock label = new(message);
+        ListBoxItem row = new()
+        { Content = label };
+        ListBox feed = new()
+        { Items = { row } };
+        Grid root = new()
+        { Children = { feed } };
         root.Measure(new Size(240, 160));
         root.Arrange(new Rect(root.DesiredSize));
         root.UpdateLayout();
@@ -31,11 +34,14 @@ public sealed class WindowDragTests(WpfTestHost host)
     [Fact]
     public Task LinksAndButtonContentsDoNotDragTheWindow() => host.RunAsync(() =>
     {
-        var linkText = new Run("链接");
-        var description = new TextBlock(new Hyperlink(linkText));
-        var icon = new TextBlock { Text = "字幕" };
-        var toolbar = new StackPanel { Children = { description, new Button { Content = icon } } };
-        var root = new Border { Child = new ScrollViewer { Content = toolbar } };
+        Run linkText = new("链接");
+        TextBlock description = new(new Hyperlink(linkText));
+        TextBlock icon = new()
+        { Text = "字幕" };
+        StackPanel toolbar = new()
+        { Children = { description, new Button { Content = icon } } };
+        Border root = new()
+        { Child = new ScrollViewer { Content = toolbar } };
         root.Measure(new Size(336, 448));
         root.Arrange(new Rect(root.DesiredSize));
         root.UpdateLayout();
@@ -48,13 +54,13 @@ public sealed class WindowDragTests(WpfTestHost host)
     [Fact]
     public Task InputAndScrollingControlsKeepTheirOwnGestures() => host.RunAsync(() =>
     {
-        var root = new Grid();
+        Grid root = new();
         UIElement[] controls =
         [
             new TextBox(), new PasswordBox(), new ComboBox(), new CheckBox(), new RadioButton(),
             new Slider(), new ScrollBar(), new Thumb(), new Popup()
         ];
-        foreach (var control in controls)
+        foreach (UIElement control in controls)
         {
             root.Children.Add(control);
             Assert.False(WindowDrag.CanStart(root, control), control.GetType().Name);
@@ -64,9 +70,10 @@ public sealed class WindowDragTests(WpfTestHost host)
     [Fact]
     public Task DetachedContentCannotMoveAnotherWindow() => host.RunAsync(() =>
     {
-        var root = new Grid();
-        var detached = new TextBlock();
-        var other = new Border { Child = detached };
+        Grid root = new();
+        TextBlock detached = new();
+        Border other = new()
+        { Child = detached };
         Assert.True(WindowDrag.CanStart(other, detached));
         Assert.False(WindowDrag.CanStart(root, detached));
         Assert.False(WindowDrag.CanStart(root, null));

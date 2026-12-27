@@ -36,7 +36,7 @@ internal sealed class MessageMenu : ContextMenu
         host.ContextMenu = this;
         host.ContextMenuOpening += (_, e) =>
         {
-            var message = host.Tag as LiveMessage ?? FindLine(e.OriginalSource as DependencyObject)?.Entry.Message;
+            LiveMessage? message = host.Tag as LiveMessage ?? FindLine(e.OriginalSource as DependencyObject)?.Entry.Message;
             if (!Prepare(message, model.ShowNickname)) e.Handled = true;
         };
     }

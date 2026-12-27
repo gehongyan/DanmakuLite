@@ -1,12 +1,12 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Toolbar;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Toolbar;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -34,8 +34,8 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task HeaderAndMenuFollowTheSelectedOrderAndHoverOnlyRevealsHoverActions() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
-        var order = Enum.GetValues<ToolbarAction>().OrderDescending().Select(action => new ToolbarItem(action,
+        ShortcutBar bar = new();
+        ToolbarItem[] order = Enum.GetValues<ToolbarAction>().OrderDescending().Select(action => new ToolbarItem(action,
             action switch
             {
                 ToolbarAction.Settings or ToolbarAction.Pin => ToolbarVisibility.Visible,
@@ -50,7 +50,7 @@ public sealed class ShortcutBarTests(WpfTestHost host)
         Layout(bar, order);
         AssertButtons(bar, ToolbarAction.Settings, ToolbarAction.Pin);
 
-        var reversed = Enumerable.Reverse(order).ToArray();
+        ToolbarItem[] reversed = Enumerable.Reverse(order).ToArray();
         Layout(bar, reversed, hover: true);
         AssertButtons(bar, ToolbarAction.Pin, ToolbarAction.Pause, ToolbarAction.Settings);
         Assert.Equal(reversed.Select(item => item.Action), Commands(bar));
@@ -59,12 +59,12 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task MovingEverythingToTheMenuLeavesNoEllipsisEvenWhenHovered() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
-        var order = ToolbarItem.Defaults("主播");
+        ShortcutBar bar = new();
+        ToolbarItem[] order = ToolbarItem.Defaults("主播");
         Layout(bar, order, width: 240);
         Assert.Contains(Visible(bar), button => button.Tag == null);
-        var hidden = order.Select(item => item with { Visibility = ToolbarVisibility.Overflow }).ToArray();
-        foreach (var screen in new[] { Screen.Chat, Screen.Rooms, Screen.Settings })
+        ToolbarItem[] hidden = order.Select(item => item with { Visibility = ToolbarVisibility.Overflow }).ToArray();
+        foreach (Screen screen in new[] { Screen.Chat, Screen.Rooms, Screen.Settings })
         {
             Layout(bar, hidden, screen, width: 240, hover: true);
             Assert.Empty(Visible(bar));
@@ -76,14 +76,14 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task NarrowWindowsReserveOneOverflowSlotAndRestoreAllButtonsAfterWidening() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
-        var order = ToolbarItem.Defaults("主播");
-        foreach (var (screen, count, reserve) in new[] { (Screen.Chat, 3, 111), (Screen.Rooms, 1, 168) })
+        ShortcutBar bar = new();
+        ToolbarItem[] order = ToolbarItem.Defaults("主播");
+        foreach ((Screen screen, int count, int reserve) in new[] { (Screen.Chat, 3, 111), (Screen.Rooms, 1, 168) })
         {
-            var pinned = order.Where(item => item.Visibility == ToolbarVisibility.Visible &&
+            ToolbarAction[] pinned = order.Where(item => item.Visibility == ToolbarVisibility.Visible &&
                 (screen == Screen.Chat || item.Action != ToolbarAction.AddPanel)).Select(item => item.Action).ToArray();
             Layout(bar, order, screen, 240);
-            var buttons = Visible(bar);
+            Button[] buttons = Visible(bar);
             Assert.Equal(count + 1, buttons.Length);
             Assert.Equal(pinned.Take(count), buttons.Take(count).Select(button => (ToolbarAction)button.Tag));
             Assert.Null(buttons[^1].Tag);
@@ -98,16 +98,16 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task AddPanelSupportsBothLayoutsAndExitOnlyAppearsWhenConfigured() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
-        var order = ToolbarItem.Defaults("主播");
-        var actions = new List<ToolbarAction>();
+        ShortcutBar bar = new();
+        ToolbarItem[] order = ToolbarItem.Defaults("主播");
+        List<ToolbarAction> actions = new();
         bar.ActionRequested += actions.Add;
         Layout(bar, order, split: true);
         AssertButtons(bar, ToolbarAction.Pin, ToolbarAction.Pause, ToolbarAction.OnlyUnread, ToolbarAction.MarkRead,
             ToolbarAction.AddPanel, ToolbarAction.Settings, ToolbarAction.Hide);
         Assert.Equal(ToolbarAction.Exit, Commands(bar)[^1]);
         Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.AddPanel)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        var customized = order.Select(item => item.Action is ToolbarAction.AddPanel or ToolbarAction.Exit
+        ToolbarItem[] customized = order.Select(item => item.Action is ToolbarAction.AddPanel or ToolbarAction.Exit
             ? item with { Visibility = ToolbarVisibility.OnHover } : item).ToArray();
         Layout(bar, customized, split: true);
         Assert.DoesNotContain(Visible(bar), b => b.Tag is ToolbarAction.AddPanel or ToolbarAction.Exit);
@@ -125,20 +125,20 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task CurrentReadIsIndependentOfReadAllAndHiddenInSplitChat() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
-        var actions = new List<ToolbarAction>();
+        ShortcutBar bar = new();
+        List<ToolbarAction> actions = new();
         bar.ActionRequested += actions.Add;
-        var order = ToolbarItem.Defaults("主播");
+        ToolbarItem[] order = ToolbarItem.Defaults("主播");
         Layout(bar, order);
         Assert.DoesNotContain(Visible(bar), b => Equals(b.Tag, ToolbarAction.MarkCurrentRead));
-        var command = bar.Menu.Items.Cast<MenuItem>().Single(item => Equals(item.Tag, ToolbarAction.MarkCurrentRead));
+        MenuItem command = bar.Menu.Items.Cast<MenuItem>().Single(item => Equals(item.Tag, ToolbarAction.MarkCurrentRead));
         Assert.Equal(Visibility.Visible, command.Visibility);
         command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        var customized = order.Select(item => item.Action == ToolbarAction.MarkCurrentRead
+        ToolbarItem[] customized = order.Select(item => item.Action == ToolbarAction.MarkCurrentRead
             ? item with { Visibility = ToolbarVisibility.Visible } : item).ToArray();
         Layout(bar, customized);
-        var current = Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.MarkCurrentRead));
-        var all = Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.MarkRead));
+        Button current = Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.MarkCurrentRead));
+        Button all = Visible(bar).Single(b => Equals(b.Tag, ToolbarAction.MarkRead));
         Assert.NotEqual(current.Content, all.Content);
         current.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         all.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -157,13 +157,14 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task PanelMenuOffersUnsubscribedGroupsAndSplitsEnabledGroupsOnce() => host.RunAsync(() =>
     {
-        var view = new ChatView();
-        var settings = new AppSettings { ChatLayout = new ChatLayout { Columns = 2 } };
+        ChatView view = new();
+        AppSettings settings = new()
+        { ChatLayout = new ChatLayout { Columns = 2 } };
         view.Configure(settings, false);
         view.Measure(new Size(870, 460));
         view.Arrange(new Rect(0, 0, 870, 460));
         view.UpdateLayout();
-        var bar = new ShortcutBar();
+        ShortcutBar bar = new();
         bar.PopulatePanelMenu(view.Workspace);
         MenuItem Item(FeedGroup group) => bar.PanelMenu.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, group));
         Assert.Equal("未订阅", Item(FeedGroup.Entrance).InputGestureText);
@@ -180,13 +181,13 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task ButtonsAndMenuShareActionStateAndDispatchEachClickExactlyOnce() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
+        ShortcutBar bar = new();
         List<ToolbarAction> requested = [];
         bar.ActionRequested += requested.Add;
-        var order = ToolbarItem.Defaults("主播");
+        ToolbarItem[] order = ToolbarItem.Defaults("主播");
         Layout(bar, order);
-        var pause = Assert.Single(Visible(bar), button => Equals(button.Tag, ToolbarAction.Pause));
-        var command = Assert.Single(bar.Menu.Items.Cast<MenuItem>(), item => Equals(item.Tag, ToolbarAction.Pause));
+        Button pause = Assert.Single(Visible(bar), button => Equals(button.Tag, ToolbarAction.Pause));
+        MenuItem command = Assert.Single(bar.Menu.Items.Cast<MenuItem>(), item => Equals(item.Tag, ToolbarAction.Pause));
         Assert.True(bar.UpdateAction(ToolbarAction.Pause, false, "尚未连接", false));
         Assert.False(pause.IsEnabled);
         Assert.False(command.IsEnabled);
@@ -210,11 +211,11 @@ public sealed class ShortcutBarTests(WpfTestHost host)
     [Fact]
     public Task SettingsHeaderRetainsOnlyTheHideButtonAndHonorsItsVisibility() => host.RunAsync(() =>
     {
-        var bar = new ShortcutBar();
-        var order = ToolbarItem.Defaults("主播");
+        ShortcutBar bar = new();
+        ToolbarItem[] order = ToolbarItem.Defaults("主播");
         Layout(bar, order, Screen.Settings, 240, hover: true);
         AssertButtons(bar, ToolbarAction.Hide);
-        var hoverOnly = order.Select(item => item.Action == ToolbarAction.Hide
+        ToolbarItem[] hoverOnly = order.Select(item => item.Action == ToolbarAction.Hide
             ? item with { Visibility = ToolbarVisibility.OnHover } : item).ToArray();
         Layout(bar, hoverOnly, Screen.Settings);
         Assert.Empty(Visible(bar));

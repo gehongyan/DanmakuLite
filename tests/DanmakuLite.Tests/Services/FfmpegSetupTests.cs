@@ -13,12 +13,12 @@ public sealed class FfmpegSetupTests
     public async Task ExistingExecutableNeedsNoConfirmationOrInstallation(string? preferred)
     {
         List<string?> lookups = [];
-        var setup = new FfmpegSetup(path =>
+        FfmpegSetup setup = new(path =>
         {
             lookups.Add(path);
             return Executable;
         }, _ => true, (_, _) => throw new NotSupportedException());
-        var result = await setup.EnsureAsync(preferred, (_, _) => throw new NotSupportedException(),
+        string? result = await setup.EnsureAsync(preferred, (_, _) => throw new NotSupportedException(),
             _ => throw new NotSupportedException(), default);
         Assert.Equal(preferred, Assert.Single(lookups));
         Assert.Equal(Executable, result);
@@ -27,7 +27,7 @@ public sealed class FfmpegSetupTests
     [Fact]
     public async Task InvalidManualPathNeverFallsBackToAnotherExecutableOrInstaller()
     {
-        var setup = new FfmpegSetup(path => path == null ? Executable : null, _ => true,
+        FfmpegSetup setup = new(path => path == null ? Executable : null, _ => true,
             (_, _) => throw new NotSupportedException());
         await Assert.ThrowsAsync<InvalidOperationException>(() => setup.EnsureAsync(@"C:\旧版\ffmpeg.exe",
             (_, _) => throw new NotSupportedException(), _ => throw new NotSupportedException(), default));
@@ -39,12 +39,12 @@ public sealed class FfmpegSetupTests
     [InlineData(false, false)]
     public async Task FirstAvailableSourceStartsOnlyAfterConsentAndSuccessIsRechecked(bool winGet, bool chocolatey)
     {
-        var expected = winGet ? WinGet : chocolatey ? Chocolatey : Portable;
-        var calls = new List<(string, FfmpegSource)>();
+        FfmpegSource expected = winGet ? WinGet : chocolatey ? Chocolatey : Portable;
+        List<(string, FfmpegSource)> calls = new();
         List<string?> lookups = [];
         List<string?> errors = [];
         string? installed = null;
-        var setup = new FfmpegSetup(path =>
+        FfmpegSetup setup = new(path =>
         {
             lookups.Add(path);
             return installed;
@@ -54,7 +54,7 @@ public sealed class FfmpegSetupTests
             installed = Executable;
             return Task.CompletedTask;
         });
-        var result = await setup.EnsureAsync(null, (source, error) =>
+        string? result = await setup.EnsureAsync(null, (source, error) =>
         {
             errors.Add(error);
             calls.Add(("confirm", source));
@@ -70,17 +70,17 @@ public sealed class FfmpegSetupTests
     public async Task InstallerFailureAndFailedRecheckEachRequireFreshConsentWithTheLatestError()
     {
         string? installed = null;
-        var failure = new InvalidOperationException("模拟包管理器错误");
-        var prompts = new List<(FfmpegSource Source, string? Error)>();
-        var started = new List<FfmpegSource>();
-        var setup = new FfmpegSetup(_ => installed, _ => true, (source, _) =>
+        InvalidOperationException failure = new("模拟包管理器错误");
+        List<(FfmpegSource Source, string? Error)> prompts = new();
+        List<FfmpegSource> started = new();
+        FfmpegSetup setup = new(_ => installed, _ => true, (source, _) =>
         {
             if (source == WinGet) return Task.FromException(failure);
             // Chocolatey 返回成功，但复检时仍未找到文件。
             if (source == Portable) installed = Executable;
             return Task.CompletedTask;
         });
-        var result = await setup.EnsureAsync(null, (source, error) =>
+        string? result = await setup.EnsureAsync(null, (source, error) =>
         {
             prompts.Add((source, error));
             return true;
@@ -99,15 +99,15 @@ public sealed class FfmpegSetupTests
     [InlineData(false)]
     public async Task DecliningInitialOrFallbackPromptEndsTheAttempt(bool declineFirst)
     {
-        var prompts = new List<FfmpegSource>();
-        var started = new List<FfmpegSource>();
-        var installed = new List<FfmpegSource>();
-        var setup = new FfmpegSetup(_ => null, _ => true, (source, _) =>
+        List<FfmpegSource> prompts = new();
+        List<FfmpegSource> started = new();
+        List<FfmpegSource> installed = new();
+        FfmpegSetup setup = new(_ => null, _ => true, (source, _) =>
         {
             installed.Add(source);
             throw new InvalidOperationException();
         });
-        var result = await setup.EnsureAsync(null, (source, _) =>
+        string? result = await setup.EnsureAsync(null, (source, _) =>
         {
             prompts.Add(source);
             return !declineFirst && source == WinGet;
@@ -122,8 +122,8 @@ public sealed class FfmpegSetupTests
     [Fact]
     public async Task ExhaustedSourcesReportFailure()
     {
-        var attempts = new List<FfmpegSource>();
-        var setup = new FfmpegSetup(_ => null, _ => true, (source, _) =>
+        List<FfmpegSource> attempts = new();
+        FfmpegSetup setup = new(_ => null, _ => true, (source, _) =>
         {
             attempts.Add(source);
             throw new InvalidOperationException();
@@ -137,12 +137,12 @@ public sealed class FfmpegSetupTests
     [InlineData(false)]
     public async Task CancellationStopsFurtherPromptsAndInstalls(bool beforeStart)
     {
-        using var stop = new CancellationTokenSource();
+        using CancellationTokenSource stop = new();
         Action cancel = stop.Cancel;
         if (beforeStart) cancel();
-        var prompts = new List<FfmpegSource>();
-        var started = new List<FfmpegSource>();
-        var setup = new FfmpegSetup(_ => null, _ => true, (_, ct) =>
+        List<FfmpegSource> prompts = new();
+        List<FfmpegSource> started = new();
+        FfmpegSetup setup = new(_ => null, _ => true, (_, ct) =>
         {
             cancel();
             ct.ThrowIfCancellationRequested();
@@ -161,9 +161,9 @@ public sealed class FfmpegSetupTests
     [Fact]
     public async Task CancellationDuringConfirmationPreventsStartingTheInstaller()
     {
-        using var stop = new CancellationTokenSource();
+        using CancellationTokenSource stop = new();
         Action cancel = stop.Cancel;
-        var setup = new FfmpegSetup(_ => null, _ => true, (_, _) => throw new NotSupportedException());
+        FfmpegSetup setup = new(_ => null, _ => true, (_, _) => throw new NotSupportedException());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => setup.EnsureAsync(null, (_, _) =>
         {
             cancel();

@@ -1,7 +1,7 @@
-using DanmakuLite.Models.Settings;
-using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Effects;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
+using DanmakuLite.ViewModels.Messages;
 
 namespace DanmakuLite.Views;
 
@@ -27,7 +27,7 @@ public partial class EmoticonPicker
 
     internal static SolidColorBrush ReadableBackground(SolidColorBrush background)
     {
-        var color = background.Color;
+        Color color = background.Color;
         if (color.A >= 217) return background;
         color.A = 217; // 85%，不改变主窗口的画刷。
         return new SolidColorBrush(color);
@@ -46,12 +46,12 @@ public partial class EmoticonPicker
         _room = room;
         if (LoadItems == null) { Hint.Text = "表情服务暂不可用"; return; }
         Hint.Text = "正在加载表情…";
-        using var request = _loading = new CancellationTokenSource();
+        using CancellationTokenSource request = _loading = new CancellationTokenSource();
         Refresh.IsEnabled = false;
         Categories.IsEnabled = false;
         try
         {
-            var items = await LoadItems(room, request.Token);
+            IReadOnlyList<LiveEmoticon> items = await LoadItems(room, request.Token);
             if (_loading != request) return;
             if (items.Count == 0) { Hint.Text = "当前账号在此房间暂无可用表情"; return; }
             _general = items.Where(item => item.Category == EmoticonCategory.General).ToArray();
@@ -66,7 +66,7 @@ public partial class EmoticonPicker
                 PersonalTab.IsChecked == true && _packs.Length == 0)
             {
                 _lastPackId = null;
-                var available = _general.Length > 0 ? GeneralTab : _exclusive.Length > 0 ? RoomTab :
+                RadioButton available = _general.Length > 0 ? GeneralTab : _exclusive.Length > 0 ? RoomTab :
                     _charge.Length > 0 ? ChargeTab : PersonalTab;
                 available.IsChecked = true;
             }
@@ -91,7 +91,7 @@ public partial class EmoticonPicker
 
     internal void Reset()
     {
-        var previous = _loading;
+        CancellationTokenSource? previous = _loading;
         _loading = null;
         previous?.Cancel();
         _room = 0;
@@ -163,7 +163,7 @@ public partial class EmoticonPicker
             Packages.Visibility = Visibility.Visible;
             return;
         }
-        var matches = _packs.SelectMany(p => p.Items).Where(item =>
+        IEnumerable<LiveEmoticon> matches = _packs.SelectMany(p => p.Items).Where(item =>
             item.Package.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             item.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
         ShowRows(matches, "没有匹配的表情");
@@ -171,7 +171,7 @@ public partial class EmoticonPicker
 
     private void ShowRows(IEnumerable<LiveEmoticon> items, string emptyHint, bool showTitles = true)
     {
-        var rows = EmoticonRow.From(items, showTitles).ToArray();
+        EmoticonRow[] rows = EmoticonRow.From(items, showTitles).ToArray();
         if (rows.Length == 0)
         {
             Hint.Text = emptyHint;

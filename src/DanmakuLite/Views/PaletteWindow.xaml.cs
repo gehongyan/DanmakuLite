@@ -1,7 +1,7 @@
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Appearance;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
+using DanmakuLite.Views.Appearance;
 
 namespace DanmakuLite.Views;
 

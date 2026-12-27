@@ -44,13 +44,13 @@ public sealed class DanmakuProtocolTests
     [InlineData(false)]
     public void JoinContainsOnlyRoomAndAuthenticationFields(bool signedIn)
     {
-        var connection = new DanmakuConnection(1234, signedIn ? 5600 : 0, signedIn ? "sample-device" : null, "sample-ticket", []);
+        DanmakuConnection connection = new(1234, signedIn ? 5600 : 0, signedIn ? "sample-device" : null, "sample-ticket", []);
         Assert.Equal("直播间 1234", connection.ToString());
-        var join = DanmakuProtocol.Join(connection);
+        byte[] join = DanmakuProtocol.Join(connection);
         Assert.Equal(join.Length, BinaryPrimitives.ReadInt32BigEndian(join));
         Assert.Equal("001000010000000700000001", Convert.ToHexString(join.AsSpan(4, 12)));
-        using var json = JsonDocument.Parse(join.AsMemory(16));
-        var body = json.RootElement;
+        using JsonDocument json = JsonDocument.Parse(join.AsMemory(16));
+        JsonElement body = json.RootElement;
         Assert.Equal(signedIn ? 7 : 6, body.EnumerateObject().Count());
         Assert.Equal(connection.RoomId, body.GetProperty("roomid").GetInt64());
         Assert.Equal(connection.UserId, body.GetProperty("uid").GetInt64());
@@ -58,7 +58,7 @@ public sealed class DanmakuProtocolTests
         Assert.Equal("web", body.GetProperty("platform").GetString());
         Assert.Equal(2, body.GetProperty("type").GetInt32());
         Assert.Equal(3, body.GetProperty("protover").GetInt32());
-        Assert.Equal(signedIn, body.TryGetProperty("buvid", out var buvid));
+        Assert.Equal(signedIn, body.TryGetProperty("buvid", out JsonElement buvid));
         if (signedIn) Assert.Equal("sample-device", buvid.GetString());
     }
 
@@ -67,10 +67,10 @@ public sealed class DanmakuProtocolTests
     [InlineData(3)]
     public void ConsecutivePacketsHonorJoinAndDecodeCompressedBatches(ushort version)
     {
-        var protocol = new DanmakuProtocol();
-        var bad = DanmakuProtocol.Packet(5, "{"u8, 0);
-        var invalidUnicode = DanmakuProtocol.Packet(5, """{"cmd":"DANMU_MSG","info":[[],"\uD800"]}"""u8, 0);
-        var gift = DanmakuProtocol.Packet(5,
+        DanmakuProtocol protocol = new();
+        byte[] bad = DanmakuProtocol.Packet(5, "{"u8, 0);
+        byte[] invalidUnicode = DanmakuProtocol.Packet(5, """{"cmd":"DANMU_MSG","info":[[],"\uD800"]}"""u8, 0);
+        byte[] gift = DanmakuProtocol.Packet(5,
             """{"cmd":"SEND_GIFT","data":{"giftName":"花","num":2,"uname":"甲"}}"""u8, 0);
         byte[] frame = [.. Chat, .. Welcome, .. Compress([.. bad, .. invalidUnicode, .. Chat, .. gift], version)];
         Assert.False(protocol.Read(frame, Now));
@@ -87,8 +87,8 @@ public sealed class DanmakuProtocolTests
     [Fact]
     public void RejectedTicketIsDistinctFromMalformedResponse()
     {
-        var protocol = new DanmakuProtocol();
-        var refusal = DanmakuProtocol.Packet(8, """{"code":-101,"message":"ignored"}"""u8);
+        DanmakuProtocol protocol = new();
+        byte[] refusal = DanmakuProtocol.Packet(8, """{"code":-101,"message":"ignored"}"""u8);
         Assert.Throws<UnauthorizedAccessException>(() => protocol.Read(refusal, Now));
         Assert.Throws<InvalidDataException>(() => protocol.Read(DanmakuProtocol.Packet(8, "{}"u8), Now));
         Assert.Throws<InvalidDataException>(() => protocol.Read(DanmakuProtocol.Packet(8, "bad"u8), Now));
@@ -106,7 +106,7 @@ public sealed class DanmakuProtocolTests
     [InlineData(-1, 16)]
     public void InvalidPacketLengthsAreRejected(int size, ushort header)
     {
-        var bytes = new byte[16];
+        byte[] bytes = new byte[16];
         BinaryPrimitives.WriteInt32BigEndian(bytes, size);
         BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(4), header);
         Assert.Throws<InvalidDataException>(() => new DanmakuProtocol().Read(bytes, Now));
@@ -115,8 +115,8 @@ public sealed class DanmakuProtocolTests
     [Fact]
     public void WireLimitIsInclusiveAndTrailingFragmentsFail()
     {
-        var protocol = new DanmakuProtocol();
-        var full = DanmakuProtocol.Packet(20, new byte[DanmakuProtocol.MaxFrameSize - 16]);
+        DanmakuProtocol protocol = new();
+        byte[] full = DanmakuProtocol.Packet(20, new byte[DanmakuProtocol.MaxFrameSize - 16]);
         Assert.False(protocol.Read(full, Now));
         Assert.Throws<InvalidDataException>(() => protocol.Read(new byte[full.Length + 1], Now));
         Assert.Throws<InvalidDataException>(() => protocol.Read(Array.Empty<byte>(), Now));
@@ -143,10 +143,10 @@ public sealed class DanmakuProtocolTests
     [Fact]
     public void ExpansionBudgetIsSharedByAllEnvelopesAndCannotBeNested()
     {
-        var protocol = new DanmakuProtocol();
+        DanmakuProtocol protocol = new();
         protocol.Read(Welcome, Now);
-        var half = Compress(DanmakuProtocol.Packet(20, new byte[DanmakuProtocol.MaxExpandedSize / 2 - 16]), 2);
-        var tiny = Compress(Chat, 3);
+        byte[] half = Compress(DanmakuProtocol.Packet(20, new byte[DanmakuProtocol.MaxExpandedSize / 2 - 16]), 2);
+        byte[] tiny = Compress(Chat, 3);
         byte[] exact = [.. half, .. half];
         Assert.False(protocol.Read(exact, Now));
         Assert.Throws<InvalidDataException>(() => protocol.Read(exact.Concat(tiny).ToArray(), Now));
@@ -155,7 +155,7 @@ public sealed class DanmakuProtocolTests
 
     private static byte[] Compress(byte[] data, ushort version)
     {
-        using var result = new MemoryStream();
+        using MemoryStream result = new();
         using (Stream compressor = version == 3
                    ? new BrotliStream(result, CompressionLevel.Fastest, leaveOpen: true)
                    : new ZLibStream(result, CompressionLevel.Fastest, leaveOpen: true))

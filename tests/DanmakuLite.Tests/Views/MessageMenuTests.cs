@@ -1,7 +1,7 @@
-using DanmakuLite.Views.Messages;
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Views.Messages;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -15,7 +15,7 @@ public sealed class MessageMenuTests(WpfTestHost host)
 
     private static MessageMenu Observe(List<(string Text, string Hint)> copied, List<string> opened)
     {
-        var menu = new MessageMenu();
+        MessageMenu menu = new();
         menu.CopyRequested += (text, hint) => copied.Add((text, hint));
         menu.OpenRequested += opened.Add;
         return menu;
@@ -23,9 +23,9 @@ public sealed class MessageMenuTests(WpfTestHost host)
 
     private static void CheckAndClick(MessageMenu menu, params string[] visible)
     {
-        foreach (var label in new[] { "复制文本", "复制用户昵称", "复制主页链接", "打开主页" })
+        foreach (string? label in new[] { "复制文本", "复制用户昵称", "复制主页链接", "打开主页" })
         {
-            var item = Assert.Single(menu.Items.OfType<MenuItem>(), option => Equals(option.Header, label));
+            MenuItem item = Assert.Single(menu.Items.OfType<MenuItem>(), option => Equals(option.Header, label));
             Assert.Equal(visible.Contains(label) ? Visibility.Visible : Visibility.Collapsed, item.Visibility);
             if (visible.Contains(label)) Assert.True(item.IsEnabled);
             // 主动触发隐藏项，验证失效的命令也不会泄露上一条消息的内容或身份。
@@ -40,8 +40,8 @@ public sealed class MessageMenuTests(WpfTestHost host)
     {
         List<(string Text, string Hint)> copied = [];
         List<string> opened = [];
-        var menu = Observe(copied, opened);
-        var message = Message(kind) with { Price = 30 };
+        MessageMenu menu = Observe(copied, opened);
+        LiveMessage message = Message(kind) with { Price = 30 };
         Assert.True(menu.Prepare(message, true));
         menu.DataContext = message with { Nickname = "小雨", UserId = 42, Text = "下一条" };
         CheckAndClick(menu, "复制文本", "复制用户昵称", "复制主页链接", "打开主页");
@@ -56,9 +56,9 @@ public sealed class MessageMenuTests(WpfTestHost host)
     {
         List<(string Text, string Hint)> copied = [];
         List<string> opened = [];
-        var menu = Observe(copied, opened);
+        MessageMenu menu = Observe(copied, opened);
         Assert.True(menu.Prepare(Message(MessageKind.Chat), true));
-        var message = kind == MessageKind.Gift ? Message(kind) with { Text = "小花花" }
+        LiveMessage message = kind == MessageKind.Gift ? Message(kind) with { Text = "小花花" }
             : Message(kind) with { Event = LiveEventKind.Share, Text = "分享了直播间" };
         Assert.True(menu.Prepare(message, true));
         CheckAndClick(menu, "复制用户昵称", "复制主页链接", "打开主页");
@@ -71,8 +71,8 @@ public sealed class MessageMenuTests(WpfTestHost host)
     {
         List<(string Text, string Hint)> copied = [];
         List<string> opened = [];
-        var menu = Observe(copied, opened);
-        var entrance = Message(MessageKind.Interaction) with { Event = LiveEventKind.Enter, Text = "进入了直播间" };
+        MessageMenu menu = Observe(copied, opened);
+        LiveMessage entrance = Message(MessageKind.Interaction) with { Event = LiveEventKind.Enter, Text = "进入了直播间" };
         Assert.True(menu.Prepare(entrance with { Nickname = "" }, true));
         CheckAndClick(menu, "复制主页链接", "打开主页");
         Assert.True(menu.Prepare(entrance with { UserId = 0 }, true));
@@ -90,9 +90,9 @@ public sealed class MessageMenuTests(WpfTestHost host)
     {
         List<(string Text, string Hint)> copied = [];
         List<string> opened = [];
-        var menu = Observe(copied, opened);
+        MessageMenu menu = Observe(copied, opened);
         Assert.True(menu.Prepare(Message(MessageKind.Chat), true));
-        var chat = Message(MessageKind.SuperChat) with { IsAnonymous = anonymous };
+        LiveMessage chat = Message(MessageKind.SuperChat) with { IsAnonymous = anonymous };
         Assert.True(menu.Prepare(chat, showNickname));
         CheckAndClick(menu, "复制文本");
         Assert.False(menu.Prepare(Message(MessageKind.Gift) with { IsAnonymous = anonymous }, showNickname));
@@ -106,8 +106,8 @@ public sealed class MessageMenuTests(WpfTestHost host)
     {
         List<(string Text, string Hint)> copied = [];
         List<string> opened = [];
-        var menu = Observe(copied, opened);
-        var chat = Message(MessageKind.Chat) with { Text = "回复小雨：晚上好", TextWithoutNames = "晚上好" };
+        MessageMenu menu = Observe(copied, opened);
+        LiveMessage chat = Message(MessageKind.Chat) with { Text = "回复小雨：晚上好", TextWithoutNames = "晚上好" };
         Assert.True(menu.Prepare(chat, false));
         CheckAndClick(menu, "复制文本");
         Assert.Equal(("晚上好", "已复制文本"), Assert.Single(copied));
@@ -122,10 +122,10 @@ public sealed class MessageMenuTests(WpfTestHost host)
     {
         List<(string Text, string Hint)> copied = [];
         List<string> opened = [];
-        var menu = Observe(copied, opened);
-        var notice = new LiveMessage(MessageKind.Interaction, "", "直播已结束", DateTimeOffset.UnixEpoch)
+        MessageMenu menu = Observe(copied, opened);
+        LiveMessage notice = new(MessageKind.Interaction, "", "直播已结束", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.LiveEnd };
-        foreach (var next in new[] { null, notice })
+        foreach (LiveMessage? next in new[] { null, notice })
         {
             Assert.True(menu.Prepare(Message(MessageKind.Chat), true));
             Assert.False(menu.Prepare(next, true));

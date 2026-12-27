@@ -1,5 +1,5 @@
-using DanmakuLite.Bilibili.Messages.Senders;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 using static DanmakuLite.Bilibili.Messages.MessageFields;
 
@@ -31,9 +31,9 @@ internal static class SuperChatReader
 
     internal static void ReadDeletions(JsonElement data, DateTimeOffset now, Action<LiveMessage> publish)
     {
-        var ids = Field(data, "ids");
+        JsonElement ids = Field(data, "ids");
         if (ids.ValueKind != JsonValueKind.Array) return;
-        foreach (var value in ids.EnumerateArray())
+        foreach (JsonElement value in ids.EnumerateArray())
         {
             if (Number(value) is > 0 and var removed)
                 publish(new(MessageKind.SuperChatDelete, "", "", now, $"sc-{removed}"));

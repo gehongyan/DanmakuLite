@@ -3,8 +3,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using Forms = System.Windows.Forms;
 using static DanmakuLite.Interop.NativeMethods;
+using Forms = System.Windows.Forms;
 
 namespace DanmakuLite.Interop;
 
@@ -39,7 +39,7 @@ public sealed class DesktopIntegration : IDisposable
             ?? throw new InvalidOperationException("无法取得主窗口句柄。");
 
         _icon = LoadIcon();
-        var renderer = new TrayMenuRenderer();
+        TrayMenuRenderer renderer = new();
         _menu = new Forms.ContextMenuStrip { Renderer = renderer };
         _menu.Opening += (_, _) => renderer.Apply(_menu, _window);
         _menu.Items.Add("显示窗口", null, (_, _) => Dispatch(show)).Tag = "\uE923";
@@ -69,7 +69,7 @@ public sealed class DesktopIntegration : IDisposable
 
     internal bool IsPointerInside()
     {
-        if (_disposed || GetWindowRect(_source.Handle, out var bounds) == 0) return false;
+        if (_disposed || GetWindowRect(_source.Handle, out WindowRect bounds) == 0) return false;
         return Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom).Contains(Forms.Cursor.Position);
     }
 
@@ -87,7 +87,7 @@ public sealed class DesktopIntegration : IDisposable
             return true;
         }
 
-        if (!HotKeyGesture.TryParse(gesture, out var next)) return false;
+        if (!HotKeyGesture.TryParse(gesture, out HotKeyGesture next)) return false;
         if (_gesture == next) return true;
 
         // 两个 ID 轮换，确保新组合已注册成功后才释放旧组合。
@@ -110,12 +110,12 @@ public sealed class DesktopIntegration : IDisposable
     {
         if (_disposed || _moving || _window.WindowState != WindowState.Normal) return;
         nint handle = _source.Handle;
-        if (GetWindowRect(handle, out var current) == 0) return;
+        if (GetWindowRect(handle, out WindowRect current) == 0) return;
 
         // 在物理像素坐标中计算工作区边界，避免跨屏时混用不同显示器的 DIP。
-        var area = Forms.Screen.FromHandle(handle).WorkingArea;
+        Rectangle area = Forms.Screen.FromHandle(handle).WorkingArea;
         if (area.Width <= 0 || area.Height <= 0) return;
-        var target = current.ConstrainTo(area);
+        Rectangle target = current.ConstrainTo(area);
         if (target.Left == current.Left && target.Top == current.Top &&
             target.Right == current.Right && target.Bottom == current.Bottom) return;
 
@@ -148,7 +148,7 @@ public sealed class DesktopIntegration : IDisposable
             case WmNcHitTest:
                 handled = true;
                 if (ResizeEnabled && _window.WindowState == WindowState.Normal &&
-                    GetWindowRect(hwnd, out var bounds) != 0)
+                    GetWindowRect(hwnd, out WindowRect bounds) != 0)
                     return (int)bounds.HitTest(lParam, VisualTreeHelper.GetDpi(_window), HorizontalResizeOnly);
                 return (int)WindowHit.Client;
             case WmStyleChanging when (int)wParam == GwlStyle && lParam != 0:

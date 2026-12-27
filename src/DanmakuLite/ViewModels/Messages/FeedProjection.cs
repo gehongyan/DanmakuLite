@@ -1,7 +1,7 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.ViewModels.Messages;
 

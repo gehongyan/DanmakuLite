@@ -42,7 +42,7 @@ internal readonly record struct WorkspaceViewport(double Width, double Height, F
         if (node.Groups != FeedGroup.None)
             return (node.Groups & available) == 0 ? Size.Empty : new Size(PaneWidth, PaneHeight);
 
-        var (firstNode, secondNode) = node.Branches();
+        (PaneNode? firstNode, PaneNode? secondNode) = node.Branches();
         Size first = Minimum(firstNode, available);
         Size second = Minimum(secondNode, available);
         if (first.IsEmpty) return second;

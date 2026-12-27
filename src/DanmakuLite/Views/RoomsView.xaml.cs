@@ -1,7 +1,8 @@
-using DanmakuLite.ViewModels.Rooms;
+using System.Collections.ObjectModel;
 using DanmakuLite.Bilibili.Rooms;
 using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
+using DanmakuLite.ViewModels.Rooms;
 
 namespace DanmakuLite.Views;
 
@@ -62,7 +63,7 @@ public partial class RoomsView
         _client = null;
         _settings = settings;
         _current = current;
-        var owner = account?.UserId ?? 0;
+        long owner = account?.UserId ?? 0;
         if (_owner != owner || DateTime.UtcNow - _lastRefresh > TimeSpan.FromMinutes(1))
             _following = new();
         _owner = owner;
@@ -127,7 +128,7 @@ public partial class RoomsView
     {
         StopLoading();
         Error(null);
-        var term = Query.Text.Trim();
+        string term = Query.Text.Trim();
         bool guest = term.Length == 0 && _owner == 0;
         Guest.Visibility = guest ? Visibility.Visible : Visibility.Collapsed;
         NoResults.Visibility = Visibility.Collapsed;
@@ -140,7 +141,7 @@ public partial class RoomsView
                 _listing = _following;
                 _listing.Update(_settings, _current);
             }
-            else if (RoomSearch.TryParseRoom(term, out var roomId))
+            else if (RoomSearch.TryParseRoom(term, out long roomId))
                 ShowHint($"按 Enter 进入房间 {roomId}");
             else if (term.Contains("://") || term.StartsWith("live.bilibili.com/", StringComparison.OrdinalIgnoreCase))
                 ShowHint("请输入有效的直播间链接");
@@ -163,15 +164,15 @@ public partial class RoomsView
             UpdateSummary();
             return;
         }
-        using var loading = _loading = new CancellationTokenSource();
-        var ct = loading.Token;
+        using CancellationTokenSource loading = _loading = new CancellationTokenSource();
+        CancellationToken ct = loading.Token;
         UpdateSummary();
         try
         {
             if (delay) await Task.Delay(SearchDelay, ct);
             while (true)
             {
-                var page = listing.IsSearch
+                RoomPage page = listing.IsSearch
                     ? await client.SearchRoomsAsync(listing.Keyword, listing.NextPage, ct)
                     : await client.GetFollowingPageAsync(listing.NextPage, ct);
                 if (ct.IsCancellationRequested) return;
@@ -215,7 +216,7 @@ public partial class RoomsView
         LoadMore.IsEnabled = !loading && !_busy;
         Refresh.IsEnabled = (!loading || background) && !_busy;
         if (_listing == null) return;
-        var items = _listing.Items;
+        ObservableCollection<RoomItem> items = _listing.Items;
         CountLabel.Text = _listing.IsSearch ? $"全站搜索  ·  {items.Count} 个结果" :
             $"关注已加载 {items.Count}  ·  直播中 {_listing.LiveCount}";
         if (loading && !background) CountLabel.Text += "  ·  加载中…";

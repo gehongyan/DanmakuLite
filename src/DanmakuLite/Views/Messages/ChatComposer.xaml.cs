@@ -1,6 +1,6 @@
-using DanmakuLite.ViewModels.Messages;
 using System.Windows.Data;
 using DanmakuLite.ViewModels;
+using DanmakuLite.ViewModels.Messages;
 
 namespace DanmakuLite.Views.Messages;
 
@@ -136,7 +136,7 @@ internal partial class ChatComposer
     {
         if (!TranslateDraft.IsEnabled || _drafts.RoomId == 0 || _translateDraft is not { } translate) return;
         ClosePicker();
-        using var request = _draftRequest = new CancellationTokenSource();
+        using CancellationTokenSource request = _draftRequest = new CancellationTokenSource();
         DraftOriginal.Text = Input.Text;
         DraftResult.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         DraftResult.Text = "正在翻译…";
@@ -147,7 +147,7 @@ internal partial class ChatComposer
         UpdateComposerActions();
         try
         {
-            var translated = await translate(DraftOriginal.Text.Trim(), request.Token);
+            string translated = await translate(DraftOriginal.Text.Trim(), request.Token);
             // 网络请求即使在取消后才返回，也不得覆盖新的草稿或预览。
             if (_draftRequest != request) return;
             if (string.IsNullOrWhiteSpace(translated)) throw new InvalidOperationException("未返回译文，请重试。");
@@ -171,7 +171,7 @@ internal partial class ChatComposer
     private void AdoptTranslationClick(object sender, RoutedEventArgs e)
     {
         if (!AdoptTranslation.IsEnabled || !_loggedIn || Model.Sending || Input.Text != DraftOriginal.Text) return;
-        var translated = DraftResult.Text;
+        string translated = DraftResult.Text;
         CloseDraftPreview();
         Model.Draft = translated;
         if (IsVisible) Input.Focus();
@@ -199,7 +199,7 @@ internal partial class ChatComposer
     private void CloseDraftPreview()
     {
         if (DraftPreview.Visibility != Visibility.Visible) return;
-        var pending = _draftRequest;
+        CancellationTokenSource? pending = _draftRequest;
         _draftRequest = null;
         DraftPreview.Visibility = Visibility.Collapsed;
         DraftPopup.IsOpen = false;

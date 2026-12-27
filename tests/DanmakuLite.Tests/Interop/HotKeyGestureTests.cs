@@ -24,11 +24,11 @@ public class HotKeyGestureTests(WpfTestHost host)
     [InlineData("Shift+F24", "Shift+F24", 0x87, 4)]
     public void RecordedHotKeyRoundTripsToWin32(string text, string canonical, uint virtualKey, uint modifiers)
     {
-        Assert.True(HotKeyGesture.TryParse(text, out var gesture));
+        Assert.True(HotKeyGesture.TryParse(text, out HotKeyGesture gesture));
         Assert.Equal(canonical, gesture.ToString());
         Assert.Equal(virtualKey, gesture.VirtualKey);
         Assert.Equal(modifiers, gesture.NativeModifiers);
-        Assert.True(HotKeyGesture.TryParse(canonical, out var parsed));
+        Assert.True(HotKeyGesture.TryParse(canonical, out HotKeyGesture parsed));
         Assert.Equal(gesture, parsed);
     }
 
@@ -61,24 +61,25 @@ public class HotKeyGestureTests(WpfTestHost host)
         Assert.False(HotKeyGesture.TryCreate(Key.D1, ModifierKeys.Shift, out _));
         Assert.False(HotKeyGesture.TryCreate(Key.F9, ModifierKeys.Windows, out _));
         Assert.False(HotKeyGesture.TryCreate(Key.None, ModifierKeys.Control, out _));
-        Assert.True(HotKeyGesture.TryCreate(Key.Z, ModifierKeys.Control | ModifierKeys.Alt, out var gesture));
+        Assert.True(HotKeyGesture.TryCreate(Key.Z, ModifierKeys.Control | ModifierKeys.Alt, out HotKeyGesture gesture));
         Assert.Equal("Ctrl+Alt+Z", gesture.ToString());
     }
 
     [Fact]
     public Task ConflictsKeepOldBindingAndDisablingReleasesIt() => host.RunAsync(() =>
     {
-        var window = new Window { ShowInTaskbar = false };
-        using var probe = new HwndSource(new HwndSourceParameters("DanmakuLite hot key test") { WindowStyle = 0 });
+        Window window = new()
+        { ShowInTaskbar = false };
+        using HwndSource probe = new(new HwndSourceParameters("DanmakuLite hot key test") { WindowStyle = 0 });
         const uint mods = ModControl | ModShift | ModAlt | ModNoRepeat;
         bool Reserve(int f) => RegisterHotKey(probe.Handle, f, mods, (uint)(0x70 + f - 1)) != 0;
         try
         {
             static void NoOp() { }
-            using var desktop = new DesktopIntegration(window, NoOp, NoOp, NoOp, NoOp, NoOp);
+            using DesktopIntegration desktop = new(window, NoOp, NoOp, NoOp, NoOp, NoOp);
             Assert.True(desktop.TrySetHotKey(""));
             // 仅使用第二个测试窗口成功申请的组合，避免占用用户已有快捷键。
-            var keys = Enumerable.Range(13, 12).Reverse().Where(Reserve).Take(2).ToList();
+            List<int> keys = Enumerable.Range(13, 12).Reverse().Where(Reserve).Take(2).ToList();
             Assert.Equal(2, keys.Count);
             int old = keys[0], next = keys[1];
             Assert.NotEqual(0, UnregisterHotKey(probe.Handle, old));

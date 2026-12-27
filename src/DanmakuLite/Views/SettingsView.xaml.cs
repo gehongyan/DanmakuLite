@@ -1,13 +1,14 @@
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Services.Captions;
-using DanmakuLite.Services.Ffmpeg;
 using DanmakuLite.Bilibili.Audio;
 using DanmakuLite.Effects;
 using DanmakuLite.Interop;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Ffmpeg;
 using DanmakuLite.Speech;
 using DanmakuLite.Translation;
 using DanmakuLite.Updates;
+using Microsoft.Win32;
 
 namespace DanmakuLite.Views;
 
@@ -191,7 +192,7 @@ public partial class SettingsView
             or Key.LWin or Key.RWin) return;
         if (key == Key.Escape) { EndRecording(); return; }
         if (modifiers == ModifierKeys.None && key is Key.Delete or Key.Back) { SetKey(""); return; }
-        if (!HotKeyGesture.TryCreate(key, modifiers, out var gesture))
+        if (!HotKeyGesture.TryCreate(key, modifiers, out HotKeyGesture gesture))
         {
             ShowHint("请使用 Ctrl 或 Alt 组合键，或功能键（F12 除外）");
             return;
@@ -222,7 +223,7 @@ public partial class SettingsView
     private void EndRecording()
     {
         Recording = false;
-        var current = _settings?.HotKey ?? "";
+        string current = _settings?.HotKey ?? "";
         KeyChoice.Content = current.Length == 0 ? "点击设置" : current;
         ClearKey.Visibility = current.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!_keyReady && current.Length != 0) ShowHint("老板键不可用，请点击重新设置");
@@ -256,7 +257,7 @@ public partial class SettingsView
     private void EditColorsClick(object sender, RoutedEventArgs e)
     {
         if (_settings == null) return;
-        var dialog = new PaletteWindow(_settings, _light) { Owner = Window.GetWindow(this) };
+        PaletteWindow dialog = new(_settings, _light) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() != true) return;
         _settings.DarkColors = dialog.DarkColors;
         _settings.LightColors = dialog.LightColors;
@@ -337,7 +338,7 @@ public partial class SettingsView
 
     internal void ShowTranslation(TranslationArea area, TranslationOptions options)
     {
-        var action = area switch
+        Button action = area switch
         {
             TranslationArea.Incoming => IncomingAction,
             TranslationArea.Draft => DraftAction,
@@ -368,7 +369,7 @@ public partial class SettingsView
     private void ChooseFfmpegClick(object sender, RoutedEventArgs e)
     {
         if (_settings == null) return;
-        var dialog = new Microsoft.Win32.OpenFileDialog
+        OpenFileDialog dialog = new()
         {
             Title = "选择 FFmpeg 可执行文件",
             Filter = "FFmpeg (ffmpeg.exe)|ffmpeg.exe",
@@ -405,18 +406,18 @@ public partial class SettingsView
 
     private async void CheckFfmpeg()
     {
-        var check = ++_ffmpegCheck;
+        int check = ++_ffmpegCheck;
         if (_ffmpegProgress != null)
         {
             FfmpegStatus.Text = _ffmpegProgress;
             InstallFfmpeg.Visibility = Visibility.Visible;
             return;
         }
-        var preferred = _settings?.FfmpegPath;
+        string? preferred = _settings?.FfmpegPath;
         InstallFfmpeg.Visibility = Visibility.Collapsed;
         if (_settings == null) return;
         FfmpegStatus.Text = "正在检查安装位置…";
-        var path = await Task.Run(() => FfmpegSetup.Find(preferred));
+        string? path = await Task.Run(() => FfmpegSetup.Find(preferred));
         if (check != _ffmpegCheck) return;
         if (path == null && string.IsNullOrWhiteSpace(preferred)) InstallFfmpeg.Visibility = Visibility.Visible;
         FfmpegStatus.Text = path ?? (string.IsNullOrWhiteSpace(preferred)
@@ -430,14 +431,14 @@ public partial class SettingsView
         SimpleChinese.IsChecked = simple;
         Multilingual.IsChecked = !simple;
         LanguagePanel.Visibility = simple ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var option in Languages.Children.OfType<RadioButton>())
+        foreach (RadioButton option in Languages.Children.OfType<RadioButton>())
             option.IsChecked = Equals(option.Tag, language);
     }
 
     private void LanguageClick(object sender, RoutedEventArgs e)
     {
         if (_settings == null || e.Source is not RadioButton { Tag: SpeechLanguage language } choice) return;
-        var previous = _settings.SpeechLanguage;
+        SpeechLanguage previous = _settings.SpeechLanguage;
         if (!SpeechChoices.IsEnabled || (choice == Multilingual && previous != SpeechLanguage.LightweightChinese))
             language = previous;
         SelectLanguage(language);

@@ -13,7 +13,7 @@ public sealed class DesktopIntegrationTests(WpfTestHost host)
     {
         const int thickFrame = 0x00040000;
         const int systemMenu = 0x00080000;
-        using var source = new HwndSource(new HwndSourceParameters("Resize")
+        using HwndSource source = new(new HwndSourceParameters("Resize")
         {
             WindowStyle = thickFrame | systemMenu | WsMaximizeBox,
             Width = 336,

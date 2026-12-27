@@ -12,26 +12,26 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
     internal async Task<DanmakuConnection> GetDanmakuConnectionAsync(long roomId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
-        var session = account.Current;
-        var (userId, signer) = await account.RefreshSignerAsync(session, ct).ConfigureAwait(false);
-        var query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        LoginSession session = account.Current;
+        (long userId, Wbi? signer) = await account.RefreshSignerAsync(session, ct).ConfigureAwait(false);
+        string query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ("id", roomId.ToString(CultureInfo.InvariantCulture)), ("type", "0"), ("web_location", LiveLocation));
-        var reply = await transport.RequestAsync(session, LiveApi + "/xlive/web-room/v1/index/getDanmuInfo?" + query,
+        JsonElement reply = await transport.RequestAsync(session, LiveApi + "/xlive/web-room/v1/index/getDanmuInfo?" + query,
             ct, $"https://live.bilibili.com/{roomId}").ConfigureAwait(false);
-        var data = Field(reply, "data");
-        var token = Text(data, "token");
-        var hosts = Field(data, "host_list");
+        JsonElement data = Field(reply, "data");
+        string token = Text(data, "token");
+        JsonElement hosts = Field(data, "host_list");
         if (string.IsNullOrWhiteSpace(token) || hosts.ValueKind != JsonValueKind.Array)
             throw BilibiliException.InvalidResponse();
 
         List<Uri> servers = [];
-        foreach (var item in hosts.EnumerateArray())
+        foreach (JsonElement item in hosts.EnumerateArray())
         {
-            var host = Text(item, "host");
-            var port = Field(item, "wss_port").ValueKind == JsonValueKind.Undefined
+            string host = Text(item, "host");
+            long? port = Field(item, "wss_port").ValueKind == JsonValueKind.Undefined
                 ? 443 : Number(item, "wss_port");
             if (port is not (>= 1 and <= 65535) || Uri.CheckHostName(host) != UriHostNameType.Dns ||
-                !Uri.TryCreate($"wss://{host}:{port}/sub", UriKind.Absolute, out var server) ||
+                !Uri.TryCreate($"wss://{host}:{port}/sub", UriKind.Absolute, out Uri? server) ||
                 !DanmakuConnection.IsChatServer(server)) continue;
             if (!servers.Contains(server)) servers.Add(server);
         }
@@ -43,14 +43,14 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
     internal async Task<IReadOnlyList<LiveEmoticon>> GetEmoticonsAsync(long roomId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
-        var session = account.Current;
+        LoginSession session = account.Current;
         if (!session.IsSignedIn) throw BilibiliException.FromCode(-101);
         // 同一接口的 PC 列表缺少个人装扮与收藏集，移动端列表也包含通用和房间表情。
-        var url = $"{LiveApi}/xlive/web-ucenter/v2/emoticon/GetEmoticons?platform=android&mobi_app=android&build=8500000&room_id={roomId}";
-        var referer = $"https://live.bilibili.com/{roomId}";
-        var reply = await transport.RequestAsync(session, url, ct, referer)
+        string url = $"{LiveApi}/xlive/web-ucenter/v2/emoticon/GetEmoticons?platform=android&mobi_app=android&build=8500000&room_id={roomId}";
+        string referer = $"https://live.bilibili.com/{roomId}";
+        JsonElement reply = await transport.RequestAsync(session, url, ct, referer)
             .ConfigureAwait(false);
-        var items = LiveEmoticon.ReadList(Field(Field(reply, "data"), "data"), roomId, session.SessionKey);
+        IReadOnlyList<LiveEmoticon> items = LiveEmoticon.ReadList(Field(Field(reply, "data"), "data"), roomId, session.SessionKey);
         if (session == account.Current && session.IsSignedIn)
             await EmoticonPackages.ResolveNamesAsync(transport, session, items, referer, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
@@ -63,7 +63,7 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        var session = account.Current;
+        LoginSession session = account.Current;
         if (!session.IsSignedIn || string.IsNullOrWhiteSpace(session.Get("bili_jct")))
             throw BilibiliException.FromCode(-101);
         if (emoticon != null && (emoticon.RoomId != roomId || emoticon.SessionKey != session.SessionKey))
@@ -72,13 +72,13 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
         Wbi signer = await account.GetSignerAsync(session, ct).ConfigureAwait(false);
 
         // 请求导航数据期间可能已轮换 Cookie 或切换账号，发送前重新读取令牌。
-        var csrf = session.Get("bili_jct");
+        string? csrf = session.Get("bili_jct");
         if (session != account.Current || !session.IsSignedIn || string.IsNullOrWhiteSpace(csrf))
             throw BilibiliException.FromCode(-101);
 
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var query = signer.Sign(timestamp, ("web_location", LiveLocation));
-        var form = new Dictionary<string, string>
+        long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        string query = signer.Sign(timestamp, ("web_location", LiveLocation));
+        Dictionary<string, string> form = new()
         {
             ["roomid"] = roomId.ToString(CultureInfo.InvariantCulture),
             ["msg"] = message,
@@ -92,7 +92,7 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
         };
         if (emoticon != null) form["dm_type"] = "1";
 
-        var reply = await transport.RequestAsync(session, LiveApi + "/msg/send?" + query, ct,
+        JsonElement reply = await transport.RequestAsync(session, LiveApi + "/msg/send?" + query, ct,
             $"https://live.bilibili.com/{roomId}", new FormUrlEncodedContent(form)).ConfigureAwait(false);
         // 风控响应有时仍为零返回码，需要同时检查两个消息字段。
         if (Text(reply, "message") is not ("" or "0" or "success" or "OK") ||

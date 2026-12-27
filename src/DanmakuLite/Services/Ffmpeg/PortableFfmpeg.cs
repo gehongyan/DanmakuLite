@@ -1,10 +1,10 @@
-using DanmakuLite.Services.Downloads;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security;
 using System.Security.Cryptography;
+using DanmakuLite.Services.Downloads;
 
 namespace DanmakuLite.Services.Ffmpeg;
 
@@ -38,7 +38,7 @@ internal static class PortableFfmpeg
 
     internal static Task InstallAsync(CancellationToken ct)
     {
-        var folder = InstallDirectory ?? throw new InvalidOperationException("没有可用的本机安装目录，请手动选择 ffmpeg.exe。");
+        string folder = InstallDirectory ?? throw new InvalidOperationException("没有可用的本机安装目录，请手动选择 ffmpeg.exe。");
         return InstallAsync(Http, folder, PackageSize, PackageHash, ct);
     }
 
@@ -47,23 +47,23 @@ internal static class PortableFfmpeg
         await InstallLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromMinutes(10));
-            var token = timeout.Token;
-            var target = Path.Combine(directory, "ffmpeg.exe");
+            CancellationToken token = timeout.Token;
+            string target = Path.Combine(directory, "ffmpeg.exe");
             if (Path.Exists(target)) throw AlreadyExists();
             Directory.CreateDirectory(directory);
-            var staging = Path.Combine(directory, Guid.NewGuid().ToString("N"));
+            string staging = Path.Combine(directory, Guid.NewGuid().ToString("N"));
             // 从下载到解压始终持有同一个独占句柄，防止校验后文件被换掉。
-            await using var zip = new FileStream(staging + ".zip.tmp", FileMode.CreateNew, FileAccess.ReadWrite,
+            await using FileStream zip = new(staging + ".zip.tmp", FileMode.CreateNew, FileAccess.ReadWrite,
                 FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
             await DownloadAsync(client, zip, size, token).ConfigureAwait(false);
             zip.Position = 0;
-            var hash = await SHA256.HashDataAsync(zip, token).ConfigureAwait(false);
+            byte[] hash = await SHA256.HashDataAsync(zip, token).ConfigureAwait(false);
             if (Convert.ToHexString(hash) != sha256) throw CorruptPackage();
             zip.Position = 0;
-            using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
-            var matches = archive.Entries.Where(entry =>
+            using ZipArchive archive = new(zip, ZipArchiveMode.Read, leaveOpen: true);
+            ZipArchiveEntry[] matches = archive.Entries.Where(entry =>
                 entry.FullName.Replace('\\', '/') == Build + "/bin/ffmpeg.exe").Take(2).ToArray();
             if (matches.Length != 1 || matches[0].Length is <= 0 or > MaxExecutableSize) throw CorruptPackage();
             await ExtractAsync(matches[0], staging + ".exe.tmp", target, token).ConfigureAwait(false);
@@ -83,15 +83,15 @@ internal static class PortableFfmpeg
 
     private static async Task DownloadAsync(HttpClient client, Stream zip, long size, CancellationToken ct)
     {
-        using var response = await client.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.Found)
         {
             // GitHub 的发布附件使用临时签名链接。仅允许跳转一次，且必须仍是官方的 HTTPS 资源域。
-            var uri = response.Headers.Location;
+            Uri? uri = response.Headers.Location;
             if (uri is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo: "" } ||
                 uri.Host is not ("release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
                 throw new InvalidOperationException("FFmpeg 下载地址异常，已停止安装。");
-            using var asset = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using HttpResponseMessage asset = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             await SaveAsync(asset, zip, size, ct).ConfigureAwait(false);
         }
         else await SaveAsync(response, zip, size, ct).ConfigureAwait(false);
@@ -101,14 +101,14 @@ internal static class PortableFfmpeg
     {
         if (response.StatusCode != HttpStatusCode.OK) throw new InvalidOperationException("暂时无法下载 FFmpeg，请稍后再试。");
         if (response.Content.Headers.ContentLength is { } length && length != size) throw CorruptPackage();
-        await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using Stream input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await PackageTransfer.CopyExactlyAsync(input, zip, size, CorruptPackage, ct).ConfigureAwait(false);
     }
 
     private static async Task ExtractAsync(ZipArchiveEntry entry, string staging, string target, CancellationToken ct)
     {
-        await using var input = entry.Open();
-        var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
+        await using Stream input = entry.Open();
+        FileStream output = new(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
         try
         {
             await using (output)

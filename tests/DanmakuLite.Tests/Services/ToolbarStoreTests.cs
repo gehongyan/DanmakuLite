@@ -1,7 +1,7 @@
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Services.Persistence;
 using System.IO;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Persistence;
 
 namespace DanmakuLite.Tests.Services;
 
@@ -42,10 +42,10 @@ public sealed class ToolbarStoreTests : IDisposable
     [Fact]
     public void BothModesStartWithIndependentDefaultsAndResetOnlyTheActiveToolbar()
     {
-        var settings = Restart(new AppSettings());
+        AppSettings settings = Restart(new AppSettings());
         AssertDefaults(settings, ToolbarAction.Pin, ToolbarAction.Mini, ToolbarAction.Captions,
             ToolbarAction.AddPanel, ToolbarAction.Settings, ToolbarAction.Hide);
-        var viewer = settings.Toolbar;
+        ToolbarItem[] viewer = settings.Toolbar;
         viewer[0] = viewer[0] with { Visibility = ToolbarVisibility.OnHover };
         settings.SwitchPreset("主播");
         Assert.NotSame(viewer, settings.Toolbar);
@@ -67,14 +67,14 @@ public sealed class ToolbarStoreTests : IDisposable
     [Fact]
     public void OrderAndVisibilityPersistSeparatelyAcrossModeChangesAndRestarts()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         (settings.Toolbar[0], settings.Toolbar[1]) = (settings.Toolbar[1], settings.Toolbar[0]);
-        var expectedViewer = settings.Toolbar.ToArray();
+        ToolbarItem[] expectedViewer = settings.Toolbar.ToArray();
         settings.SwitchPreset("主播");
         settings.Toolbar[0] = settings.Toolbar[0] with { Visibility = ToolbarVisibility.OnHover };
-        var switchMode = Array.FindIndex(settings.Toolbar, item => item.Action == ToolbarAction.Presets);
+        int switchMode = Array.FindIndex(settings.Toolbar, item => item.Action == ToolbarAction.Presets);
         settings.Toolbar[switchMode] = settings.Toolbar[switchMode] with { Visibility = ToolbarVisibility.Visible };
-        var expectedStreamer = settings.Toolbar.ToArray();
+        ToolbarItem[] expectedStreamer = settings.Toolbar.ToArray();
         settings = Restart(settings);
         Assert.Equal("主播", settings.CurrentPreset);
         Assert.Equal(expectedStreamer, settings.Toolbar);
@@ -90,10 +90,10 @@ public sealed class ToolbarStoreTests : IDisposable
     [Fact]
     public void AddedActionsKeepTheirDefaultPositionWithoutReplacingSavedVisibility()
     {
-        var settings = Read("""
+        AppSettings settings = Read("""
             {"CurrentPreset":"主播","Toolbar":[{"Action":6,"Visibility":1},{"Action":8,"Visibility":0},{"Action":9,"Visibility":2}]}
             """);
-        var toolbar = settings.Toolbar;
+        ToolbarItem[] toolbar = settings.Toolbar;
         Assert.Equal(settings.DefaultToolbar.Select(i => i.Action), toolbar.Select(i => i.Action));
         Assert.Contains(new ToolbarItem(ToolbarAction.MarkCurrentRead, ToolbarVisibility.Overflow), toolbar);
         Assert.Contains(new ToolbarItem(ToolbarAction.MarkRead, ToolbarVisibility.OnHover), toolbar);
@@ -105,7 +105,7 @@ public sealed class ToolbarStoreTests : IDisposable
     [Fact]
     public void PartialDamageKeepsFirstValidItemsInOrderAndAppendsMissingDefaults()
     {
-        var settings = Read("""
+        AppSettings settings = Read("""
             {"CurrentPreset":"主播","FontSize":17,"Toolbar":[
                 {"Action":6,"Visibility":1},null,"bad",{"Action":999,"Visibility":0},
                 {"Action":6,"Visibility":0},{"Action":0,"Visibility":99},
@@ -119,7 +119,7 @@ public sealed class ToolbarStoreTests : IDisposable
             new(ToolbarAction.Pin, ToolbarVisibility.Overflow),
             new(ToolbarAction.Composer, ToolbarVisibility.Visible)
         ];
-        var expected = first.Concat(settings.DefaultToolbar.Where(item => first.All(x => x.Action != item.Action)))
+        ToolbarItem[] expected = first.Concat(settings.DefaultToolbar.Where(item => first.All(x => x.Action != item.Action)))
             .ToArray();
         Assert.Equal(expected, settings.Toolbar);
         Assert.Equal(Enum.GetValues<ToolbarAction>(), settings.Toolbar.Select(item => item.Action).Order());
@@ -132,7 +132,7 @@ public sealed class ToolbarStoreTests : IDisposable
     [InlineData("主播", "观众")]
     public void MissingToolbarUsesTheCorrectDefaultsForEachLayout(string active, string other)
     {
-        var settings = Read($$$"""
+        AppSettings settings = Read($$$"""
             {"CurrentPreset":"{{{active}}}","ShowComposer":false,
              "AlternateLayout":{"ShowComposer":true,"ChatLayout":{"Columns":3}}
             }
@@ -151,7 +151,7 @@ public sealed class ToolbarStoreTests : IDisposable
     [Fact]
     public void MalformedOrEmptyToolbarFallsBackWithoutLosingLayoutPreferences()
     {
-        var settings = Read("""
+        AppSettings settings = Read("""
             {"CurrentPreset":"主播","ShowComposer":true,"Toolbar":[],
              "AlternateLayout":{"ChatLayout":{"Columns":2},"Toolbar":"bad"}}
             """);
@@ -167,10 +167,11 @@ public sealed class ToolbarStoreTests : IDisposable
     [InlineData(false, true)]
     public void AllShortcutsCanStayInOverflowWithoutTogglingPinOrUnreadFiltering(bool pinned, bool onlyUnread)
     {
-        var settings = new AppSettings { OnTop = pinned, OnlyUnread = !onlyUnread };
+        AppSettings settings = new()
+        { OnTop = pinned, OnlyUnread = !onlyUnread };
         settings.SwitchPreset("主播");
         settings.OnlyUnread = onlyUnread;
-        var hidden = settings.Toolbar.Select(item => item with { Visibility = ToolbarVisibility.Overflow })
+        ToolbarItem[] hidden = settings.Toolbar.Select(item => item with { Visibility = ToolbarVisibility.Overflow })
             .Reverse().ToArray();
         settings.Toolbar = hidden;
         settings = Restart(settings);

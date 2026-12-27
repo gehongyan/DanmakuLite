@@ -24,8 +24,8 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
             Field(Field(user, "base"), "is_mystery").ValueKind == JsonValueKind.True) return null;
 
         // 只读取佩戴牌子的舰队信息。当前直播间的身份可能属于另一位主播。
-        var uid = Number(user, "uid");
-        var medal = Field(user, "medal");
+        long? uid = Number(user, "uid");
+        JsonElement medal = Field(user, "medal");
         if ((uid is null || uid == senderId) && ReadObject(medal, "") is { } worn)
         {
             // 只有同一块灯牌才能从旧数组补齐档位。明确的 0 也有意义，不能覆盖。
@@ -33,10 +33,10 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
                 badge.ValueKind != JsonValueKind.Array || badge.GetArrayLength() <= 10 ||
                 badge[1].ValueKind != JsonValueKind.String || badge[1].GetString()?.Trim() != worn.Name ||
                 At(0) != worn.Level) return worn;
-            var ruid = Number(medal, "ruid");
-            var legacyUid = At(12);
+            long? ruid = Number(medal, "ruid");
+            long legacyUid = At(12);
             if (ruid > 0 && legacyUid > 0 && ruid != legacyUid) return worn;
-            var rank = At(10);
+            long rank = At(10);
             return rank is >= 1 and <= 3
                 ? worn with { GuardLevel = (int)rank, GuardIcon = ImageUrl(Text(medal, "guard_icon")) }
                 : worn;
@@ -48,11 +48,11 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
         long At(int index)
         {
             if (index >= badge.GetArrayLength()) return 0;
-            var field = badge[index];
-            if (field.ValueKind == JsonValueKind.Number && field.TryGetInt64(out var number)) return number;
+            JsonElement field = badge[index];
+            if (field.ValueKind == JsonValueKind.Number && field.TryGetInt64(out long number)) return number;
             return field.ValueKind == JsonValueKind.String && long.TryParse(field.GetString(), out number) ? number : 0;
         }
-        var start = At(8);
+        long start = At(8);
         return Create(badge[1].GetString(), At(0), At(10), start: start > 0 ? start : At(4),
             end: At(9), border: At(7));
     }

@@ -6,7 +6,7 @@ internal sealed class MessageBadge : Border
 {
     private MessageBadge(string text, string foreground, string background, string? description = null)
     {
-        var label = new TextBlock
+        TextBlock label = new()
         {
             Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center
@@ -26,7 +26,7 @@ internal sealed class MessageBadge : Border
 
     internal static MessageBadge Wealth(int level)
     {
-        var badge = new MessageBadge($"Lv.{level}", "Gold", "GoldPanel", $"消费等级 {level} 级")
+        MessageBadge badge = new($"Lv.{level}", "Gold", "GoldPanel", $"消费等级 {level} 级")
         {
             BorderThickness = new Thickness(1),
             Padding = new Thickness(4, 0, 4, 0)

@@ -1,3 +1,4 @@
+using System.Security;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Themes;
 using DanmakuLite.Translation;
@@ -25,10 +26,10 @@ public partial class TranslationWindow
     {
         _profile = profile;
         _translator = translator;
-        var options = profile.For(area);
+        TranslationOptions options = profile.For(area);
         _original = Result = options;
         InitializeComponent();
-        var (title, purpose, data) = area switch
+        (string? title, string? purpose, string? data) = area switch
         {
             TranslationArea.Incoming => ("接收弹幕", "只翻译正在浏览的新文字弹幕。消息较多时会跳过部分翻译。", "接收的弹幕正文"),
             TranslationArea.Draft => ("待发弹幕", "点击输入框旁的「文A」预览。采用译文只会替换草稿，仍需手动发送。", "你点「文A」时的草稿"),
@@ -56,7 +57,7 @@ public partial class TranslationWindow
         Endpoint.Text = options.Endpoint;
         Model.Text = options.Model;
         LocalModel.Text = options.OllamaModel;
-        foreach (var picker in new[] { Model, LocalModel })
+        foreach (ComboBox? picker in new[] { Model, LocalModel })
         {
             picker.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler(ModelChanged));
             picker.SelectionChanged += (_, _) => ResetTest();
@@ -64,7 +65,7 @@ public partial class TranslationWindow
         BaiduAppId.Text = options.BaiduAppId;
         ClearBaidu.IsEnabled = HasBaiduSecret;
         ClearGoogle.IsEnabled = HasGoogleKey;
-        var mode = options.Mode switch
+        RadioButton mode = options.Mode switch
         {
             TranslationMode.Ollama => Ollama,
             TranslationMode.OpenAi => OpenAi,
@@ -86,9 +87,9 @@ public partial class TranslationWindow
     private void AddLanguages(Panel panel, string[] choices, string selected)
     {
         if (!choices.Contains(selected)) selected = choices[0];
-        foreach (var choice in choices)
+        foreach (string choice in choices)
         {
-            var button = new RadioButton
+            RadioButton button = new()
             {
                 Content = choice, IsChecked = choice == selected, FontSize = 12,
                 Style = this.RequireResource<Style>("SegmentChoice")
@@ -113,7 +114,7 @@ public partial class TranslationWindow
 
         void MarkUnavailable(Panel group, string other)
         {
-            foreach (var button in group.Children.OfType<RadioButton>())
+            foreach (RadioButton button in group.Children.OfType<RadioButton>())
             {
                 button.IsEnabled = !Equals(button.Content, other) && !(Google.IsChecked == true && button.Content is "粤语");
                 button.Opacity = button.IsEnabled ? 1 : 0.4;
@@ -172,7 +173,7 @@ public partial class TranslationWindow
 
     private void ClearKeyClick(object sender, RoutedEventArgs e)
     {
-        var field = ReferenceEquals(sender, ClearBaidu) ? BaiduSecret : ReferenceEquals(sender, ClearGoogle) ? GoogleKey : ApiKey;
+        PasswordBox field = ReferenceEquals(sender, ClearBaidu) ? BaiduSecret : ReferenceEquals(sender, ClearGoogle) ? GoogleKey : ApiKey;
         _cleared.Add(field);
         field.Clear();
         KeyChanged(field, e);
@@ -189,7 +190,7 @@ public partial class TranslationWindow
 
         void Update(PasswordBox field, TextBlock hint, string text)
         {
-            using var secret = field.SecurePassword;
+            using SecureString secret = field.SecurePassword;
             if (secret.Length > 0) _cleared.Remove(field);
             hint.Visibility = secret.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             hint.Text = !_cleared.Contains(field) ? text :
@@ -209,7 +210,7 @@ public partial class TranslationWindow
 
     internal bool TrySave()
     {
-        if (_download != null || !TryRead(out var next, out var key)) return false;
+        if (_download != null || !TryRead(out TranslationOptions? next, out string? key)) return false;
         Result = next;
         NewApiKey = Mode == TranslationMode.OpenAi ? key : null;
         NewBaiduSecret = Mode == TranslationMode.Baidu ? key : null;
@@ -276,7 +277,7 @@ public partial class TranslationWindow
     private static void SetModels(ComboBox picker, IReadOnlyList<string>? names)
     {
         // 重置 ItemsSource 会连带清空之前选中的文本，保留手填和已保存的模型名。
-        var current = picker.Text;
+        string current = picker.Text;
         picker.ItemsSource = names;
         picker.Text = current;
     }
@@ -310,18 +311,18 @@ public partial class TranslationWindow
     {
         if (_listing != null || _download != null || Mode is not (TranslationMode.OpenAi or TranslationMode.Ollama)) return;
         ResetTest();
-        var picker = ActivePicker;
-        if (!TryRead(out var options, out var key, modelsOnly: true))
+        ComboBox picker = ActivePicker;
+        if (!TryRead(out TranslationOptions? options, out string? key, modelsOnly: true))
         {
             picker.IsDropDownOpen = false;
             return;
         }
-        using var request = _listing = new CancellationTokenSource();
+        using CancellationTokenSource request = _listing = new CancellationTokenSource();
         RefreshModels.IsEnabled = false;
         ModelHint.Text = "正在获取模型列表…";
         try
         {
-            var names = await _translator(options).ListModelsAsync(options, key ?? _profile.KeyFor(options.Mode), request.Token);
+            IReadOnlyList<string> names = await _translator(options).ListModelsAsync(options, key ?? _profile.KeyFor(options.Mode), request.Token);
             if (request.IsCancellationRequested) return;
             SetModels(picker, names);
             UpdateModelHint();
@@ -367,7 +368,7 @@ public partial class TranslationWindow
     {
         bool cancel = _testing != null;
         ResetTest();
-        if (cancel || _download != null || Mode == TranslationMode.Off || !TryRead(out var options, out var key)) return;
+        if (cancel || _download != null || Mode == TranslationMode.Off || !TryRead(out TranslationOptions? options, out string? key)) return;
         if (options.Mode == TranslationMode.Off)
         {
             Fail("已选择清除密钥，请重新输入密钥后测试。");
@@ -387,7 +388,7 @@ public partial class TranslationWindow
             "自动检测" when options.Target != "英语" => "Hello, welcome to the live stream!",
             _ => "大家好，欢迎来到直播间！"
         };
-        using var request = _testing = new CancellationTokenSource();
+        using CancellationTokenSource request = _testing = new CancellationTokenSource();
         Test.Content = "取消测试";
         Sample.Text = sample;
         TestResult.Text = "正在翻译…";
@@ -395,7 +396,7 @@ public partial class TranslationWindow
         TestPreview.BringIntoView();
         try
         {
-            var translated = await _translator(options).TranslateAsync(options, key ?? _profile.KeyFor(options.Mode), sample, request.Token);
+            string translated = await _translator(options).TranslateAsync(options, key ?? _profile.KeyFor(options.Mode), sample, request.Token);
             if (request.IsCancellationRequested) return;
             TestResult.Text = translated;
             if (options.Mode == TranslationMode.Google) GoogleCredit.Visibility = Visibility.Visible;
@@ -433,7 +434,7 @@ public partial class TranslationWindow
         const string location = @"默认保存到 %USERPROFILE%\.ollama\models，可由 Ollama 服务的 OLLAMA_MODELS 设置覆盖。";
         if (Ollama.IsChecked != true || !confirm("将通过本机 Ollama 下载字幕翻译模型 qwen3:1.7b，约 1.4 GB。\n\n" +
             location + "\n\n确认开始下载吗？")) return;
-        using var request = _download = new CancellationTokenSource();
+        using CancellationTokenSource request = _download = new CancellationTokenSource();
         CancelListing();
         ResetTest();
         UpdateModelHint();
@@ -444,7 +445,7 @@ public partial class TranslationWindow
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.IsIndeterminate = true;
         CancellationToken token = request.Token;
-        var progress = new Progress<int>(percent =>
+        Progress<int> progress = new(percent =>
         {
             if (_download?.Token != token || token.IsCancellationRequested) return;
             ProgressBar.IsIndeterminate = false;

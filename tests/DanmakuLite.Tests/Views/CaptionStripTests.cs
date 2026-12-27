@@ -1,9 +1,9 @@
-using DanmakuLite.Services.Captions;
-using DanmakuLite.Views.Captions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using DanmakuLite.Services.Captions;
 using DanmakuLite.Translation;
+using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite.Tests.Views;
 

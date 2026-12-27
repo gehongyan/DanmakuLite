@@ -14,7 +14,7 @@ public sealed class RoomSearchApiTests
     [Fact]
     public async Task SignedSearchMergesBothGroupsAndKeepsOfflineAnchors()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue((request, _) =>
         {
@@ -44,9 +44,9 @@ public sealed class RoomSearchApiTests
             {"code":0,"data":{"pageinfo":{"live_user":{"numPages":2}},
               "result":{"live_room":null,"live_user":[{"room_id":89,"uid":10,"uname":"小星","is_live":true}]}}}
             """);
-        using var client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn();
 
-        var first = await client.SearchRoomsAsync("  星 & A  ", 1, default);
+        RoomPage first = await client.SearchRoomsAsync("  星 & A  ", 1, default);
         Assert.True(first.HasMore);
         Assert.Equal([
             new Room(56, 8, "小星", "星 & A", true, "https://i1.hdslb.com/a.jpg"),
@@ -54,7 +54,7 @@ public sealed class RoomSearchApiTests
         ], first.Items);
         Assert.Equal(2, handler.RequestCount);
 
-        var next = await client.SearchRoomsAsync("星 & A", 2, default);
+        RoomPage next = await client.SearchRoomsAsync("星 & A", 2, default);
         Assert.Contains("&page=2&", handler.Requests[2].Uri.Query);
         Assert.False(next.HasMore);
         Assert.True(Assert.Single(next.Items).IsLive);
@@ -64,16 +64,16 @@ public sealed class RoomSearchApiTests
     [Fact]
     public async Task GuestUsesDeviceCookieAndReusesItForLaterKeywords()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation.Replace(@"""code"":0", @"""code"":-101").Replace("true", "false"));
         handler.Queue("""{"code":0,"data":{"b_3":"guest-device"}}""");
-        for (var i = 0; i < 2; i++)
+        for (int i = 0; i < 2; i++)
             handler.Queue((request, _) =>
             {
                 Assert.Equal("buvid3=guest-device", request.Headers.GetValues("Cookie").Single());
                 return Task.FromResult(ApiHandler.Reply("""{"code":0,"data":{"result":{"live_room":[],"live_user":[]}}}"""));
             });
-        using var client = new BilibiliClient(handler);
+        using BilibiliClient client = new(handler);
         Assert.Empty((await client.SearchRoomsAsync("音乐", 1, default)).Items);
         Assert.False((await client.SearchRoomsAsync("聊天", 1, default)).HasMore);
         Assert.Equal("/x/frontend/finger/spi", handler.Requests[1].Uri.AbsolutePath);
@@ -87,11 +87,11 @@ public sealed class RoomSearchApiTests
     [InlineData("""{"code":0,"data":{"result":{"live_room":123}}}""", -1)]
     public async Task RestrictionsAndInvalidRepliesDoNotRetryOrBecomeEmptyPages(string json, int code)
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Navigation);
         handler.Queue(json);
-        using var client = handler.SignedIn();
-        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.SearchRoomsAsync("音乐", 1, default));
+        using BilibiliClient client = handler.SignedIn();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.SearchRoomsAsync("音乐", 1, default));
         Assert.Equal(code, error.Code);
         Assert.Equal(2, handler.RequestCount);
     }
@@ -99,8 +99,8 @@ public sealed class RoomSearchApiTests
     [Fact]
     public async Task AccountChangeDiscardsInFlightResults()
     {
-        var handler = new ApiHandler();
-        using var client = handler.SignedIn();
+        ApiHandler handler = new();
+        using BilibiliClient client = handler.SignedIn();
         handler.Queue(Navigation);
         RequestGate gate = handler.PauseNext("""{"code":0,"data":{"result":null}}""");
         Task request = client.SearchRoomsAsync("音乐", 1, default);
@@ -114,8 +114,8 @@ public sealed class RoomSearchApiTests
     [Fact]
     public async Task InvalidAndCancelledSearchesDoNotSendRequests()
     {
-        var handler = new ApiHandler();
-        using var client = new BilibiliClient(handler);
+        ApiHandler handler = new();
+        using BilibiliClient client = new(handler);
         await Assert.ThrowsAsync<ArgumentException>(() => client.SearchRoomsAsync("  ", 1, default));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.SearchRoomsAsync("直播", 0, default));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>

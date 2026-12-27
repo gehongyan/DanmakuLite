@@ -1,6 +1,6 @@
-using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using DanmakuLite.Bilibili.Messages;
@@ -14,11 +14,11 @@ public sealed class DraftTranslationTests(WpfTestHost host)
 {
     private static ChatView Create(bool strip = false, int width = 336)
     {
-        var view = new ChatView();
+        ChatView view = new();
         view.Attach(101, new MessageTimeline());
         view.Status(live: true, loggedIn: true);
         view.Configure(new AppSettings(), width < 280, strip);
-        var size = new Size(width - 2, strip ? 52 : 120);
+        Size size = new(width - 2, strip ? 52 : 120);
         view.Measure(size);
         view.Arrange(new Rect(size));
         view.UpdateLayout();
@@ -34,10 +34,10 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     public Task OnlyAnExplicitActionTranslatesAndAdoptionOnlyChangesTheDraft(bool strip, int width) =>
         host.RunAsync(() =>
         {
-            var view = Create(strip, width);
+            ChatView view = Create(strip, width);
             Assert.Equal(Visibility.Collapsed, view.Composer.TranslateDraft.Visibility);
-            var translated = new List<string>();
-            var sent = new List<string>();
+            List<string> translated = new();
+            List<string> sent = new();
             view.SendRequested += _ => sent.Add(view.Draft);
             view.Composer.ConfigureDraftTranslation((text, _) =>
             {
@@ -47,7 +47,7 @@ public sealed class DraftTranslationTests(WpfTestHost host)
             Assert.False(view.Composer.TranslateDraft.IsEnabled);
             view.Composer.Input.Text = "晚上好";
             Assert.Empty(translated);
-            var size = new Size(width - 2, strip ? 52 : 120);
+            Size size = new(width - 2, strip ? 52 : 120);
             view.Measure(size);
             view.Arrange(new Rect(size));
             view.UpdateLayout();
@@ -63,8 +63,8 @@ public sealed class DraftTranslationTests(WpfTestHost host)
             Assert.Equal(Visibility.Visible, view.Composer.DraftGoogleBadge.Visibility);
             Assert.False(view.Composer.Send.IsEnabled);
             Click(view.Composer.Send);
-            using var hwnd = new HwndSource(new HwndSourceParameters("DraftPreview") { WindowStyle = 0 });
-            var enter = new KeyEventArgs(Keyboard.PrimaryDevice, hwnd, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
+            using HwndSource hwnd = new(new HwndSourceParameters("DraftPreview") { WindowStyle = 0 });
+            KeyEventArgs enter = new(Keyboard.PrimaryDevice, hwnd, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent };
             view.Composer.Input.RaiseEvent(enter);
             Assert.True(enter.Handled);
             Assert.Empty(sent);
@@ -80,7 +80,7 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     [Fact]
     public Task DisabledGuestAndEmptyDraftNeverCallTheTranslator() => host.RunAsync(() =>
     {
-        var view = Create();
+        ChatView view = Create();
         int calls = 0;
         view.Composer.ConfigureDraftTranslation((_, _) =>
         {
@@ -109,8 +109,8 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     [Fact]
     public Task SignedInViewerCanTranslateAndSendBeforeTheStreamStarts() => host.RunAsync(() =>
     {
-        var view = Create();
-        var sent = new List<string>();
+        ChatView view = Create();
+        List<string> sent = new();
         view.SendRequested += _ => sent.Add(view.Draft);
         view.Composer.ConfigureDraftTranslation((_, _) => Task.FromResult("Hello"), google: false);
         view.Status(live: false, loggedIn: true);
@@ -134,13 +134,13 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     [InlineData("unload")]
     public async Task CancelledRequestsCannotReplaceANewerPreview(string action)
     {
-        var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = Task.CompletedTask;
+        TaskCompletionSource<string> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task pending = Task.CompletedTask;
         ChatView view = null!;
         await host.RunAsync(() =>
         {
             view = Create();
-            var token = CancellationToken.None;
+            CancellationToken token = CancellationToken.None;
             view.Composer.ConfigureDraftTranslation((_, ct) => { token = ct; return answer.Task; }, google: true);
             view.Composer.Input.Text = "第一条";
             pending = view.Composer.PreviewDraftAsync();
@@ -182,7 +182,7 @@ public sealed class DraftTranslationTests(WpfTestHost host)
     [Fact]
     public Task FailedTranslationPreservesTheDraftAndCannotBeAdopted() => host.RunAsync(() =>
     {
-        var view = Create();
+        ChatView view = Create();
         view.Composer.Input.Text = "原文";
         view.Composer.ConfigureDraftTranslation((_, _) => Task.FromException<string>(new Exception("raw response")), google: true);
         Click(view.Composer.TranslateDraft);

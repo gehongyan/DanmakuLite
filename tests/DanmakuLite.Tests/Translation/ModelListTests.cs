@@ -25,14 +25,14 @@ public sealed class ModelListTests
     public async Task OllamaListsLocalTagsWithoutCloudCredentials()
     {
         List<(Uri? Uri, bool Authorized)> requests = [];
-        using var http = ModelClient(request =>
+        using HttpClient http = ModelClient(request =>
         {
             requests.Add((request.RequestUri, request.Headers.Authorization != null));
             return Reply("""{"models":[{"name":"z:1","model":"z:1"},{"model":"a:2"},{"name":"z:1"}]}""");
         });
-        var local = Cloud with { Mode = TranslationMode.Ollama };
-        var result = await new CaptionTranslator(http).ListModelsAsync(local, "cloud-key", default);
-        var (uri, authorized) = Assert.Single(requests);
+        TranslationOptions local = Cloud with { Mode = TranslationMode.Ollama };
+        IReadOnlyList<string> result = await new CaptionTranslator(http).ListModelsAsync(local, "cloud-key", default);
+        (Uri? uri, bool authorized) = Assert.Single(requests);
         Assert.Equal("http://127.0.0.1:11434/api/tags", uri?.AbsoluteUri);
         Assert.False(authorized);
         Assert.Equal(["a:2", "z:1"], result);
@@ -44,7 +44,7 @@ public sealed class ModelListTests
     public async Task OpenAiCollectsAllPagesWithoutFollowingExternalLinks(string? key)
     {
         List<string> addresses = [];
-        using var http = ModelClient(request =>
+        using HttpClient http = ModelClient(request =>
         {
             addresses.Add(request.RequestUri!.AbsoluteUri);
             Assert.Equal(key == null ? null : "Bearer test-key", request.Headers.Authorization?.ToString());
@@ -54,7 +54,7 @@ public sealed class ModelListTests
                 {"data":[{"id":"zed"},{"id":"audio"},{"id":"Audio"},{"id":"another"},{"id":"  "},{"id":"bad\nname"},{}]}
                 """);
         });
-        var result = await new CaptionTranslator(http).ListModelsAsync(Cloud, key, default);
+        IReadOnlyList<string> result = await new CaptionTranslator(http).ListModelsAsync(Cloud, key, default);
         Assert.Equal(["Audio", "another", "audio", "vendor/a:b", "zed"], result);
         Assert.Equal(["https://example.invalid/sub/v1/models", "https://example.invalid/sub/v1/models?after=vendor%2Fa%3Ab"], addresses);
         Assert.Null(http.DefaultRequestHeaders.Authorization);
@@ -63,9 +63,9 @@ public sealed class ModelListTests
     [Fact]
     public async Task EmptyAndLargeCatalogsAreSupported()
     {
-        using var http = ModelClient(request => request.RequestUri!.IsLoopback ? Reply("""{"models":[]}""") :
+        using HttpClient http = ModelClient(request => request.RequestUri!.IsLoopback ? Reply("""{"models":[]}""") :
             Reply("""{"data":["another",{"id":"custom"}]}""" + new string(' ', 70_000)));
-        var client = new CaptionTranslator(http);
+        CaptionTranslator client = new(http);
         Assert.Empty(await client.ListModelsAsync(Cloud with { Mode = TranslationMode.Ollama }, null, default));
         Assert.Equal(["another", "custom"], await client.ListModelsAsync(Cloud, null, default));
     }
@@ -73,9 +73,9 @@ public sealed class ModelListTests
     [Fact]
     public async Task InvalidOptionsAndCancellationNeverContactAProvider()
     {
-        using var http = ModelClient(_ => throw new NotSupportedException());
-        var client = new CaptionTranslator(http);
-        foreach (var options in new[]
+        using HttpClient http = ModelClient(_ => throw new NotSupportedException());
+        CaptionTranslator client = new(http);
+        foreach (TranslationOptions? options in new[]
         {
             Cloud with { Mode = TranslationMode.Off }, Cloud with { Mode = TranslationMode.Google },
             Cloud with { Mode = TranslationMode.Baidu }, Cloud with { Endpoint = "http://example.invalid" },
@@ -89,9 +89,9 @@ public sealed class ModelListTests
     [Fact]
     public async Task CancellingAnActiveRequestPreservesCallerCancellation()
     {
-        using var stop = new CancellationTokenSource();
+        using CancellationTokenSource stop = new();
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var http = new HttpClient(new TranslationRequestHandler((_, ct) =>
+        using HttpClient http = new(new TranslationRequestHandler((_, ct) =>
         {
             started.SetResult();
             return new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously)
@@ -113,8 +113,8 @@ public sealed class ModelListTests
     [InlineData(HttpStatusCode.OK, "private")]
     public async Task InvalidListsExposeNeitherProviderMessagesNorCredentials(HttpStatusCode status, string body)
     {
-        using var http = ModelClient(_ => Reply(body, status));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        using HttpClient http = ModelClient(_ => Reply(body, status));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new CaptionTranslator(http).ListModelsAsync(Cloud, "test-key", default));
         Assert.DoesNotContain("private", error.Message);
         Assert.DoesNotContain("test-key", error.Message);
@@ -123,12 +123,12 @@ public sealed class ModelListTests
     [Fact]
     public async Task OversizedCatalogsAndRepeatingCursorsAreRejected()
     {
-        var oversized = Reply("""{"data":[]}""");
+        HttpResponseMessage oversized = Reply("""{"data":[]}""");
         oversized.Content.Headers.ContentLength = 8 * 1024 * 1024 + 1;
         const string page = """{"data":[{"id":"a"}],"has_more":true,"last_id":"a"}""";
         int count = 0;
-        using var http = ModelClient(_ => ++count == 1 ? oversized : Reply(page));
-        var client = new CaptionTranslator(http);
+        using HttpClient http = ModelClient(_ => ++count == 1 ? oversized : Reply(page));
+        CaptionTranslator client = new(http);
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListModelsAsync(Cloud, null, default));
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.ListModelsAsync(Cloud, null, default));
         Assert.Equal(3, count);

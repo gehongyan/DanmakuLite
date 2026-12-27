@@ -1,9 +1,9 @@
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Workspace;
 using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using System.Windows.Shapes;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Views.Toolbar;
 
@@ -30,14 +30,15 @@ internal sealed class ShortcutBar : StackPanel
         Menu.SetResourceReference(StyleProperty, "ActionMenu");
         _dot.SetResourceReference(Shape.FillProperty, "Gold");
         _dot.SetResourceReference(Shape.StrokeProperty, "Panel");
-        foreach (var action in Enum.GetValues<ToolbarAction>())
+        foreach (ToolbarAction action in Enum.GetValues<ToolbarAction>())
         {
             string glyph = Glyph(action);
-            var button = Icon(glyph);
+            Button button = Icon(glyph);
             button.Tag = action;
             if (action == ToolbarAction.Settings)
             {
-                var grid = new Grid { Width = 23, Height = 23 };
+                Grid grid = new()
+                { Width = 23, Height = 23 };
                 grid.Children.Add(new TextBlock
                 {
                     Text = glyph, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
@@ -47,7 +48,8 @@ internal sealed class ShortcutBar : StackPanel
             }
             button.Click += (_, _) => ActionRequested?.Invoke(action);
             _buttons[action] = button;
-            var command = new MenuItem { Tag = action, Icon = glyph };
+            MenuItem command = new()
+            { Tag = action, Icon = glyph };
             command.Click += (_, _) => ActionRequested?.Invoke(action);
             _commands[action] = command;
         }
@@ -72,7 +74,7 @@ internal sealed class ShortcutBar : StackPanel
     internal void OpenPanelMenu(MessageWorkspace workspace)
     {
         PopulatePanelMenu(workspace);
-        var button = _buttons[ToolbarAction.AddPanel];
+        Button button = _buttons[ToolbarAction.AddPanel];
         PanelMenu.PlacementTarget = button.IsVisible ? button : this;
         PanelMenu.Placement = PlacementMode.Bottom;
         PanelMenu.IsOpen = true;
@@ -100,7 +102,8 @@ internal sealed class ShortcutBar : StackPanel
 
     private static Button Icon(string glyph)
     {
-        var button = new Button { Content = glyph, Focusable = false };
+        Button button = new()
+        { Content = glyph, Focusable = false };
         ToolTipService.SetShowOnDisabled(button, true);
         button.SetResourceReference(StyleProperty, "IconButton");
         return button;
@@ -110,8 +113,8 @@ internal sealed class ShortcutBar : StackPanel
 
     internal bool UpdateAction(ToolbarAction action, bool enabled, string label, bool active)
     {
-        var button = _buttons[action];
-        var command = _commands[action];
+        Button button = _buttons[action];
+        MenuItem command = _commands[action];
         if (button.IsEnabled == enabled && Equals(button.ToolTip, label) && command.IsChecked == active) return false;
         button.IsEnabled = command.IsEnabled = enabled;
         button.ToolTip = command.Header = label;
@@ -131,7 +134,7 @@ internal sealed class ShortcutBar : StackPanel
             _order = order;
             Menu.Items.Clear();
             Children.Clear();
-            foreach (var item in order)
+            foreach (ToolbarItem item in order)
             {
                 Children.Add(_buttons[item.Action]);
                 Menu.Items.Add(_commands[item.Action]);
@@ -151,9 +154,9 @@ internal sealed class ShortcutBar : StackPanel
             (item.Visibility == ToolbarVisibility.Visible || item.Visibility == ToolbarVisibility.OnHover && hover);
         bool overflow = order.Count(Show) > slots;
         if (overflow) slots--;
-        foreach (var item in order)
+        foreach (ToolbarItem item in order)
         {
-            var button = _buttons[item.Action];
+            Button button = _buttons[item.Action];
             button.Width = size;
             button.Visibility = Show(item) && slots-- > 0 ? Visibility.Visible : Visibility.Collapsed;
         }

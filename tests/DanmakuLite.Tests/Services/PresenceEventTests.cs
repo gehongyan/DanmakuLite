@@ -1,6 +1,6 @@
-using DanmakuLite.Services.Rooms;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Tests.Views;
 using DanmakuLite.Views;
 
@@ -18,11 +18,11 @@ public sealed class PresenceEventTests(WpfTestHost host)
     [InlineData(LiveEventKind.GuardEntry, "大航海进场")]
     public async Task HeartbeatsAndOtherViewersNeverConfirmPersonalEntrance(LiveEventKind kind, string label)
     {
-        using var client = new BilibiliClient();
-        var session = new RoomSession(client, new Room(101, 10, "主播", "直播", true, null));
+        using BilibiliClient client = new();
+        RoomSession session = new(client, new Room(101, 10, "主播", "直播", true, null));
         session.Timeline.SetVisibleEvents([]);
         string request = "", entrance = "";
-        var monitor = new PresenceMonitor((_, _, progress, ct) =>
+        PresenceMonitor monitor = new((_, _, progress, ct) =>
         {
             progress.Report("接口已受理");
             progress.Report("心跳成功");
@@ -56,11 +56,11 @@ public sealed class PresenceEventTests(WpfTestHost host)
     [Fact]
     public async Task ObservesDuringInitializationAndRejectsDelayedEventsFromPreviousAttempt()
     {
-        using var client = new BilibiliClient();
-        var session = new RoomSession(client, new Room(101, 10, "主播", "直播", true, null));
+        using BilibiliClient client = new();
+        RoomSession session = new(client, new Room(101, 10, "主播", "直播", true, null));
         string status = "";
         int attempts = 0;
-        var monitor = new PresenceMonitor((_, _, _, ct) =>
+        PresenceMonitor monitor = new((_, _, _, ct) =>
         {
             if (++attempts == 1) session.Receive(Entrance(7, LiveEventKind.EntryEffect));
             return Task.Delay(Timeout.Infinite, ct);
@@ -86,7 +86,7 @@ public sealed class PresenceEventTests(WpfTestHost host)
     [Fact]
     public Task VerifiedEntranceCanBeInspectedWithoutExtraStatusRows() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
+        SettingsView view = new();
         view.ShowPresence("观看心跳成功");
         view.ShowEntrance("本机收到本人的普通进场推送");
         Assert.Equal("观看心跳成功", view.PresenceStatus.Text);

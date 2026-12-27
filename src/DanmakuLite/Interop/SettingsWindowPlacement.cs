@@ -13,9 +13,9 @@ internal sealed record SettingsWindowPlacement(Rectangle Origin, DpiScale Dpi, d
 
     internal static SettingsWindowPlacement Capture(Window window, bool strip)
     {
-        var dpi = VisualTreeHelper.GetDpi(window);
-        var handle = new WindowInteropHelper(window).Handle;
-        var origin = handle != 0 && GetWindowRect(handle, out var rect) != 0
+        DpiScale dpi = VisualTreeHelper.GetDpi(window);
+        nint handle = new WindowInteropHelper(window).Handle;
+        Rectangle origin = handle != 0 && GetWindowRect(handle, out WindowRect rect) != 0
             ? Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)
             : new Rectangle((int)Math.Round(window.Left * dpi.DpiScaleX), (int)Math.Round(window.Top * dpi.DpiScaleY),
                 (int)Math.Round(window.Width * dpi.DpiScaleX), (int)Math.Round(window.Height * dpi.DpiScaleY));
@@ -28,23 +28,24 @@ internal sealed record SettingsWindowPlacement(Rectangle Origin, DpiScale Dpi, d
         int height = (int)Math.Round(size.Height * dpi.DpiScaleY);
         int left = origin?.Left ?? area.Left + (area.Width - width) / 2;
         int top = origin?.Top ?? area.Top + (area.Height - height) / 2;
-        var target = new WindowRect { Left = left, Top = top, Right = left + width, Bottom = top + height };
+        WindowRect target = new()
+        { Left = left, Top = top, Right = left + width, Bottom = top + height };
         return target.ConstrainTo(area);
     }
 
     internal static void Center(Window window, Size size)
     {
-        var handle = new WindowInteropHelper(window).Handle;
-        var area = FormsScreen.FromHandle(handle).WorkingArea;
+        nint handle = new WindowInteropHelper(window).Handle;
+        Rectangle area = FormsScreen.FromHandle(handle).WorkingArea;
         Place(window, handle, area, VisualTreeHelper.GetDpi(window), size, null);
     }
 
     internal void Restore(Window window)
     {
-        var handle = new WindowInteropHelper(window).Handle;
+        nint handle = new WindowInteropHelper(window).Handle;
         // 在设置页拖到另一块屏幕也应回到原来的屏幕。如果屏幕已移除，选最近的可用工作区。
-        var screen = FormsScreen.FromRectangle(Origin);
-        var dpi = screen.Equals(FormsScreen.FromHandle(handle)) ? VisualTreeHelper.GetDpi(window) : Dpi;
+        FormsScreen screen = FormsScreen.FromRectangle(Origin);
+        DpiScale dpi = screen.Equals(FormsScreen.FromHandle(handle)) ? VisualTreeHelper.GetDpi(window) : Dpi;
         Place(window, handle, screen.WorkingArea, dpi, new Size(window.Width, window.Height), Origin);
     }
 
@@ -56,7 +57,7 @@ internal sealed record SettingsWindowPlacement(Rectangle Origin, DpiScale Dpi, d
             window.Height = size.Height;
             return;
         }
-        var target = Fit(area, dpi, size, origin);
+        Rectangle target = Fit(area, dpi, size, origin);
         if (handle != 0 && SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height,
                 SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder) != 0) return;
         window.Left = target.Left / dpi.DpiScaleX;

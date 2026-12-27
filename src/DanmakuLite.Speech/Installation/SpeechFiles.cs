@@ -48,7 +48,7 @@ internal sealed class SpeechFiles
 
     internal async Task<bool> VerifyAsync(string folder, CancellationToken ct)
     {
-        foreach (var file in Installed)
+        foreach (SpeechFile file in Installed)
             if (!await file.VerifyAsync(folder, ct).ConfigureAwait(false)) return false;
         return true;
     }

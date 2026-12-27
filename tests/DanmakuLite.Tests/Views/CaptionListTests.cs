@@ -1,9 +1,9 @@
-using DanmakuLite.Services.Captions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using DanmakuLite.Controls;
+using DanmakuLite.Services.Captions;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -17,7 +17,7 @@ public sealed class CaptionListTests(WpfTestHost host)
     public async Task RevisionsAndTranslationsShareOneRowAndResetDetachesTheList(bool keepHistory)
     {
         Action<string, bool> emit = null!;
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             emit = report;
             return Task.Delay(Timeout.Infinite, ct);
@@ -76,7 +76,7 @@ public sealed class CaptionListTests(WpfTestHost host)
     [Fact]
     public async Task ScrollingUpPausesFollowingUntilResume()
     {
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             for (int i = 1; i <= 20; i++) report($"第{i}句", true);
             return Task.Delay(Timeout.Infinite, ct);
@@ -90,7 +90,7 @@ public sealed class CaptionListTests(WpfTestHost host)
             });
             await host.RunAsync(() =>
             {
-                var view = new CaptionList();
+                CaptionList view = new();
                 view.Display(speech);
                 Layout(view);
                 Assert.False(view.Reviewing);
@@ -121,6 +121,6 @@ public sealed class CaptionListTests(WpfTestHost host)
         if (node is UIElement { Visibility: not Visibility.Visible } or TranslationMark) yield break;
         if (node is TextBlock text) yield return text.Text;
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-            foreach (var value in Texts(VisualTreeHelper.GetChild(node, i))) yield return value;
+            foreach (string value in Texts(VisualTreeHelper.GetChild(node, i))) yield return value;
     }
 }

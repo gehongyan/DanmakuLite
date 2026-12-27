@@ -1,5 +1,5 @@
-using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Views;
 
@@ -22,14 +22,14 @@ public partial class EventSettingsView
     public EventSettingsView()
     {
         InitializeComponent();
-        foreach (var group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.IsConfigurable).GroupBy(LiveEventOptions.Group))
+        foreach (IGrouping<string, LiveEventKind> group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.IsConfigurable).GroupBy(LiveEventOptions.Group))
         {
-            var section = LiveEventOptions.IsStatistic(group.First()) ? null : AddGroup(group.Key);
-            foreach (var kind in group)
+            StackPanel? section = LiveEventOptions.IsStatistic(group.First()) ? null : AddGroup(group.Key);
+            foreach (LiveEventKind kind in group)
             {
                 if (section != null)
                 {
-                    var row = new EventSettingRow(kind, OptionHint(kind));
+                    EventSettingRow row = new(kind, OptionHint(kind));
                     if (kind == LiveEventKind.GuardEntry)
                     {
                         row.Row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -43,7 +43,7 @@ public partial class EventSettingsView
                     _options.Add(kind, row.VisibilityToggle);
                     continue;
                 }
-                var box = new CheckBox
+                CheckBox box = new()
                 {
                     Content = LiveEventOptions.Label(kind), Tag = kind, ToolTip = OptionHint(kind),
                     Margin = new Thickness(7, 0, 7, 0), Height = 32, FontSize = 12
@@ -56,7 +56,7 @@ public partial class EventSettingsView
 
     private string OptionHint(LiveEventKind kind)
     {
-        var mode = _settings?.CurrentPreset ?? DisplayPreset.Viewer;
+        string mode = _settings?.CurrentPreset ?? DisplayPreset.Viewer;
         bool recommended = LiveEventOptions.DefaultVisible(kind, mode);
         string recommendation = recommended ? "推荐开启" : "推荐关闭";
         if (LiveEventOptions.DependsOnMode(kind))
@@ -85,8 +85,10 @@ public partial class EventSettingsView
 
     private StackPanel AddGroup(string title)
     {
-        var selector = new RadioButton { Content = title };
-        var section = new StackPanel { Visibility = Visibility.Collapsed };
+        RadioButton selector = new()
+        { Content = title };
+        StackPanel section = new()
+        { Visibility = Visibility.Collapsed };
         EventSections.Children.Add(section);
         EventGroups.Children.Add(selector);
         selector.Checked += (_, _) => section.Visibility = Visibility.Visible;
@@ -98,24 +100,24 @@ public partial class EventSettingsView
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged) return;
-        var narrow = e.NewSize.Width < 280;
+        bool narrow = e.NewSize.Width < 280;
         EventGroups.Columns = narrow ? 2 : 4;
         StatisticsGrid.Columns = narrow ? 1 : 2;
-        foreach (var row in _rows.Values) row.SetNarrow(narrow);
+        foreach (EventSettingRow row in _rows.Values) row.SetNarrow(narrow);
     }
 
     internal void Open(AppSettings settings)
     {
         _settings = settings;
         CaptainOnly.IsChecked = settings.CaptainEntriesOnly;
-        foreach (var (kind, box) in _options)
+        foreach ((LiveEventKind kind, CheckBox? box) in _options)
         {
             box.IsChecked = settings.IsEventVisible(kind);
             box.ToolTip = OptionHint(kind);
         }
         ResetEvents.Content = "恢复推荐";
         ResetEvents.ToolTip = "恢复事件与统计显示，保留已读方式。";
-        foreach (var row in _rows.Values) row.ShowReadMode(settings);
+        foreach (EventSettingRow row in _rows.Values) row.ShowReadMode(settings);
         UpdateSummary();
     }
 
@@ -151,8 +153,8 @@ public partial class EventSettingsView
 
     private void UpdateSummary()
     {
-        var stats = StatisticsGrid.Children.OfType<CheckBox>().Count(box => box.IsChecked == true);
-        var events = _options.Values.Count(box => box.IsChecked == true) - stats;
+        int stats = StatisticsGrid.Children.OfType<CheckBox>().Count(box => box.IsChecked == true);
+        int events = _options.Values.Count(box => box.IsChecked == true) - stats;
         EventDisplayToggle.Tag = $"已开启 {events} / {_options.Count - StatisticsGrid.Children.Count} 项";
         StatisticsToggle.Tag = stats == 0 ? "关闭" : $"已开启 {stats} / {StatisticsGrid.Children.Count} 项";
         CaptainOnly.Visibility = _options[LiveEventKind.GuardEntry].IsChecked == true ? Visibility.Visible : Visibility.Collapsed;

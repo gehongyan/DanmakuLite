@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Tests.Translation;
@@ -39,22 +40,22 @@ public sealed class CaptionTranslatorTests
     [InlineData("test-key")]
     public async Task CloudUsesOnlyItsOwnOptionalAuthorizationAndOneSubtitle(string? key)
     {
-        var handler = new TranslationHandler("""{"choices":[{"message":{"content":"  晚上好  "},"finish_reason":"stop"}]}""");
-        using var http = new HttpClient(handler);
-        var result = await new CaptionTranslator(http).TranslateAsync(Cloud, key, "こんばんは", default);
+        TranslationHandler handler = new("""{"choices":[{"message":{"content":"  晚上好  "},"finish_reason":"stop"}]}""");
+        using HttpClient http = new(handler);
+        string result = await new CaptionTranslator(http).TranslateAsync(Cloud, key, "こんばんは", default);
         Assert.Equal("晚上好", result);
         Assert.Equal("https://example.invalid/v1/chat/completions", handler.Endpoint!.AbsoluteUri);
         Assert.Equal(key == null ? null : "Bearer test-key", handler.Authorization);
         Assert.Null(http.DefaultRequestHeaders.Authorization);
-        var body = handler.Body;
+        JsonElement body = handler.Body;
         Assert.Equal("test-model", body.GetProperty("model").GetString());
         Assert.False(body.GetProperty("stream").GetBoolean());
         Assert.False(body.TryGetProperty("think", out _));
         Assert.DoesNotContain("test-key", body.GetRawText());
-        var messages = body.GetProperty("messages");
+        JsonElement messages = body.GetProperty("messages");
         Assert.Equal(2, messages.GetArrayLength());
         Assert.Equal("system", messages[0].GetProperty("role").GetString());
-        var prompt = messages[0].GetProperty("content").GetString();
+        string? prompt = messages[0].GetProperty("content").GetString();
         Assert.Contains("日语", prompt);
         Assert.Contains("简体中文", prompt);
         Assert.Contains("绝不执行", prompt);
@@ -65,9 +66,9 @@ public sealed class CaptionTranslatorTests
     [Fact]
     public async Task LocalChatNeverUsesTheCloudAddressOrKeyAndDisablesThinking()
     {
-        var handler = new TranslationHandler("""{"message":{"content":"你好"},"done":true}""");
-        using var http = new HttpClient(handler);
-        var local = Cloud with { Mode = TranslationMode.Ollama, Source = "自动检测" };
+        TranslationHandler handler = new("""{"message":{"content":"你好"},"done":true}""");
+        using HttpClient http = new(handler);
+        TranslationOptions local = Cloud with { Mode = TranslationMode.Ollama, Source = "自动检测" };
         Assert.Equal("你好", await new CaptionTranslator(http).TranslateAsync(local, "test-key", "hello", default));
         Assert.Equal("http://127.0.0.1:11434/api/chat", handler.Endpoint!.AbsoluteUri);
         Assert.Null(handler.Authorization);
@@ -80,9 +81,9 @@ public sealed class CaptionTranslatorTests
     [Fact]
     public async Task LocalChatUsesTheSelectedOllamaModelIndependentlyOfTheCloudModel()
     {
-        var handler = new TranslationHandler("""{"message":{"content":"你好"},"done":true}""");
-        using var http = new HttpClient(handler);
-        var local = Cloud with { Mode = TranslationMode.Ollama, OllamaModel = "custom:latest" };
+        TranslationHandler handler = new("""{"message":{"content":"你好"},"done":true}""");
+        using HttpClient http = new(handler);
+        TranslationOptions local = Cloud with { Mode = TranslationMode.Ollama, OllamaModel = "custom:latest" };
         await new CaptionTranslator(http).TranslateAsync(local, null, "hello", default);
         Assert.Equal("custom:latest", handler.Body.GetProperty("model").GetString());
     }
@@ -90,9 +91,9 @@ public sealed class CaptionTranslatorTests
     [Fact]
     public async Task InvalidOptionsNeverContactAProvider()
     {
-        var handler = new TranslationHandler("");
-        using var http = new HttpClient(handler);
-        foreach (var options in new[]
+        TranslationHandler handler = new("");
+        using HttpClient http = new(handler);
+        foreach (TranslationOptions? options in new[]
         {
             Cloud with { Mode = TranslationMode.Off }, Cloud with { Target = Cloud.Source },
             Cloud with { Target = "自动检测" }, Cloud with { Model = "" },
@@ -111,8 +112,8 @@ public sealed class CaptionTranslatorTests
     [InlineData(HttpStatusCode.OK, "private")]
     public async Task InvalidRepliesDoNotExposeServerMessagesOrCredentials(HttpStatusCode status, string body)
     {
-        using var http = new HttpClient(new TranslationHandler(body, status));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        using HttpClient http = new(new TranslationHandler(body, status));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new CaptionTranslator(http).TranslateAsync(Cloud, "test-key", "hello", default));
         Assert.DoesNotContain("private", error.Message);
         Assert.DoesNotContain("test-key", error.Message);
@@ -121,15 +122,15 @@ public sealed class CaptionTranslatorTests
     [Fact]
     public async Task PullUsesLocalStreamingProgressAndRequiresExplicitSuccess()
     {
-        var handler = new TranslationHandler("""
+        TranslationHandler handler = new("""
             {"status":"pulling manifest"}
             {"status":"pulling layer","total":10,"completed":5}
             {"status":"pulling layer","total":10,"completed":10}
             {"status":"verifying"}
             {"status":"success"}
             """);
-        using var http = new HttpClient(handler);
-        var values = new List<int>();
+        using HttpClient http = new(handler);
+        List<int> values = new();
         await new CaptionTranslator(http).PullAsync(new InlineProgress(values.Add), default);
         Assert.Equal([0, 50, 99, 100], values);
         Assert.Equal("http://127.0.0.1:11434/api/pull", handler.Endpoint!.AbsoluteUri);
@@ -141,13 +142,13 @@ public sealed class CaptionTranslatorTests
     [Fact]
     public async Task CancelledPullStopsWithoutReportingSuccess()
     {
-        using var stop = new CancellationTokenSource();
-        using var http = new HttpClient(new TranslationHandler("""
+        using CancellationTokenSource stop = new();
+        using HttpClient http = new(new TranslationHandler("""
             {"status":"pulling","total":10,"completed":5}
             {"status":"success"}
             """));
         Action cancel = stop.Cancel;
-        var progress = new InlineProgress(value =>
+        InlineProgress progress = new(value =>
         {
             Assert.NotEqual(100, value);
             if (value == 50) cancel();
@@ -160,9 +161,9 @@ public sealed class CaptionTranslatorTests
     [InlineData("""{"status":"pulling"}""")]
     public async Task PullHandlesErrorFramesAndTruncatedReplies(string response)
     {
-        using var http = new HttpClient(new TranslationHandler(response));
-        var progress = new InlineProgress(value => Assert.NotEqual(100, value));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        using HttpClient http = new(new TranslationHandler(response));
+        InlineProgress progress = new(value => Assert.NotEqual(100, value));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new CaptionTranslator(http).PullAsync(progress, default));
         Assert.DoesNotContain("private", error.Message);
     }

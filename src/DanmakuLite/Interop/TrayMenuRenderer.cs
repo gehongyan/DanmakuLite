@@ -1,4 +1,6 @@
+using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Windows.Forms;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
@@ -17,7 +19,7 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
         Drawing.Color Read(string key, Drawing.Color fallback)
         {
             if (owner.TryFindResource(key) is not SolidColorBrush brush) return fallback;
-            var color = brush.Color;
+            System.Windows.Media.Color color = brush.Color;
             return Drawing.Color.FromArgb(color.A, color.R, color.G, color.B);
         }
 
@@ -30,7 +32,7 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
         if (_dpi == menu.DeviceDpi) return;
         _dpi = menu.DeviceDpi;
         menu.Padding = new Forms.Padding(menu.Padding.Left, Pixels(5), menu.Padding.Right, Pixels(5));
-        foreach (var item in menu.Items.OfType<Forms.ToolStripMenuItem>())
+        foreach (ToolStripMenuItem item in menu.Items.OfType<Forms.ToolStripMenuItem>())
             item.Padding = new Forms.Padding(0, Pixels(6), 0, Pixels(6));
     }
 
@@ -39,18 +41,18 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
 
     protected override void OnRenderToolStripBorder(Forms.ToolStripRenderEventArgs e)
     {
-        using var pen = new Drawing.Pen(_frame);
+        using Drawing.Pen pen = new(_frame);
         e.Graphics.DrawRectangle(pen, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
     }
 
     protected override void OnRenderMenuItemBackground(Forms.ToolStripItemRenderEventArgs e)
     {
         if (!e.Item.Selected) return;
-        var bounds = new Drawing.Rectangle(Pixels(4), 0, e.Item.Width - Pixels(8), e.Item.Height);
-        using var path = new GraphicsPath();
+        Rectangle bounds = new(Pixels(4), 0, e.Item.Width - Pixels(8), e.Item.Height);
+        using GraphicsPath path = new();
         path.AddRoundedRectangle(bounds, new Drawing.Size(Pixels(6), Pixels(6)));
-        using var brush = new Drawing.SolidBrush(_hover);
-        var previous = e.Graphics.SmoothingMode;
+        using SolidBrush brush = new(_hover);
+        SmoothingMode previous = e.Graphics.SmoothingMode;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         e.Graphics.FillPath(brush, path);
         e.Graphics.SmoothingMode = previous;
@@ -61,15 +63,15 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripRenderer
         e.TextColor = e.Item.ForeColor;
         base.OnRenderItemText(e);
         if (e.Item.Tag is not string glyph) return;
-        using var font = new Drawing.Font("Segoe MDL2 Assets", Pixels(14), Drawing.GraphicsUnit.Pixel);
-        var bounds = new Drawing.Rectangle(0, 0, e.TextRectangle.Left, e.Item.Height);
+        using Font font = new("Segoe MDL2 Assets", Pixels(14), Drawing.GraphicsUnit.Pixel);
+        Rectangle bounds = new(0, 0, e.TextRectangle.Left, e.Item.Height);
         Forms.TextRenderer.DrawText(e.Graphics, glyph, font, bounds, _accent,
             Forms.TextFormatFlags.HorizontalCenter | Forms.TextFormatFlags.VerticalCenter | Forms.TextFormatFlags.NoPadding);
     }
 
     protected override void OnRenderSeparator(Forms.ToolStripSeparatorRenderEventArgs e)
     {
-        using var pen = new Drawing.Pen(_line);
+        using Drawing.Pen pen = new(_line);
         int y = e.Item.Height / 2;
         e.Graphics.DrawLine(pen, Pixels(12), y, e.Item.Width - Pixels(12), y);
     }

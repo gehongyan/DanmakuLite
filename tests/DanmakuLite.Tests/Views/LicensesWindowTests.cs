@@ -9,8 +9,8 @@ public sealed class LicensesWindowTests(WpfTestHost host)
     [Fact]
     public void EmbeddedNoticesIdentifyTheProgramLibrariesAndSeparateModelTerms()
     {
-        var notices = LicenseNotice.Load();
-        var byName = notices.ToDictionary(item => item.Name);
+        IReadOnlyList<LicenseNotice> notices = LicenseNotice.Load();
+        Dictionary<string, LicenseNotice> byName = notices.ToDictionary(item => item.Name);
         Assert.Equal("MIT", notices[0].License);
         Assert.Contains("DanmakuLite Developers and Contributors", notices[0].Text);
         Assert.Contains("Copyright © .NET Foundation", byName["CommunityToolkit.Mvvm"].Text);
@@ -30,12 +30,12 @@ public sealed class LicensesWindowTests(WpfTestHost host)
     [Fact]
     public Task SelectingComponentsSwitchesTheReadOnlyTextWithoutOpeningABrowser() => host.RunAsync(() =>
     {
-        var window = new LicensesWindow();
+        LicensesWindow window = new();
         try
         {
             Assert.True(window.NoticeText.IsReadOnly);
             Assert.StartsWith("MIT License", window.NoticeText.Text);
-            foreach (var item in window.Components.Items.Cast<LicenseNotice>())
+            foreach (LicenseNotice item in window.Components.Items.Cast<LicenseNotice>())
             {
                 window.Components.SelectedItem = item;
                 Assert.False(string.IsNullOrWhiteSpace(item.Text));

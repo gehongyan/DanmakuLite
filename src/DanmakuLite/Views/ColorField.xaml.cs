@@ -25,7 +25,7 @@ public partial class ColorField
 
     private void ChooseClick(object sender, RoutedEventArgs e)
     {
-        var current = Value ?? Colors.White;
+        Color current = Value ?? Colors.White;
         using System.Windows.Forms.ColorDialog dialog = new();
         dialog.FullOpen = true;
         dialog.Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B);

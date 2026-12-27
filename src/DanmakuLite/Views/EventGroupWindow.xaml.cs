@@ -1,8 +1,9 @@
+using System.Drawing;
+using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
-using System.Windows.Automation;
-using System.Windows.Interop;
 using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
@@ -33,20 +34,22 @@ public partial class EventGroupWindow
         Title = name.Length == 0 ? "浮幕 · 新建事件分组" : "浮幕 · 编辑事件分组";
         Save.Content = name.Length == 0 ? "新建" : "保存";
         NameInput.Text = name;
-        foreach (var group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode).GroupBy(LiveEventOptions.Group))
+        foreach (IGrouping<string, LiveEventKind> group in Enum.GetValues<LiveEventKind>().Where(LiveEventOptions.HasReadMode).GroupBy(LiveEventOptions.Group))
         {
-            var section = new StackPanel { Tag = group.Key };
-            var heading = new TextBlock
+            StackPanel section = new()
+            { Tag = group.Key };
+            TextBlock heading = new()
             {
                 Text = group.Key, Margin = new Thickness(5, 9, 0, 4), FontSize = 12, FontWeight = FontWeights.SemiBold
             };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "Mint");
             section.Children.Add(heading);
-            foreach (var kind in group)
+            foreach (LiveEventKind kind in group)
             {
                 string label = LiveEventOptions.Label(kind);
                 string? note = describe(kind);
-                var box = new CheckBox { Content = label, IsChecked = selected.Contains(kind), Tag = note, ToolTip = note };
+                CheckBox box = new()
+                { Content = label, IsChecked = selected.Contains(kind), Tag = note, ToolTip = note };
                 AutomationProperties.SetName(box, label);
                 if (!string.IsNullOrEmpty(note)) AutomationProperties.SetHelpText(box, note);
                 _options.Add(kind, box);
@@ -66,9 +69,9 @@ public partial class EventGroupWindow
     {
         base.OnSourceInitialized(e);
         ThemePalette.ApplyFromOwner(this);
-        var owner = Owner ?? this;
-        var area = System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(owner).Handle).WorkingArea;
-        var dpi = VisualTreeHelper.GetDpi(owner);
+        Window owner = Owner ?? this;
+        Rectangle area = System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(owner).Handle).WorkingArea;
+        DpiScale dpi = VisualTreeHelper.GetDpi(owner);
         Width = Math.Min(Width, area.Width / dpi.DpiScaleX);
         Height = Math.Min(Height, area.Height / dpi.DpiScaleY);
     }
@@ -98,7 +101,7 @@ public partial class EventGroupWindow
         {
             bool groupMatch = Matches(section.Tag);
             bool visible = false;
-            foreach (var box in section.Children.OfType<CheckBox>())
+            foreach (CheckBox box in section.Children.OfType<CheckBox>())
             {
                 bool show = groupMatch || Matches(box.Content) || Matches(box.Tag);
                 box.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -117,7 +120,7 @@ public partial class EventGroupWindow
 
     private void SelectClick(object sender, RoutedEventArgs e)
     {
-        foreach (var box in _options.Values)
+        foreach (CheckBox box in _options.Values)
             if (box.Visibility == Visibility.Visible) box.IsChecked = ReferenceEquals(sender, SelectAll);
         UpdateState();
     }

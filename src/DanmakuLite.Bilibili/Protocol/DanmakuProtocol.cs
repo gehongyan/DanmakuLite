@@ -26,8 +26,8 @@ internal sealed class DanmakuProtocol
 
     internal static byte[] Join(DanmakuConnection connection)
     {
-        using var body = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(body))
+        using MemoryStream body = new();
+        using (Utf8JsonWriter writer = new(body))
         {
             writer.WriteStartObject();
             writer.WriteNumber("uid", connection.UserId);
@@ -46,7 +46,7 @@ internal sealed class DanmakuProtocol
 
     internal static byte[] Packet(int operation, ReadOnlySpan<byte> body, ushort version = 1)
     {
-        var bytes = new byte[HeaderSize + body.Length];
+        byte[] bytes = new byte[HeaderSize + body.Length];
         BinaryPrimitives.WriteInt32BigEndian(bytes, bytes.Length);
         BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(4), HeaderSize);
         BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(6), version);
@@ -68,20 +68,20 @@ internal sealed class DanmakuProtocol
 
     private bool ReadPackets(ReadOnlyMemory<byte> input, DateTimeOffset now, bool compressed)
     {
-        var heartbeat = false;
+        bool heartbeat = false;
         while (!input.IsEmpty)
         {
             if (--_packetsRemaining < 0 || input.Length < HeaderSize)
                 throw new InvalidDataException("弹幕数据包异常。");
-            var span = input.Span;
-            var size = BinaryPrimitives.ReadInt32BigEndian(span);
-            var header = BinaryPrimitives.ReadUInt16BigEndian(span[4..]);
-            var version = BinaryPrimitives.ReadUInt16BigEndian(span[6..]);
-            var operation = BinaryPrimitives.ReadInt32BigEndian(span[8..]);
+            ReadOnlySpan<byte> span = input.Span;
+            int size = BinaryPrimitives.ReadInt32BigEndian(span);
+            ushort header = BinaryPrimitives.ReadUInt16BigEndian(span[4..]);
+            ushort version = BinaryPrimitives.ReadUInt16BigEndian(span[6..]);
+            int operation = BinaryPrimitives.ReadInt32BigEndian(span[8..]);
             if (header < HeaderSize || size < header || size > input.Length)
                 throw new InvalidDataException("弹幕数据包长度异常。");
 
-            var payload = input[header..size];
+            ReadOnlyMemory<byte> payload = input[header..size];
             input = input[size..];
             switch (operation)
             {
@@ -136,9 +136,9 @@ internal sealed class DanmakuProtocol
         {
             try
             {
-                using var reply = JsonDocument.Parse(payload);
+                using JsonDocument reply = JsonDocument.Parse(payload);
                 if (reply.RootElement.ValueKind != JsonValueKind.Object ||
-                    !reply.RootElement.TryGetProperty("code", out var field) ||
+                    !reply.RootElement.TryGetProperty("code", out JsonElement field) ||
                     field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out code))
                     throw new InvalidDataException("无法识别直播间连接响应。");
             }
@@ -152,7 +152,7 @@ internal sealed class DanmakuProtocol
 
     private bool ReadCompressed(ReadOnlyMemory<byte> payload, ushort version, DateTimeOffset now)
     {
-        using var source = MemoryMarshal.TryGetArray(payload, out var bytes) && bytes.Array is { } array
+        using MemoryStream source = MemoryMarshal.TryGetArray(payload, out ArraySegment<byte> bytes) && bytes.Array is { } array
             ? new MemoryStream(array, bytes.Offset, bytes.Count, writable: false)
             : new MemoryStream(payload.ToArray());
         using Stream decoder = version == 3

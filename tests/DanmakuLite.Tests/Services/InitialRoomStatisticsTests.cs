@@ -1,6 +1,6 @@
-using DanmakuLite.Services.Rooms;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Services.Rooms;
 
 namespace DanmakuLite.Tests.Services;
 
@@ -11,11 +11,11 @@ public sealed class InitialRoomStatisticsTests
     [Fact]
     public async Task SwitchingVisibleStatisticsOnlyRequestsNewMissingCountersOncePerConnection()
     {
-        using var first = new CancellationTokenSource();
-        using var next = new CancellationTokenSource();
+        using CancellationTokenSource first = new();
+        using CancellationTokenSource next = new();
         MessageTimeline timeline = new();
         InitialRoomStatistics initial = new(timeline);
-        var requests = new List<LiveEventKind[]>();
+        List<LiveEventKind[]> requests = new();
         Task<IReadOnlyDictionary<LiveEventKind, string>> Fetch(long room, IReadOnlyCollection<LiveEventKind> missing,
             CancellationToken token)
         {
@@ -54,19 +54,19 @@ public sealed class InitialRoomStatisticsTests
     [Fact]
     public async Task InFlightSnapshotIsSharedAndCannotOverwriteSocketDataOrReenableHiddenItems()
     {
-        using var source = new CancellationTokenSource();
+        using CancellationTokenSource source = new();
         MessageTimeline timeline = new();
         InitialRoomStatistics initial = new(timeline);
-        var pending = new TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>>(
+        TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>> pending = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        var calls = 0;
+        int calls = 0;
         Task Seed() => initial.SeedAsync(Room, (_, _, _) =>
         {
             calls++;
             return pending.Task;
         }, source.Token);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.FanClub]);
-        var loading = Seed();
+        Task loading = Seed();
         await Seed().WaitAsync(TimeSpan.FromSeconds(2));
         timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "12", DateTimeOffset.Now)
@@ -85,16 +85,16 @@ public sealed class InitialRoomStatisticsTests
     [Fact]
     public async Task FailedAndCancelledSnapshotsRemainIsolatedAcrossReconnects()
     {
-        using var first = new CancellationTokenSource();
-        using var second = new CancellationTokenSource();
+        using CancellationTokenSource first = new();
+        using CancellationTokenSource second = new();
         MessageTimeline timeline = new();
         InitialRoomStatistics initial = new(timeline);
-        var pending = new TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>>(
+        TaskCompletionSource<IReadOnlyDictionary<LiveEventKind, string>> pending = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
         timeline.SetVisibleEvents([LiveEventKind.LikeCount]);
-        var stale = initial.SeedAsync(Room, (_, _, _) => pending.Task, first.Token);
+        Task stale = initial.SeedAsync(Room, (_, _, _) => pending.Task, first.Token);
         first.Cancel();
-        var calls = 0;
+        int calls = 0;
         Task Seed() => initial.SeedAsync(Room, (_, _, _) =>
         {
             calls++;

@@ -29,7 +29,7 @@ public sealed class EmoticonPackageTests
     [Fact]
     public async Task SameDisplayNamesStayInTheirOwnPackagesAndUseTrustedCovers()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(PersonalPacks);
         handler.Queue((req, _) =>
         {
@@ -38,8 +38,8 @@ public sealed class EmoticonPackageTests
                 Uri.UnescapeDataString(req.RequestUri!.AbsoluteUri));
             return Task.FromResult(ApiHandler.Reply(Names));
         });
-        using var client = handler.SignedIn();
-        var items = await client.GetEmoticonsAsync(321, default);
+        using BilibiliClient client = handler.SignedIn();
+        IReadOnlyList<LiveEmoticon> items = await client.GetEmoticonsAsync(321, default);
         Assert.Equal(2, handler.RequestCount);
         Assert.All(items, item => Assert.True(item.IsPersonal));
         Assert.Equal([11L, 12L], items.Select(item => item.PackageId));
@@ -52,7 +52,7 @@ public sealed class EmoticonPackageTests
     [Fact]
     public async Task MoreThan1024ImagesDoNotHideTheLastPackage()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         var packages = Enumerable.Range(11, 2).Select(id => new
         {
             pkg_id = id, pkg_type = 5, pkg_name = "装扮表情", pkg_perm = 1,
@@ -63,8 +63,8 @@ public sealed class EmoticonPackageTests
         });
         handler.Queue(JsonSerializer.Serialize(new { code = 0, data = new { data = packages } }));
         handler.Queue(Names);
-        using var client = handler.SignedIn();
-        var items = await client.GetEmoticonsAsync(321, default);
+        using BilibiliClient client = handler.SignedIn();
+        IReadOnlyList<LiveEmoticon> items = await client.GetEmoticonsAsync(321, default);
         Assert.Equal(1026, items.Count);
         Assert.Equal("upower_11_1024", items[1024].Unique);
         Assert.Equal("星空收藏集", items[^1].Package);
@@ -73,20 +73,20 @@ public sealed class EmoticonPackageTests
     [Fact]
     public async Task OnlyNamesAreCachedAndTheCacheDoesNotSurviveAccountChanges()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(PersonalPacks);
         handler.Queue(Names);
         handler.Queue(PersonalPacks.Replace("upower_12_比心", "upower_12_更新"));
         handler.Queue(PersonalPacks);
         handler.Queue(Names.Replace("星空收藏集", "新版收藏集"));
-        using var client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn();
         await client.GetEmoticonsAsync(321, default);
-        var updated = await client.GetEmoticonsAsync(456, default);
+        IReadOnlyList<LiveEmoticon> updated = await client.GetEmoticonsAsync(456, default);
         Assert.Equal(3, handler.RequestCount);
         Assert.Equal("upower_12_更新", updated[1].Unique);
         Assert.Equal("星空收藏集", updated[1].Package);
         client.ImportSession(client.ExportSession());
-        var afterLogin = await client.GetEmoticonsAsync(456, default);
+        IReadOnlyList<LiveEmoticon> afterLogin = await client.GetEmoticonsAsync(456, default);
         Assert.Equal("新版收藏集", afterLogin[1].Package);
         Assert.Equal(5, handler.RequestCount);
     }
@@ -94,11 +94,11 @@ public sealed class EmoticonPackageTests
     [Fact]
     public async Task NameLookupFailureKeepsUsableStickersAndOriginalPackageIds()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(PersonalPacks);
         handler.Queue("""{"code":-404}""");
-        using var client = handler.SignedIn();
-        var items = await client.GetEmoticonsAsync(321, default);
+        using BilibiliClient client = handler.SignedIn();
+        IReadOnlyList<LiveEmoticon> items = await client.GetEmoticonsAsync(321, default);
         Assert.Equal([11L, 12L], items.Select(item => item.PackageId));
         Assert.All(items, item => Assert.False(string.IsNullOrWhiteSpace(item.Package)));
         Assert.Equal(["upower_11_海边 比心", "upower_12_比心"], items.Select(item => item.Unique));
@@ -107,7 +107,7 @@ public sealed class EmoticonPackageTests
     [Fact]
     public async Task MobilePanelKeepsLiveStickersAndExcludesInlineTextEmoji()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue("""
             {"code":0,"data":{"data":[
               {"pkg_type":3,"emoticons":[{"perm":1,"emoji":"[笑]","emoticon_unique":"emoji_3"}]},
@@ -117,8 +117,8 @@ public sealed class EmoticonPackageTests
               {"pkg_type":4,"emoticons":[{"perm":1,"emoji":"加油","emoticon_unique":"upower_4"}]}
             ]}}
             """);
-        using var client = handler.SignedIn();
-        var items = await client.GetEmoticonsAsync(321, default);
+        using BilibiliClient client = handler.SignedIn();
+        IReadOnlyList<LiveEmoticon> items = await client.GetEmoticonsAsync(321, default);
         Assert.Equal(["official_1", "room_2", "upower_4"], items.Select(item => item.Unique));
         Assert.Equal([EmoticonCategory.General, EmoticonCategory.Room, EmoticonCategory.Charge], items.Select(i => i.Category));
         Assert.Equal(1, handler.RequestCount);

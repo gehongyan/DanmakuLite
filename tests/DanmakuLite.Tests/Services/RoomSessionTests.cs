@@ -1,7 +1,7 @@
-using DanmakuLite.Services.Rooms;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Services;
+using DanmakuLite.Services.Rooms;
 
 namespace DanmakuLite.Tests.Services;
 
@@ -10,18 +10,18 @@ public sealed class RoomSessionTests
     [Fact]
     public void PartialRoomChangesUpdateTheHeaderEvenWithAllEventsHiddenWithoutAddingMessages()
     {
-        using var client = new BilibiliClient();
-        var original = new Room(101, 7, "模拟主播", "欢迎来到直播间", true, null) { Area = "聊天" };
-        var session = new RoomSession(client, original);
+        using BilibiliClient client = new();
+        Room original = new(101, 7, "模拟主播", "欢迎来到直播间", true, null) { Area = "聊天" };
+        RoomSession session = new(client, original);
         session.Timeline.SetVisibleEvents([]);
-        var revision = session.Timeline.Revision;
-        var change = new LiveMessage(MessageKind.Interaction, "", "不从文案解析", DateTimeOffset.Now)
+        long revision = session.Timeline.Revision;
+        LiveMessage change = new(MessageKind.Interaction, "", "不从文案解析", DateTimeOffset.Now)
             { Event = LiveEventKind.RoomChange, RoomTitle = "  春日歌单  " };
         session.Receive(change);
         Assert.Equal(original with { Title = "春日歌单" }, session.Room);
         session.Receive(change with { RoomTitle = " ", RoomArea = "  音乐  " });
         Assert.Equal(original with { Title = "春日歌单", Area = "音乐" }, session.Room);
-        var latest = session.Room;
+        Room latest = session.Room;
         session.Receive(change with { RoomTitle = null, RoomArea = null });
         session.Receive(change with { RoomArea = "音乐" });
         Assert.Same(latest, session.Room);
@@ -35,12 +35,12 @@ public sealed class RoomSessionTests
     [Fact]
     public void GuardChatsRemainSeparateFromTheEntranceSignalAndFromRegularChats()
     {
-        using var client = new BilibiliClient();
-        var session = new RoomSession(client, new Room(101, 7, "模拟主播", "春日歌单", true, null));
+        using BilibiliClient client = new();
+        RoomSession session = new(client, new Room(101, 7, "模拟主播", "春日歌单", true, null));
         List<LiveMessage> entrances = [];
         session.EntranceReceived += entrances.Add;
         session.Timeline.SetVisibleEvents([LiveEventKind.GuardChat]);
-        var guardChat = new LiveMessage(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.Now, UserId: 77)
+        LiveMessage guardChat = new(MessageKind.Chat, "小夏", "晚上好", DateTimeOffset.Now, UserId: 77)
             { Event = LiveEventKind.GuardChat };
         session.Receive(guardChat);
         session.Receive(guardChat with { Event = null, Text = "普通弹幕" });
@@ -54,12 +54,12 @@ public sealed class RoomSessionTests
     [Fact]
     public async Task SameRoomRefreshUsesLatestStatusAndCancellationStopsOfflineWaiting()
     {
-        using var client = new BilibiliClient();
-        using var cancellation = new CancellationTokenSource();
-        var first = new Room(123, 10, "主播", "直播", true, null);
-        var previous = new RoomSession(client, first);
+        using BilibiliClient client = new();
+        using CancellationTokenSource cancellation = new();
+        Room first = new(123, 10, "主播", "直播", true, null);
+        RoomSession previous = new(client, first);
         previous.Timeline.Accept(new LiveMessage(MessageKind.Chat, "观众", "你好", DateTimeOffset.Now));
-        var current = new RoomSession(client, first with { IsLive = false }, previous.Timeline);
+        RoomSession current = new(client, first with { IsLive = false }, previous.Timeline);
         List<RoomConnectionStatus> states = [];
 
         Task waiting = current.RunAsync(states.Add, cancellation.Token);

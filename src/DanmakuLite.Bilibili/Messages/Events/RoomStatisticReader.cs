@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
-using DanmakuLite.Bilibili.Messages.Senders;
 using System.Globalization;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
 namespace DanmakuLite.Bilibili.Messages.Events;
@@ -36,7 +36,7 @@ internal static class RoomStatisticReader
                 Emit(LiveEventKind.Online, Counter(data, "online_count", "online_count_text"));
                 break;
             case "ONLINE_RANK_V2":
-                var users = Field(data, "online_list");
+                JsonElement users = Field(data, "online_list");
                 EmitRank(Ranking(users.ValueKind == JsonValueKind.Array ? users : Field(data, "list")));
                 break;
             case "ONLINE_RANK_V3":
@@ -77,8 +77,8 @@ internal static class RoomStatisticReader
     private static ReadOnlyCollection<RankEntry>? Snapshot(IEnumerable<(long Rank, string? Name, bool Hidden)> users)
     {
         // 名次可能乱序或有缺口。重复项优先保留匿名标识，不能用其他条目补全昵称。
-        var names = new string?[RankEntry.MaxRank];
-        foreach (var (rank, name, hidden) in users)
+        string?[] names = new string?[RankEntry.MaxRank];
+        foreach ((long rank, string? name, bool hidden) in users)
         {
             if (rank is < 1 or > RankEntry.MaxRank) continue;
             int index = (int)rank - 1;

@@ -1,11 +1,11 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Services.Captions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using DanmakuLite.Effects;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Captions;
 using DanmakuLite.Speech;
 using DanmakuLite.Views;
 
@@ -19,8 +19,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task MessageDisplayShowsWealthByDefaultAndPreservesMedalDetails() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
         view.Measure(new Size(336, 864));
         view.Arrange(new Rect(0, 0, 336, 864));
@@ -29,7 +29,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.MessageDisplayToggle.IsChecked = true;
         view.UpdateLayout();
         Assert.Equal(Visibility.Visible, view.MessageDisplayOptions.Visibility);
-        var switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
+        CheckBox[] switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
         Assert.Equal(13, switches.Length);
         Assert.Equal([view.ShowTime], switches.Where(item => item.IsChecked != true));
 
@@ -89,7 +89,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
     public Task RepositoryButtonRequestsTheProjectHomeWhileCheckingForUpdates() => host.RunAsync(() =>
     {
         const string repository = "https://github.com/gehongyan/DanmakuLite";
-        var view = new SettingsView();
+        SettingsView view = new();
         view.Open(new AppSettings(), null, true);
         List<string> requests = [];
         view.RepositoryRequested += requests.Add;
@@ -105,8 +105,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task VersionAndUpdateActionsUseTheAssemblyAndPersistThePreference() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
+        SettingsView view = new();
+        AppSettings settings = new();
         view.Open(settings, null, true);
         Assert.True(view.AutoUpdate.IsChecked);
         Assert.StartsWith("浮幕 v" + DanmakuLite.Updates.AppVersion.Current, view.VersionLabel.Text);
@@ -132,9 +132,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task MultilingualStartsWithAutomaticAndKeepsAnExplicitSelection() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var settings = new AppSettings();
-        var selected = new List<SpeechLanguage>();
+        SettingsView view = new();
+        AppSettings settings = new();
+        List<SpeechLanguage> selected = new();
         view.LanguageChanged += selected.Add;
         view.Open(settings, null, true);
         Assert.True(view.SimpleChinese.IsChecked);
@@ -142,7 +142,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.Multilingual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(SpeechLanguage.Auto, settings.SpeechLanguage);
         Assert.Equal(Visibility.Visible, view.LanguagePanel.Visibility);
-        var japanese = view.Languages.Children.OfType<RadioButton>().Single(r => Equals(r.Tag, SpeechLanguage.Japanese));
+        RadioButton japanese = view.Languages.Children.OfType<RadioButton>().Single(r => Equals(r.Tag, SpeechLanguage.Japanese));
         japanese.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         view.Multilingual.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(SpeechLanguage.Japanese, settings.SpeechLanguage);
@@ -156,8 +156,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task ManuallyConfiguredFfmpegCanReturnToAutomaticDetection() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { FfmpegPath = @"C:\旧版\ffmpeg.exe" };
-        var view = new SettingsView();
+        AppSettings settings = new()
+        { FfmpegPath = @"C:\旧版\ffmpeg.exe" };
+        SettingsView view = new();
         int changes = 0;
         view.Changed += () => changes++;
         view.Open(settings, null, true);
@@ -169,8 +170,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task FfmpegInstallLocksThePathAndProvidesACancelButtonWithoutStartingSpeech() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, _, _) => Task.CompletedTask);
+        SettingsView view = new();
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, _, _) => Task.CompletedTask);
         int requests = 0;
         view.FfmpegRequested += () => requests++;
         view.Open(new AppSettings(), null, true);
@@ -199,9 +200,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task SpeechRequiresAnExplicitStartInAnActiveRoom() => host.RunAsync(() =>
     {
-        var view = new SettingsView();
+        SettingsView view = new();
         view.Open(new AppSettings(), null, true);
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, _, _) => Task.CompletedTask);
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, _, _) => Task.CompletedTask);
         view.ShowSpeech(speech, false);
         Assert.Equal("已安装", view.SpeechAction.Content);
         Assert.False(view.SpeechAction.IsEnabled);
@@ -214,9 +215,10 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task OpacitySlidersAreIndependentAndPreviewRemainsReadable() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { Opacity = 45, ForegroundOpacity = 60 };
-        var view = new SettingsView();
-        var changes = 0;
+        AppSettings settings = new()
+        { Opacity = 45, ForegroundOpacity = 60 };
+        SettingsView view = new();
+        int changes = 0;
         view.Changed += () => changes++;
         view.Open(settings, null, true);
         Assert.Equal(0, changes);
@@ -236,8 +238,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task AppearanceSwitchesIndependentlyOfContrastAndOpacity() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { Opacity = 0, ForegroundOpacity = 5, HighContrast = true };
-        var view = new SettingsView();
+        AppSettings settings = new()
+        { Opacity = 0, ForegroundOpacity = 5, HighContrast = true };
+        SettingsView view = new();
         view.Open(settings, null, true);
         Assert.True(view.DarkMode.IsChecked);
         view.LightMode.IsChecked = true;
@@ -265,14 +268,16 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task AllFourThemeLabelsFitTheSettingsWindow() => host.RunAsync(() =>
     {
-        var view = new SettingsView { FontSize = 13 };
+        SettingsView view = new()
+        { FontSize = 13 };
         view.Open(new AppSettings(), null, true);
         view.Measure(new Size(334, 517));
         view.Arrange(new Rect(0, 0, 334, 517));
         view.UpdateLayout();
-        foreach (var option in new[] { view.DarkMode, view.LightMode, view.SystemMode, view.BackgroundMode })
+        foreach (RadioButton? option in new[] { view.DarkMode, view.LightMode, view.SystemMode, view.BackgroundMode })
         {
-            var label = new TextBlock { Text = (string)option.Content, FontFamily = option.FontFamily, FontSize = option.FontSize };
+            TextBlock label = new()
+            { Text = (string)option.Content, FontFamily = option.FontFamily, FontSize = option.FontSize };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Assert.True(label.DesiredSize.Width <= option.ActualWidth);
             Assert.True(option.TranslatePoint(new Point(option.ActualWidth, 0), view).X <= view.ActualWidth);
@@ -282,8 +287,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task HighContrastUpdatesThePreviewAndRestoresTheSelectedOpacityWhenDisabled() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { Opacity = 0, ForegroundOpacity = 47 };
-        var view = new SettingsView();
+        AppSettings settings = new()
+        { Opacity = 0, ForegroundOpacity = 47 };
+        SettingsView view = new();
         view.Open(settings, null, true);
         view.HighContrast.IsChecked = true;
         view.HighContrast.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -307,8 +313,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task BackgroundCanBeClearedAndRestoredWithoutChangingMinimumForeground() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = new SettingsView();
+        AppSettings settings = new();
+        SettingsView view = new();
         view.Open(settings, null, true);
         view.ForegroundSlider.Value = 0;
         view.OpacitySlider.Value = 0;
@@ -326,8 +332,8 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task RecordingAcceptsCombinationAndClearReleasesIt() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = new SettingsView();
+        AppSettings settings = new();
+        SettingsView view = new();
         List<string> requests = [];
         view.RegisterKey += value => { requests.Add(value); return true; };
         view.Open(settings, null, true);
@@ -349,9 +355,10 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task InvalidKeyAndConflictLeaveTheOldBindingUntilCancelled() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { HotKey = "Ctrl+F9" };
-        var view = new SettingsView();
-        var attempts = 0;
+        AppSettings settings = new()
+        { HotKey = "Ctrl+F9" };
+        SettingsView view = new();
+        int attempts = 0;
         view.RegisterKey += _ => { attempts++; return false; };
         view.Open(settings, null, true);
         Click(view.KeyChoice);
@@ -371,8 +378,9 @@ public sealed class SettingsViewTests(WpfTestHost host)
     [Fact]
     public Task DeleteWhileRecordingClearsAConflictingSavedKey() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { HotKey = "Alt+F9" };
-        var view = new SettingsView();
+        AppSettings settings = new()
+        { HotKey = "Alt+F9" };
+        SettingsView view = new();
         view.RegisterKey += value => value == "";
         view.Open(settings, null, false);
         Assert.Equal(Visibility.Visible, view.KeyHint.Visibility);

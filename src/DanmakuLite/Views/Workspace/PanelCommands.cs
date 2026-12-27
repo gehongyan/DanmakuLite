@@ -1,6 +1,7 @@
+using System.Collections.Immutable;
+using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
-using DanmakuLite.Models;
 using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views.Workspace;
@@ -32,7 +33,8 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
 
     private static MenuItem Command(string label, Action action, bool enabled = true, string? icon = null)
     {
-        var item = new MenuItem { Header = label, IsEnabled = enabled, Icon = icon };
+        MenuItem item = new()
+        { Header = label, IsEnabled = enabled, Icon = icon };
         item.Click += (_, _) => action();
         return item;
     }
@@ -40,22 +42,22 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
     internal void Populate(ContextMenu menu)
     {
         Prepare(menu);
-        foreach (var (id, name) in EventGroup.BuiltIn.Where(item => (item.Group & FeedGroup.All) != 0))
+        foreach ((FeedGroup id, string? name) in EventGroup.BuiltIn.Where(item => (item.Group & FeedGroup.All) != 0))
             AddGroup(menu, id, name);
         menu.Items.Add(new Separator());
-        foreach (var (id, name) in EventGroup.BuiltIn.Where(item => (item.Group & FeedGroup.Tools) != 0))
+        foreach ((FeedGroup id, string? name) in EventGroup.BuiltIn.Where(item => (item.Group & FeedGroup.Tools) != 0))
         {
             bool separate = workspace.IsSeparatePanel(id);
             bool tab = !workspace.IsSplit && (workspace.AvailablePanels & id) != 0;
             bool enabled = tab || workspace.CanAddPanel(id);
-            var item = Command(name, () => AddTool(id), enabled, id == FeedGroup.Rank ? "\uE9D2" : "\uE7F0");
+            MenuItem item = Command(name, () => AddTool(id), enabled, id == FeedGroup.Rank ? "\uE9D2" : "\uE7F0");
             item.Tag = id;
             item.InputGestureText = tab ? "切换标签" : separate ? "已独立" : !enabled ? "空间不足" :
                 id == FeedGroup.Rank && !Settings.IsEventVisible(LiveEventKind.Rank) ? "开启高能榜统计" : "添加";
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
-        foreach (var group in Settings.ChatLayout.Groups) AddGroup(menu, group.Id, group.Name);
+        foreach (EventGroup group in Settings.ChatLayout.Groups) AddGroup(menu, group.Id, group.Name);
         bool canCreate = EventGroup.NextId(Settings.ChatLayout.Groups) != FeedGroup.None;
         menu.Items.Add(Command(canCreate ? "新建分组…" : "分组数量已达上限", () => EditGroup(null), canCreate, "\uE710"));
     }
@@ -66,7 +68,7 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
         bool existing = !workspace.IsSplit && (workspace.AvailablePanels & id) != 0;
         bool enabled = existing || workspace.CanAddPanel(id);
         string label = existing ? "切换到独立标签" : workspace.IsSplit ? "移入独立面板" : "移入独立标签";
-        var item = Command(label, () => AddTool(id), enabled, workspace.IsSplit ? "\uE8A9" : "\uE8A7");
+        MenuItem item = Command(label, () => AddTool(id), enabled, workspace.IsSplit ? "\uE8A9" : "\uE8A7");
         if (!enabled) item.InputGestureText = "空间不足";
         menu.Items.Add(item);
         AddFloatCommand(menu.Items, id);
@@ -80,13 +82,13 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
 
     private void AddGroup(ContextMenu menu, FeedGroup id, string name)
     {
-        var events = Members(id);
+        LiveEventKind[] events = Members(id);
         int count = events.Count(Settings.IsEventVisible);
         bool separate = workspace.IsSeparatePanel(id);
         bool custom = (id & FeedGroup.Custom) != 0;
         bool direct = count == events.Length && !custom;
         bool tab = !workspace.IsSplit && count > 0;
-        var item = direct ? Command(name, () => Separate(id), tab || count > 0 && workspace.CanAddPanel(id))
+        MenuItem item = direct ? Command(name, () => Separate(id), tab || count > 0 && workspace.CanAddPanel(id))
             : new MenuItem { Header = name };
         item.Tag = id;
         item.Icon = id switch
@@ -127,7 +129,7 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
 
     private void PopulateGroup(ItemCollection items, FeedGroup id, LiveEventKind[] events, bool fromHandle)
     {
-        var custom = Settings.ChatLayout.Groups.FirstOrDefault(item => item.Id == id);
+        EventGroup? custom = Settings.ChatLayout.Groups.FirstOrDefault(item => item.Id == id);
         int count = events.Count(Settings.IsEventVisible);
         if (!workspace.IsSplit && !fromHandle && count > 0)
             items.Add(Command("切换到此标签", () => TabRequested?.Invoke(id), icon: "\uE8A7"));
@@ -156,9 +158,9 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
             items.Add(Command(label, () => SetEvents(events, false), icon: "\uE711"));
         }
         items.Add(new Separator());
-        foreach (var kind in events)
+        foreach (LiveEventKind kind in events)
         {
-            var item = Command(LiveEventOptions.Label(kind), () =>
+            MenuItem item = Command(LiveEventOptions.Label(kind), () =>
             {
                 bool enable = !Settings.IsEventVisible(kind);
                 SetEvents([kind], enable);
@@ -192,17 +194,17 @@ internal sealed class PanelCommands(MessageWorkspace workspace, FrameworkElement
 
     private void SetEvents(LiveEventKind[] kinds, bool enabled)
     {
-        foreach (var kind in kinds) Settings.SetEventVisible(kind, enabled);
+        foreach (LiveEventKind kind in kinds) Settings.SetEventVisible(kind, enabled);
         Changed?.Invoke(Settings);
     }
 
     private void EditGroup(EventGroup? existing)
     {
-        var groups = Settings.ChatLayout.Groups;
-        var id = existing?.Id ?? EventGroup.NextId(groups);
+        ImmutableArray<EventGroup> groups = Settings.ChatLayout.Groups;
+        FeedGroup id = existing?.Id ?? EventGroup.NextId(groups);
         if (id == FeedGroup.None || Window.GetWindow(owner) is not { } window) return;
-        var reserved = EventGroup.BuiltIn.Select(item => item.Name).Concat(groups.Select(g => g.Name)).ToArray();
-        var editor = new EventGroupWindow(existing?.Name ?? "", existing?.Events ?? [], reserved,
+        string[] reserved = EventGroup.BuiltIn.Select(item => item.Name).Concat(groups.Select(g => g.Name)).ToArray();
+        EventGroupWindow editor = new(existing?.Name ?? "", existing?.Events ?? [], reserved,
             kind => Settings.IsEventVisible(kind) ? null : "已关闭")
         {
             Owner = window, KeepOriginal = existing?.KeepOriginal ?? true

@@ -18,23 +18,23 @@ internal static partial class RoomSearchApi
     {
         if (string.IsNullOrWhiteSpace(session.Get("buvid3")))
         {
-            var device = await transport.RequestAsync(session, Devices, ct, Referer).ConfigureAwait(false);
-            var id = Text(Field(device, "data"), "b_3");
+            JsonElement device = await transport.RequestAsync(session, Devices, ct, Referer).ConfigureAwait(false);
+            string id = Text(Field(device, "data"), "b_3");
             if (id.Length is 0 or > 128 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
                 throw BilibiliException.InvalidResponse();
             session.Cookies.Add(new Cookie("buvid3", id, "/", ".bilibili.com") { Secure = true });
         }
 
-        var query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("search_type", "live"),
+        string query = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("search_type", "live"),
             ("keyword", keyword), ("page", page.ToString(CultureInfo.InvariantCulture)));
-        var root = await transport.RequestAsync(session, Search + query, ct, Referer).ConfigureAwait(false);
+        JsonElement root = await transport.RequestAsync(session, Search + query, ct, Referer).ConfigureAwait(false);
         return ReadPage(Field(root, "data"), page);
     }
 
     private static RoomPage ReadPage(JsonElement data, int page)
     {
         if (Text(data, "v_voucher").Length > 0) throw BilibiliException.FromCode(-352);
-        var result = Field(data, "result");
+        JsonElement result = Field(data, "result");
         if (result.ValueKind == JsonValueKind.Null ||
             result.ValueKind == JsonValueKind.Undefined && Number(data, "numResults") == 0)
             return new RoomPage([], false);
@@ -52,20 +52,20 @@ internal static partial class RoomSearchApi
         }
 
         // 直播间和主播各自分页，任一分组还有结果时才继续加载。
-        var info = Field(data, "pageinfo");
-        var pages = Math.Max(Pages(data), Math.Max(Pages(Field(info, "live_room")), Pages(Field(info, "live_user"))));
+        JsonElement info = Field(data, "pageinfo");
+        long pages = Math.Max(Pages(data), Math.Max(Pages(Field(info, "live_room")), Pages(Field(info, "live_user"))));
         return new RoomPage(items, items.Count > 0 && page < pages);
 
         void ReadRows(JsonElement rows)
         {
             if (rows.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return;
             if (rows.ValueKind != JsonValueKind.Array) throw BilibiliException.InvalidResponse();
-            foreach (var row in rows.EnumerateArray())
+            foreach (JsonElement row in rows.EnumerateArray())
             {
-                var id = Number(row, "roomid") ?? Number(row, "room_id") ?? 0;
-                var uid = Number(row, "uid") ?? 0;
+                long id = Number(row, "roomid") ?? Number(row, "room_id") ?? 0;
+                long uid = Number(row, "uid") ?? 0;
                 if (id <= 0 || uid <= 0 || !rooms.Add(id)) continue;
-                var live = Number(row, "live_status") is { } status ? status == 1 :
+                bool live = Number(row, "live_status") is { } status ? status == 1 :
                     Field(row, "is_live").ValueKind == JsonValueKind.True || Number(row, "is_live") == 1;
                 items.Add(new Room(id, uid, PlainText(Text(row, "uname")), PlainText(Text(row, "title")),
                     live, ImageUrl(Text(row, "uface")) ?? Avatar(row)));

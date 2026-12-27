@@ -15,16 +15,16 @@ public sealed class PinnedMessageTests
     [Fact]
     public void EveryRowCanBePinnedAndReorderingDoesNotChangeTheFeedOrIdentity()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.Accept(Message(MessageKind.Chat));
         timeline.Accept(Message(MessageKind.Gift));
         timeline.Accept(Message(MessageKind.SuperChat, "sc"));
         timeline.Accept(Message(MessageKind.Interaction, activity: LiveEventKind.Enter));
         timeline.Accept(Message(MessageKind.Interaction, activity: LiveEventKind.Like));
-        var rows = timeline.Read();
-        var keys = rows.ToHashSet();
+        TimelineEntry[] rows = timeline.Read();
+        HashSet<TimelineEntry> keys = rows.ToHashSet();
         long revision = timeline.Revision;
-        foreach (var row in rows)
+        foreach (TimelineEntry row in rows)
         {
             Assert.Equal(0, row.PinOrder);
             Assert.True(timeline.SetPinned(row, true));
@@ -48,11 +48,11 @@ public sealed class PinnedMessageTests
     [Fact]
     public void FullListRefusesNewPinsWithoutReplacingHiddenOrExistingOnes()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.Accept(Message(MessageKind.Gift, "gift"));
         Chats(timeline, 50);
-        var rows = timeline.Read();
-        foreach (var row in rows[..50]) Assert.True(timeline.SetPinned(row, true));
+        TimelineEntry[] rows = timeline.Read();
+        foreach (TimelineEntry row in rows[..50]) Assert.True(timeline.SetPinned(row, true));
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
         long revision = timeline.Revision;
         Assert.True(timeline.SetPinned(rows[1], true));
@@ -72,27 +72,27 @@ public sealed class PinnedMessageTests
     [Fact]
     public void PinsSurviveBothCapacityLimitsAndBatchReadWithoutUsingExtraFeedSlots()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetRetainedEvents([LiveEventKind.Gift]);
         timeline.Accept(Message(MessageKind.Chat, "first"));
         timeline.Accept(Message(MessageKind.Gift, "old"));
         timeline.Accept(Message(MessageKind.Gift, "retained"));
-        var first = timeline.Read();
-        foreach (var row in first) Assert.True(timeline.SetPinned(row, true));
+        TimelineEntry[] first = timeline.Read();
+        foreach (TimelineEntry row in first) Assert.True(timeline.SetPinned(row, true));
         for (int i = 0; i < 999; i++) timeline.Accept(Message(MessageKind.Gift, $"gift-{i}"));
         Chats(timeline, 500);
-        var regular = timeline.Read();
+        TimelineEntry[] regular = timeline.Read();
         Assert.Equal(1500, regular.Length);
         Assert.Same(first[2], regular[0]);
         Assert.True(timeline.SetPinned(regular[^1], true));
-        var combined = timeline.ReadWithPins();
+        TimelineEntry[] combined = timeline.ReadWithPins();
         Assert.Equal(Enumerable.Range(1, 1502).Select(n => (long)n), combined.Select(row => row.Sequence));
         List<TimelineEntry> buffer = [];
         timeline.CopyVisibleTo(buffer, includePins: true);
         Assert.Equal(combined, buffer);
         timeline.CopyVisibleTo(buffer, includePins: false);
         Assert.Equal(regular, buffer);
-        var pins = timeline.ReadPinned();
+        TimelineEntry[] pins = timeline.ReadPinned();
         Assert.Equal(new[] { regular[^1], first[2], first[1], first[0] }, pins);
         timeline.MarkRead(combined);
         Assert.All(pins, row => Assert.True(row.IsMarkedRead));
@@ -113,12 +113,12 @@ public sealed class PinnedMessageTests
     [Fact]
     public void PausedRowsCanBePinnedButCopiesForeignRowsAndRecalledRowsCannot()
     {
-        var timeline = new MessageTimeline(1);
-        var other = new MessageTimeline(1);
-        var message = Message(MessageKind.Chat, "original");
+        MessageTimeline timeline = new(1);
+        MessageTimeline other = new(1);
+        LiveMessage message = Message(MessageKind.Chat, "original");
         timeline.Accept(message);
         other.Accept(message);
-        var original = Assert.Single(timeline.Read());
+        TimelineEntry original = Assert.Single(timeline.Read());
         Chats(timeline, 8);
         Assert.False(timeline.SetPinned(new TimelineEntry(original.Sequence, message), true));
         Assert.False(timeline.SetPinned(Assert.Single(other.Read()), true));
@@ -134,9 +134,9 @@ public sealed class PinnedMessageTests
     [Fact]
     public void AnExpiredPinnedChatRejectsDuplicatesAndOnlyTheMatchingRecallRemovesIt()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.Accept(Message(MessageKind.Chat, "original"));
-        var original = Assert.Single(timeline.Read());
+        TimelineEntry original = Assert.Single(timeline.Read());
         Assert.True(timeline.SetPinned(original, true));
         Chats(timeline, 10);
         timeline.Accept(original.Message);
@@ -156,17 +156,17 @@ public sealed class PinnedMessageTests
     [Fact]
     public void AnExpiredPinnedSuperChatKeepsItsContentOrderAndStatusAfterRecall()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.SuperChat, LiveEventKind.SuperChatRecall]);
-        var message = Message(MessageKind.SuperChat, "sc-7");
+        LiveMessage message = Message(MessageKind.SuperChat, "sc-7");
         timeline.Accept(message);
-        var original = Assert.Single(timeline.Read());
+        TimelineEntry original = Assert.Single(timeline.Read());
         Assert.True(timeline.SetPinned(original, true));
         timeline.SetRead(original, true);
         long order = original.PinOrder;
         Chats(timeline, 10);
         timeline.Accept(Message(MessageKind.SuperChatDelete, "sc-7"));
-        var notice = Assert.Single(timeline.Read()).Message;
+        LiveMessage notice = Assert.Single(timeline.Read()).Message;
         Assert.Equal(LiveEventKind.SuperChatRecall, notice.Event);
         Assert.Equal(message.Nickname, notice.Nickname);
         Assert.Contains(message.Text, notice.Text);
@@ -183,18 +183,18 @@ public sealed class PinnedMessageTests
     [InlineData(true, false)]
     public void GuardRenewalInheritsTheOldPinOrderAndReadStateEvenWhenHidden(bool read, bool protect)
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         if (protect) timeline.SetRetainedEvents([LiveEventKind.Guard, LiveEventKind.GuardRenew]);
         timeline.Accept(Message(MessageKind.Interaction, "order", LiveEventKind.Guard));
-        var purchase = Assert.Single(timeline.Read());
+        TimelineEntry purchase = Assert.Single(timeline.Read());
         timeline.SetRead(purchase, read);
         Assert.True(timeline.SetPinned(purchase, true));
         long order = purchase.PinOrder;
         Chats(timeline, 8);
-        var chat = Assert.Single(timeline.Read(MessageKind.Chat));
+        TimelineEntry chat = Assert.Single(timeline.Read(MessageKind.Chat));
         Assert.True(timeline.SetPinned(chat, true));
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
-        var renewal = Message(MessageKind.Interaction, "order", LiveEventKind.GuardRenew);
+        LiveMessage renewal = Message(MessageKind.Interaction, "order", LiveEventKind.GuardRenew);
         timeline.Accept(renewal);
         timeline.Accept(renewal);
         Assert.True(purchase.IsInvalidated);
@@ -203,7 +203,7 @@ public sealed class PinnedMessageTests
         Assert.Same(chat, Assert.Single(timeline.ReadPinned()));
         if (!protect) Assert.Same(chat, Assert.Single(timeline.Read()));
         timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.GuardRenew]);
-        var pins = timeline.ReadPinned();
+        TimelineEntry[] pins = timeline.ReadPinned();
         Assert.Equal(2, pins.Length);
         Assert.Same(chat, pins[0]);
         Assert.Equal(renewal, pins[1].Message);

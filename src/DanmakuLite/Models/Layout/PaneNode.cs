@@ -28,8 +28,8 @@ internal sealed record PaneNode(FeedGroup Groups, PaneNode? First = null, PaneNo
     {
         if (ReferenceEquals(this, target)) return replacement;
         if (First == null || Second == null) return this;
-        var first = First.Change(target, replacement);
-        var second = Second.Change(target, replacement);
+        PaneNode? first = First.Change(target, replacement);
+        PaneNode? second = Second.Change(target, replacement);
         if (first == null) return second;
         if (second == null) return first;
         return ReferenceEquals(First, first) && ReferenceEquals(Second, second)

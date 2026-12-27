@@ -16,12 +16,12 @@ public sealed record ChatEmoticon(string Label, string Url)
             if (ImageUrl(Text(emote, "url")) is { } original) return [new(body, original)];
             if (!body.Contains('[')) return null;
 
-            var extra = Field(details, "extra");
+            JsonElement extra = Field(details, "extra");
             if (extra.ValueKind == JsonValueKind.Object) return ReadInline(body, extra);
             if (extra.ValueKind != JsonValueKind.String || extra.GetString() is not { Length: > 0 and <= 65536 } json)
                 return null;
 
-            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+            using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
             return ReadInline(body, document.RootElement);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -35,7 +35,7 @@ public sealed record ChatEmoticon(string Label, string Url)
     internal static bool CoversBody(string body, IReadOnlyList<ChatEmoticon>? emoticons)
     {
         if (emoticons is not { Count: > 0 }) return false;
-        var remaining = body.AsSpan();
+        ReadOnlySpan<char> remaining = body.AsSpan();
         while (!remaining.IsEmpty)
         {
             int index = 0;
@@ -49,13 +49,13 @@ public sealed record ChatEmoticon(string Label, string Url)
 
     private static List<ChatEmoticon>? ReadInline(string body, JsonElement extra)
     {
-        var entries = Field(extra, "emots");
+        JsonElement entries = Field(extra, "emots");
         if (entries.ValueKind != JsonValueKind.Object) return null;
 
         List<ChatEmoticon> matches = [];
-        foreach (var entry in entries.EnumerateObject().Take(64))
+        foreach (JsonProperty entry in entries.EnumerateObject().Take(64))
         {
-            var label = entry.Name;
+            string label = entry.Name;
             if (label.Length is < 3 or > 128 || label[0] != '[' || label[^1] != ']' ||
                 label.AsSpan(1, label.Length - 2).ContainsAny('[', ']') || label.Any(char.IsControl) ||
                 !body.Contains(label, StringComparison.Ordinal) || matches.Any(item => item.Label == label))

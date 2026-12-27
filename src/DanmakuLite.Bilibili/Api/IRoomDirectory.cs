@@ -7,11 +7,11 @@ public interface IRoomDirectory
     /// <param name="page">从一开始的页码。</param>
     /// <param name="ct">用于取消本次操作的令牌。</param>
     /// <returns>指定页和可用的在播总数。</returns>
-    Task<RoomPage> GetFollowingPageAsync(int page, CancellationToken ct);
+    public Task<RoomPage> GetFollowingPageAsync(int page, CancellationToken ct);
     /// <summary>按关键词搜索直播间。</summary>
     /// <param name="keyword">直播间或主播关键词。</param>
     /// <param name="page">从一开始的页码。</param>
     /// <param name="ct">用于取消本次操作的令牌。</param>
     /// <returns>指定页与后续页标识。</returns>
-    Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct);
+    public Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct);
 }

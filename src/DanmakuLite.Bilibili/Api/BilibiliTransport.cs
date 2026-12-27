@@ -33,9 +33,9 @@ internal sealed class BilibiliTransport : IDisposable
     internal async Task<byte[]> ReadPublicRoomAsync(long roomId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://live.bilibili.com/{roomId}");
+        using HttpRequestMessage request = new(HttpMethod.Get, $"https://live.bilibili.com/{roomId}");
         request.Headers.Accept.ParseAdd("text/html");
-        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+        using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
     }
@@ -51,28 +51,28 @@ internal sealed class BilibiliTransport : IDisposable
             throw new InvalidOperationException("不支持的哔哩哔哩接口地址。");
 
         request.Headers.Referrer = new Uri(referer);
-        var cookies = session.Cookies.GetCookieHeader(uri);
+        string cookies = session.Cookies.GetCookieHeader(uri);
         if (cookies.Length != 0) request.Headers.Add("Cookie", cookies);
         if (content is not null) request.Headers.Add("Origin", "https://live.bilibili.com");
 
         try
         {
-            using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+            using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
             if ((int)response.StatusCode >= 500) throw new HttpRequestException("B 站服务暂时不可用。");
             if (!response.IsSuccessStatusCode)
                 throw BilibiliException.FromCode((int)response.StatusCode);
 
-            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-            var root = document.RootElement;
+            await using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            JsonElement root = document.RootElement;
             if (Number(root, "code") is not (>= int.MinValue and <= int.MaxValue and var code))
                 throw BilibiliException.InvalidResponse();
             if (code != 0 && !(allowGuest && code == -101))
                 throw BilibiliException.FromCode((int)code);
 
-            if (response.Headers.TryGetValues("Set-Cookie", out var headers))
+            if (response.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? headers))
             {
-                foreach (var header in headers)
+                foreach (string header in headers)
                 {
                     try { session.Cookies.SetCookies(uri, header); }
                     catch (CookieException) { /* A rejected cookie must not leak into an exception. */ }

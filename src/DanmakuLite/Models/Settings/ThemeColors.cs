@@ -13,7 +13,7 @@ internal sealed record ThemeColors(string? Background = null, string? Foreground
         if (value == null) return null;
         ReadOnlySpan<char> hex = value.AsSpan().Trim();
         if (hex.StartsWith('#')) hex = hex[1..];
-        if (hex.Length != 6 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgb))
+        if (hex.Length != 6 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgb))
             return null;
         return Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     }

@@ -18,7 +18,7 @@ public sealed class TranslationMark : Grid
 
     private static TextBlock Glyph(string value, HorizontalAlignment horizontal, VerticalAlignment vertical)
     {
-        var text = new TextBlock
+        TextBlock text = new()
         {
             Text = value, FontSize = 10, FontWeight = FontWeights.SemiBold,
             FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI"),

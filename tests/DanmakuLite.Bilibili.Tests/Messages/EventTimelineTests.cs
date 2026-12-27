@@ -26,18 +26,18 @@ public sealed class EventTimelineTests
     [InlineData(LiveEventKind.Like)]
     public void RepeatedInteractionsKeepArrivalOrderAndOnlyMatchingIdsAreDeduplicated(LiveEventKind kind)
     {
-        var timeline = new MessageTimeline();
-        var first = Activity(kind, 0, "first");
+        MessageTimeline timeline = new();
+        LiveMessage first = Activity(kind, 0, "first");
         timeline.Accept(first);
         Receive(timeline, Chat("1", "聊天"));
-        var next = Activity(kind, 1, "next");
+        LiveMessage next = Activity(kind, 1, "next");
         timeline.Accept(next);
         timeline.Accept(next);
-        var repeat = Activity(kind, 1);
+        LiveMessage repeat = Activity(kind, 1);
         timeline.Accept(repeat);
         timeline.Accept(repeat);
 
-        var rows = timeline.Read();
+        TimelineEntry[] rows = timeline.Read();
         Assert.Equal([kind, LiveEventKind.Chat, kind, kind, kind], rows.Select(r => r.Message.Category));
         Assert.Equal([1L, 2L, 3L, 4L, 5L], rows.Select(row => row.Sequence));
         Assert.Equal([first, next, repeat, repeat], timeline.Read(MessageKind.Interaction).Select(row => row.Message));
@@ -46,12 +46,12 @@ public sealed class EventTimelineTests
     [Fact]
     public void OutOfOrderActivitiesEvictOldRowsInArrivalOrder()
     {
-        var timeline = new MessageTimeline(2);
+        MessageTimeline timeline = new(2);
         timeline.Accept(Activity(LiveEventKind.Like, 0));
         Receive(timeline, Chat("1", "先"));
         Receive(timeline, Chat("2", "后"));
-        var current = Activity(LiveEventKind.Like, 2_000);
-        var older = Activity(LiveEventKind.Like, 1_000);
+        LiveMessage current = Activity(LiveEventKind.Like, 2_000);
+        LiveMessage older = Activity(LiveEventKind.Like, 1_000);
         timeline.Accept(current);
         timeline.Accept(older);
         Assert.Equal([current, older], timeline.Read().Select(row => row.Message));
@@ -60,7 +60,7 @@ public sealed class EventTimelineTests
     [Fact]
     public void MutedInteractionsDoNotEvictChatOrReappearOnRestoringVisibility()
     {
-        var timeline = new MessageTimeline(3);
+        MessageTimeline timeline = new(3);
         Receive(timeline, Chat("1", "保留"));
         timeline.Accept(Activity(LiveEventKind.Enter, 0));
         timeline.SetVisibleEvents([]);
@@ -75,8 +75,8 @@ public sealed class EventTimelineTests
     [Fact]
     public void InitialStatisticsRequireExplicitVisibilityAndOnlyFillMissingCounters()
     {
-        var timeline = new MessageTimeline();
-        var values = new Dictionary<LiveEventKind, string>
+        MessageTimeline timeline = new();
+        Dictionary<LiveEventKind, string> values = new()
         {
             [LiveEventKind.LikeCount] = "0",
             [LiveEventKind.Watched] = "13",
@@ -95,7 +95,7 @@ public sealed class EventTimelineTests
         Assert.Equal(messages, timeline.Revision);
         Assert.Empty(timeline.Read());
         Assert.Equal(LiveEventKind.Online, Assert.Single(timeline.MissingStatistics()));
-        var current = timeline.ReadStatistics();
+        Dictionary<LiveEventKind, string> current = timeline.ReadStatistics();
         Assert.Equal(2, current.Count);
         Assert.Equal("0", current[LiveEventKind.LikeCount]);
         Assert.Equal("13", current[LiveEventKind.Watched]);
@@ -108,7 +108,7 @@ public sealed class EventTimelineTests
     [Fact]
     public void DelayedInitialStatisticsCannotOverwritePushesOrPopulateDisabledCounters()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetVisibleEvents([LiveEventKind.Watched, LiveEventKind.LikeCount]);
         Assert.Equal(2, timeline.MissingStatistics().Length);
         Receive(timeline, new { cmd = "WATCHED_CHANGE", data = new { num = 15 } });
@@ -128,7 +128,7 @@ public sealed class EventTimelineTests
     [Fact]
     public void CountersAreSnapshotsAndOnlyVisibleValueChangesRefreshStatistics()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.Watched]);
         Receive(timeline, Chat("1", "聊天"));
         long messages = timeline.Revision;
@@ -157,17 +157,17 @@ public sealed class EventTimelineTests
     [Fact]
     public void RankingChangesBelowFirstPlaceUseOnlyTheVisibleStatisticsRevision()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         Assert.Empty(timeline.ReadRanking());
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
         long stats = timeline.StatisticsRevision;
         // 同一份前两名榜单，V3 按第二、第一的顺序推送。
-        var pb = Convert.ToBase64String(Convert.FromHexString("1A0522014228021A052201412801"));
+        string pb = Convert.ToBase64String(Convert.FromHexString("1A0522014228021A052201412801"));
         Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
         Assert.Equal(stats, timeline.StatisticsRevision);
         Assert.Empty(timeline.ReadRanking());
         timeline.SetVisibleEvents([LiveEventKind.Rank]);
-        var first = timeline.ReadRanking();
+        IReadOnlyList<RankEntry> first = timeline.ReadRanking();
         if (first is IList<RankEntry> snapshot)
         {
             Assert.True(snapshot.IsReadOnly);
@@ -193,7 +193,7 @@ public sealed class EventTimelineTests
     [Fact]
     public void InvalidRankingsPreserveTheSnapshotButExplicitEmptyListsAndRoomResetClearIt()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         void Push(params object[] list) => Receive(timeline, new { cmd = "ONLINE_RANK_V2", data = new { list } });
         Push(new { rank = 1, uname = "一" });
         long stats = timeline.StatisticsRevision;
@@ -206,7 +206,7 @@ public sealed class EventTimelineTests
         Assert.Empty(timeline.ReadRanking());
         Assert.Equal("暂无", timeline.ReadStatistics()[LiveEventKind.Rank]);
         Push(new { rank = 1, uname = "甲" });
-        var pb = Convert.ToBase64String(Convert.FromHexString("0A0B6F6E6C696E655F72616E6B"));
+        string pb = Convert.ToBase64String(Convert.FromHexString("0A0B6F6E6C696E655F72616E6B"));
         Receive(timeline, new { cmd = "ONLINE_RANK_V3", data = new { pb } });
         Assert.Empty(timeline.ReadRanking());
         Assert.Equal("暂无", timeline.ReadStatistics()[LiveEventKind.Rank]);
@@ -219,7 +219,7 @@ public sealed class EventTimelineTests
     [Fact]
     public void SocketAndRoomRefreshAnnounceEachTransitionOnce()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         Receive(timeline, new { cmd = "PREPARING" });
         timeline.Accept(Activity(LiveEventKind.LiveEnd, 3_000));
         timeline.Accept(Activity(LiveEventKind.LiveStart, 60_000));
@@ -232,10 +232,10 @@ public sealed class EventTimelineTests
     [Fact]
     public void CutOffKeepsItsReasonAndSuppressesTheSubsequentOfflinePoll()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         Receive(timeline, new { cmd = "CUT_OFF", msg = "平台原因" });
         timeline.Accept(Activity(LiveEventKind.LiveEnd, 3_000));
-        var cutoff = Assert.Single(timeline.Read()).Message;
+        LiveMessage cutoff = Assert.Single(timeline.Read()).Message;
         Assert.Equal(LiveEventKind.CutOff, cutoff.Event);
         Assert.Contains("平台原因", cutoff.Text);
     }
@@ -243,7 +243,7 @@ public sealed class EventTimelineTests
     [Fact]
     public void OnlyAnExplicitMessageIdCanRemoveChatAndSuppressRedelivery()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.Recall]);
         Receive(timeline, Chat("7", "保留"));
         Receive(timeline, Chat("8", "撤回"));
@@ -261,13 +261,13 @@ public sealed class EventTimelineTests
     [Fact]
     public void MirrorIsASeparateChatCategoryAndCanBeDisabledWithoutLosingLocalChat()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
         Receive(timeline, Chat("1", "未启用", "DANMU_MSG_MIRROR"));
         Receive(timeline, Chat("1", "本房弹幕"));
         timeline.SetVisibleEvents([LiveEventKind.Mirror]);
         Receive(timeline, new { msg = Chat("2", "跨房弹幕", "DANMU_MSG_MIRROR:4:0") });
-        var mirror = Assert.Single(timeline.Read(MessageKind.Chat)).Message;
+        LiveMessage mirror = Assert.Single(timeline.Read(MessageKind.Chat)).Message;
         Assert.Equal(LiveEventKind.Mirror, mirror.Event);
         Assert.Equal("跨房弹幕", mirror.Text);
         Assert.Equal("甲", mirror.Nickname);
@@ -282,10 +282,10 @@ public sealed class EventTimelineTests
     [InlineData(false, false)]
     public void RenewalClassificationWinsRegardlessOfDeliveryOrderAndVisibility(bool renewalFirst, bool showRenewals)
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetVisibleEvents(showRenewals ? [LiveEventKind.Guard, LiveEventKind.GuardRenew] : [LiveEventKind.Guard]);
-        var purchase = Activity(LiveEventKind.Guard, 0, "order");
-        var renewal = Activity(LiveEventKind.GuardRenew, 1, "order");
+        LiveMessage purchase = Activity(LiveEventKind.Guard, 0, "order");
+        LiveMessage renewal = Activity(LiveEventKind.GuardRenew, 1, "order");
         timeline.Accept(renewalFirst ? renewal : purchase);
         timeline.Accept(renewalFirst ? purchase : renewal);
         timeline.Accept(purchase);

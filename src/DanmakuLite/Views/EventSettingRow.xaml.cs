@@ -1,5 +1,5 @@
-using DanmakuLite.Models.Settings;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Views;
 
@@ -28,12 +28,12 @@ public partial class EventSettingRow
 
     internal void ShowReadMode(AppSettings settings)
     {
-        var mode = settings.GetReadMode(Kind);
+        ReadMode mode = settings.GetReadMode(Kind);
         Silent.IsChecked = mode == ReadMode.Silent;
         OnDisplay.IsChecked = mode == ReadMode.OnDisplay;
         Manual.IsChecked = mode == ReadMode.Manual;
         FollowPreset.Visibility = settings.EventReadModes.ContainsKey(Kind) ? Visibility.Visible : Visibility.Hidden;
-        var defaultChoice = settings.DefaultReadMode(Kind) switch
+        RadioButton defaultChoice = settings.DefaultReadMode(Kind) switch
         {
             ReadMode.Silent => Silent,
             ReadMode.Manual => Manual,

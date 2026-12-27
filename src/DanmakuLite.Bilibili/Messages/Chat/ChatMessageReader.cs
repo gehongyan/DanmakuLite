@@ -1,5 +1,5 @@
-using DanmakuLite.Bilibili.Messages.Senders;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 using static DanmakuLite.Bilibili.Messages.MessageFields;
 
@@ -9,35 +9,35 @@ internal static class ChatMessageReader
 {
     internal static LiveMessage? Read(JsonElement packet, DateTimeOffset now, bool mirrored)
     {
-        var info = Field(packet, "info");
+        JsonElement info = Field(packet, "info");
         if (Text(At(info, 1)) is not { Length: > 0 and <= 512 } body) return null;
-        var metadata = At(info, 0);
-        var sender = At(info, 2);
-        var uid = Number(At(sender, 0));
-        var nickname = Text(At(sender, 1));
-        var details = At(metadata, 15);
-        var user = Field(details, "user");
+        JsonElement metadata = At(info, 0);
+        JsonElement sender = At(info, 2);
+        long uid = Number(At(sender, 0));
+        string? nickname = Text(At(sender, 1));
+        JsonElement details = At(metadata, 15);
+        JsonElement user = Field(details, "user");
         // info[16][0] 是荣耀等级，info[4][0] 是用户经验等级。
-        var identity = SenderInfo.Read(details, user, uid, Number(At(At(info, 16), 0)));
+        SenderInfo identity = SenderInfo.Read(details, user, uid, Number(At(At(info, 16), 0)));
 
         // 优先沿用平台展示名。仅在本人公开资料与 uid 匹配时补齐缺失昵称。
         if (string.IsNullOrEmpty(nickname) && uid > 0)
         {
-            var profile = Field(user, "base");
+            JsonElement profile = Field(user, "base");
             if (!identity.IsAnonymous && Number(Field(user, "uid")) == uid &&
                 Field(user, "anon").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined &&
                 Field(profile, "is_mystery").ValueKind == JsonValueKind.False)
                 nickname = Text(Field(profile, "name"));
         }
 
-        var emote = At(metadata, 13);
+        JsonElement emote = At(metadata, 13);
         bool standalone = Text(Field(emote, "emoticon_unique")) is { Length: > 0 };
         if (standalone && !(body.StartsWith('[') && body.EndsWith(']')))
             body = $"[{body}]";
 
-        var id = ChatId(Field(packet, "msg_id")) ?? ChatId(Field(details, "id_str"));
+        string? id = ChatId(Field(packet, "msg_id")) ?? ChatId(Field(details, "id_str"));
         int guardLevel = identity.ReadGuardLevel(user, uid, Number(At(info, 7)));
-        var emoticons = ChatEmoticon.Read(body, emote, details);
+        IReadOnlyList<ChatEmoticon>? emoticons = ChatEmoticon.Read(body, emote, details);
         bool emoticonOnly = standalone || ChatEmoticon.CoversBody(body, emoticons);
         return new(MessageKind.Chat, Name(nickname), body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
         {
@@ -69,7 +69,7 @@ internal static class ChatMessageReader
 
     private static string? ChatId(JsonElement value)
     {
-        var key = Text(value) ?? (Number(value) > 0 ? value.GetRawText() : null);
+        string? key = Text(value) ?? (Number(value) > 0 ? value.GetRawText() : null);
         return key is { Length: > 0 and <= 256 } && key != "0" ? $"chat-{key}" : null;
     }
 }

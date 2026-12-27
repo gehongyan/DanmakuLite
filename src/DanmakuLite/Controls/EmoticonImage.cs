@@ -42,7 +42,7 @@ public sealed class EmoticonImage : CdnThumbnail
     {
         // 虚拟列表在窗口缩放时会反复回收行。首次测量就用缓存比例，避免 Loaded
         // 再把占位宽度改成图片宽度，触发下一轮换行、回收和加载。
-        var height = Math.Min(36, availableSize.Height);
+        double height = Math.Min(36, availableSize.Height);
         _measuredAspect = Aspect;
         double width = _measuredAspect is { } aspect ? height * aspect : 36;
         return new Size(Math.Min(width, availableSize.Width), height);
@@ -52,7 +52,7 @@ public sealed class EmoticonImage : CdnThumbnail
     protected override void OnRender(DrawingContext context)
     {
         if (ActualWidth < 1 || ActualHeight < 1) return;
-        var bounds = new Rect(RenderSize);
+        Rect bounds = new(RenderSize);
         if (Thumbnail != null)
         {
             context.DrawRectangle(Thumbnail, null, bounds);
@@ -60,7 +60,7 @@ public sealed class EmoticonImage : CdnThumbnail
         }
 
         string name = Label?.Trim().Trim('[', ']') ?? "";
-        var text = new FormattedText(name.Length == 0 ? "?" : name, CultureInfo.CurrentUICulture,
+        FormattedText text = new(name.Length == 0 ? "?" : name, CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight, Font, FallbackFontSize,
             TextElement.GetForeground(this), VisualTreeHelper.GetDpi(this).PixelsPerDip)
         {

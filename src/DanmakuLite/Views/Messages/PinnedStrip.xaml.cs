@@ -50,7 +50,7 @@ internal partial class PinnedStrip
 
         double offset = PinnedScroll.VerticalOffset;
         int top = (int)(offset / RowHeight);
-        var anchor = _expanded && offset > 0 && top < _lines.Count ? _lines[top] : null;
+        ChatLine? anchor = _expanded && offset > 0 && top < _lines.Count ? _lines[top] : null;
         _lines.Clear();
         _lines.AddRange(lines);
         if (_lines.Count < 2) _expanded = false;
@@ -89,7 +89,7 @@ internal partial class PinnedStrip
         double height = PinnedScroll.ViewportHeight > 0 ? PinnedScroll.ViewportHeight : PinnedScroll.MaxHeight;
         int count = Math.Min(total, (int)Math.Ceiling(height / RowHeight) + 2);
         int first = Math.Clamp((int)(offset / RowHeight) - 1, 0, total - count);
-        var margin = new Thickness(0, first * RowHeight, 0, (total - first - count) * RowHeight);
+        Thickness margin = new(0, first * RowHeight, 0, (total - first - count) * RowHeight);
         if (scrolling && margin == PinnedRows.Margin && count == PinnedRows.Children.Count) return;
         PinnedRows.Margin = margin;
         ExpandLabel.Text = _expanded ? "收起" : "展开";
@@ -98,16 +98,16 @@ internal partial class PinnedStrip
         while (PinnedRows.Children.Count > count)
         {
             int last = PinnedRows.Children.Count - 1;
-            var row = (HeaderedContentControl)PinnedRows.Children[last];
+            HeaderedContentControl row = (HeaderedContentControl)PinnedRows.Children[last];
             PropertyChangedEventManager.RemoveHandler((ChatLine)row.DataContext, TranslationChanged, nameof(ChatLine.Translation));
             PinnedRows.Children.RemoveAt(last);
         }
         for (int i = 0; i < count; i++)
         {
-            var line = _lines[first + i];
+            ChatLine line = _lines[first + i];
             if (i == PinnedRows.Children.Count)
                 PinnedRows.Children.Add(new HeaderedContentControl { Height = RowHeight });
-            var row = (HeaderedContentControl)PinnedRows.Children[i];
+            HeaderedContentControl row = (HeaderedContentControl)PinnedRows.Children[i];
             row.Tag = line.CanMarkRead;
             if (!ReferenceEquals(row.DataContext, line))
             {

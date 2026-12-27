@@ -24,27 +24,27 @@ public sealed class RetainedMessageTests
     [Fact]
     public void RetainedAndRecentRowsShareInstancesAndNeverOverlap()
     {
-        var timeline = new MessageTimeline(3);
+        MessageTimeline timeline = new(3);
         timeline.SetRetainedEvents([.. Important, LiveEventKind.Chat, LiveEventKind.Enter, LiveEventKind.Like]);
-        foreach (var kind in Important) timeline.Accept(Message(kind, kind.ToString()));
-        var original = timeline.Read();
+        foreach (LiveEventKind kind in Important) timeline.Accept(Message(kind, kind.ToString()));
+        TimelineEntry[] original = timeline.Read();
         Assert.Equal(Important, original.Select(row => row.Message.Category!.Value));
         timeline.Accept(Message(LiveEventKind.Enter, "arrival"));
         timeline.Accept(Message(LiveEventKind.Like, "like"));
         Chats(timeline, 30);
-        var rows = timeline.Read();
+        TimelineEntry[] rows = timeline.Read();
         Assert.Equal([1L, 2L, 3L, 4L, 34L, 35L, 36L], rows.Select(row => row.Sequence));
         for (int i = 0; i < original.Length; i++) Assert.Same(original[i], rows[i]);
         Assert.Equal([original[2], original[3]], timeline.Read(MessageKind.Interaction, includeEntrances: false));
         Assert.Same(original[0], Assert.Single(timeline.Read(MessageKind.Gift)));
-        foreach (var entry in original) timeline.Accept(entry.Message);
+        foreach (TimelineEntry entry in original) timeline.Accept(entry.Message);
         Assert.Equal(rows, timeline.Read());
     }
 
     [Fact]
     public void TheLatestThousandUnreadItemsAreIndependentOfTheFiveHundredRecentRows()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetRetainedEvents(Important);
         for (int i = 0; i < 1_050; i++) timeline.Accept(Message(Important[i % 4], $"item-{i}"));
         Chats(timeline, 500);
@@ -57,9 +57,9 @@ public sealed class RetainedMessageTests
     [Fact]
     public void PresetsSuspendProtectionWithoutDiscardingPreviousUnreadItems()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.Accept(Message(LiveEventKind.Gift, "current"));
-        var original = Assert.Single(timeline.Read());
+        TimelineEntry original = Assert.Single(timeline.Read());
         timeline.SetRetainedEvents([LiveEventKind.Gift]);
         Chats(timeline, 2);
         Assert.Same(original, Assert.Single(timeline.Read(MessageKind.Gift)));
@@ -74,10 +74,10 @@ public sealed class RetainedMessageTests
     [Fact]
     public void HiddenProtectedMessagesSurviveUntilTheCategoryIsShownAgain()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetRetainedEvents(Important);
         timeline.SetVisibleEvents([LiveEventKind.Chat]);
-        foreach (var kind in Important) timeline.Accept(Message(kind, kind.ToString()));
+        foreach (LiveEventKind kind in Important) timeline.Accept(Message(kind, kind.ToString()));
         Chats(timeline, 10);
         Assert.Equal(MessageKind.Chat, Assert.Single(timeline.Read()).Message.Kind);
         timeline.SetVisibleEvents(Important);
@@ -87,10 +87,10 @@ public sealed class RetainedMessageTests
     [Fact]
     public void MarkingWorksWithoutRetentionAndEnablingItDoesNotReviveReadItems()
     {
-        var timeline = new MessageTimeline(2);
+        MessageTimeline timeline = new(2);
         timeline.Accept(Message(LiveEventKind.Chat, "ordinary"));
         timeline.Accept(Message(LiveEventKind.Gift, "gift"));
-        var snapshot = timeline.Read();
+        TimelineEntry[] snapshot = timeline.Read();
         timeline.MarkRead(snapshot);
         Assert.All(snapshot, entry => Assert.True(entry.IsMarkedRead));
         timeline.SetRead(snapshot[0], false);
@@ -105,13 +105,13 @@ public sealed class RetainedMessageTests
     [Fact]
     public void SingleAndBatchReadUseSnapshotIdentityAndUndoRestoresSequenceOrder()
     {
-        var timeline = new MessageTimeline(2);
+        MessageTimeline timeline = new(2);
         timeline.SetRetainedEvents(Important);
         timeline.Accept(Message(LiveEventKind.Gift, null));
         timeline.Accept(Message(LiveEventKind.SuperChat, "sc"));
-        var original = timeline.Read();
-        var keys = original.ToHashSet();
-        var foreign = new MessageTimeline(2);
+        TimelineEntry[] original = timeline.Read();
+        HashSet<TimelineEntry> keys = original.ToHashSet();
+        MessageTimeline foreign = new(2);
         foreign.SetRetainedEvents(Important);
         foreign.Accept(original[0].Message);
         timeline.SetRead(Assert.Single(foreign.Read()), true);
@@ -122,8 +122,8 @@ public sealed class RetainedMessageTests
         Assert.Same(original[0], timeline.Read()[0]);
         timeline.SetRead(original[0], false);
         Chats(timeline, 3);
-        var snapshot = timeline.Read();
-        var next = Message(LiveEventKind.Gift, "after");
+        TimelineEntry[] snapshot = timeline.Read();
+        LiveMessage next = Message(LiveEventKind.Gift, "after");
         timeline.Accept(next);
         long before = timeline.Revision;
         timeline.MarkRead(snapshot);
@@ -142,12 +142,12 @@ public sealed class RetainedMessageTests
     [Fact]
     public void AProtectedSuperChatSurvivesRecallAndRedeliveryAfterOrdinaryTraffic()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetVisibleEvents([LiveEventKind.SuperChat, LiveEventKind.SuperChatRecall, LiveEventKind.Chat]);
         timeline.SetRetainedEvents(Important);
-        var message = Message(LiveEventKind.SuperChat, "sc");
+        LiveMessage message = Message(LiveEventKind.SuperChat, "sc");
         timeline.Accept(message);
-        var original = Assert.Single(timeline.Read());
+        TimelineEntry original = Assert.Single(timeline.Read());
         // 原消息的编号即将被普通去重队列淘汰，此时才收到撤回。
         Chats(timeline, 3);
         timeline.Accept(new(MessageKind.SuperChatDelete, "", "", DateTimeOffset.UnixEpoch, "sc"));
@@ -165,7 +165,7 @@ public sealed class RetainedMessageTests
     [Fact]
     public void RecallsBeforeDeliveryHaveTheirOwnBoundedHistory()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         for (int i = 0; i < 5; i++)
             timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, $"gone-{i}"));
         Chats(timeline, 10);
@@ -177,10 +177,10 @@ public sealed class RetainedMessageTests
     [Fact]
     public void OldSuperChatRemainsEditableEvenWithAnEmptyRecentWindow()
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetRetainedEvents(Important);
         timeline.Accept(Message(LiveEventKind.SuperChat, "sc"));
-        var sc = Assert.Single(timeline.Read());
+        TimelineEntry sc = Assert.Single(timeline.Read());
         Chats(timeline, 10);
         timeline.Accept(new(MessageKind.ChatRecall, "", "", DateTimeOffset.UnixEpoch, "chat-9"));
         Assert.Same(sc, Assert.Single(timeline.Read()));
@@ -200,14 +200,14 @@ public sealed class RetainedMessageTests
     [InlineData(false)]
     public void ADelayedRenewalOnlyInheritsProtectionIfRenewalsWereProtected(bool protectRenewals)
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetRetainedEvents(protectRenewals ? Important : [LiveEventKind.Guard]);
         timeline.Accept(Message(LiveEventKind.Guard, "order"));
-        var initial = Assert.Single(timeline.Read());
+        TimelineEntry initial = Assert.Single(timeline.Read());
         Chats(timeline, 6);
         timeline.SetRetainedEvents([]);
         timeline.Accept(Message(LiveEventKind.GuardRenew, "order"));
-        var corrected = Assert.Single(timeline.Read());
+        TimelineEntry corrected = Assert.Single(timeline.Read());
         Assert.True(initial.IsInvalidated);
         Assert.False(corrected.IsInvalidated);
         Assert.Equal(LiveEventKind.GuardRenew, corrected.Message.Event);
@@ -222,17 +222,17 @@ public sealed class RetainedMessageTests
     [InlineData(true)]
     public void RenewalCanBeProtectedAfterAnUnprotectedPurchaseLeftTheRecentWindow(bool marked)
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetRetainedEvents([LiveEventKind.GuardRenew]);
         timeline.Accept(Message(LiveEventKind.Guard, "order"));
-        var purchase = Assert.Single(timeline.Read());
+        TimelineEntry purchase = Assert.Single(timeline.Read());
         timeline.SetRead(purchase, marked);
         Chats(timeline, 1);
         Assert.Empty(timeline.Read(MessageKind.Interaction));
-        var renewal = Message(LiveEventKind.GuardRenew, "order");
+        LiveMessage renewal = Message(LiveEventKind.GuardRenew, "order");
         timeline.Accept(renewal);
         timeline.Accept(renewal);
-        var corrected = Assert.Single(timeline.Read());
+        TimelineEntry corrected = Assert.Single(timeline.Read());
         Assert.Equal(renewal, corrected.Message);
         Assert.True(purchase.IsInvalidated);
         Assert.Equal(marked, corrected.IsMarkedRead);
@@ -246,17 +246,17 @@ public sealed class RetainedMessageTests
     [InlineData(true)]
     public void RenewalUpgradesOnePurchaseAndPreservesReadState(bool marked)
     {
-        var timeline = new MessageTimeline(1);
+        MessageTimeline timeline = new(1);
         timeline.SetRetainedEvents(Important);
         timeline.Accept(Message(LiveEventKind.Guard, "order"));
-        var purchase = Assert.Single(timeline.Read());
+        TimelineEntry purchase = Assert.Single(timeline.Read());
         if (marked) timeline.SetRead(purchase, true);
         else Chats(timeline, 10);
-        var renewal = Message(LiveEventKind.GuardRenew, "order");
+        LiveMessage renewal = Message(LiveEventKind.GuardRenew, "order");
         timeline.Accept(renewal);
         timeline.Accept(renewal);
         timeline.Accept(purchase.Message);
-        var upgraded = Assert.Single(timeline.Read());
+        TimelineEntry upgraded = Assert.Single(timeline.Read());
         Assert.Equal(renewal, upgraded.Message);
         Assert.Equal(marked, upgraded.IsMarkedRead);
         timeline.SetRead(purchase, false);

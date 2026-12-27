@@ -17,8 +17,8 @@ public static class FfmpegLocator
         // 手动指定时只检查这一份，路径失效不能悄悄改用另一份程序。
         if (!string.IsNullOrWhiteSpace(preferred)) return Resolve(Unquote(preferred));
 
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var directory in locations.Concat(PathDirectories(paths)))
+        HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string? directory in locations.Concat(PathDirectories(paths)))
         {
             if (!IsLocalPath(directory) || !visited.Add(directory)) continue;
             if (Resolve(Path.Combine(directory, Executable)) is { } file) return file;
@@ -28,8 +28,8 @@ public static class FfmpegLocator
 
     private static IEnumerable<string> InstallDirectories()
     {
-        var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         yield return Path.Combine(programs, "ffmpeg", "bin");
         yield return Path.Combine(local, "Microsoft", "WinGet", "Links");
         yield return Path.Combine(programs, "WinGet", "Links");
@@ -38,7 +38,7 @@ public static class FfmpegLocator
     private static IEnumerable<string?> SearchPaths()
     {
         // 应用启动后新安装的工具可能还没有出现在本进程继承的 PATH 中。
-        foreach (var target in new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User,
+        foreach (EnvironmentVariableTarget target in new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User,
                      EnvironmentVariableTarget.Process })
         {
             string? path;
@@ -53,17 +53,17 @@ public static class FfmpegLocator
 
     private static IEnumerable<string> PathDirectories(IEnumerable<string?> paths)
     {
-        foreach (var path in paths)
+        foreach (string? path in paths)
         {
             if (string.IsNullOrWhiteSpace(path)) continue;
-            foreach (var part in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            foreach (string part in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
                 yield return Unquote(part);
         }
     }
 
     private static string Unquote(string value)
     {
-        var path = value.Trim();
+        string path = value.Trim();
         if (path.Contains('%')) path = Environment.ExpandEnvironmentVariables(path).Trim();
         return path is ['"', .., '"'] ? path[1..^1] : path;
     }
@@ -79,7 +79,7 @@ public static class FfmpegLocator
         try
         {
             // 检查 WinGet 链接的每一跳，跳过失效、循环、远程链接及脚本。
-            var file = new FileInfo(path);
+            FileInfo file = new(path);
             for (int i = 0; i < 8; i++)
             {
                 // 映射的网络共享也有盘符，先跳过它，避免等待离线共享的响应。

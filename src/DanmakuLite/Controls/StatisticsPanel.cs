@@ -25,9 +25,9 @@ internal sealed class StatisticsPanel : WrapPanel
                     TextWrapping = TextWrapping.NoWrap,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
-            var cell = (TextBlock)Children[i];
-            var (kind, text) = fields[i];
-            var menu = kind == LiveEventKind.Rank ? RankMenu : null;
+            TextBlock cell = (TextBlock)Children[i];
+            (LiveEventKind kind, string? text) = fields[i];
+            ContextMenu? menu = kind == LiveEventKind.Rank ? RankMenu : null;
             if (cell.ContextMenu != menu) cell.ContextMenu = menu;
             if (cell.Text == text) continue;
             cell.Text = text;

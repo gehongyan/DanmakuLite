@@ -9,16 +9,16 @@ public sealed class SenderInfoTests
 
     private static LiveMessage Read(object packet)
     {
-        var messages = new List<LiveMessage>();
+        List<LiveMessage> messages = new();
         LiveMessageReader.Read(JsonSerializer.SerializeToElement(packet), Now, messages.Add);
         return Assert.Single(messages);
     }
 
     private static LiveMessage Chat(object? user, object? legacy = null, string cmd = "DANMU_MSG", long uid = 7)
     {
-        var meta = new object[16];
+        object[] meta = new object[16];
         meta[15] = new { user };
-        var info = new object[17];
+        object[] info = new object[17];
         info[0] = meta;
         info[1] = "你好";
         info[2] = new object[] { uid, "甲***" };
@@ -34,7 +34,7 @@ public sealed class SenderInfoTests
     public void WealthIsIndependentOfUserLevelMedalAndGuard(string command)
     {
         var user = new { uid = "7", wealth = new { level = "24" }, guard = new { level = 1 } };
-        var line = Chat(user, 17, command);
+        LiveMessage line = Chat(user, 17, command);
         Assert.Equal(24, line.WealthLevel);
         Assert.False(line.IsAnonymous);
         Assert.Equal(12, line.Medal!.Level);
@@ -50,7 +50,7 @@ public sealed class SenderInfoTests
     [InlineData("24.5")]
     public void InvalidLevelDoesNotFallBackToConflictingDataOrDropChat(object level)
     {
-        var line = Chat(new { uid = 7, wealth = new { level } }, 17);
+        LiveMessage line = Chat(new { uid = 7, wealth = new { level } }, 17);
         Assert.Equal(0, line.WealthLevel);
         Assert.Equal("你好", line.Text);
     }
@@ -61,13 +61,13 @@ public sealed class SenderInfoTests
         var user = new { uid = 7, wealth = new { level = 24 } };
         Assert.Equal(0, Chat(user with { uid = 8 }, 17).WealthLevel);
         Assert.Equal(0, Chat(user, 17, uid: 0).WealthLevel);
-        foreach (var hidden in new object[]
+        foreach (object hidden in new object[]
         {
             new { user.uid, user.wealth, anon = new { } },
             new { user.uid, user.wealth, @base = new { is_mystery = 1 } }
         })
         {
-            var line = Chat(hidden, 17);
+            LiveMessage line = Chat(hidden, 17);
             Assert.True(line.IsAnonymous);
             Assert.Equal(0, line.WealthLevel);
             Assert.Null(line.Medal);
@@ -101,7 +101,7 @@ public sealed class SenderInfoTests
             uinfo = new { uid = 7, wealth = new { level = 24 } }
         };
         Assert.Equal(24, Read(new { cmd, data }).WealthLevel);
-        var line = Read(new { cmd, data = data with { is_mystery = true } });
+        LiveMessage line = Read(new { cmd, data = data with { is_mystery = true } });
         Assert.True(line.IsAnonymous);
         Assert.Equal(0, line.WealthLevel);
     }
@@ -110,8 +110,8 @@ public sealed class SenderInfoTests
     public void RequiredEntryEffectUsesTheOrdinaryEffectIdAndOnlyTheEntrantsLevel()
     {
         var data = new { uid = 7, timestamp = 1799999999, copy_writing = "欢迎 <%甲%>", wealthy_info = new { uid = 0, level = 24 } };
-        var normal = Read(new { cmd = "ENTRY_EFFECT", data });
-        var required = Read(new { cmd = "ENTRY_EFFECT_MUST_RECEIVE", data });
+        LiveMessage normal = Read(new { cmd = "ENTRY_EFFECT", data });
+        LiveMessage required = Read(new { cmd = "ENTRY_EFFECT_MUST_RECEIVE", data });
         Assert.NotNull(normal.Id);
         Assert.Equal(normal, required);
         Assert.Equal(7, required.UserId);
@@ -129,14 +129,14 @@ public sealed class SenderInfoTests
         // 外层分别为 uinfo(22) 和 sender_uinfo(15)，内部 wealth(4).level(1)。
         LiveMessage Decode(string suffix)
         {
-            var pb = Convert.ToBase64String(Convert.FromHexString(prefix + suffix));
+            string pb = Convert.ToBase64String(Convert.FromHexString(prefix + suffix));
             return Read(new { cmd, data = new { pb } });
         }
         Assert.Equal(24, Decode("06080722020818").WealthLevel);
         Assert.Equal(0, Decode("06080822020818").WealthLevel);
-        foreach (var suffix in new[] { "0A08071202200122020818", "0A0807220208184A020801" })
+        foreach (string? suffix in new[] { "0A08071202200122020818", "0A0807220208184A020801" })
         {
-            var line = Decode(suffix);
+            LiveMessage line = Decode(suffix);
             Assert.True(line.IsAnonymous);
             Assert.Equal(0, line.WealthLevel);
         }

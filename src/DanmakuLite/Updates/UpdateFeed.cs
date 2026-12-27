@@ -1,8 +1,8 @@
-using DanmakuLite.Services.Downloads;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using DanmakuLite.Services.Downloads;
 
 namespace DanmakuLite.Updates;
 
@@ -16,23 +16,23 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
     public async Task<UpdateRelease?> CheckAsync(Version current, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            var token = timeout.Token;
-            using var response = await client.GetAsync(new Uri(_root, "latest.json"),
+            CancellationToken token = timeout.Token;
+            using HttpResponseMessage response = await client.GetAsync(new Uri(_root, "latest.json"),
                 HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new InvalidOperationException("暂时无法获取更新清单，请稍后再试。");
             if (response.Content.Headers.ContentLength > MaxManifestBytes)
                 throw new InvalidOperationException("更新清单过大。");
 
-            await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            var buffer = new byte[MaxManifestBytes + 1];
+            await using Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            byte[] buffer = new byte[MaxManifestBytes + 1];
             int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, token).ConfigureAwait(false);
             if (length > MaxManifestBytes) throw new InvalidOperationException("更新清单过大。");
-            var release = UpdateRelease.Verify(buffer.AsMemory(0, length), publicKey);
+            UpdateRelease release = UpdateRelease.Verify(buffer.AsMemory(0, length), publicKey);
             return release.Version > current ? release : null;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested &&
@@ -45,22 +45,22 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
     public async Task<string> DownloadAsync(UpdateRelease release, string directory, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         try
         {
-            var token = timeout.Token;
+            CancellationToken token = timeout.Token;
             // 来源固定在应用内。清单不能改变安装包的下载地址或本地文件名。
-            using var response = await client.GetAsync(new Uri(_root, release.FileName),
+            using HttpResponseMessage response = await client.GetAsync(new Uri(_root, release.FileName),
                 HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new InvalidOperationException("暂时无法下载安装包，请稍后再试。");
             if (response.Content.Headers.ContentLength is { } size && size != release.Size)
                 throw CorruptPackage();
 
-            await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            var target = Path.Combine(Directory.CreateDirectory(directory).FullName, release.FileName);
-            var staging = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            await using Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            string target = Path.Combine(Directory.CreateDirectory(directory).FullName, release.FileName);
+            string staging = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 await SaveVerifiedAsync(input, staging, release, token).ConfigureAwait(false);
@@ -79,9 +79,9 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
 
     private static async Task SaveVerifiedAsync(Stream input, string path, UpdateRelease release, CancellationToken ct)
     {
-        await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+        await using FileStream output = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             bufferSize: 65536, useAsync: true);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         await PackageTransfer.CopyExactlyAsync(input, output, release.Size, CorruptPackage, ct, hash)
             .ConfigureAwait(false);
         if (Convert.ToHexStringLower(hash.GetHashAndReset()) != release.Sha256)

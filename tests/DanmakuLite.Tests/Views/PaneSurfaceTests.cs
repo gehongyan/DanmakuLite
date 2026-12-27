@@ -1,10 +1,11 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using DanmakuLite.Models.Layout;
 using DanmakuLite.Themes;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -19,8 +20,8 @@ public sealed class PaneSurfaceTests(WpfTestHost host)
     [InlineData(true)]
     public Task PendingBadgeAlwaysUsesTheThemeHighlight(bool light) => host.RunAsync(() =>
     {
-        var pane = CreatePane(FeedGroup.Gift);
-        var surface = new PaneSurface(pane, false);
+        MessagePane pane = CreatePane(FeedGroup.Gift);
+        PaneSurface surface = new(pane, false);
         ThemePalette.Apply(surface, light);
         pane.UnreadCount = 3;
         surface.UpdateUnread(manual: false);
@@ -49,22 +50,22 @@ public sealed class PaneSurfaceTests(WpfTestHost host)
     [InlineData(true, 238, 72)]
     public Task NarrowHeaderWrapsTheCountAndButtonTogether(bool floating, int width, int height) => host.RunAsync(() =>
     {
-        var pane = CreatePane(FeedGroup.Gift | FeedGroup.SuperChat | FeedGroup.Guard);
-        var surface = new PaneSurface(pane, floating);
+        MessagePane pane = CreatePane(FeedGroup.Gift | FeedGroup.SuperChat | FeedGroup.Guard);
+        PaneSurface surface = new(pane, floating);
         pane.UnreadCount = 1500;
         surface.UpdateUnread(manual: true);
         surface.Measure(new Size(width, height));
         surface.Arrange(new Rect(0, 0, width, height));
         surface.UpdateLayout();
 
-        var first = surface.Handles.Children.OfType<Thumb>().First();
-        var badge = surface.PendingBadge;
-        var button = surface.MarkPaneRead;
+        Thumb first = surface.Handles.Children.OfType<Thumb>().First();
+        Border badge = surface.PendingBadge;
+        Button button = surface.MarkPaneRead;
         Assert.Equal("待处理 1500", surface.Pending.Text);
         Assert.True(surface.Pending.ActualWidth > 0);
         Assert.True(badge.TranslatePoint(default, surface).Y >= first.TranslatePoint(new Point(0, first.ActualHeight), surface).Y);
-        var badgeEnd = badge.TranslatePoint(new Point(badge.ActualWidth, badge.ActualHeight / 2), surface);
-        var buttonStart = button.TranslatePoint(new Point(0, button.ActualHeight / 2), surface);
+        Point badgeEnd = badge.TranslatePoint(new Point(badge.ActualWidth, badge.ActualHeight / 2), surface);
+        Point buttonStart = button.TranslatePoint(new Point(0, button.ActualHeight / 2), surface);
         Assert.InRange(buttonStart.X - badgeEnd.X, 0, 6);
         Assert.InRange(Math.Abs(buttonStart.Y - badgeEnd.Y), 0, 1);
         Assert.True(buttonStart.X + button.ActualWidth <= width);

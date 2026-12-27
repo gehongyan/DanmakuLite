@@ -10,11 +10,11 @@ internal sealed class RetainedMessages
 
     internal bool Configure(IEnumerable<LiveEventKind> events, IEnumerable<TimelineEntry> recent)
     {
-        var enabled = events.Where(kind => kind is LiveEventKind.Gift or LiveEventKind.SuperChat
+        HashSet<LiveEventKind> enabled = events.Where(kind => kind is LiveEventKind.Gift or LiveEventKind.SuperChat
             or LiveEventKind.Guard or LiveEventKind.GuardRenew).ToHashSet();
         if (_events.SetEquals(enabled)) return false;
         _events = enabled;
-        foreach (var entry in recent)
+        foreach (TimelineEntry entry in recent)
             if (Enabled(entry.Message)) Add(entry);
         return true;
     }
@@ -33,7 +33,7 @@ internal sealed class RetainedMessages
     private IEnumerable<TimelineEntry> Before(long? firstRecent)
     {
         // 最近窗口中的记录保留原有位置，只在前面补已经离开窗口的未读项。
-        foreach (var (sequence, entry) in _pending)
+        foreach ((long sequence, TimelineEntry? entry) in _pending)
         {
             if (sequence >= firstRecent) yield break;
             if (Enabled(entry.Message)) yield return entry;
@@ -52,7 +52,7 @@ internal sealed class RetainedMessages
         if (entry.Message.Id is { Length: > 0 } id) _byId.Add(id, entry);
         if (_pending.Count > Capacity)
         {
-            var oldest = _pending.First().Value;
+            TimelineEntry oldest = _pending.First().Value;
             Remove(oldest);
             oldest.WasRetained = false;
             oldest.RetainIfRenewed = false;
@@ -61,7 +61,7 @@ internal sealed class RetainedMessages
 
     internal bool Remove(TimelineEntry entry)
     {
-        if (!_pending.TryGetValue(entry.Sequence, out var found) || !ReferenceEquals(entry, found)) return false;
+        if (!_pending.TryGetValue(entry.Sequence, out TimelineEntry? found) || !ReferenceEquals(entry, found)) return false;
         _pending.Remove(entry.Sequence);
         if (entry.Message.Id is { Length: > 0 } id) _byId.Remove(id);
         return true;

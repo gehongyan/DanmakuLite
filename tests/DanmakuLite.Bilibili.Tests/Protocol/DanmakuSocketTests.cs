@@ -15,14 +15,14 @@ public sealed class DanmakuSocketTests
     [InlineData(2246, false)]
     public void ChatServerAllowsOnlyKnownSecurePorts(int port, bool allowed)
     {
-        var server = new Uri($"wss://test.chat.bilibili.com:{port}/sub");
+        Uri server = new($"wss://test.chat.bilibili.com:{port}/sub");
         Assert.Equal(allowed, DanmakuConnection.IsChatServer(server));
     }
 
     [Fact]
     public async Task UntrustedEndpointsNeverReceiveTheTicket()
     {
-        var connection = Connection with
+        DanmakuConnection connection = Connection with
         {
             Servers = [
                 new("ws://test.chat.bilibili.com/sub"),
@@ -40,13 +40,13 @@ public sealed class DanmakuSocketTests
     [Fact]
     public async Task ReassembledMessagesFollowWelcomeAndHeartbeatAndStopOnCancellation()
     {
-        var chat = DanmakuProtocol.Packet(5, """{"cmd":"DANMU_MSG","info":[[],"早安"]}"""u8, 0);
+        byte[] chat = DanmakuProtocol.Packet(5, """{"cmd":"DANMU_MSG","info":[[],"早安"]}"""u8, 0);
         byte[] large = [.. DanmakuProtocol.Packet(19, new byte[32000]), .. chat, .. chat];
-        using var socket = new ScriptedWebSocket(chat, Welcome, Welcome, large);
-        using var stop = new CancellationTokenSource();
-        var events = new List<string>();
+        using ScriptedWebSocket socket = new(chat, Welcome, Welcome, large);
+        using CancellationTokenSource stop = new();
+        List<string> events = new();
         Action cancel = stop.Cancel;
-        var task = new DanmakuSocket().ListenAsync(socket, Connection, () => events.Add("连接成功"), row =>
+        Task task = new DanmakuSocket().ListenAsync(socket, Connection, () => events.Add("连接成功"), row =>
         {
             events.Add(row.Text);
             cancel();
@@ -62,11 +62,11 @@ public sealed class DanmakuSocketTests
     [Fact]
     public async Task StreamEndDrainsMessagesOnBothSidesBeforeReturning()
     {
-        var chat = DanmakuProtocol.Packet(5, """{"cmd":"DANMU_MSG","info":[[],"再见"]}"""u8, 0);
-        var end = DanmakuProtocol.Packet(5, """{"cmd":"PREPARING","roomid":"12"}"""u8, 0);
-        var gift = DanmakuProtocol.Packet(5, """{"cmd":"SEND_GIFT","data":{"num":1,"giftName":"花"}}"""u8, 0);
+        byte[] chat = DanmakuProtocol.Packet(5, """{"cmd":"DANMU_MSG","info":[[],"再见"]}"""u8, 0);
+        byte[] end = DanmakuProtocol.Packet(5, """{"cmd":"PREPARING","roomid":"12"}"""u8, 0);
+        byte[] gift = DanmakuProtocol.Packet(5, """{"cmd":"SEND_GIFT","data":{"num":1,"giftName":"花"}}"""u8, 0);
         byte[] batch = [.. chat, .. end, .. gift];
-        using var socket = new ScriptedWebSocket(Welcome, batch, chat);
+        using ScriptedWebSocket socket = new(Welcome, batch, chat);
         MessageClock clock = new();
         DanmakuSocket listener = new(clock);
         List<string> seen = [];
@@ -84,7 +84,7 @@ public sealed class DanmakuSocketTests
     [Fact]
     public async Task PeerClosureIsReportedAsNetworkFailure()
     {
-        using var socket = new ScriptedWebSocket(Welcome);
+        using ScriptedWebSocket socket = new(Welcome);
         await Assert.ThrowsAsync<WebSocketException>(() =>
             new DanmakuSocket().ListenAsync(socket, Connection, () => { }, _ => Assert.Fail(), CancellationToken.None));
         Assert.Equal(2, socket.Sent.Count);
@@ -93,8 +93,8 @@ public sealed class DanmakuSocketTests
     [Fact]
     public async Task BrokenFirstHeartbeatSurfacesTheWriteErrorWithoutAnnouncingReady()
     {
-        using var socket = new ScriptedWebSocket(Welcome) { FailHeartbeat = true };
-        var error = await Assert.ThrowsAsync<WebSocketException>(() =>
+        using ScriptedWebSocket socket = new(Welcome) { FailHeartbeat = true };
+        WebSocketException error = await Assert.ThrowsAsync<WebSocketException>(() =>
             new DanmakuSocket().ListenAsync(socket, Connection, () => Assert.Fail(), _ => Assert.Fail(), CancellationToken.None));
         Assert.Equal("心跳发送失败", error.Message);
     }
@@ -102,7 +102,7 @@ public sealed class DanmakuSocketTests
     [Fact]
     public async Task TooLargeFragmentedMessageIsRejectedBeforeDispatch()
     {
-        using var socket = new ScriptedWebSocket(Welcome, new byte[DanmakuProtocol.MaxFrameSize + 1]);
+        using ScriptedWebSocket socket = new(Welcome, new byte[DanmakuProtocol.MaxFrameSize + 1]);
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             new DanmakuSocket().ListenAsync(socket, Connection, () => { }, _ => Assert.Fail(), CancellationToken.None));
     }

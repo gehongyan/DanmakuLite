@@ -1,4 +1,3 @@
-using DanmakuLite.Views.Captions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -6,6 +5,7 @@ using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -17,12 +17,12 @@ public sealed class StatisticsViewTests(WpfTestHost host)
 
     private static ChatView Open(MessageTimeline timeline, AppSettings settings)
     {
-        foreach (var kind in Kinds)
+        foreach (LiveEventKind kind in Kinds)
         {
             settings.SetEventVisible(kind, true);
             Set(timeline, kind, kind == LiveEventKind.Rank ? LongName : "123456789");
         }
-        var view = new ChatView();
+        ChatView view = new();
         view.Configure(settings, compact: true);
         view.Attach(101, timeline);
         view.Status(live: true, loggedIn: true);
@@ -42,16 +42,16 @@ public sealed class StatisticsViewTests(WpfTestHost host)
     [Fact]
     public Task NarrowStatisticsWrapWholeFieldsAndScrollToTheLastOne() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var view = Open(new MessageTimeline(), settings);
+        AppSettings settings = new();
+        ChatView view = Open(new MessageTimeline(), settings);
         Layout(view, 238, 388);
-        var scroll = view.StatisticsScroll;
+        ScrollViewer scroll = view.StatisticsScroll;
         Assert.Equal(ScrollBarVisibility.Disabled, scroll.HorizontalScrollBarVisibility);
         Assert.Equal(0, scroll.ScrollableWidth);
         Assert.Equal(3 * StatisticsPanel.RowHeight, scroll.MaxHeight);
         Assert.InRange(scroll.ViewportHeight, scroll.MaxHeight - 1, scroll.MaxHeight);
         Assert.True(scroll.ScrollableHeight > 0);
-        var cells = view.StatisticsText.Children.Cast<TextBlock>().ToArray();
+        TextBlock[] cells = view.StatisticsText.Children.Cast<TextBlock>().ToArray();
         Assert.Equal(Kinds.Length, cells.Length);
         Assert.All(cells, cell =>
         {
@@ -67,7 +67,7 @@ public sealed class StatisticsViewTests(WpfTestHost host)
         Assert.True(scroll.VerticalOffset > 0);
         scroll.ScrollToBottom();
         view.UpdateLayout();
-        var last = cells[^1];
+        TextBlock last = cells[^1];
         Assert.InRange(last.TranslatePoint(new Point(0, last.ActualHeight), scroll).Y, 1, scroll.ViewportHeight + 1);
         settings.ShowNickname = false;
         view.Configure(settings, compact: true);
@@ -79,17 +79,17 @@ public sealed class StatisticsViewTests(WpfTestHost host)
     [Fact]
     public Task CountersReuseCellsAndOnlyTheAvailableHeightChangesTheRowLimit() => host.RunAsync(() =>
     {
-        var timeline = new MessageTimeline();
-        var view = Open(timeline, new AppSettings());
-        var extra = view.ExtraRowsHeight;
-        var layout = new CaptionLayout(false, true, true, false, extra);
+        MessageTimeline timeline = new();
+        ChatView view = Open(timeline, new AppSettings());
+        double extra = view.ExtraRowsHeight;
+        CaptionLayout layout = new(false, true, true, false, extra);
         double available = layout.MinimumHeight(false) - 2 - 38 - 26 - 12;
         Layout(view, 238, available);
         Assert.Equal(StatisticsPanel.RowHeight, view.StatisticsScroll.MaxHeight);
         Assert.True(view.Feed.ActualHeight >= 22);
         Assert.True(view.Composer.TranslatePoint(new Point(0, view.Composer.ActualHeight), view).Y <= available);
 
-        var cells = view.StatisticsText.Children.Cast<TextBlock>().ToArray();
+        TextBlock[] cells = view.StatisticsText.Children.Cast<TextBlock>().ToArray();
         for (int i = 0; i < 12; i++)
         {
             Set(timeline, LiveEventKind.Online, i % 2 == 0 ? "0" : "123456789");

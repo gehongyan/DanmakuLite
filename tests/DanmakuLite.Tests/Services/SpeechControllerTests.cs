@@ -1,5 +1,5 @@
-using DanmakuLite.Services.Captions;
 using System.IO;
+using DanmakuLite.Services.Captions;
 
 namespace DanmakuLite.Tests.Services;
 
@@ -34,18 +34,18 @@ public sealed class SpeechControllerTests
     public async Task OnlyFinalSpeechIsTranslatedAndReviewPairsItWithItsOwnText(bool keepHistory)
     {
         Action<string, bool>? emit = null;
-        var controller = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
+        SpeechController controller = new(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             emit = report;
             return Task.Delay(Timeout.Infinite, ct);
         });
-        var calls = new List<string>();
+        List<string> calls = new();
         controller.ConfigureTranslation((line, _) =>
         {
             calls.Add(line);
             return Task.FromResult(line + "的翻译");
         }, keepHistory);
-        var stream = controller.ListenAsync(10);
+        Task stream = controller.ListenAsync(10);
         Assert.NotNull(emit);
         Task ReportAsync(string line, bool final) =>
             WaitForChangeAsync(controller, () => emit(line, final), () => controller.Caption == line);
@@ -76,14 +76,14 @@ public sealed class SpeechControllerTests
     public async Task ADelayedLiveOnlyTranslationCannotAttachToALaterIdenticalSentence()
     {
         Action<string, bool>? emit = null;
-        var controller = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
+        SpeechController controller = new(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             emit = report;
             return Task.Delay(Timeout.Infinite, ct);
         });
-        var first = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var second = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var secondRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<string> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<string> second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource secondRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
         controller.ConfigureTranslation((_, _) =>
         {
@@ -91,7 +91,7 @@ public sealed class SpeechControllerTests
             secondRequested.TrySetResult();
             return second.Task;
         }, keepHistory: false);
-        var stream = controller.ListenAsync(12);
+        Task stream = controller.ListenAsync(12);
         try
         {
             Assert.NotNull(emit);
@@ -120,8 +120,8 @@ public sealed class SpeechControllerTests
     [Fact]
     public async Task DisablingTranslationCancelsPendingRequestsAndKeepsRecognitionRunning()
     {
-        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var controller = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
+        TaskCompletionSource<CancellationToken> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SpeechController controller = new(() => true, (_, _) => Task.CompletedTask, (_, report, ct) =>
         {
             report("已识别的字幕", true);
             return Task.Delay(Timeout.Infinite, ct);
@@ -132,8 +132,8 @@ public sealed class SpeechControllerTests
             await Task.Delay(Timeout.Infinite, ct);
             return "已取消";
         });
-        var listening = controller.ListenAsync(42);
-        var pending = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Task listening = controller.ListenAsync(42);
+        CancellationToken pending = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         controller.ConfigureTranslation(null);
         Assert.True(pending.IsCancellationRequested);
         Assert.Null(controller.Translation);
@@ -145,14 +145,14 @@ public sealed class SpeechControllerTests
     [Fact]
     public async Task DownloadIsExplicitSingleAndCanBeCancelledAndRetried()
     {
-        var calls = 0;
-        var speech = new SpeechController(() => false, async (_, token) =>
+        int calls = 0;
+        SpeechController speech = new(() => false, async (_, token) =>
         {
             if (++calls == 1) await Task.Delay(Timeout.Infinite, token);
         }, (_, _, _) => throw new InvalidOperationException());
         Assert.False(speech.Installed);
         Assert.Equal(0, calls);
-        var initial = speech.InstallAsync();
+        Task initial = speech.InstallAsync();
         Assert.True(speech.Installing);
         await speech.InstallAsync();
         Assert.Equal(1, calls);
@@ -170,7 +170,7 @@ public sealed class SpeechControllerTests
     [Fact]
     public async Task DownloadFailureStaysInSettingsWithoutStartingCaptions()
     {
-        var speech = new SpeechController(() => false,
+        SpeechController speech = new(() => false,
             (_, _) => Task.FromException(new InvalidOperationException("下载失败")),
             (_, _, _) => throw new InvalidOperationException());
         await speech.InstallAsync();
@@ -183,25 +183,25 @@ public sealed class SpeechControllerTests
     [Fact]
     public async Task SwitchingRoomsIgnoresOldCallbacksAndPreservesNewStream()
     {
-        var tasks = new Dictionary<long, TaskCompletionSource>();
-        var callbacks = new Dictionary<long, Action<string, bool>>();
-        var tokens = new Dictionary<long, CancellationToken>();
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (room, report, ct) =>
+        Dictionary<long, TaskCompletionSource> tasks = new();
+        Dictionary<long, Action<string, bool>> callbacks = new();
+        Dictionary<long, CancellationToken> tokens = new();
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (room, report, ct) =>
         {
             tasks[room] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             tokens[room] = ct;
             callbacks[room] = report;
             return tasks[room].Task;
         });
-        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
         speech.Changed += () =>
         {
             if (speech.Caption == "第二个房间") received.TrySetResult();
         };
-        var first = speech.ListenAsync(12);
+        Task first = speech.ListenAsync(12);
         speech.Stop();
         Assert.True(tokens[12].IsCancellationRequested);
-        var second = speech.ListenAsync(34);
+        Task second = speech.ListenAsync(34);
         callbacks[12]("过期字幕", true);
         callbacks[34]("第二个房间", false);
         await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -222,14 +222,14 @@ public sealed class SpeechControllerTests
     public async Task ReviewingDoesNotStopRecognitionAndStoppingClearsTheHistory()
     {
         Action<string, bool> report = null!;
-        var speech = new SpeechController(() => true, (_, _) => Task.CompletedTask, (_, receive, ct) =>
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, receive, ct) =>
         {
             report = receive;
             return Task.Delay(Timeout.Infinite, ct);
         });
         async Task SendAsync(string text, bool final)
         {
-            var updated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource updated = new(TaskCreationOptions.RunContinuationsAsynchronously);
             void Reported() => updated.TrySetResult();
             speech.Changed += Reported;
             try
@@ -240,7 +240,7 @@ public sealed class SpeechControllerTests
             finally { speech.Changed -= Reported; }
         }
 
-        var stream = speech.ListenAsync(11);
+        Task stream = speech.ListenAsync(11);
         await SendAsync("第一句", true);
         await SendAsync("第二", false);
         await SendAsync("第二句", true);
@@ -273,7 +273,7 @@ public sealed class SpeechControllerTests
     public async Task InvalidModelReturnsToInstallActionAfterStreamFailure()
     {
         bool ready = true;
-        var speech = new SpeechController(() => ready, (_, _) => Task.CompletedTask, (_, _, _) =>
+        SpeechController speech = new(() => ready, (_, _) => Task.CompletedTask, (_, _, _) =>
         {
             ready = false;
             throw new InvalidOperationException("需要重新安装");

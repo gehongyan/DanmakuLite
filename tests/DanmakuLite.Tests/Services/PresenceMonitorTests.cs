@@ -1,6 +1,6 @@
-using DanmakuLite.Services.Rooms;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Models;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Tests.Views;
 
 namespace DanmakuLite.Tests.Services;
@@ -11,8 +11,8 @@ public sealed class PresenceMonitorTests(WpfTestHost host)
     [Fact]
     public Task RequiresEnabledPresenceAndAnAccountInAConnectedLiveRoom() => host.RunAsync(() =>
     {
-        var tokens = new List<CancellationToken>();
-        var monitor = new PresenceMonitor((_, _, _, ct) =>
+        List<CancellationToken> tokens = new();
+        PresenceMonitor monitor = new((_, _, _, ct) =>
         {
             tokens.Add(ct);
             return Task.Delay(Timeout.Infinite, ct);
@@ -46,7 +46,7 @@ public sealed class PresenceMonitorTests(WpfTestHost host)
     [Fact]
     public async Task QueuedStatusFromPreviousRoomCannotAffectNewRoom()
     {
-        var statuses = new List<string>();
+        List<string> statuses = new();
         PresenceMonitor? monitor = null;
         await host.RunAsync(() =>
         {
@@ -71,7 +71,7 @@ public sealed class PresenceMonitorTests(WpfTestHost host)
     {
         int count = 0;
         string hint = "";
-        var monitor = new PresenceMonitor((_, _, _, _) =>
+        PresenceMonitor monitor = new((_, _, _, _) =>
         {
             count++;
             throw new BilibiliException(-412, "平台拒绝");
@@ -94,7 +94,8 @@ public sealed class PresenceMonitorTests(WpfTestHost host)
     public void OnlyLogoutOrAccountChangeRestoresBothPresenceDefaults(long owner, long nextUser,
         bool expectedViewer, bool expectedStreamer)
     {
-        var options = new AppSettings { Owner = owner, MaintainPresence = false };
+        AppSettings options = new()
+        { Owner = owner, MaintainPresence = false };
         options.SwitchPreset("主播");
         options.MaintainPresence = true;
         options.SwitchAccount(nextUser);

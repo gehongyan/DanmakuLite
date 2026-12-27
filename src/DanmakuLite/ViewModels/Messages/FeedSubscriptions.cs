@@ -1,6 +1,6 @@
+using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
-using DanmakuLite.Models;
 
 namespace DanmakuLite.ViewModels.Messages;
 

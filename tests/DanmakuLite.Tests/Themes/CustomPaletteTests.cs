@@ -1,11 +1,11 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Services.Persistence;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Persistence;
 using DanmakuLite.Tests.Views;
 using DanmakuLite.Themes;
 using DanmakuLite.Views;
@@ -21,14 +21,14 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     [Fact]
     public Task EveryStyleHasAReadableDarkAndLightVariant() => host.RunAsync(() =>
     {
-        var target = new Grid();
+        Grid target = new();
         ReadOnlySpan<bool> backgrounds = [false, true];
         ReadOnlySpan<string> colorKeys = ["Ink", "Muted", "Mint", "Gold"];
-        foreach (var preset in ColorPreset.All)
+        foreach (ColorPreset preset in ColorPreset.All)
         {
             foreach (bool light in backgrounds)
             {
-                var colors = preset.For(light);
+                ThemeColors colors = preset.For(light);
                 ThemePalette.Apply(target, light, colors);
                 double background = ThemePalette.Luminance(ThemePalette.Background(light, colors));
                 Assert.Equal(light, background > 0.5);
@@ -45,11 +45,11 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     [Fact]
     public Task ChangingOneColorDoesNotReplaceTheDraftOrTheOtherTheme() => host.RunAsync(() =>
     {
-        var view = new ChatView();
+        ChatView view = new();
         view.Composer.Input.Text = "保留草稿";
-        var colors = new ThemeColors(Foreground: "#AFE0FA", Accent: "#FFFF00");
+        ThemeColors colors = new(Foreground: "#AFE0FA", Accent: "#FFFF00");
         ThemePalette.Apply(view, false, colors);
-        var brush = view.Composer.Input.Foreground;
+        Brush brush = view.Composer.Input.Foreground;
         Assert.Equal(ThemeColors.Parse(colors.Foreground), Assert.IsType<SolidColorBrush>(brush).Color);
         Assert.Equal(Colors.Black, BrushColor(view, "OnMint"));
         ThemePalette.Apply(view, false, colors with { });
@@ -66,8 +66,9 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     [Fact]
     public Task EditorPreviewsWithoutMutatingSettingsAndResetsOnlySelectedTheme() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { Theme = WindowTheme.FollowSystem };
-        var editor = new PaletteWindow(settings, light: false);
+        AppSettings settings = new()
+        { Theme = WindowTheme.FollowSystem };
+        PaletteWindow editor = new(settings, light: false);
         try
         {
             editor.TextColor.HexCode.Text = "zzzzzz";
@@ -80,7 +81,7 @@ public sealed class CustomPaletteTests(WpfTestHost host)
             Assert.Equal("#DDEE00", editor.DarkColors.Foreground);
             Assert.Equal(ThemeColors.Parse("#DDEE00"), BrushColor(editor.Sample, "Ink"));
             editor.Light.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            var button = (Button)editor.Presets.Children[2];
+            Button button = (Button)editor.Presets.Children[2];
             button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(ColorPreset.All[2].Light, editor.LightColors);
             editor.ResetColors.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -96,15 +97,15 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     [Fact]
     public Task InvalidChannelFallsBackIndividuallyAndColorsSurvivePresetResetAndRestart() => host.RunAsync(() =>
     {
-        var folder = Directory.CreateTempSubdirectory("DanmakuLite-");
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("DanmakuLite-");
         try
         {
-            var store = new LocalStore(folder.FullName);
+            LocalStore store = new(folder.FullName);
             File.WriteAllText(Path.Combine(folder.FullName, "settings.json"), """
                 {"DarkColors":{"Foreground":"#FACE00","Background":"#00112233","Accent":12},
                  "LightColors":false,"FontSize":17}
                 """);
-            var settings = store.ReadSettings();
+            AppSettings settings = store.ReadSettings();
             Assert.Equal(17, settings.FontSize);
             Assert.Equal(new ThemeColors(Foreground: "#FACE00"), settings.DarkColors);
             Assert.Equal(ThemeColors.Default, settings.LightColors);
@@ -112,7 +113,7 @@ public sealed class CustomPaletteTests(WpfTestHost host)
             settings.SwitchPreset("主播");
             settings.ResetPreset();
             store.SaveSettings(settings);
-            var restored = store.ReadSettings();
+            AppSettings restored = store.ReadSettings();
             Assert.Equal(settings.LightColors, restored.LightColors);
             Assert.Equal("#FACE00", restored.DarkColors.Foreground);
         }

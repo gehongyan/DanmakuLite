@@ -20,7 +20,7 @@ public sealed class RoomStatisticsApiTests
     [Fact]
     public async Task ReadsVisibleStatisticsInOneAnonymousRequestAndPreservesRealZero()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue((request, _) =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
@@ -29,9 +29,9 @@ public sealed class RoomStatisticsApiTests
             Assert.Equal("text/html", Assert.Single(request.Headers.Accept).MediaType);
             return Task.FromResult(ApiHandler.Reply(PublicPage, "SESSDATA=ignored"));
         });
-        using var client = handler.SignedIn();
-        var original = client.ExportSession();
-        var values = await client.GetRoomStatisticsAsync(123,
+        using BilibiliClient client = handler.SignedIn();
+        string original = client.ExportSession();
+        IReadOnlyDictionary<LiveEventKind, string> values = await client.GetRoomStatisticsAsync(123,
             [LiveEventKind.LikeCount, LiveEventKind.Watched, LiveEventKind.Followers, LiveEventKind.FanClub,
                 LiveEventKind.Online, LiveEventKind.HighEnergy, LiveEventKind.Rank], default);
 
@@ -47,8 +47,8 @@ public sealed class RoomStatisticsApiTests
     [Fact]
     public async Task SkipsRequestsWithoutSupportedMissingStatistics()
     {
-        var handler = new ApiHandler();
-        using var client = new BilibiliClient(handler);
+        ApiHandler handler = new();
+        using BilibiliClient client = new(handler);
         Assert.Empty(await client.GetRoomStatisticsAsync(123, [], default));
         Assert.Empty(await client.GetRoomStatisticsAsync(123,
             [LiveEventKind.Online, LiveEventKind.HighEnergy, LiveEventKind.Rank], default));
@@ -58,7 +58,7 @@ public sealed class RoomStatisticsApiTests
     [Fact]
     public async Task RejectsOtherRoomsOfflineAndHiddenOrMalformedCounts()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(PublicPage);
         handler.Queue(PublicPage.Replace("\"live_status\":1", "\"live_status\":0"));
         handler.Queue("""
@@ -69,7 +69,7 @@ public sealed class RoomStatisticsApiTests
               "anchor_info":{"relation_info":{"attention":-1},"medal_info":null}
             }}}</script>
             """);
-        using var client = new BilibiliClient(handler);
+        using BilibiliClient client = new(handler);
         LiveEventKind[] missing = [LiveEventKind.LikeCount, LiveEventKind.Watched,
             LiveEventKind.Followers, LiveEventKind.FanClub];
 
@@ -81,20 +81,20 @@ public sealed class RoomStatisticsApiTests
     [Fact]
     public async Task ADelayedSnapshotCannotOverwriteNewerSocketEvents()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.SetVisibleEvents([LiveEventKind.LikeCount, LiveEventKind.Watched]);
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue((_, _) =>
         {
             timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "3", DateTimeOffset.Now)
                 { Event = LiveEventKind.LikeCount });
             return Task.FromResult(ApiHandler.Reply(PublicPage));
         });
-        using var client = new BilibiliClient(handler);
-        var values = await client.GetRoomStatisticsAsync(123, timeline.MissingStatistics(), default);
+        using BilibiliClient client = new(handler);
+        IReadOnlyDictionary<LiveEventKind, string> values = await client.GetRoomStatisticsAsync(123, timeline.MissingStatistics(), default);
         Assert.Equal(2, values.Count);
         timeline.SeedStatistics(values);
-        var actual = timeline.ReadStatistics();
+        Dictionary<LiveEventKind, string> actual = timeline.ReadStatistics();
         Assert.Equal("3", actual[LiveEventKind.LikeCount]);
         Assert.Equal("56", actual[LiveEventKind.Watched]);
     }
@@ -102,10 +102,10 @@ public sealed class RoomStatisticsApiTests
     [Fact]
     public async Task CancellingRoomSelectionCancelsThePageRequest()
     {
-        using var cts = new CancellationTokenSource();
-        var handler = new ApiHandler();
+        using CancellationTokenSource cts = new();
+        ApiHandler handler = new();
         RequestGate gate = handler.PauseNext(PublicPage);
-        using var client = new BilibiliClient(handler);
+        using BilibiliClient client = new(handler);
         Task selection = client.GetRoomStatisticsAsync(123, [LiveEventKind.LikeCount], cts.Token);
         CancellationToken requestToken = await gate.WaitForRequestAsync();
         await cts.CancelAsync();
@@ -121,9 +121,9 @@ public sealed class RoomStatisticsApiTests
     [InlineData("<script>window.__NEPTUNE_IS_MY_WAIFU__={invalid}</script>")]
     public async Task MissingPageDataIsReportedWithoutRetries(string html)
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(html);
-        using var client = new BilibiliClient(handler);
+        using BilibiliClient client = new(handler);
         await Assert.ThrowsAsync<BilibiliException>(() =>
             client.GetRoomStatisticsAsync(123, [LiveEventKind.LikeCount], default));
         Assert.Equal(1, handler.RequestCount);

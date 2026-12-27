@@ -17,30 +17,30 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
     internal async Task StreamAsync(long roomId, JsonElement data, Func<Stream, CancellationToken, Task> consumePcm,
         string? ffmpegPath, CancellationToken ct)
     {
-        var sources = Sources(data, roomId).Distinct().Take(3).ToArray();
+        Uri[] sources = Sources(data, roomId).Distinct().Take(3).ToArray();
         if (sources.Length == 0) throw new BilibiliException(-1, "当前直播间没有可用的语音流。");
         ct.ThrowIfCancellationRequested();
-        var decoder = new FfmpegDecoder(ffmpegPath);
+        FfmpegDecoder decoder = new(ffmpegPath);
 
         // The media connection must not inherit the account's cookies, even after a redirect.
-        using var media = handler is null
+        using HttpClient media = handler is null
             ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
             : new HttpClient(handler, disposeHandler: false);
         media.Timeout = TimeSpan.FromSeconds(10);
         media.DefaultRequestHeaders.UserAgent.ParseAdd("DanmakuLite/0.1 (Windows)");
         media.DefaultRequestHeaders.Referrer = new Uri($"https://live.bilibili.com/{roomId}");
-        using var response = await OpenAsync(media, sources, ct).ConfigureAwait(false);
-        await using var input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        using HttpResponseMessage response = await OpenAsync(media, sources, ct).ConfigureAwait(false);
+        await using Stream input = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await decoder.RunAsync(input, consumePcm, ct).ConfigureAwait(false);
     }
 
     private static async Task<HttpResponseMessage> OpenAsync(HttpClient client, Uri[] sources, CancellationToken ct)
     {
-        foreach (var source in sources)
+        foreach (Uri source in sources)
         {
             try
             {
-                var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, ct)
+                HttpResponseMessage response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, ct)
                     .ConfigureAwait(false);
                 if (response.IsSuccessStatusCode) return response;
                 response.Dispose();
@@ -60,18 +60,18 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
             Enabled(data, "encrypted") || Enabled(data, "is_hidden") || Enabled(data, "is_locked"))
             yield break;
 
-        var play = Field(Field(data, "playurl_info"), "playurl");
-        foreach (var stream in Items(play, "stream"))
+        JsonElement play = Field(Field(data, "playurl_info"), "playurl");
+        foreach (JsonElement stream in Items(play, "stream"))
         {
             if (Text(stream, "protocol_name") != "http_stream") continue;
-            foreach (var format in Items(stream, "format"))
+            foreach (JsonElement format in Items(stream, "format"))
             {
                 if (Text(format, "format_name") != "flv") continue;
-                foreach (var codec in Items(format, "codec").OrderBy(c => Number(c, "current_qn") ?? long.MaxValue))
+                foreach (JsonElement codec in Items(format, "codec").OrderBy(c => Number(c, "current_qn") ?? long.MaxValue))
                 {
                     if (Enabled(codec, "drm_tech_type") || Enabled(codec, "is_drm")) continue;
-                    var path = Text(codec, "base_url");
-                    foreach (var endpoint in Items(codec, "url_info"))
+                    string path = Text(codec, "base_url");
+                    foreach (JsonElement endpoint in Items(codec, "url_info"))
                     {
                         if (MediaUri(Text(endpoint, "host"), path, Text(endpoint, "extra")) is { } uri)
                             yield return uri;
@@ -89,7 +89,7 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
 
     private static Uri? MediaUri(string host, string path, string extra)
     {
-        if (!Uri.TryCreate(host, UriKind.Absolute, out var origin) || origin.Scheme != Uri.UriSchemeHttps ||
+        if (!Uri.TryCreate(host, UriKind.Absolute, out Uri? origin) || origin.Scheme != Uri.UriSchemeHttps ||
             !origin.IsDefaultPort || origin.UserInfo.Length != 0 || origin.PathAndQuery != "/" ||
             origin.Fragment.Length != 0 || origin.HostNameType != UriHostNameType.Dns ||
             !(origin.IdnHost.EndsWith(".bilivideo.com", StringComparison.OrdinalIgnoreCase) ||
@@ -98,9 +98,9 @@ internal sealed class LiveVoice(HttpMessageHandler? handler)
             return null;
 
         // The API may place the question mark in either base_url or extra.
-        var suffix = path.EndsWith('?') ? extra.TrimStart('?') : extra;
+        string suffix = path.EndsWith('?') ? extra.TrimStart('?') : extra;
         if (suffix.Length > 0 && !path.Contains('?') && !suffix.StartsWith('?')) suffix = "?" + suffix;
-        return Uri.TryCreate(origin, path + suffix, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+        return Uri.TryCreate(origin, path + suffix, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps &&
                uri.Host == origin.Host && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
                uri.Fragment.Length == 0 && uri.AbsolutePath.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)
             ? uri : null;

@@ -1,6 +1,6 @@
-using DanmakuLite.Bilibili.Messages.Senders;
 using System.Globalization;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 using static DanmakuLite.Bilibili.Messages.Events.RoomEventText;
 
@@ -132,16 +132,16 @@ internal readonly struct RoomEventReader(
 
     private void Effect()
     {
-        var goods = Field(data, "goods_info");
-        var gift = Value(goods, "name", 128) is { } label
+        JsonElement goods = Field(data, "goods_info");
+        string? gift = Value(goods, "name", 128) is { } label
             ? $"{Value(goods, "action", 32)}{label}{Value(goods, "num", 16)}" : null;
         Emit(LiveEventKind.Effect, Join(gift, Value(goods, "text") ?? Value(data, "text")));
     }
 
     private void RoomChange()
     {
-        var title = Value(data, "title", 256);
-        var area = Value(data, "area_name", 64) ?? Value(data, "parent_area_name", 64);
+        string? title = Value(data, "title", 256);
+        string? area = Value(data, "area_name", 64) ?? Value(data, "parent_area_name", 64);
         if (title != null || area != null)
             publish(new LiveMessage(MessageKind.Interaction, "", "", now)
             {
@@ -181,20 +181,20 @@ internal readonly struct RoomEventReader(
         switch (command)
         {
             case "ROOM_BLOCK_MSG":
-                var blocked = Value(data, "uname", 64) ?? Value(packet, "uname", 64);
+                string? blocked = Value(data, "uname", 64) ?? Value(packet, "uname", 64);
                 if (blocked == null && !(Number(data, "uid") > 0 || Number(packet, "uid") > 0)) return;
                 string? period = Value(data, "vaild_period", 64) ?? Value(data, "valid_period", 64);
                 Emit(LiveEventKind.Block, Join("被禁言", period), blocked ?? "用户");
                 break;
             case "ROOM_ADMINS":
-                var admins = Field(packet, "uids");
+                JsonElement admins = Field(packet, "uids");
                 if (admins.ValueKind != JsonValueKind.Array) admins = Field(data, "uids");
                 if (admins.ValueKind == JsonValueKind.Array && admins.EnumerateArray().All(IsUserId))
                     Emit(LiveEventKind.AdminList, $"房管名单已更新，共 {admins.GetArrayLength()} 人");
                 break;
             case "room_admin_entrance":
             case "ROOM_ADMIN_REVOKE":
-                var admin = Value(packet, "uname", 64) ?? Value(data, "uname", 64);
+                string? admin = Value(packet, "uname", 64) ?? Value(data, "uname", 64);
                 if (command == "room_admin_entrance")
                     Emit(LiveEventKind.AdminAdd, admin == null ? "新增一名房管" : "被设为房管", admin);
                 else Emit(LiveEventKind.AdminRemove, admin == null ? "撤销一名房管" : "被撤销房管权限", admin);
@@ -204,14 +204,14 @@ internal readonly struct RoomEventReader(
 
     private void Battle(string command)
     {
-        var pkId = PositiveId(packet, "pk_id") ?? PositiveId(data, "pk_id");
-        var stage = command switch
+        string? pkId = PositiveId(packet, "pk_id") ?? PositiveId(data, "pk_id");
+        string stage = command switch
         {
             "PK_BATTLE_PRE" or "PK_BATTLE_PRE_NEW" => "pre",
             "PK_BATTLE_START" or "PK_BATTLE_START_NEW" => "start",
             _ => "end"
         };
-        var battle = stage switch
+        string battle = stage switch
         {
             "pre" => Join("PK 即将开始", Value(data, "uname", 64)),
             "start" => "PK 开始",
@@ -230,7 +230,7 @@ internal readonly struct RoomEventReader(
     {
         if (Clean(text) is not { } body) return;
         id ??= Value(packet, "msg_id", 256) ?? PositiveId(packet, "msg_id");
-        var key = string.IsNullOrEmpty(id) || id == "0" ? null : $"room-{kind}-{id}";
+        string? key = string.IsNullOrEmpty(id) || id == "0" ? null : $"room-{kind}-{id}";
         // 只有明确的发送者字段才能标识活动发起人。开奖名单、房管、PK 对手等不能用来推断发送者。
         long senderId = 0;
         SenderInfo sender = default;
@@ -238,8 +238,8 @@ internal readonly struct RoomEventReader(
         if (kind is LiveEventKind.RedPacketStart or LiveEventKind.LotteryStart or LiveEventKind.Effect or
             LiveEventKind.Activity)
         {
-            var user = Field(data, "sender_uinfo");
-            var profileId = Number(user, "uid");
+            JsonElement user = Field(data, "sender_uinfo");
+            long? profileId = Number(user, "uid");
             senderId = Number(data, "sender_uid") ?? profileId ?? 0;
             sender = SenderInfo.Read(data, user, senderId);
             if (sender.IsAnonymous)
@@ -266,7 +266,7 @@ internal readonly struct RoomEventReader(
 
     private static bool IsUserId(JsonElement value) => value.ValueKind switch
     {
-        JsonValueKind.Number => value.TryGetInt64(out var id) && id > 0,
+        JsonValueKind.Number => value.TryGetInt64(out long id) && id > 0,
         JsonValueKind.String => long.TryParse(value.GetString(), NumberStyles.None, CultureInfo.InvariantCulture,
             out long id) && id > 0,
         _ => false

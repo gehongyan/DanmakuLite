@@ -33,10 +33,10 @@ public sealed class Avatar : CdnThumbnail
     internal static Uri? CroppedSource(Uri original)
     {
         const string prefix = "/bfs/face/";
-        var path = original.AbsolutePath;
+        string path = original.AbsolutePath;
         if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.AsSpan(prefix.Length).ContainsAny('/', '@', '%')
             || original.Query.Length != 0 || original.Fragment.Length != 0) return null;
-        var format = Path.GetExtension(path).ToLowerInvariant() switch
+        string? format = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".jpg" or ".jpeg" => "jpg",
             ".png" or ".webp" or ".gif" => "png",
@@ -60,7 +60,7 @@ public sealed class Avatar : CdnThumbnail
             lock (Fetching)
             {
                 if ((CachedThumbnail(cropped) ?? CachedThumbnail(original)) is { } cached) return cached;
-                if (!Fetching.TryGetValue(original.AbsoluteUri, out var current))
+                if (!Fetching.TryGetValue(original.AbsoluteUri, out TaskCompletionSource<BitmapSource?>? current))
                 {
                     owner = new(TaskCreationOptions.RunContinuationsAsynchronously);
                     Fetching.Add(original.AbsoluteUri, owner);
@@ -93,7 +93,7 @@ public sealed class Avatar : CdnThumbnail
     {
         double radius = Math.Min(ActualWidth, ActualHeight) / 2;
         if (radius <= 0) return;
-        var center = new Point(ActualWidth / 2, ActualHeight / 2);
+        Point center = new(ActualWidth / 2, ActualHeight / 2);
         if (Thumbnail != null)
         {
             context.DrawEllipse(Thumbnail, null, center, radius, radius);
@@ -103,7 +103,7 @@ public sealed class Avatar : CdnThumbnail
         string name = NameText?.Trim() ?? "";
         string initial = name.Length == 0 ? "?" : StringInfo.GetNextTextElement(name);
         context.DrawEllipse(Brushes.PaleTurquoise, null, center, radius, radius);
-        var label = new FormattedText(initial, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+        FormattedText label = new(initial, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             Font, radius, Brushes.DarkSlateGray, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         context.PushClip(new EllipseGeometry(center, radius, radius));
         context.DrawText(label, new Point(center.X - label.Width / 2, center.Y - label.Height / 2));

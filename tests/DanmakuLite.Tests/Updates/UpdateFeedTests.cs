@@ -17,14 +17,14 @@ public sealed class UpdateFeedTests : IDisposable
     [Fact]
     public async Task AuthenticatedUpdateUsesOnlyTheConfiguredDirectoryAndExpectedFileName()
     {
-        var handler = new UpdateHandler(new StringContent(_fixture.Manifest()), new StringContent(Package));
-        using var client = new HttpClient(handler);
-        var feed = new UpdateFeed(client, Root, _fixture.Key);
-        var release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
+        UpdateHandler handler = new(new StringContent(_fixture.Manifest()), new StringContent(Package));
+        using HttpClient client = new(handler);
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+        UpdateRelease release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
         Assert.Equal(new Version(0, 2, 1), release.Version);
         Assert.Equal(7L, release.Size);
         Assert.False(Directory.Exists(_directory));
-        var path = await feed.DownloadAsync(release, _directory, default);
+        string path = await feed.DownloadAsync(release, _directory, default);
         const string name = "DanmakuLite-0.2.1-win-x64-Setup.exe";
         Assert.Equal(Path.Combine(_directory, name), path);
         Assert.Equal(Package, await File.ReadAllTextAsync(path));
@@ -37,7 +37,7 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData("0.1.99")]
     public async Task SameOrOlderReleasesCannotTriggerAnUpdate(string version)
     {
-        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest(version))));
+        using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest(version))));
         Assert.Null(await new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
@@ -52,17 +52,17 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData("0.3.0", 33554433)]
     public async Task InvalidVersionOrSizeIsRejectedEvenIfSigned(string version, long size)
     {
-        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest(version, size))));
+        using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest(version, size))));
         await Assert.ThrowsAsync<InvalidOperationException>(() => new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
     [Fact]
     public async Task InvalidSignatureWrongPublisherAndTamperedMetadataAreRejected()
     {
-        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var original = _fixture.Manifest();
-        var wrongKey = Convert.ToBase64String(other.ExportSubjectPublicKeyInfo());
-        foreach (var (body, key) in new[]
+        using ECDsa other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        string original = _fixture.Manifest();
+        string wrongKey = Convert.ToBase64String(other.ExportSubjectPublicKeyInfo());
+        foreach ((string? body, string? key) in new[]
         {
             (original, wrongKey),
             (original.Replace("0.2.1", "0.2.9"), _fixture.Key),
@@ -73,7 +73,7 @@ public sealed class UpdateFeedTests : IDisposable
             ("<html>", _fixture.Key)
         })
         {
-            using var client = new HttpClient(new UpdateHandler(new StringContent(body)));
+            using HttpClient client = new(new UpdateHandler(new StringContent(body)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => new UpdateFeed(client, Root, key).CheckAsync(Current, default));
         }
     }
@@ -81,10 +81,10 @@ public sealed class UpdateFeedTests : IDisposable
     [Fact]
     public async Task ManifestLimitAppliesWithoutContentLength()
     {
-        var manifest = new StringContent(_fixture.Manifest() + new string(' ', 16384));
+        StringContent manifest = new(_fixture.Manifest() + new string(' ', 16384));
         manifest.Headers.ContentLength = null;
-        using var client = new HttpClient(new UpdateHandler(manifest));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        using HttpClient client = new(new UpdateHandler(manifest));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
         Assert.Contains("过大", error.Message);
     }
@@ -95,13 +95,13 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData("changed")]
     public async Task TruncatedOversizedOrCorruptDownloadsPreserveExistingFilesAndRemoveStaging(string content)
     {
-        var package = new StringContent(content);
+        StringContent package = new(content);
         package.Headers.ContentLength = null;
-        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
-        var feed = new UpdateFeed(client, Root, _fixture.Key);
-        var release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
+        using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+        UpdateRelease release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
         Directory.CreateDirectory(_directory);
-        var previous = Path.Combine(_directory, release.FileName);
+        string previous = Path.Combine(_directory, release.FileName);
         await File.WriteAllTextAsync(previous, "previous");
         await Assert.ThrowsAsync<InvalidOperationException>(() => feed.DownloadAsync(release, _directory, default));
         Assert.Equal(previous, Assert.Single(Directory.GetFiles(_directory)));
@@ -113,11 +113,11 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData(false)]
     public async Task CancellationNeverLeavesAnUnverifiedExecutable(bool cancelBeforeDownload)
     {
-        using var stop = new CancellationTokenSource();
-        var package = new StreamContent(new InterruptedDownload(Encoding.UTF8.GetBytes(Package), stop));
-        using var client = new HttpClient(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
-        var feed = new UpdateFeed(client, Root, _fixture.Key);
-        var release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, stop.Token));
+        using CancellationTokenSource stop = new();
+        StreamContent package = new(new InterruptedDownload(Encoding.UTF8.GetBytes(Package), stop));
+        using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest()), package));
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+        UpdateRelease release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, stop.Token));
         if (cancelBeforeDownload) stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => feed.DownloadAsync(release, _directory, stop.Token));
         if (Directory.Exists(_directory)) Assert.Empty(Directory.GetFiles(_directory));
@@ -131,7 +131,7 @@ public sealed class UpdateFeedTests : IDisposable
     [InlineData("https://name@example.invalid/")]
     public void InsecureOrAmbiguousRootsAreRejected(string url)
     {
-        using var client = new HttpClient(new UpdateHandler());
+        using HttpClient client = new(new UpdateHandler());
         Assert.Throws<ArgumentException>(() => new UpdateFeed(client, new Uri(url), _fixture.Key));
     }
 

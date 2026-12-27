@@ -1,11 +1,11 @@
-using DanmakuLite.Shell;
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using DanmakuLite.Effects;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Shell;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -49,9 +49,9 @@ public sealed class FloatingFeedWindowTests(WpfTestHost host)
     [Fact]
     public Task AppearanceAffectsTheForegroundOnlyAndDismissingReleasesTheFeed() => host.RunAsync(() =>
     {
-        var owner = CreateOwner();
-        var feed = new Grid();
-        var window = new FloatingFeedWindow(owner, new FloatingPane(FeedGroup.Chat, 40, 60), feed, "弹幕");
+        Window owner = CreateOwner();
+        Grid feed = new();
+        FloatingFeedWindow window = new(owner, new FloatingPane(FeedGroup.Chat, 40, 60), feed, "弹幕");
         try
         {
             Assert.False(window.IsVisible);
@@ -61,11 +61,11 @@ public sealed class FloatingFeedWindowTests(WpfTestHost host)
             Assert.Same(owner, window.Owner);
             owner.Topmost = true;
             Assert.True(window.Topmost);
-            var background = new SolidColorBrush(Color.FromArgb(100, 80, 90, 100));
+            SolidColorBrush background = new(Color.FromArgb(100, 80, 90, 100));
             window.ApplyAppearance(true, background, 0.45, true);
-            var frame = Assert.IsType<Border>(window.Content);
+            Border frame = Assert.IsType<Border>(window.Content);
             Assert.Same(background, frame.Background);
-            var foreground = Assert.IsType<DockPanel>(frame.Child);
+            DockPanel foreground = Assert.IsType<DockPanel>(frame.Child);
             Assert.Equal(1, foreground.Opacity);
             Assert.Equal(0.45, Assert.IsType<TextContrastEffect>(foreground.Effect).ForegroundOpacity);
             window.ApplyAppearance(false, Brushes.Transparent, 0.6, false);

@@ -1,5 +1,5 @@
-using DanmakuLite.Models.Layout;
 using System.Collections.ObjectModel;
+using DanmakuLite.Models.Layout;
 
 namespace DanmakuLite.ViewModels.Messages;
 

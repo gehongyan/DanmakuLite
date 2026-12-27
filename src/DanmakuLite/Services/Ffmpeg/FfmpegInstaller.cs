@@ -35,14 +35,14 @@ internal static class FfmpegInstaller
         // 特殊目录可能为空或被重定向到网络位置。绝不回退到当前目录或 PATH。
         if (!Path.IsPathFullyQualified(root) || !char.IsAsciiLetter(root[0]) || root[1] != ':') return null;
         if (new DriveInfo(root).DriveType == DriveType.Network) return null;
-        var executable = Path.Combine(root, relativePath);
-        var info = new ProcessStartInfo(executable)
+        string executable = Path.Combine(root, relativePath);
+        ProcessStartInfo info = new(executable)
         {
             WorkingDirectory = Path.GetDirectoryName(executable),
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+        foreach (string argument in arguments) info.ArgumentList.Add(argument);
         return info;
     }
 
@@ -54,12 +54,12 @@ internal static class FfmpegInstaller
 
         using Process process = new();
         process.StartInfo = info;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
             if (!process.Start()) throw new InvalidOperationException();
-            var exit = process.WaitForExitAsync(timeout.Token);
+            Task exit = process.WaitForExitAsync(timeout.Token);
             // 应用退出时同步请求结束本次安装，不依赖 UI 线程继续调度。
             using CancellationTokenRegistration stop = timeout.Token.Register(static state =>
             {

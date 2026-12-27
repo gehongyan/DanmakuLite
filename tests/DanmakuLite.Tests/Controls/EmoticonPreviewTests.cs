@@ -1,4 +1,3 @@
-using DanmakuLite.ViewModels.Messages;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,6 +6,7 @@ using System.Windows.Media.Imaging;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Controls;
 using DanmakuLite.Tests.Views;
+using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Controls;
@@ -17,10 +17,11 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
     [Fact]
     public Task OnlyEnabledImagesOfferAnOnDemandPreview() => host.RunAsync(() =>
     {
-        var image = new EmoticonImage { Label = "[你好]", Url = "https://i0.hdslb.com/a.png" };
+        EmoticonImage image = new()
+        { Label = "[你好]", Url = "https://i0.hdslb.com/a.png" };
         Assert.Null(image.ToolTip);
         image.EnablePreview();
-        var tooltip = Assert.IsType<EmoticonPreview>(image.ToolTip);
+        EmoticonPreview tooltip = Assert.IsType<EmoticonPreview>(image.ToolTip);
         Assert.Null(tooltip.Content);
         Assert.False(tooltip.IsHitTestVisible);
         Assert.False(tooltip.Focusable);
@@ -30,9 +31,10 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
     [Fact]
     public Task RecycledButtonsUseTheCurrentNameAndImageOrPackageCover() => host.RunAsync(() =>
     {
-        var item = new LiveEmoticon("小熊", "打卡", "sample", "https://i0.hdslb.com/a.png",
+        LiveEmoticon item = new("小熊", "打卡", "sample", "https://i0.hdslb.com/a.png",
             42, true, "https://i0.hdslb.com/cover.png");
-        var button = new Button { DataContext = item };
+        Button button = new()
+        { DataContext = item };
         Assert.Equal((item.Name, item.Url), EmoticonPreview.Source(button));
         button.DataContext = Assert.Single(EmoticonPack.From([item]));
         Assert.Equal((item.Package, item.PackageCover), EmoticonPreview.Source(button));
@@ -45,8 +47,8 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
     public Task PreviewsKeepThePaletteAndEnforceThePickerReadabilityThresholds(int alpha, double opacity, bool contrast) =>
         host.RunAsync(() =>
         {
-            var picker = new EmoticonPicker();
-            var background = new SolidColorBrush(Color.FromArgb((byte)alpha, 12, 34, 56));
+            EmoticonPicker picker = new();
+            SolidColorBrush background = new(Color.FromArgb((byte)alpha, 12, 34, 56));
             picker.ApplyAppearance(false, background, opacity, contrast);
             if (contrast)
             {
@@ -54,7 +56,7 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
                 picker.Arrange(new Rect(picker.DesiredSize));
                 picker.UpdateLayout();
             }
-            var preview = EmoticonPreview.Appearance(picker.Refresh);
+            (Brush Background, double Opacity, bool HighContrast) preview = EmoticonPreview.Appearance(picker.Refresh);
             Assert.Equal(Color.FromArgb((byte)Math.Max(217, alpha), 12, 34, 56),
                 Assert.IsType<SolidColorBrush>(preview.Background).Color);
             Assert.Equal(Math.Max(0.95, opacity), preview.Opacity);
@@ -69,15 +71,15 @@ public sealed class EmoticonPreviewTests(WpfTestHost host)
     public Task PreviewDecodesMorePixelsFromTheOriginalAndPreservesAspectRatio(
         int width, int height, int expectedWidth, int expectedHeight) => host.RunAsync(() =>
     {
-        using var stream = new MemoryStream();
-        var source = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
-        var encoder = new PngBitmapEncoder();
+        using MemoryStream stream = new();
+        WriteableBitmap source = new(width, height, 96, 96, PixelFormats.Bgra32, null);
+        PngBitmapEncoder encoder = new();
         encoder.Frames.Add(BitmapFrame.Create(source));
         encoder.Save(stream);
         stream.Position = 0;
-        var thumbnail = CdnThumbnail.Decode(stream, 96)!;
+        BitmapSource thumbnail = CdnThumbnail.Decode(stream, 96)!;
         stream.Position = 0;
-        var preview = CdnThumbnail.Decode(stream, 320)!;
+        BitmapSource preview = CdnThumbnail.Decode(stream, 320)!;
         Assert.Equal(Math.Min(96, Math.Max(width, height)), Math.Max(thumbnail.PixelWidth, thumbnail.PixelHeight));
         Assert.Equal((expectedWidth, expectedHeight), (preview.PixelWidth, preview.PixelHeight));
         Assert.True(preview.IsFrozen);

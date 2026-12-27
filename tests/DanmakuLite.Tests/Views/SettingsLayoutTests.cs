@@ -1,6 +1,6 @@
-using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Interop;
@@ -14,7 +14,7 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
 {
     private static SettingsView Open()
     {
-        var view = new SettingsView
+        SettingsView view = new()
         {
             FontFamily = new FontFamily("Segoe UI, Noto Sans SC, Microsoft YaHei UI"),
             FontSize = 13, UseLayoutRounding = true
@@ -33,10 +33,10 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     private static void AssertOrder(FrameworkElement column, params FrameworkElement[] controls)
     {
         double bottom = 0;
-        foreach (var item in controls)
+        foreach (FrameworkElement item in controls)
         {
             Assert.True(column.IsAncestorOf(item), item.Name);
-            var point = item.TranslatePoint(default, column);
+            Point point = item.TranslatePoint(default, column);
             Assert.True(point.Y >= bottom, item.Name);
             Assert.True(item.ActualHeight > 0 && item.ActualWidth > 0, item.Name);
             Assert.InRange(point.X + item.ActualWidth, 0, column.ActualWidth + 1);
@@ -47,16 +47,16 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     [Fact]
     public Task ShortUpdateStatusFitsBesideActionsAndLongErrorsCanWrapAndScroll() => host.RunAsync(() =>
     {
-        var view = Open();
-        var size = SettingsWindowPlacement.Preferred;
+        SettingsView view = Open();
+        Size size = SettingsWindowPlacement.Preferred;
         Layout(view, size.Width - 2, size.Height - 51);
-        var before = view.SettingsScroll.ExtentHeight;
+        double before = view.SettingsScroll.ExtentHeight;
         view.ShowUpdate("检查更新", "当前已是最新版本");
         view.UpdateLayout();
         Assert.Equal(before, view.SettingsScroll.ExtentHeight);
         Assert.Equal(0, view.SettingsScroll.ScrollableHeight);
         Assert.True(view.UpdateStatus.TranslatePoint(default, view.Licenses).X >= view.Licenses.ActualWidth);
-        var singleLine = view.UpdateStatus.ActualHeight;
+        double singleLine = view.UpdateStatus.ActualHeight;
         Assert.True(singleLine > 0);
 
         view.ShowUpdate("检查更新", "本次检查未能完成，无法校验安装包，请检查网络连接后重试或稍后再试。");
@@ -71,15 +71,15 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     [Fact]
     public Task ExpandedEventsScrollIndependentlyOfAccountAndUpdateActions() => host.RunAsync(() =>
     {
-        var view = Open();
-        var size = SettingsWindowPlacement.Preferred;
+        SettingsView view = Open();
+        Size size = SettingsWindowPlacement.Preferred;
         Layout(view, size.Width - 2, size.Height - 51);
         AssertOrder(view.Primary, view.Face, view.OpacitySlider, view.FontSlider, view.KeyChoice,
             view.SimpleChinese, view.TranslationAction, view.AutoUpdate, view.UpdateAction);
         AssertOrder(view.Details, view.PresetPanel, view.Shortcuts, view.EventsPanel, view.MessageDisplayToggle);
         Assert.Equal(0, view.SettingsScroll.ScrollableHeight);
         Assert.Equal(0, view.DetailsScroll.ScrollableHeight);
-        var updatePosition = view.UpdateAction.TranslatePoint(default, view);
+        Point updatePosition = view.UpdateAction.TranslatePoint(default, view);
         view.EventsPanel.EventDisplayToggle.IsChecked = true;
         view.EventsPanel.StatisticsToggle.IsChecked = true;
         view.MessageDisplayToggle.IsChecked = true;
@@ -96,9 +96,9 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     [Fact]
     public Task NarrowAndWideLayoutsKeepOneSetOfControlsAndTheirSelections() => host.RunAsync(() =>
     {
-        var view = Open();
+        SettingsView view = Open();
         view.EventsPanel.EventDisplayToggle.IsChecked = true;
-        var tab = (RadioButton)view.EventsPanel.EventGroups.Children[1];
+        RadioButton tab = (RadioButton)view.EventsPanel.EventGroups.Children[1];
         tab.IsChecked = true;
         view.Changed += () => throw new InvalidOperationException("调整窗口大小不应更改设置");
         ReadOnlySpan<int> widths = [798, 318, 679, 680, 334, 798];
@@ -127,9 +127,9 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     [Fact]
     public Task ReadingOptionsFollowTheFirstAndLastNonSilentEvent() => host.RunAsync(() =>
     {
-        var view = Open();
+        SettingsView view = Open();
         Assert.Equal(Visibility.Collapsed, view.UnreadOptions.Visibility);
-        var gift = view.EventsPanel.EventSections.Children.Cast<StackPanel>()
+        EventSettingRow gift = view.EventsPanel.EventSections.Children.Cast<StackPanel>()
             .SelectMany(group => group.Children.Cast<EventSettingRow>())
             .Single(item => item.Kind == LiveEventKind.Gift);
         gift.Manual.IsChecked = true;

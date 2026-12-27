@@ -20,12 +20,12 @@ internal sealed class ScriptedWebSocket(params byte[][] incoming) : WebSocket
         if (_index == incoming.Length)
             return Task.FromResult(new WebSocketReceiveResult(0, WebSocketMessageType.Close, true));
 
-        var frame = incoming[_index];
+        byte[] frame = incoming[_index];
         // Split inside the length header as well as at the caller's receive-buffer boundary.
-        var count = Math.Min(frame.Length - _offset, _offset == 0 ? Math.Min(7, buffer.Count) : buffer.Count);
+        int count = Math.Min(frame.Length - _offset, _offset == 0 ? Math.Min(7, buffer.Count) : buffer.Count);
         frame.AsSpan(_offset, count).CopyTo(buffer.AsSpan());
         _offset += count;
-        var end = _offset == frame.Length;
+        bool end = _offset == frame.Length;
         if (end)
         {
             _index++;

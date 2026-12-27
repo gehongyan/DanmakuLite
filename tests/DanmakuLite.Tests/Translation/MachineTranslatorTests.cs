@@ -21,16 +21,16 @@ public sealed class MachineTranslatorTests
     {
         const string text = "花 + 星星 & 😀\nA=3%";
         const string secret = "baidu-secret";
-        var handler = new TranslationHandler("""{"trans_result":[{"dst":"第一句"},{"dst":"第二句"}]}""");
-        using var http = new HttpClient(handler);
-        var options = Baidu with { Source = source, Target = target };
-        var translated = await new CaptionTranslator(http).TranslateAsync(options, secret, text, default);
+        TranslationHandler handler = new("""{"trans_result":[{"dst":"第一句"},{"dst":"第二句"}]}""");
+        using HttpClient http = new(handler);
+        TranslationOptions options = Baidu with { Source = source, Target = target };
+        string translated = await new CaptionTranslator(http).TranslateAsync(options, secret, text, default);
         Assert.Equal("第一句 第二句", translated);
         Assert.Equal("https://fanyi-api.baidu.com/api/trans/vip/translate", handler.Endpoint!.AbsoluteUri);
         Assert.Null(handler.Authorization);
         Assert.Null(handler.GoogleKey);
         Assert.DoesNotContain(secret, handler.Form);
-        var form = handler.Form!.Split('&').Select(field => field.Split('=', 2))
+        Dictionary<string, string> form = handler.Form!.Split('&').Select(field => field.Split('=', 2))
             .ToDictionary(field => field[0], field => WebUtility.UrlDecode(field[1]));
         Assert.Equal(6, form.Count);
         Assert.Equal(Baidu.BaiduAppId, form["appid"]);
@@ -38,7 +38,7 @@ public sealed class MachineTranslatorTests
         Assert.Equal(from, form["from"]);
         Assert.Equal(to, form["to"]);
         Assert.Matches("^[0-9]+$", form["salt"]);
-        var bytes = Encoding.UTF8.GetBytes("123456789" + text + form["salt"] + secret);
+        byte[] bytes = Encoding.UTF8.GetBytes("123456789" + text + form["salt"] + secret);
         Assert.Equal(Convert.ToHexStringLower(MD5.HashData(bytes)), form["sign"]);
     }
 
@@ -50,10 +50,10 @@ public sealed class MachineTranslatorTests
     public async Task GoogleSendsPlainTextJsonAndOnlyTheDedicatedKeyHeader(string source, string target,
         string? sourceCode, string targetCode)
     {
-        var handler = new TranslationHandler("""{"data":{"translations":[{"translatedText":"A &amp; B"}]}}""");
-        using var http = new HttpClient(handler);
-        var options = Google with { Source = source, Target = target };
-        var result = await new CaptionTranslator(http).TranslateAsync(options, "google-key", "字幕", default);
+        TranslationHandler handler = new("""{"data":{"translations":[{"translatedText":"A &amp; B"}]}}""");
+        using HttpClient http = new(handler);
+        TranslationOptions options = Google with { Source = source, Target = target };
+        string result = await new CaptionTranslator(http).TranslateAsync(options, "google-key", "字幕", default);
         Assert.Equal("A & B", result);
         Assert.Equal("https://translation.googleapis.com/language/translate/v2", handler.Endpoint!.AbsoluteUri);
         Assert.Equal("google-key", handler.GoogleKey);
@@ -72,10 +72,10 @@ public sealed class MachineTranslatorTests
     [Fact]
     public async Task InvalidCredentialsUnsupportedLanguagesAndExcessiveLengthSendNothing()
     {
-        var handler = new TranslationHandler("");
-        using var http = new HttpClient(handler);
-        var service = new CaptionTranslator(http);
-        foreach (var (options, key, text) in new[]
+        TranslationHandler handler = new("");
+        using HttpClient http = new(handler);
+        CaptionTranslator service = new(http);
+        foreach ((TranslationOptions? options, string? key, string? text) in new[]
         {
             (Baidu, "", "hello"), (Google, "bad\nkey", "hello"), (Baidu with { BaiduAppId = "abc" }, "key", "hello"),
             (Google with { Source = "粤语" }, "key", "hello"), (Google with { Target = "粤语" }, "key", "hello"),
@@ -93,8 +93,8 @@ public sealed class MachineTranslatorTests
     [InlineData(false, """{"data":{"translations":[]}}""")]
     public async Task InvalidMachineResponsesKeepProviderDetailsPrivate(bool baidu, string content)
     {
-        using var http = new HttpClient(new TranslationHandler(content));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        using HttpClient http = new(new TranslationHandler(content));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             new CaptionTranslator(http).TranslateAsync(baidu ? Baidu : Google, "private-key", "hello", default));
         Assert.DoesNotContain("private", error.Message);
     }

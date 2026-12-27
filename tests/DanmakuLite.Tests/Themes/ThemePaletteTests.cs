@@ -21,16 +21,16 @@ public sealed class ThemePaletteTests(WpfTestHost host)
     public Task PickerOpacityKeepsTheWindowFillSeparateFromItsControls(bool light, int fill, int ink) =>
         host.RunAsync(() =>
         {
-            var chat = new ChatView();
+            ChatView chat = new();
             Assert.True(chat.Composer.EmojiPopup.AllowsTransparency);
-            var picker = chat.Composer.EmojiPanel;
+            EmoticonPicker picker = chat.Composer.EmojiPanel;
             picker.Visibility = Visibility.Visible;
-            var color = ThemePalette.Background(light);
+            Color color = ThemePalette.Background(light);
             color.A = (byte)(fill * 255 / 100);
-            var brush = new SolidColorBrush(color);
+            SolidColorBrush brush = new(color);
             picker.ApplyAppearance(light, brush, ink / 100d, highContrast: false);
             Assert.Equal(color, brush.Color);
-            var applied = Assert.IsType<SolidColorBrush>(picker.Frame.Background).Color;
+            Color applied = Assert.IsType<SolidColorBrush>(picker.Frame.Background).Color;
             Assert.Equal((color.R, color.G, color.B), (applied.R, applied.G, applied.B));
             Assert.Equal(Math.Max(217, (int)color.A), applied.A);
             Assert.Equal(1, picker.Opacity);
@@ -38,13 +38,13 @@ public sealed class ThemePaletteTests(WpfTestHost host)
             picker.Measure(new Size(268, 400));
             picker.Arrange(new Rect(picker.DesiredSize));
             picker.UpdateLayout();
-            var image = new RenderTargetBitmap(268, (int)picker.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            RenderTargetBitmap image = new(268, (int)picker.ActualHeight, 96, 96, PixelFormats.Pbgra32);
             image.Render(picker);
-            var pixel = new byte[4];
+            byte[] pixel = new byte[4];
             image.CopyPixels(new Int32Rect(100, 4, 1, 1), pixel, 4, 0);
             Assert.Equal(applied.A, pixel[3]);
             if (fill != 0) return;
-            var tab = picker.GeneralTab.TranslatePoint(new Point(8, 10), picker);
+            Point tab = picker.GeneralTab.TranslatePoint(new Point(8, 10), picker);
             image.CopyPixels(new Int32Rect((int)tab.X, (int)tab.Y, 1, 1), pixel, 4, 0);
             Assert.InRange(pixel[3], 252, 255);
         });
@@ -52,11 +52,11 @@ public sealed class ThemePaletteTests(WpfTestHost host)
     [Fact]
     public Task PickerContrastAppliesOpacityOnceAndPreservesSearch() => host.RunAsync(() =>
     {
-        var picker = new EmoticonPicker();
+        EmoticonPicker picker = new();
         picker.Search.Text = "比心";
         picker.ApplyAppearance(false, Brushes.Transparent, 0.47, highContrast: true);
         Assert.Equal(1, picker.ForegroundLayer.Opacity);
-        var effect = Assert.IsType<TextContrastEffect>(picker.ForegroundLayer.Effect);
+        TextContrastEffect effect = Assert.IsType<TextContrastEffect>(picker.ForegroundLayer.Effect);
         Assert.Equal(0.95, effect.ForegroundOpacity);
         picker.ApplyAppearance(true, Brushes.White, 0.15, highContrast: false);
         Assert.Null(picker.ForegroundLayer.Effect);
@@ -68,12 +68,13 @@ public sealed class ThemePaletteTests(WpfTestHost host)
     [Fact]
     public Task ChangingPaletteRecolorsExistingControlsWithoutLosingTheDraft() => host.RunAsync(() =>
     {
-        var chat = new ChatView();
-        var root = new Grid { Children = { chat } };
+        ChatView chat = new();
+        Grid root = new()
+        { Children = { chat } };
         root.Measure(new Size(336, 388));
         root.Arrange(new Rect(0, 0, 336, 388));
         chat.Composer.Input.Text = "待发送";
-        var original = chat.Composer.Input.Foreground;
+        Brush original = chat.Composer.Input.Foreground;
         Assert.Equal(Colors.White, Assert.IsType<SolidColorBrush>(original).Color);
 
         ThemePalette.Apply(root, light: true);
@@ -93,11 +94,12 @@ public sealed class ThemePaletteTests(WpfTestHost host)
     [Fact]
     public Task ReapplyingTheSameModePreservesOtherResourcesAndOtherWindows() => host.RunAsync(() =>
     {
-        var first = new Grid();
-        var second = new Grid();
-        var custom = new ResourceDictionary { ["Local"] = Brushes.Gray };
+        Grid first = new();
+        Grid second = new();
+        ResourceDictionary custom = new()
+        { ["Local"] = Brushes.Gray };
         first.Resources.MergedDictionaries.Add(custom);
-        var dark = second.FindResource("Ink");
+        object dark = second.FindResource("Ink");
 
         ThemePalette.Apply(first, light: true);
         ThemePalette.Apply(first, light: true);

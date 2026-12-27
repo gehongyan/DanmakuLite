@@ -16,7 +16,7 @@ public sealed class RoomMenuTests(WpfTestHost host)
     [InlineData(true)]
     public Task MenuUsesWindowPaletteAndFitsNarrowWindows(bool light) => host.RunAsync(() =>
     {
-        var menu = new RoomMenu(() => 101, _ => { }, (_, _) => { });
+        RoomMenu menu = new(() => 101, _ => { }, (_, _) => { });
         ThemePalette.Apply(menu, light);
         menu.Measure(new Size(240, double.PositiveInfinity));
         menu.Arrange(new Rect(menu.DesiredSize));
@@ -31,9 +31,9 @@ public sealed class RoomMenuTests(WpfTestHost host)
     public Task AvatarAndMenuReadTheCurrentRoomAtClickTime() => host.RunAsync(() =>
     {
         StrongBox<long?> currentRoom = new(101);
-        var opened = new List<string>();
-        var copied = new List<string>();
-        var menu = new RoomMenu(() => currentRoom.Value, opened.Add, (text, _) => copied.Add(text));
+        List<string> opened = new();
+        List<string> copied = new();
+        RoomMenu menu = new(() => currentRoom.Value, opened.Add, (text, _) => copied.Add(text));
         Assert.Equal(Visibility.Collapsed, menu.RestoreItem.Visibility);
 
         menu.OpenRoom();
@@ -58,7 +58,7 @@ public sealed class RoomMenuTests(WpfTestHost host)
     public Task MiniMenuCanRestoreWithoutOpeningOrCopyingAnything() => host.RunAsync(() =>
     {
         int restored = 0;
-        var menu = new RoomMenu(() => 101, _ => Assert.Fail("不应打开浏览器"),
+        RoomMenu menu = new(() => 101, _ => Assert.Fail("不应打开浏览器"),
             (_, _) => Assert.Fail("不应写入剪贴板"), () => restored++);
         Assert.Equal(Visibility.Visible, menu.RestoreItem.Visibility);
         Click(menu.RestoreItem);

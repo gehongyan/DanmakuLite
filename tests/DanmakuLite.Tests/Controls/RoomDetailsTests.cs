@@ -13,7 +13,7 @@ public sealed class RoomDetailsTests(WpfTestHost host)
 
     private static void Layout(FrameworkElement element, int width)
     {
-        var size = new Size(width, 52);
+        Size size = new(width, 52);
         element.Measure(size);
         element.Arrange(new Rect(size));
         element.UpdateLayout();
@@ -22,10 +22,12 @@ public sealed class RoomDetailsTests(WpfTestHost host)
     [Fact]
     public Task HeaderUsesRemainingSpaceAndRetainsFullHoverTextWhenActionsTakeMoreRoom() => host.RunAsync(() =>
     {
-        var details = new RoomDetails();
-        var buttons = new StackPanel { Width = 150 };
-        var header = new DockPanel { Children = { buttons, new Button { Width = 140 }, details } };
-        var body = Assert.IsType<Border>(details.Children[0]);
+        RoomDetails details = new();
+        StackPanel buttons = new()
+        { Width = 150 };
+        DockPanel header = new()
+        { Children = { buttons, new Button { Width = 140 }, details } };
+        Border body = Assert.IsType<Border>(details.Children[0]);
         details.SetRoom(Room);
         Layout(header, 520);
         Assert.Equal(Visibility.Visible, body.Visibility);
@@ -36,7 +38,7 @@ public sealed class RoomDetailsTests(WpfTestHost host)
         Layout(header, 520);
         Assert.Equal(Visibility.Collapsed, body.Visibility);
         details.SetRoom(Room with { Title = "新标题\r\n下半场", Area = "演奏" });
-        var hint = details.Hint("点击切换直播间");
+        TextBlock hint = details.Hint("点击切换直播间");
         Assert.Equal("模拟主播 · 101\n新标题 下半场\n演奏\n点击切换直播间", hint.Text);
         Assert.Equal(TextWrapping.Wrap, hint.TextWrapping);
         Layout(header, 720);
@@ -48,7 +50,7 @@ public sealed class RoomDetailsTests(WpfTestHost host)
     [Fact]
     public Task MissingMetadataAndLeavingTheRoomDoNotLeakPreviousTitles() => host.RunAsync(() =>
     {
-        var details = new RoomDetails();
+        RoomDetails details = new();
         Layout(details, 250);
         details.SetRoom(Room);
         details.SetRoom(Room with { Title = "", Area = "闲聊" });

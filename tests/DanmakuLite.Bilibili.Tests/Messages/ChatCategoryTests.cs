@@ -10,15 +10,15 @@ public sealed class ChatCategoryTests
     private static LiveMessage Read(string text, int guardLevel, object? emote = null, object? extra = null,
         string cmd = "DANMU_MSG")
     {
-        var metadata = new object?[16];
+        object?[] metadata = new object?[16];
         metadata[13] = emote;
         metadata[15] = new { extra };
-        var info = new object?[8];
+        object?[] info = new object?[8];
         info[0] = metadata;
         info[1] = text;
         info[2] = new object[] { 7, "观众" };
         info[7] = guardLevel;
-        var messages = new List<LiveMessage>();
+        List<LiveMessage> messages = new();
         LiveMessageReader.Read(JsonSerializer.SerializeToElement(new { cmd, info }), DateTimeOffset.UnixEpoch, messages.Add);
         return Assert.Single(messages);
     }
@@ -26,7 +26,7 @@ public sealed class ChatCategoryTests
     [Fact]
     public void TextAndStandaloneEmoticonsCanBeFilteredSeparatelyForEachMembership()
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         var sticker = new { emoticon_unique = "room_1", url = Picture };
         timeline.Accept(Read("你好", 0));
         timeline.Accept(Read("鼓掌", 0, sticker));
@@ -37,7 +37,7 @@ public sealed class ChatCategoryTests
         LiveEventKind[] kinds = [LiveEventKind.Chat, LiveEventKind.EmoticonChat, LiveEventKind.GuardChat,
             LiveEventKind.GuardEmoticonChat, LiveEventKind.Mirror];
         Assert.Equal(kinds, timeline.Read(MessageKind.Chat).Select(row => row.Message.Category!.Value));
-        foreach (var kind in kinds)
+        foreach (LiveEventKind kind in kinds)
         {
             timeline.SetVisibleEvents([kind]);
             Assert.Equal(kind, Assert.Single(timeline.Read()).Message.Category);
@@ -54,12 +54,12 @@ public sealed class ChatCategoryTests
     [InlineData("🙂", 0, LiveEventKind.Chat)]
     public void OnlyKnownShortcodesAndWhitespaceCountAsInlineEmoticonChat(string text, int guardLevel, LiveEventKind expected)
     {
-        var emots = new Dictionary<string, object>
+        Dictionary<string, object> emots = new()
         {
             ["[花]"] = new { url = Picture },
             ["[赞]"] = new { url = Picture }
         };
-        var message = Read(text, guardLevel, extra: JsonSerializer.Serialize(new { emots }));
+        LiveMessage message = Read(text, guardLevel, extra: JsonSerializer.Serialize(new { emots }));
         Assert.Equal(expected, message.Category);
         Assert.Equal(text.Trim(), message.Text);
     }
@@ -67,7 +67,7 @@ public sealed class ChatCategoryTests
     [Fact]
     public void EitherTheStandaloneIdentifierOrALegacyPictureIdentifiesAnEmoticon()
     {
-        var fallback = Read("鼓掌", 3, new { emoticon_unique = "room_1" });
+        LiveMessage fallback = Read("鼓掌", 3, new { emoticon_unique = "room_1" });
         Assert.Equal(LiveEventKind.GuardEmoticonChat, fallback.Category);
         Assert.Null(fallback.Emoticons);
         Assert.Equal("[鼓掌]", fallback.Text);

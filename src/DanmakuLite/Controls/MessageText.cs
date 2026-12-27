@@ -97,7 +97,7 @@ public sealed class MessageText : TextBlock
         Inlines.Clear();
         ToolTip = null;
         if (DataContext is not ChatLine line) return;
-        var medal = ShowMedals ? line.Medal : null;
+        FanMedal? medal = ShowMedals ? line.Medal : null;
         bool anchor = line.IsAnchor;
         bool wealth = ShowWealthLevel && line.WealthLevel > 0;
         // SC 正文由模板单独显示，隐藏空的标题文字以免留下空行。
@@ -113,7 +113,7 @@ public sealed class MessageText : TextBlock
         {
             if (line.GiftIconUrl is { } url)
             {
-                var icon = new EmoticonImage
+                EmoticonImage icon = new()
                 {
                     Url = url, Label = "🎁", Width = 20, Height = 20,
                     Margin = new Thickness(0, 0, 4, 0), FallbackFontSize = 14
@@ -125,18 +125,18 @@ public sealed class MessageText : TextBlock
         }
         if (line.Event == LiveEventKind.Mirror)
         {
-            var source = new Run("跨房  ") { FontWeight = FontWeights.SemiBold };
+            Run source = new("跨房  ") { FontWeight = FontWeights.SemiBold };
             source.SetResourceReference(ForegroundProperty, "Mint");
             Inlines.Add(source);
         }
         if (ShowNickname && line.Nickname.Length != 0)
         {
-            var nickname = new Run(line.Nickname) { FontWeight = FontWeights.SemiBold };
+            Run nickname = new(line.Nickname) { FontWeight = FontWeights.SemiBold };
             if (line.Kind == MessageKind.Chat) nickname.SetResourceReference(ForegroundProperty, "Muted");
             Inlines.Add(nickname);
             if (line.Kind == MessageKind.Gift)
             {
-                var verb = new Run(" 送出 ");
+                Run verb = new(" 送出 ");
                 verb.SetResourceReference(ForegroundProperty, "Ink");
                 Inlines.Add(verb);
             }
@@ -162,7 +162,8 @@ public sealed class MessageText : TextBlock
         if (line.Translation == null) return;
         if (line.ShowOriginal) Inlines.Add(new LineBreak());
         else ToolTip = line.Text;
-        var mark = new TranslationMark { Margin = new Thickness(0, 0, 4, 0) };
+        TranslationMark mark = new()
+        { Margin = new Thickness(0, 0, 4, 0) };
         Inlines.Add(new InlineUIContainer(mark) { BaselineAlignment = BaselineAlignment.Center });
         Inlines.Add(new Run(line.Translation));
     }
@@ -178,7 +179,7 @@ public sealed class MessageText : TextBlock
         {
             int next = text.Length;
             ChatEmoticon? match = null;
-            foreach (var emote in emotes)
+            foreach (ChatEmoticon emote in emotes)
             {
                 if (emote.Label.Length == 0) continue;
                 int index = text.IndexOf(emote.Label, offset, StringComparison.Ordinal);
@@ -189,7 +190,7 @@ public sealed class MessageText : TextBlock
             if (match == null) break;
             if (next > offset) Inlines.Add(new Run(text[offset..next]));
             bool single = text == match.Label;
-            var image = new EmoticonImage
+            EmoticonImage image = new()
             {
                 Label = match.Label, Url = match.Url, FitImageWidth = true,
                 MaxWidth = single ? 88 : 62, Height = single ? 32 : 22,

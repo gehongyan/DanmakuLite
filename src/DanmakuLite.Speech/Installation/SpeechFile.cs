@@ -19,8 +19,8 @@ internal sealed record SpeechFile(string Name, int Size, string Sha256)
     internal async Task<bool> VerifyAsync(string folder, CancellationToken ct)
     {
         if (!HasExpectedSize(folder)) return false;
-        await using var file = File.OpenRead(Path.Combine(folder, Name));
-        var actual = await SHA256.HashDataAsync(file, ct).ConfigureAwait(false);
+        await using FileStream file = File.OpenRead(Path.Combine(folder, Name));
+        byte[] actual = await SHA256.HashDataAsync(file, ct).ConfigureAwait(false);
         return Convert.ToHexString(actual) == Sha256;
     }
 }

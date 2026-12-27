@@ -30,7 +30,7 @@ internal sealed record EventGroup(FeedGroup Id, string Name, LiveEventKind[] Eve
 
     internal static FeedGroup NextId(IEnumerable<EventGroup> groups)
     {
-        var free = groups.Aggregate(FeedGroup.Custom, (mask, item) => mask & ~item.Id);
+        FeedGroup free = groups.Aggregate(FeedGroup.Custom, (mask, item) => mask & ~item.Id);
         return free & (FeedGroup)(-(int)free);
     }
 }

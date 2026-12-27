@@ -17,13 +17,13 @@ public sealed class LoginTests
     [InlineData("account.bilibili.com")]
     public async Task LoginPollPreservesOnlyAllowedSessionCookiesAndClearsOnLogout(string host)
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Created.Replace("passport.bilibili.com", host));
         handler.Queue("""{"code":0,"data":{"code":86101}}""");
         handler.Queue("""{"code":0,"data":{"code":86090}}""");
         handler.Queue(Confirmed, "SESSDATA=session%2Cexample", "DedeUserID=789", "bili_jct=csrf", "unrelated=discard");
-        using var client = new BilibiliClient(handler);
-        var qr = await client.CreateQrAsync(default);
+        using BilibiliClient client = new(handler);
+        QrLogin qr = await client.CreateQrAsync(default);
         Assert.Equal(host, new Uri(qr.Url).Host);
         Assert.Equal("testkey", qr.Key);
         Assert.DoesNotContain(qr.Key, qr.ToString());
@@ -31,7 +31,7 @@ public sealed class LoginTests
         Assert.Equal(QrState.Scanned, await client.PollQrAsync(qr.Key, default));
         Assert.Empty(client.ExportSession());
         Assert.Equal(QrState.Confirmed, await client.PollQrAsync(qr.Key, default));
-        var saved = client.ExportSession();
+        string saved = client.ExportSession();
         Assert.DoesNotContain("discard", saved);
         client.ClearSession();
         Assert.Empty(client.ExportSession());
@@ -39,7 +39,7 @@ public sealed class LoginTests
         handler.Queue((req, _) =>
         {
             Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri!.AbsoluteUri);
-            var cookie = Assert.Single(req.Headers.GetValues("Cookie"));
+            string cookie = Assert.Single(req.Headers.GetValues("Cookie"));
             Assert.Contains("SESSDATA=session%2Cexample", cookie);
             Assert.Contains("bili_jct=csrf", cookie);
             return Task.FromResult(ApiHandler.Reply(SignedIn));
@@ -50,12 +50,12 @@ public sealed class LoginTests
     [Fact]
     public async Task ExpiredScanDoesNotRemovePreviousAccountOrKeepPolling()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Created);
         handler.Queue("""{"code":0,"data":{"code":86038}}""");
-        using var client = handler.SignedIn();
-        var session = client.ExportSession();
-        var qr = await client.CreateQrAsync(default);
+        using BilibiliClient client = handler.SignedIn();
+        string session = client.ExportSession();
+        QrLogin qr = await client.CreateQrAsync(default);
         Assert.Equal(QrState.Expired, await client.PollQrAsync(qr.Key, default));
         Assert.Equal(QrState.Expired, await client.PollQrAsync(qr.Key, default));
         Assert.Equal(2, handler.RequestCount);
@@ -65,19 +65,19 @@ public sealed class LoginTests
     [Fact]
     public async Task LateConfirmationCannotRestoreAccountAfterLogout()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Created);
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.Queue(async (_, ct) =>
         {
             entered.SetResult();
             await release.Task.WaitAsync(ct);
             return ApiHandler.Reply(Confirmed, "SESSDATA=late", "bili_jct=late");
         });
-        using var client = new BilibiliClient(handler);
-        var qr = await client.CreateQrAsync(default);
-        var result = client.PollQrAsync(qr.Key, default);
+        using BilibiliClient client = new(handler);
+        QrLogin qr = await client.CreateQrAsync(default);
+        Task<QrState> result = client.PollQrAsync(qr.Key, default);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         client.ClearSession();
         release.SetResult();
@@ -88,12 +88,12 @@ public sealed class LoginTests
     [Fact]
     public async Task ConfirmationWithoutRequiredCookiesIsRejected()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue(Created);
         handler.Queue(Confirmed);
-        using var client = new BilibiliClient(handler);
-        var qr = await client.CreateQrAsync(default);
-        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.PollQrAsync(qr.Key, default));
+        using BilibiliClient client = new(handler);
+        QrLogin qr = await client.CreateQrAsync(default);
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.PollQrAsync(qr.Key, default));
         Assert.Equal(-101, error.Code);
         Assert.Empty(client.ExportSession());
     }
@@ -101,29 +101,29 @@ public sealed class LoginTests
     [Fact]
     public async Task InvalidQrHostDoesNotReachTheDisplay()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue("""{"code":0,"data":{"url":"https://passport.bilibili.com.example.org/","qrcode_key":"a"}}""");
-        using var client = new BilibiliClient(handler);
+        using BilibiliClient client = new(handler);
         await Assert.ThrowsAsync<BilibiliException>(() => client.CreateQrAsync(default));
     }
 
     [Fact]
     public async Task GuestNavigationHasNoAccountAndMismatchedIdentityIsRejected()
     {
-        var handler = new ApiHandler();
+        ApiHandler handler = new();
         handler.Queue("""{"code":-101,"data":{"isLogin":false}}""");
         handler.Queue("""{"code":0,"data":{"mid":456}}""");
-        using var client = handler.SignedIn();
+        using BilibiliClient client = handler.SignedIn();
         Assert.Null(await client.GetAccountAsync(default));
-        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetAccountAsync(default));
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetAccountAsync(default));
         Assert.Equal(-101, error.Code);
     }
 
     [Fact]
     public void SessionParsingRejectsInvalidOrUnsupportedDataWithoutReportingItsContents()
     {
-        using var client = new BilibiliClient(new ApiHandler());
-        var error = Assert.Throws<InvalidDataException>(() => client.ImportSession("""[{"Name":"other","Value":"private-marker"}]"""));
+        using BilibiliClient client = new(new ApiHandler());
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => client.ImportSession("""[{"Name":"other","Value":"private-marker"}]"""));
         Assert.DoesNotContain("private-marker", error.ToString());
         Assert.Throws<InvalidDataException>(() => client.ImportSession("{"));
         client.ImportSession("""[{"Name":"SESSDATA","Value":"old","ExpiresUtc":"2020-01-01T00:00:00Z"}]""");

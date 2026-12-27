@@ -11,7 +11,7 @@ internal static class WindowsTheme
         try
         {
             // Windows 允许应用和任务栏使用不同的配色。只读取当前用户的应用模式。
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             return key?.GetValue("AppsUseLightTheme") is 1;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)

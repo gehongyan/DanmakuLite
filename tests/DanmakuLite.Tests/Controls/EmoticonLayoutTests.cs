@@ -14,8 +14,8 @@ public sealed class EmoticonLayoutTests(WpfTestHost host)
 {
     private static string Cache(int width, int height)
     {
-        var uri = new Uri($"https://i0.hdslb.com/test/inline-{width}-{height}.png");
-        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null,
+        Uri uri = new($"https://i0.hdslb.com/test/inline-{width}-{height}.png");
+        BitmapSource bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null,
             new byte[width * height * 4], width * 4);
         bitmap.Freeze();
         CdnThumbnail.CacheImage(uri, 96, bitmap);
@@ -30,18 +30,19 @@ public sealed class EmoticonLayoutTests(WpfTestHost host)
         int width, int height, int expectedWidth) => host.RunAsync(() =>
     {
         // 虚拟列表会先测量再触发 Loaded。只复现单个表情的生命周期，避免旧实现卡死整个测试进程。
-        var image = new EmoticonImage
+        EmoticonImage image = new()
         {
             Url = Cache(width, height), FitImageWidth = true, MaxWidth = 62, Height = 22,
             HorizontalAlignment = HorizontalAlignment.Left
         };
-        var available = new Size(100, 40);
-        var expected = new Size(expectedWidth, 22);
+        Size available = new(100, 40);
+        Size expected = new(expectedWidth, 22);
         image.Measure(available);
         Assert.Equal(expected, image.DesiredSize);
 
-        using var source = new HwndSource(new HwndSourceParameters("InlineEmoticon") { WindowStyle = 0 });
-        var panel = new Border { Width = available.Width, Height = available.Height };
+        using HwndSource source = new(new HwndSourceParameters("InlineEmoticon") { WindowStyle = 0 });
+        Border panel = new()
+        { Width = available.Width, Height = available.Height };
         source.RootVisual = panel;
         for (int pass = 0; pass < 2; pass++)
         {
@@ -63,8 +64,9 @@ public sealed class EmoticonLayoutTests(WpfTestHost host)
     [Fact]
     public Task ReplacingTheUrlBeforeLoadingRecomputesCachedWidth() => host.RunAsync(() =>
     {
-        var image = new EmoticonImage { Url = Cache(44, 22), FitImageWidth = true, Height = 22 };
-        var available = new Size(100, 40);
+        EmoticonImage image = new()
+        { Url = Cache(44, 22), FitImageWidth = true, Height = 22 };
+        Size available = new(100, 40);
         image.Measure(available);
         Assert.Equal(new Size(44, 22), image.DesiredSize);
         image.Url = Cache(10, 10);

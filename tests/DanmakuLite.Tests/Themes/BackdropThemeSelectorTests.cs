@@ -7,7 +7,7 @@ public sealed class BackdropThemeSelectorTests
     [Fact]
     public void FirstClearSampleSelectsDarkTextOnBrightBackgroundDespiteOutliers()
     {
-        var selector = new BackdropThemeSelector();
+        BackdropThemeSelector selector = new();
         Assert.False(selector.Update([]));
         Assert.False(selector.Update([255, 255]));
         Assert.False(selector.Update([0, 255, 0, 255]));
@@ -21,7 +21,7 @@ public sealed class BackdropThemeSelectorTests
     [Fact]
     public void ChangingDirectionRequiresTwoConsecutiveSamplesAfterInitialSelection()
     {
-        var selector = new BackdropThemeSelector();
+        BackdropThemeSelector selector = new();
         Assert.False(selector.Update([16, 40, 32]));
         Assert.False(selector.Update([255, 255, 255]));
         Assert.False(selector.Update([16, 40, 32]));
@@ -39,10 +39,10 @@ public sealed class BackdropThemeSelectorTests
     [Fact]
     public void UncertainSamplesKeepTheCurrentThemeAndCancelPendingChanges()
     {
-        var selector = new BackdropThemeSelector();
+        BackdropThemeSelector selector = new();
         selector.Update([255, 255, 255]);
         byte[][] uncertain = [[], [0, 0], [0, 255, 0, 255], [109, 128, 147]];
-        foreach (var sample in uncertain)
+        foreach (byte[] sample in uncertain)
         {
             Assert.False(selector.Update([0, 0, 0]));
             Assert.False(selector.Update(sample));

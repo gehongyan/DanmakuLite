@@ -38,12 +38,12 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
     {
         gesture = default;
         if (string.IsNullOrWhiteSpace(text)) return false;
-        var parts = text.Split('+', StringSplitOptions.TrimEntries);
+        string[] parts = text.Split('+', StringSplitOptions.TrimEntries);
         if (parts.Length > 4) return false;
-        var modifiers = ModifierKeys.None;
-        for (var i = 0; i < parts.Length - 1; i++)
+        ModifierKeys modifiers = ModifierKeys.None;
+        for (int i = 0; i < parts.Length - 1; i++)
         {
-            var modifier = parts[i].ToUpperInvariant() switch
+            ModifierKeys modifier = parts[i].ToUpperInvariant() switch
             {
                 "CTRL" => ModifierKeys.Control,
                 "ALT" => ModifierKeys.Alt,
@@ -54,17 +54,17 @@ internal readonly record struct HotKeyGesture(Key Key, ModifierKeys Modifiers)
             modifiers |= modifier;
         }
 
-        var name = parts[^1];
+        string name = parts[^1];
         if (name.Length == 1 && char.IsAsciiDigit(name[0]))
             return TryCreate(Key.D0 + (name[0] - '0'), modifiers, out gesture);
         // 禁止把数字或逗号分隔的组合当成枚举值解析。
         return name.Length != 0 && char.IsAsciiLetter(name[0]) && !name.Contains(',') &&
-            Enum.TryParse<Key>(name, true, out var key) && TryCreate(key, modifiers, out gesture);
+            Enum.TryParse<Key>(name, true, out Key key) && TryCreate(key, modifiers, out gesture);
     }
 
     public override string ToString()
     {
-        var name = Key switch
+        string name = Key switch
         {
             >= Key.D0 and <= Key.D9 => Key.ToString()[1..],
             Key.PageUp => "PageUp",

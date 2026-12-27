@@ -28,7 +28,7 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
         if (signer is null || !signer.IsFresh(DateTimeOffset.UtcNow))
         {
             RequireLogin(ct);
-            var refreshed = await account.RefreshSignerAsync(_session, ct).ConfigureAwait(false);
+            (long UserId, Wbi Signer) refreshed = await account.RefreshSignerAsync(_session, ct).ConfigureAwait(false);
             if (refreshed.UserId != userId)
                 throw BilibiliException.FromCode(-101);
 
@@ -55,19 +55,19 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
     {
         RequireLogin(ct);
         // 网页先初始化当前用户在房间内的身份。这一步也可能触发进场，不能放进心跳循环。
-        var userQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        string userQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ("room_id", _room), ("from", "0"), ("not_mock_enter_effect", "1"), ("web_location", "0.0"));
-        var user = await transport.RequestAsync(_session, RoomApi + "getInfoByUser?" + userQuery, ct, _referer)
+        JsonElement user = await transport.RequestAsync(_session, RoomApi + "getInfoByUser?" + userQuery, ct, _referer)
             .ConfigureAwait(false);
-        var csrf = RequireLogin(ct);
-        var info = Field(AcceptedData(user), "info");
+        string csrf = RequireLogin(ct);
+        JsonElement info = Field(AcceptedData(user), "info");
         if (Number(info, "uid") is not { } current) throw BilibiliException.InvalidResponse();
         if (current != userId) throw BilibiliException.FromCode(-101);
 
         // 初始化可能更新 Cookie。使用最新的令牌，房号按网页请求的数字类型发送。
-        var entryQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("csrf", csrf));
-        var json = JsonSerializer.Serialize(new { room_id = roomId, platform = "pc" });
-        var entry = await transport.RequestAsync(_session, RoomApi + "roomEntryAction?" + entryQuery, ct, _referer,
+        string entryQuery = signer.Sign(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ("csrf", csrf));
+        string json = JsonSerializer.Serialize(new { room_id = roomId, platform = "pc" });
+        JsonElement entry = await transport.RequestAsync(_session, RoomApi + "roomEntryAction?" + entryQuery, ct, _referer,
             new StringContent(json, Encoding.UTF8, "application/json")).ConfigureAwait(false);
         RequireLogin(ct);
         AcceptedData(entry);
@@ -84,14 +84,14 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
         {
             await delay(TimeSpan.FromSeconds(seconds), ct).ConfigureAwait(false);
             RequireLogin(ct);
-            var body = FormattableString.Invariant($"{seconds}|{_room}|1|0");
-            var hb = Uri.EscapeDataString(Convert.ToBase64String(Encoding.UTF8.GetBytes(body)));
+            string body = FormattableString.Invariant($"{seconds}|{_room}|1|0");
+            string hb = Uri.EscapeDataString(Convert.ToBase64String(Encoding.UTF8.GetBytes(body)));
             try
             {
-                var reply = await transport.RequestAsync(_session, $"{Heartbeat}?hb={hb}&pf=web", ct, _referer)
+                JsonElement reply = await transport.RequestAsync(_session, $"{Heartbeat}?hb={hb}&pf=web", ct, _referer)
                     .ConfigureAwait(false);
                 RequireLogin(ct);
-                var next = Number(AcceptedData(reply), "next_interval");
+                long? next = Number(AcceptedData(reply), "next_interval");
                 seconds = next is >= 15 and <= 3600 ? (int)next : DefaultHeartbeatSeconds;
                 progress.Report($"房间 {_room} · {DateTime.Now:HH:mm:ss} 观看心跳成功");
             }
@@ -105,7 +105,7 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
 
     private static JsonElement AcceptedData(JsonElement reply)
     {
-        var data = Field(reply, "data");
+        JsonElement data = Field(reply, "data");
         if (Text(data, "v_voucher").Length > 0) throw BilibiliException.FromCode(-352);
         return data;
     }

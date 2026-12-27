@@ -15,7 +15,7 @@ internal sealed class TranslationProfile
 
     public TranslationOptions For(TranslationArea area)
     {
-        var route = area switch
+        TranslationRoute route = area switch
         {
             TranslationArea.Captions => Captions,
             TranslationArea.Incoming => Incoming,
@@ -36,8 +36,8 @@ internal sealed class TranslationProfile
 
     public bool SameService(TranslationProfile other, TranslationArea area)
     {
-        var current = For(area);
-        var next = other.For(area);
+        TranslationOptions current = For(area);
+        TranslationOptions next = other.For(area);
         return current.Mode == next.Mode && current.Source == next.Source && current.Target == next.Target &&
             KeyFor(current.Mode) == other.KeyFor(current.Mode) &&
             (current.Mode != TranslationMode.Ollama || OllamaModel == other.OllamaModel) &&

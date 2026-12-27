@@ -10,8 +10,9 @@ internal sealed class SingleInstance : IDisposable
     internal static SingleInstance? TryStart(string name)
     {
         // 创建即抢占。即使主窗口还在初始化，自动重置事件也会保留一次显示请求。
-        var scope = new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = true };
-        var signal = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Activate", scope, out bool first);
+        NamedWaitHandleOptions scope = new()
+        { CurrentUserOnly = true, CurrentSessionOnly = true };
+        EventWaitHandle signal = new(false, EventResetMode.AutoReset, name + ".Activate", scope, out bool first);
         if (first) return new SingleInstance(signal);
         using (signal) signal.Set();
         return null;

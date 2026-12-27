@@ -30,8 +30,8 @@ internal static class MessageFields
 
     internal static long Number(JsonElement value) => value.ValueKind switch
     {
-        JsonValueKind.Number when value.TryGetInt64(out var number) => number,
-        JsonValueKind.String when long.TryParse(value.GetString(), out var number) => number,
+        JsonValueKind.Number when value.TryGetInt64(out long number) => number,
+        JsonValueKind.String when long.TryParse(value.GetString(), out long number) => number,
         _ => 0
     };
 }

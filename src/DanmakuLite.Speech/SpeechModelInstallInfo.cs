@@ -1,5 +1,5 @@
-using DanmakuLite.Speech.Installation;
 using System.Text;
+using DanmakuLite.Speech.Installation;
 
 namespace DanmakuLite.Speech;
 
@@ -32,7 +32,7 @@ public sealed class SpeechModelInstallInfo
     {
         get
         {
-            var text = new StringBuilder();
+            StringBuilder text = new();
             text.AppendLine("1. 下载 Windows x64 识别组件")
                 .AppendLine("从 NuGet 下载下面的压缩包。用 7-Zip 打开，或将 .nupkg 扩展名改为 .zip 后解压。")
                 .AppendLine();
@@ -40,12 +40,12 @@ public sealed class SpeechModelInstallInfo
             text.AppendLine("2. 取出两个 DLL")
                 .AppendLine("打开压缩包中的 runtimes/win-x64/native/，将下列两个文件直接复制到上方安装目录。无需复制整个文件夹。")
                 .AppendLine();
-            foreach (var file in SpeechFiles.Libraries) AppendFile(file);
+            foreach (SpeechFile file in SpeechFiles.Libraries) AppendFile(file);
 
             text.AppendLine("3. 下载模型和词表")
                 .AppendLine("从 Hugging Face 逐个下载以下文件，与两个 DLL 放在同一层。请使用本模型对应的 tokens.txt，不要混用其他模型的词表。")
                 .AppendLine();
-            foreach (var file in _files.Models) AppendFile(file, _files.ModelBase);
+            foreach (SpeechFile file in _files.Models) AppendFile(file, _files.ModelBase);
 
             text.AppendLine("4. 校验并重新检测")
                 .AppendLine($"安装目录中应有上述 {_files.Installed.Length} 个文件。可在 PowerShell 中用以下命令核对 SHA-256。")

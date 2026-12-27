@@ -17,16 +17,16 @@ internal sealed class Wbi
 
     internal Wbi(JsonElement profile, DateTimeOffset fetchedAt)
     {
-        var images = Field(profile, "wbi_img");
-        var names = ImageKey("img_url") + ImageKey("sub_url");
-        var key = new StringBuilder(Order.Length);
-        foreach (var i in Order) key.Append(names[i]);
+        JsonElement images = Field(profile, "wbi_img");
+        string names = ImageKey("img_url") + ImageKey("sub_url");
+        StringBuilder key = new(Order.Length);
+        foreach (byte i in Order) key.Append(names[i]);
         _key = key.ToString();
         _fetchedAt = fetchedAt;
 
         string ImageKey(string field)
         {
-            if (Uri.TryCreate(Text(images, field), UriKind.Absolute, out var uri) &&
+            if (Uri.TryCreate(Text(images, field), UriKind.Absolute, out Uri? uri) &&
                 Path.GetFileNameWithoutExtension(uri.AbsolutePath) is { Length: 32 } value)
                 return value;
             throw new BilibiliException(-1, "未取得 B 站签名参数，请稍后再试。");
@@ -39,19 +39,19 @@ internal sealed class Wbi
     // WBI signs the URL query only. POST body fields are not included.
     internal string Sign(long timestamp, params ReadOnlySpan<(string Name, string Value)> parameters)
     {
-        var sorted = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        SortedDictionary<string, string> sorted = new(StringComparer.Ordinal)
         {
             ["wts"] = timestamp.ToString(CultureInfo.InvariantCulture)
         };
-        foreach (var (name, value) in parameters)
+        foreach ((string? name, string? value) in parameters)
         {
             if (name is "wts" or "w_rid") continue;
             sorted.Add(name, value);
         }
 
-        var query = string.Join("&", sorted.Select(pair =>
+        string query = string.Join("&", sorted.Select(pair =>
             $"{Uri.EscapeDataString(pair.Key)}={EncodeValue(pair.Value)}"));
-        var digest = MD5.HashData(Encoding.UTF8.GetBytes(query + _key));
+        byte[] digest = MD5.HashData(Encoding.UTF8.GetBytes(query + _key));
         return $"{query}&w_rid={Convert.ToHexStringLower(digest)}";
     }
 

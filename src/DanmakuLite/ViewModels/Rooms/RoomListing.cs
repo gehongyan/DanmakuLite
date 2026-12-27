@@ -20,8 +20,8 @@ internal sealed class RoomListing(string keyword = "")
 
     public void Append(RoomPage page, AppSettings settings, long current)
     {
-        var before = LiveCount;
-        foreach (var room in page.Items)
+        int before = LiveCount;
+        foreach (Room room in page.Items)
         {
             if (!_rooms.TryAdd(room.RoomId, room))
             {
@@ -57,14 +57,14 @@ internal sealed class RoomListing(string keyword = "")
     public void Update(AppSettings settings, long current)
     {
         // 混合页的未开播房间留在本地，首次下拉时直接展示，不重复请求。
-        var following = _deferOffline ? _rooms.Values.Where(room => room.IsLive) : _rooms.Values;
-        var rooms = IsSearch
+        IEnumerable<Room> following = _deferOffline ? _rooms.Values.Where(room => room.IsLive) : _rooms.Values;
+        IEnumerable<Room> rooms = IsSearch
             ? _rooms.Values.OrderByDescending(room => room.Name.Equals(Keyword, StringComparison.OrdinalIgnoreCase))
             : RoomSearch.Filter(following, "", settings.Stars, settings.Recent, settings.Visits);
         int index = 0;
-        foreach (var room in rooms)
+        foreach (Room room in rooms)
         {
-            var item = new RoomItem(room, settings.Stars.Contains(room.RoomId), room.RoomId == current);
+            RoomItem item = new(room, settings.Stars.Contains(room.RoomId), room.RoomId == current);
             if (index == Items.Count) Items.Add(item);
             else if (!item.Equals(Items[index]))
             {

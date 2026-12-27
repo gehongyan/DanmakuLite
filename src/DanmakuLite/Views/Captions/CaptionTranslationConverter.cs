@@ -1,6 +1,6 @@
-using DanmakuLite.Services.Captions;
 using System.Globalization;
 using System.Windows.Data;
+using DanmakuLite.Services.Captions;
 
 namespace DanmakuLite.Views.Captions;
 

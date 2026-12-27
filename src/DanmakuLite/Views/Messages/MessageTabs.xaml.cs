@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
+using DanmakuLite.Controls;
 using DanmakuLite.Models.Layout;
+using DanmakuLite.Themes;
 using DanmakuLite.ViewModels.Messages;
 using DanmakuLite.Views.Workspace;
-using DanmakuLite.Themes;
-using DanmakuLite.Controls;
 
 namespace DanmakuLite.Views.Messages;
 

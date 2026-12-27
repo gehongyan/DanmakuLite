@@ -10,8 +10,8 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
     internal int ReadGuardLevel(JsonElement user, long senderId, long? legacy)
     {
         if (IsAnonymous) return 0;
-        var profileId = Number(user, "uid");
-        var level = profileId == null || profileId == senderId ? Number(Field(user, "guard"), "level") : null;
+        long? profileId = Number(user, "uid");
+        long? level = profileId == null || profileId == senderId ? Number(Field(user, "guard"), "level") : null;
         return (level ?? legacy) is >= 1 and <= 3 and var rank ? (int)rank : 0;
     }
 
@@ -21,8 +21,8 @@ internal readonly record struct SenderInfo(bool IsAnonymous, int WealthLevel)
         if (senderId <= 0 || Field(user, "uid").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null)
             && Number(user, "uid") != senderId) return default;
 
-        var wealth = Field(user, "wealth");
-        var level = Field(wealth, "level").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+        JsonElement wealth = Field(user, "wealth");
+        long? level = Field(wealth, "level").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
             ? legacyLevel : Number(wealth, "level");
         return new(false, ValidLevel(level));
     }

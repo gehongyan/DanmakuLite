@@ -1,3 +1,5 @@
+using DanmakuLite.Views;
+
 namespace DanmakuLite.Themes;
 
 internal static class BackdropPoints
@@ -6,12 +8,12 @@ internal static class BackdropPoints
     internal static Point[] ForWindow(MainWindow window)
     {
         if (!window.IsLoaded || window.Notice.IsVisible || window.Chat.Composer.EmojiPanel.IsVisible) return [];
-        var chat = window.Chat;
-        var list = chat.IsVisible ? chat.Feed : window.Rooms.Matches;
+        ChatView chat = window.Chat;
+        ListBox list = chat.IsVisible ? chat.Feed : window.Rooms.Matches;
         if (list.IsVisible && list.IsArrangeValid)
         {
             double reserved = chat.Jump.IsVisible ? chat.Jump.ActualHeight + 10 : 0;
-            var points = BetweenRows(list, reserved);
+            Point[] points = BetweenRows(list, reserved);
             if (points.Length > 0) return Array.ConvertAll(points, list.PointToScreen);
         }
 
@@ -33,8 +35,8 @@ internal static class BackdropPoints
 
         // 只访问已实现的容器，避免触发虚拟列表加载或影响滚动。行边界位于模板留白处。
         if (FindItemsHost(list) is not { } host) return [];
-        var rows = new SortedSet<double>();
-        foreach (var item in host.Children.OfType<ListBoxItem>())
+        SortedSet<double> rows = new();
+        foreach (ListBoxItem item in host.Children.OfType<ListBoxItem>())
         {
             if (!item.IsArrangeValid || item.ActualHeight < 1) continue;
             double top = item.TranslatePoint(default, list).Y;
@@ -43,7 +45,7 @@ internal static class BackdropPoints
         }
         rows.RemoveWhere(y => y < 2 || y > height - 2);
         if (rows.Count <= 3) return Across(list.ActualWidth, rows);
-        var candidates = rows.ToArray();
+        double[] candidates = rows.ToArray();
         return Across(list.ActualWidth, [candidates[candidates.Length / 6], candidates[candidates.Length / 2],
             candidates[candidates.Length * 5 / 6]]);
     }

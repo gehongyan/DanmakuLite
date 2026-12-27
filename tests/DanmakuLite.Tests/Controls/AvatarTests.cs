@@ -49,12 +49,12 @@ public class AvatarTests
     [InlineData(false)]
     public async Task SimultaneousRequestsShareTheSuccessfulThumbnailOrFallback(bool supported)
     {
-        var uri = new Uri($"https://i0.hdslb.com/bfs/face/cache-{supported}.jpg");
-        var cropped = Avatar.CroppedSource(uri)!;
-        var bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+        Uri uri = new($"https://i0.hdslb.com/bfs/face/cache-{supported}.jpg");
+        Uri cropped = Avatar.CroppedSource(uri)!;
+        BitmapSource bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
         bitmap.Freeze();
         List<Uri> requests = [];
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         async Task<BitmapSource?> Fetch(Uri source, CancellationToken token)
         {
             requests.Add(source);
@@ -64,8 +64,8 @@ public class AvatarTests
             return bitmap;
         }
 
-        var first = Avatar.LoadAvatarAsync(uri, Fetch, default);
-        var second = Avatar.LoadAvatarAsync(uri, Fetch, default);
+        Task<BitmapSource?> first = Avatar.LoadAvatarAsync(uri, Fetch, default);
+        Task<BitmapSource?> second = Avatar.LoadAvatarAsync(uri, Fetch, default);
         ready.SetResult();
         Assert.Same(bitmap, await first);
         Assert.Same(bitmap, await second);
@@ -76,9 +76,9 @@ public class AvatarTests
     [Fact]
     public async Task CancellationDuringThumbnailRequestPreventsFallback()
     {
-        using var cancellation = new CancellationTokenSource();
-        var uri = new Uri("https://i0.hdslb.com/bfs/face/cancelled.png");
-        var image = await Avatar.LoadAvatarAsync(uri, (source, _) =>
+        using CancellationTokenSource cancellation = new();
+        Uri uri = new("https://i0.hdslb.com/bfs/face/cancelled.png");
+        BitmapSource? image = await Avatar.LoadAvatarAsync(uri, (source, _) =>
         {
             Assert.Equal(Avatar.CroppedSource(uri), source);
             cancellation.Cancel();

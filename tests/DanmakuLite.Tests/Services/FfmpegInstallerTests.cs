@@ -1,6 +1,6 @@
-using DanmakuLite.Services.Ffmpeg;
 using System.Diagnostics;
 using System.IO;
+using DanmakuLite.Services.Ffmpeg;
 
 namespace DanmakuLite.Tests.Services;
 
@@ -9,7 +9,7 @@ public sealed class FfmpegInstallerTests
     [Fact]
     public void WinGetUsesOnlyTheCurrentUsersAliasAndExactEssentialsPackage()
     {
-        var info = FfmpegInstaller.CreateWinGetStartInfo(@"C:\Users\示例 用户\AppData\Local");
+        ProcessStartInfo? info = FfmpegInstaller.CreateWinGetStartInfo(@"C:\Users\示例 用户\AppData\Local");
         Assert.NotNull(info);
         AssertDirectLaunch(info, @"C:\Users\示例 用户\AppData\Local\Microsoft\WindowsApps\winget.exe");
         Assert.Equal([
@@ -21,7 +21,7 @@ public sealed class FfmpegInstallerTests
     [Fact]
     public void ChocolateyUsesOnlyTheProgramDataBinaryAndCommunitySource()
     {
-        var info = FfmpegInstaller.CreateChocolateyStartInfo(@"D:\Program Data");
+        ProcessStartInfo? info = FfmpegInstaller.CreateChocolateyStartInfo(@"D:\Program Data");
         Assert.NotNull(info);
         AssertDirectLaunch(info, @"D:\Program Data\chocolatey\bin\choco.exe");
         Assert.Equal([

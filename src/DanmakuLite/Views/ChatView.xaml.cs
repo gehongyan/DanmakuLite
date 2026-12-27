@@ -1,12 +1,12 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.ViewModels.Messages;
-using DanmakuLite.Views.Workspace;
 using System.Windows.Threading;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Translation;
 using DanmakuLite.ViewModels;
+using DanmakuLite.ViewModels.Messages;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Views;
 
@@ -384,7 +384,7 @@ public partial class ChatView
     internal void TogglePause()
     {
         bool pause = !Workspace.Panes.Any(pane => pane.Paused);
-        foreach (var pane in Workspace.Panes) pane.Paused = pause;
+        foreach (MessagePane pane in Workspace.Panes) pane.Paused = pause;
         RefreshPanes();
     }
 
@@ -392,7 +392,7 @@ public partial class ChatView
 
     private void Resume()
     {
-        foreach (var pane in Workspace.Panes) pane.Paused = false;
+        foreach (MessagePane pane in Workspace.Panes) pane.Paused = false;
         RefreshPanes();
     }
 
@@ -424,12 +424,12 @@ public partial class ChatView
             StatisticsBar.Visibility = Visibility.Collapsed;
             return;
         }
-        var revision = Timeline.StatisticsRevision;
+        long revision = Timeline.StatisticsRevision;
         if (_statisticsRevision == revision) return;
         _statisticsRevision = revision;
-        var stats = Timeline.ReadStatistics();
+        Dictionary<LiveEventKind, string> stats = Timeline.ReadStatistics();
         Workspace.Ranking?.Display(Timeline.ReadRanking(), stats.ContainsKey(LiveEventKind.Rank), Model.ShowNickname);
-        var fields = stats.OrderBy(pair => pair.Key)
+        (LiveEventKind Key, string)[] fields = stats.OrderBy(pair => pair.Key)
             .Where(pair => pair.Key != LiveEventKind.Rank || Model.ShowNickname && Workspace.Ranking == null)
             .Select(pair => (pair.Key, $"{LiveEventOptions.Label(pair.Key)} {pair.Value}")).ToArray();
         StatisticsText.SetFields(fields);
@@ -460,12 +460,12 @@ public partial class ChatView
             }
             return null;
         }
-        var name = Model.ShowNickname && !string.IsNullOrWhiteSpace(latest.Nickname) ? latest.Nickname : "";
+        string name = Model.ShowNickname && !string.IsNullOrWhiteSpace(latest.Nickname) ? latest.Nickname : "";
         bool anchor = ChatLine.IsFromAnchor(latest, _feed.AnchorId);
         int wealth = Model.ShowWealthLevel && !latest.IsAnonymous ? latest.WealthLevel : 0;
         bool unnamed = name.Length == 0 && !anchor;
         // 紧凑窗口优先保留昵称，避免两枚标记和完整进场文案把名字挤成省略号。
-        var action = latest.Event == LiveEventKind.GuardEntry
+        string action = latest.Event == LiveEventKind.GuardEntry
             ? unnamed ? "有大航海成员进场" : "大航海进场"
             : _compact && (anchor || wealth > 0)
                 ? unnamed ? "有观众进场" : "进场"

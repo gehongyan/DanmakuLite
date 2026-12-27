@@ -90,13 +90,13 @@ internal partial class CaptionStrip
         CaptionLabel.Visibility = VisibleWhen(!layout.Strip && (!reviewing || !layout.Compact));
         CaptionLabel.Text = reviewing ? $"{behind} 句前" : "字幕";
         CaptionLabel.ToolTip = "上滚回看字幕，下滚返回最新一句";
-        var text = speech.Error ?? speech.Caption;
-        var translated = speech.Translation;
+        string text = speech.Error ?? speech.Caption;
+        string? translated = speech.Translation;
         GoogleDetails.Visibility = VisibleWhen(ShowGoogleCredit(route.Mode));
         CaptionTranslationMark.Visibility = VisibleWhen(translated != null);
         if (translated != null && !reviewing) CaptionLabel.Visibility = Visibility.Collapsed;
-        var original = speech.TranslationOriginal;
-        var pair = translated == null ? text : translated + Environment.NewLine + original;
+        string original = speech.TranslationOriginal;
+        string pair = translated == null ? text : translated + Environment.NewLine + original;
         if (speech.TranslationError is { } message) pair += Environment.NewLine + message;
         CaptionDetails.Text = !speech.Listening ? text : pair + Environment.NewLine +
             (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
@@ -105,7 +105,7 @@ internal partial class CaptionStrip
         if (translated != null)
         {
             bool both = route.ShowOriginal && !layout.SingleLine;
-            var line = layout with { Compact = both || layout.SingleLine };
+            CaptionLayout line = layout with { Compact = both || layout.SingleLine };
             CaptionText.TextWrapping = line.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
             CaptionText.Text = line.Fit(translated, width - 44) +
                 (both ? Environment.NewLine + line.Fit(original, width - 44) : "");

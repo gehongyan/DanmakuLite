@@ -9,15 +9,15 @@ public sealed class ChatEmoticonTests
 
     private static LiveMessage Read(string body, object? emote = null, object? extra = null)
     {
-        var metadata = new object?[16];
+        object?[] metadata = new object?[16];
         metadata[13] = emote;
         metadata[15] = new { extra };
-        var packet = JsonSerializer.SerializeToElement(new
+        JsonElement packet = JsonSerializer.SerializeToElement(new
         {
             cmd = "DANMU_MSG:4:0",
             info = new object[] { metadata, body, new object[] { 123, "观众" } }
         });
-        var messages = new List<LiveMessage>();
+        List<LiveMessage> messages = new();
         LiveMessageReader.Read(packet, DateTimeOffset.UnixEpoch, messages.Add);
         return Assert.Single(messages);
     }
@@ -27,7 +27,7 @@ public sealed class ChatEmoticonTests
     [InlineData("[你好]")]
     public void StandaloneEmoteRetainsTheBracketedFallbackAndOriginalCdnPath(string body)
     {
-        var message = Read(body, new { emoticon_unique = "room_1", url = "http://i0.hdslb.com/bfs/live/hi.png" });
+        LiveMessage message = Read(body, new { emoticon_unique = "room_1", url = "http://i0.hdslb.com/bfs/live/hi.png" });
         Assert.Equal("[你好]", message.Text);
         Assert.Equal(new ChatEmoticon(message.Text, Picture), Assert.Single(message.Emoticons!));
     }
@@ -35,7 +35,7 @@ public sealed class ChatEmoticonTests
     [Fact]
     public void LegacyPictureWithoutAnIdentifierUsesTheOriginalTextAsItsLabel()
     {
-        var message = Read("你好", new { url = Picture });
+        LiveMessage message = Read("你好", new { url = Picture });
         Assert.Equal(new ChatEmoticon("你好", Picture), Assert.Single(message.Emoticons!));
     }
 
@@ -57,7 +57,7 @@ public sealed class ChatEmoticonTests
                 ["[甲][乙]"] = new { url = Picture }
             }
         };
-        var message = Read(text, extra: stringExtra ? JsonSerializer.Serialize(extra) : extra);
+        LiveMessage message = Read(text, extra: stringExtra ? JsonSerializer.Serialize(extra) : extra);
         Assert.Equal(text, message.Text);
         Assert.Equal([new ChatEmoticon("[你好]", Picture),
             new ChatEmoticon("[谢谢]", "https://i1.biliimg.com/thanks.gif")], message.Emoticons!);
@@ -70,7 +70,7 @@ public sealed class ChatEmoticonTests
     [InlineData("https://i1.biliimg.com:8443/bad.png")]
     public void InvalidAddressFallsBackToText(string url)
     {
-        var message = Read("比心", new { emoticon_unique = "upower_1", url });
+        LiveMessage message = Read("比心", new { emoticon_unique = "upower_1", url });
         Assert.Equal("[比心]", message.Text);
         Assert.Null(message.Emoticons);
     }
@@ -81,7 +81,7 @@ public sealed class ChatEmoticonTests
         string extra = """{"emots":{"[你好]":{"url":"https://i0.hdslb.com/bfs/live/hi.png"}}}""";
         foreach (string invalid in new[] { "{", "null", """{"emots":false}""", extra.PadRight(65537) })
         {
-            var message = Read("[你好]", extra: invalid);
+            LiveMessage message = Read("[你好]", extra: invalid);
             Assert.Equal("[你好]", message.Text);
             Assert.Null(message.Emoticons);
         }
@@ -91,8 +91,8 @@ public sealed class ChatEmoticonTests
     public void AMessageCannotQueueAnUnlimitedNumberOfDistinctPictures()
     {
         var emots = Enumerable.Range(0, 30).ToDictionary(i => $"[{i}]", i => new { url = $"{Picture}/{i}" });
-        var text = string.Concat(emots.Keys);
-        var message = Read(text, extra: new { emots });
+        string text = string.Concat(emots.Keys);
+        LiveMessage message = Read(text, extra: new { emots });
         Assert.Equal(text, message.Text);
         Assert.Equal(16, message.Emoticons!.Count);
     }

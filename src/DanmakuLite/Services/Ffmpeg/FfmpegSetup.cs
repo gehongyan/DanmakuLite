@@ -41,14 +41,14 @@ internal sealed class FfmpegSetup(Func<string?, string?> find, Func<FfmpegSource
     internal async Task<string?> EnsureAsync(string? preferred, Func<FfmpegSource, string?, bool> confirm,
         Action<FfmpegSource> started, CancellationToken ct)
     {
-        var path = await Task.Run(() => find(preferred), ct);
+        string? path = await Task.Run(() => find(preferred), ct);
         ct.ThrowIfCancellationRequested();
         if (path != null) return path;
         if (!string.IsNullOrWhiteSpace(preferred))
             throw new InvalidOperationException("指定的 FFmpeg 不可用，请重新选择文件或点「自动检测」。");
 
         string? failure = null;
-        foreach (var source in Enum.GetValues<FfmpegSource>())
+        foreach (FfmpegSource source in Enum.GetValues<FfmpegSource>())
         {
             ct.ThrowIfCancellationRequested();
             if (source != FfmpegSource.Portable && !available(source)) continue;

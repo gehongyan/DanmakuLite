@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Themes;
@@ -13,7 +14,7 @@ internal static class ThemePalette
 
     internal static ThemeColors Defaults(bool light)
     {
-        var resources = light ? new ResourceDictionary { Source = LightSource } : Application.Current.Resources;
+        ResourceDictionary resources = light ? new ResourceDictionary { Source = LightSource } : Application.Current.Resources;
         string BrushColor(string key) => ThemeColors.Hex(resources.Require<SolidColorBrush>(key).Color);
         return new(ThemeColors.Hex(Background(light)), BrushColor("Ink"), BrushColor("Muted"), BrushColor("Mint"), BrushColor("Gold"));
     }
@@ -21,9 +22,9 @@ internal static class ThemePalette
     public static void Apply(FrameworkElement target, bool light, ThemeColors? colors = null)
     {
         // 只在配色变化时替换画刷，拖动透明度和字号滑块不重建资源。
-        var dictionaries = target.Resources.MergedDictionaries;
-        var current = dictionaries.FirstOrDefault(d => d.Source == LightSource);
-        var custom = dictionaries.FirstOrDefault(d => d.Contains(PaletteKey));
+        Collection<ResourceDictionary> dictionaries = target.Resources.MergedDictionaries;
+        ResourceDictionary? current = dictionaries.FirstOrDefault(d => d.Source == LightSource);
+        ResourceDictionary? custom = dictionaries.FirstOrDefault(d => d.Contains(PaletteKey));
         bool switching = (current != null) != light;
         if (!switching && Equals(custom?[PaletteKey] ?? ThemeColors.Default, colors ?? ThemeColors.Default)) return;
         if (custom != null) dictionaries.Remove(custom);
@@ -36,20 +37,21 @@ internal static class ThemePalette
 
     internal static void ApplyFromOwner(Window target)
     {
-        var resources = target.Owner?.Resources.MergedDictionaries;
+        Collection<ResourceDictionary>? resources = target.Owner?.Resources.MergedDictionaries;
         bool light = resources?.Any(d => d.Source == LightSource) == true;
-        var colors = resources?.FirstOrDefault(d => d.Contains(PaletteKey))?[PaletteKey] as ThemeColors;
+        ThemeColors? colors = resources?.FirstOrDefault(d => d.Contains(PaletteKey))?[PaletteKey] as ThemeColors;
         Apply(target, light, colors);
         target.Background = new SolidColorBrush(Background(light, colors));
     }
 
     private static ResourceDictionary CreateOverrides(ThemeColors colors, bool light)
     {
-        var result = new ResourceDictionary { [PaletteKey] = colors };
+        ResourceDictionary result = new()
+        { [PaletteKey] = colors };
         void Add(string key, Color color, byte alpha = 255)
         {
             color.A = alpha;
-            var brush = new SolidColorBrush(color);
+            SolidColorBrush brush = new(color);
             brush.Freeze();
             result[key] = brush;
         }

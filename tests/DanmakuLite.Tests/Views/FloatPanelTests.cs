@@ -1,10 +1,10 @@
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -23,12 +23,13 @@ public sealed class FloatPanelTests(WpfTestHost host)
     {
         Window? owner = null;
         ChatView? view = null;
-        var settings = new AppSettings { ChatLayout = new ChatLayout() };
+        AppSettings settings = new()
+        { ChatLayout = new ChatLayout() };
         try
         {
             await host.RunAsync(() =>
             {
-                var timeline = new MessageTimeline();
+                MessageTimeline timeline = new();
                 view = new ChatView();
                 owner = new Window { Content = view, ShowInTaskbar = false, ShowActivated = false };
                 view.Configure(settings, false);
@@ -36,10 +37,10 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 view.Status(true, true);
                 timeline.Accept(new LiveMessage(MessageKind.Gift, "小夏", "星星", DateTimeOffset.UnixEpoch));
                 Arrange(view, 920);
-                var workspace = view.Workspace;
-                var menu = new ContextMenu();
+                MessageWorkspace workspace = view.Workspace;
+                ContextMenu menu = new();
                 workspace.Commands.PopulateCategory(FeedGroup.Gift, menu);
-                var item = Assert.Single(menu.Items.OfType<MenuItem>(), i => Equals(i.Header, "拆为独立窗口"));
+                MenuItem item = Assert.Single(menu.Items.OfType<MenuItem>(), i => Equals(i.Header, "拆为独立窗口"));
                 item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
                 Assert.Equal(FeedGroup.Gift, Assert.Single(settings.ChatLayout.Workspace!.Floating).Groups);
@@ -47,7 +48,7 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 Assert.False(workspace.FloatPanel(FeedGroup.Gift));
                 Assert.Single(workspace.For(FeedGroup.Gift).Feed.Items);
                 Assert.Equal(1, workspace.Panes.Sum(p => p.Feed.Items.Count));
-                var window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+                FloatingFeedWindow window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
                 Assert.Equal("礼物", window.Title);
                 window.Close();
             });
@@ -55,7 +56,7 @@ public sealed class FloatPanelTests(WpfTestHost host)
             {
                 Assert.Empty(owner!.OwnedWindows);
                 Assert.Empty(settings.ChatLayout.Workspace!.Floating);
-                var workspace = view!.Workspace;
+                MessageWorkspace workspace = view!.Workspace;
                 Assert.Same(workspace.For(FeedGroup.SuperChat), workspace.For(FeedGroup.Gift));
                 Assert.Equal(1, workspace.Panes.Sum(p => p.Feed.Items.Count));
                 Assert.True(workspace.CanFloatPanel(FeedGroup.Gift));
@@ -71,8 +72,9 @@ public sealed class FloatPanelTests(WpfTestHost host)
     {
         Window? owner = null;
         ChatView? view = null;
-        var group = rank ? FeedGroup.Rank : FeedGroup.Captions;
-        var settings = new AppSettings { ChatLayout = new ChatLayout() };
+        FeedGroup group = rank ? FeedGroup.Rank : FeedGroup.Captions;
+        AppSettings settings = new()
+        { ChatLayout = new ChatLayout() };
         settings.SetEventVisible(LiveEventKind.Rank, rank);
         try
         {
@@ -82,12 +84,12 @@ public sealed class FloatPanelTests(WpfTestHost host)
                 owner = new Window { Content = view, ShowInTaskbar = false, ShowActivated = false };
                 view.Configure(settings, false);
                 Arrange(view.PaneHost, 600, 180);
-                var workspace = view.Workspace;
+                MessageWorkspace workspace = view.Workspace;
                 Assert.False(workspace.CanAddPanel(group));
                 Assert.True(workspace.FloatPanel(group));
                 Assert.Equal(group, Assert.Single(settings.ChatLayout.Workspace!.Floating).Groups);
                 Assert.False(workspace.CanFloatPanel(group));
-                var window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+                FloatingFeedWindow window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
                 Assert.Equal(rank ? "高能榜" : "字幕", window.Title);
                 window.Close();
             });
@@ -106,13 +108,15 @@ public sealed class FloatPanelTests(WpfTestHost host)
     [Fact]
     public Task InvalidOrHiddenSourcesAndSingleColumnNeverOverwriteSavedPanels() => host.RunAsync(() =>
     {
-        var view = new ChatView();
-        var settings = new AppSettings { ChatLayout = new ChatLayout() };
-        var workspace = view.Workspace;
+        ChatView view = new();
+        AppSettings settings = new()
+        { ChatLayout = new ChatLayout() };
+        MessageWorkspace workspace = view.Workspace;
         view.Configure(settings, false);
         Arrange(view, 920);
         Assert.False(workspace.CanFloatPanel(FeedGroup.Gift));
-        var owner = new Window { Content = view, ShowInTaskbar = false, ShowActivated = false };
+        Window owner = new()
+        { Content = view, ShowInTaskbar = false, ShowActivated = false };
         try
         {
             Arrange(view, 920);
@@ -120,7 +124,7 @@ public sealed class FloatPanelTests(WpfTestHost host)
             Assert.False(workspace.CanFloatPanel(FeedGroup.Rank));
             Assert.False(workspace.CanFloatPanel(FeedGroup.Entrance));
             Assert.True(workspace.FloatPanel(FeedGroup.Gift));
-            var saved = settings.ChatLayout.Workspace;
+            WorkspaceLayout? saved = settings.ChatLayout.Workspace;
             Arrange(view, 330);
             Assert.Empty(owner.OwnedWindows);
             Assert.False(workspace.FloatPanel(FeedGroup.Chat));

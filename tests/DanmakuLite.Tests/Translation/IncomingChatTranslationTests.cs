@@ -16,15 +16,15 @@ public sealed class IncomingChatTranslationTests
     [Fact]
     public async Task DisabledByDefaultAndOnlyVisibleTextIsShared()
     {
-        var sent = new List<string>();
-        var queue = new IncomingChatTranslation();
+        List<string> sent = new();
+        IncomingChatTranslation queue = new();
         queue.Enqueue(Line(1, "开启之前的消息"));
         queue.Configure((text, _) =>
         {
             sent.Add(text);
             return Task.FromResult("你好");
         }, showOriginal: true);
-        var emote = new ChatEmoticon("[花]", "https://i0.hdslb.com/flower.png");
+        ChatEmoticon emote = new("[花]", "https://i0.hdslb.com/flower.png");
         queue.Enqueue(Line(2, "在可见区域外"));
         queue.Enqueue(Line(3, "SC", MessageKind.SuperChat));
         queue.Enqueue(Line(4, "礼物", MessageKind.Gift));
@@ -32,7 +32,7 @@ public sealed class IncomingChatTranslationTests
         queue.Enqueue(Line(6, "😄🎉"));
         queue.Enqueue(Line(7, "[鼓掌]", category: LiveEventKind.EmoticonChat));
         queue.Enqueue(Line(8, "[赞]", category: LiveEventKind.GuardEmoticonChat));
-        var visible = Line(9, "[花] hello", emotes: [emote], category: LiveEventKind.GuardChat);
+        ChatLine visible = Line(9, "[花] hello", emotes: [emote], category: LiveEventKind.GuardChat);
         queue.Enqueue(visible);
         await queue.TickAsync(line => line.Sequence != 2);
         Assert.Equal(["hello"], sent);
@@ -45,8 +45,8 @@ public sealed class IncomingChatTranslationTests
     public async Task BurstsRetainOnlyThreeRecentRowsAndStartAtMostOncePerSecond()
     {
         ManualClock clock = new();
-        var queue = new IncomingChatTranslation(clock.Read);
-        var sent = new List<string>();
+        IncomingChatTranslation queue = new(clock.Read);
+        List<string> sent = new();
         queue.Configure((text, _) =>
         {
             sent.Add(text);
@@ -70,20 +70,20 @@ public sealed class IncomingChatTranslationTests
     public async Task CancelDropsPendingRowsAndIsolatesLateRepliesWithTheSameSequence()
     {
         ManualClock clock = new();
-        var queue = new IncomingChatTranslation(clock.Read);
-        var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IncomingChatTranslation queue = new(clock.Read);
+        TaskCompletionSource<string> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken cancelled = default;
         queue.Configure((_, token) => { cancelled = token; return response.Task; }, false);
-        var oldRoom = Line(1, "old");
+        ChatLine oldRoom = Line(1, "old");
         queue.Enqueue(oldRoom);
         queue.Enqueue(Line(2, "waiting"));
-        var oldRequest = queue.TickAsync(_ => true);
+        Task oldRequest = queue.TickAsync(_ => true);
         Assert.False(oldRequest.IsCompleted);
         queue.Cancel();
         Assert.True(cancelled.IsCancellationRequested);
         clock.Advance(1000);
         queue.Configure((_, _) => Task.FromResult("新房间"), false);
-        var newRoom = Line(1, "new");
+        ChatLine newRoom = Line(1, "new");
         queue.Enqueue(newRoom);
         await queue.TickAsync(_ => true);
         response.SetResult("已过期");
@@ -97,11 +97,11 @@ public sealed class IncomingChatTranslationTests
     public async Task FiltersKeepInFlightResultsWithoutSubmittingHiddenOrTranslatedChat()
     {
         ManualClock clock = new();
-        var queue = new IncomingChatTranslation(clock.Read);
-        var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sent = new List<string>();
+        IncomingChatTranslation queue = new(clock.Read);
+        TaskCompletionSource<string> reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<string> sent = new();
         queue.Configure((text, _) => { sent.Add(text); return reply.Task; }, true);
-        var line = Line(1, "hello");
+        ChatLine line = Line(1, "hello");
         queue.Enqueue(line);
         HashSet<ChatLine> visible = [line];
         Task pending = queue.TickAsync(visible.Contains);
@@ -123,9 +123,9 @@ public sealed class IncomingChatTranslationTests
     [Fact]
     public async Task ReadingPositionIsCheckedAgainBeforeShowingTheTranslatedLine()
     {
-        var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var line = Line(1, "hello");
-        var queue = new IncomingChatTranslation();
+        TaskCompletionSource<string> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ChatLine line = Line(1, "hello");
+        IncomingChatTranslation queue = new();
         queue.Configure((_, _) => response.Task, false);
         queue.Enqueue(line);
         HashSet<ChatLine> visible = [line];
@@ -140,9 +140,9 @@ public sealed class IncomingChatTranslationTests
     public async Task FailuresPauseForOneMinuteWithoutReplayingOrExposingProviderMessages()
     {
         ManualClock clock = new();
-        var queue = new IncomingChatTranslation(clock.Read);
+        IncomingChatTranslation queue = new(clock.Read);
         List<string> errors = [];
-        var sent = new List<string>();
+        List<string> sent = new();
         queue.Failed += errors.Add;
         queue.Configure((text, _) =>
         {

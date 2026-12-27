@@ -1,14 +1,14 @@
-using System.Windows.Controls.Primitives;
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Views.Workspace;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -17,7 +17,7 @@ public sealed class BulkReadTests(WpfTestHost host)
 {
     private static ChatView Open(AppSettings settings, MessageTimeline timeline)
     {
-        var view = new ChatView();
+        ChatView view = new();
         view.Configure(settings, compact: false);
         view.Attach(101, timeline);
         view.Status(live: true, loggedIn: true);
@@ -46,7 +46,7 @@ public sealed class BulkReadTests(WpfTestHost host)
     {
         if (parent is T item) yield return item;
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            foreach (var child in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
+            foreach (T child in Children<T>(VisualTreeHelper.GetChild(parent, i))) yield return child;
     }
 
     private static IEnumerable<Button> ReadButtons(ChatView view) =>
@@ -69,18 +69,18 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task EveryFeedEventCanIndependentlyRequireManualReading() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        var kinds = Enum.GetValues<LiveEventKind>().Where(k => LiveEventOptions.Feed(k) != FeedGroup.None).ToArray();
-        foreach (var kind in kinds)
+        AppSettings settings = new();
+        LiveEventKind[] kinds = Enum.GetValues<LiveEventKind>().Where(k => LiveEventOptions.Feed(k) != FeedGroup.None).ToArray();
+        foreach (LiveEventKind kind in kinds)
         {
             settings.SetEventVisible(kind, true);
             settings.SetReadMode(kind, ReadMode.Manual);
         }
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
-        foreach (var kind in kinds)
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
+        foreach (LiveEventKind kind in kinds)
         {
-            var message = kind switch
+            LiveMessage message = kind switch
             {
                 LiveEventKind.Chat => Message(MessageKind.Chat),
                 LiveEventKind.Mirror or LiveEventKind.GuardChat or LiveEventKind.EmoticonChat or
@@ -110,12 +110,12 @@ public sealed class BulkReadTests(WpfTestHost host)
     [InlineData(LiveEventKind.Enter, LiveEventKind.GuardEntry)]
     public Task PreviewAndManualArrivalsCanCoexist(LiveEventKind preview, LiveEventKind manual) => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEventVisible(preview, true);
         settings.SetEventVisible(manual, true);
         settings.SetReadMode(manual, ReadMode.Manual);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Interaction, preview) with { Nickname = "小雪" });
         timeline.Accept(Message(MessageKind.Interaction, manual) with { Nickname = "小春" });
         Layout(view);
@@ -133,15 +133,15 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task ReadingAnActivityLeavesRoomEventsAndBothSuperChatRowsPending() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
-        foreach (var kind in new[] { LiveEventKind.LotteryAward, LiveEventKind.AdminAdd,
+        AppSettings settings = new();
+        foreach (LiveEventKind kind in new[] { LiveEventKind.LotteryAward, LiveEventKind.AdminAdd,
                      LiveEventKind.SuperChat, LiveEventKind.SuperChatRecall })
         {
             settings.SetEventVisible(kind, true);
             settings.SetReadMode(kind, ReadMode.Manual);
         }
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.LotteryAward));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.AdminAdd));
         timeline.Accept(Message(MessageKind.SuperChat, id: "sc"));
@@ -168,14 +168,14 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task ReadingOneTabKeepsOtherCategoriesPendingAndRowsCanBeReopenedFromAll() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
         settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.Silent);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         view.Tabs[FeedGroup.Gift].IsChecked = true;
         timeline.Accept(Message(MessageKind.Gift, id: "first"));
         timeline.Accept(Message(MessageKind.Chat));
@@ -191,7 +191,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         view.Tabs.All.IsChecked = true;
         Layout(view);
         Counts(view, sc: 1, interaction: 1);
-        var undo = Assert.Single(ReadButtons(view), button => button.DataContext is ChatLine { Id: "first" });
+        Button undo = Assert.Single(ReadButtons(view), button => button.DataContext is ChatLine { Id: "first" });
         Assert.Equal(Visibility.Hidden, undo.Visibility);
         undo.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Counts(view, gift: 1, sc: 1, interaction: 1);
@@ -206,11 +206,11 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task PausedTabIncludesPendingArrivalsUpToTheClickWithoutResumingScroll() => host.RunAsync(() =>
     {
-        var timeline = new MessageTimeline();
-        var settings = new AppSettings();
+        MessageTimeline timeline = new();
+        AppSettings settings = new();
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.OnDisplay);
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.OnDisplay);
-        var view = Open(settings, timeline);
+        ChatView view = Open(settings, timeline);
         view.Tabs[FeedGroup.Chat].IsChecked = true;
         Layout(view);
         view.TogglePause();
@@ -235,11 +235,11 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task AllIncludesOlderEntrancesEvenWhenThePreviewOnlyShowsTheLatest() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEventVisible(LiveEventKind.Enter, true);
         settings.SetReadMode(LiveEventKind.Enter, ReadMode.OnDisplay);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Enter));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Enter) with { Nickname = "小秋" });
         Layout(view);
@@ -257,20 +257,20 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task ReadingAllDoesNotTouchHiddenEventsOrRoomStatistics() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
         settings.SetEventVisible(LiveEventKind.Gift, false);
         settings.SetEventVisible(LiveEventKind.LikeCount, true);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         timeline.Accept(Message(MessageKind.Gift));
         timeline.Accept(Message(MessageKind.SuperChat));
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", "0", DateTimeOffset.UnixEpoch)
             { Event = LiveEventKind.LikeCount });
         Layout(view);
         Counts(view, sc: 1);
-        var revision = timeline.StatisticsRevision;
+        long revision = timeline.StatisticsRevision;
         view.MarkCurrentRead();
         Counts(view);
         Assert.Equal(revision, timeline.StatisticsRevision);
@@ -284,13 +284,13 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task MixedModesWithinInteractionTabCanReturnToTheSilentPreset() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEventVisible(LiveEventKind.Like, true);
         settings.SetEventVisible(LiveEventKind.Follow, true);
         settings.SetReadMode(LiveEventKind.Like, ReadMode.OnDisplay);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         view.Tabs[FeedGroup.Chat].IsChecked = true;
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Guard));
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Like));
@@ -315,13 +315,13 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task AGroupedPaneMarksItsOwnKindsEvenWhenInteractionEventsSpanTwoPanes() => host.RunAsync(() =>
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SwitchPreset("主播");
         settings.ChatLayout = new() { Columns = 3 };
         settings.SetReadMode(LiveEventKind.Chat, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.Follow, ReadMode.Manual);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
         Layout(view, 920);
         timeline.Accept(Message(MessageKind.Chat));
         timeline.Accept(Message(MessageKind.Gift));
@@ -330,7 +330,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.Interaction, LiveEventKind.Follow));
         Layout(view, 920);
         Counts(view, chat: 1, gift: 1, sc: 1, guard: 1, interaction: 1);
-        var surface = Assert.Single(Children<PaneSurface>(view), pane => pane.Groups.HasFlag(FeedGroup.Gift));
+        PaneSurface surface = Assert.Single(Children<PaneSurface>(view), pane => pane.Groups.HasFlag(FeedGroup.Gift));
         Assert.Equal(FeedGroup.Gift | FeedGroup.SuperChat | FeedGroup.Guard, surface.Groups);
         view.TogglePause();
         timeline.Accept(Message(MessageKind.Gift));
@@ -352,23 +352,25 @@ public sealed class BulkReadTests(WpfTestHost host)
     [Fact]
     public Task FloatingPaneMarksOnlyItsEventsWhileAllIncludesTheFloatingPane() => host.RunAsync(() =>
     {
-        var settings = new AppSettings { ChatLayout = new() };
+        AppSettings settings = new()
+        { ChatLayout = new() };
         settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
-        var timeline = new MessageTimeline();
-        var view = Open(settings, timeline);
-        var owner = new Window { ShowInTaskbar = false, ShowActivated = false, Content = view };
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
+        Window owner = new()
+        { ShowInTaskbar = false, ShowActivated = false, Content = view };
         try
         {
             Layout(view, 720);
-            var layout = WorkspaceLayout.Create(settings.ChatLayout, 2);
+            WorkspaceLayout layout = WorkspaceLayout.Create(settings.ChatLayout, 2);
             view.Workspace.Edit(layout.Float(FeedGroup.Gift, 20, 20));
-            var floating = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
-            var content = Assert.IsType<FrameworkElement>(floating.Content, exactMatch: false);
+            FloatingFeedWindow floating = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+            FrameworkElement content = Assert.IsType<FrameworkElement>(floating.Content, exactMatch: false);
             content.Measure(new Size(320, 400));
             content.Arrange(new Rect(0, 0, 320, 400));
             content.UpdateLayout();
-            var surface = Assert.Single(Children<PaneSurface>(content));
+            PaneSurface surface = Assert.Single(Children<PaneSurface>(content));
             Assert.True(surface.Floating);
             Assert.Equal(FeedGroup.Gift, surface.Groups);
             timeline.Accept(Message(MessageKind.Gift));
@@ -382,7 +384,7 @@ public sealed class BulkReadTests(WpfTestHost host)
             Counts(view, gift: 1, sc: 1);
             view.MarkCurrentRead();
             Counts(view);
-            var gifts = view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>().ToArray();
+            ChatLine[] gifts = view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>().ToArray();
             Assert.Equal(2, gifts.Length);
             Assert.All(gifts, item => Assert.True(item.IsMarkedRead));
         }

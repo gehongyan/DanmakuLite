@@ -14,14 +14,14 @@ internal sealed class ScriptedRoomDirectory : IRoomDirectory
 
     internal void QueueFollowingPage(bool more, int? liveCount, long[] live, params long[] offline)
     {
-        var rooms = live.Select(LiveRoom).Concat(offline.Select(id => new Room(id, id, $"主播{id}", "", false, null)));
+        IEnumerable<Room> rooms = live.Select(LiveRoom).Concat(offline.Select(id => new Room(id, id, $"主播{id}", "", false, null)));
         _pages.Enqueue(Task.FromResult(new RoomPage(rooms.ToArray(), more, liveCount)));
     }
 
     // 即使调用方已经取消，也允许返回迟到的结果。
     internal TaskCompletionSource<RoomPage> QueuePending()
     {
-        var pending = new TaskCompletionSource<RoomPage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<RoomPage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _pages.Enqueue(pending.Task);
         return pending;
     }

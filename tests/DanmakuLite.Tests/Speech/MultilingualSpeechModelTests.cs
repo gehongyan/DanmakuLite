@@ -11,7 +11,7 @@ public sealed class MultilingualSpeechModelTests : IDisposable
     public void PreviousConstructorsStillChooseLightweightChinese()
     {
         Assert.Equal(SpeechLanguage.LightweightChinese, new SpeechModel().Language);
-        var original = new SpeechModel(_cache);
+        SpeechModel original = new(_cache);
         Assert.Equal(SpeechLanguage.LightweightChinese, original.Language);
         Assert.Equal("中文实时转写 · Zipformer 14M", original.DisplayName);
         Assert.False(Directory.Exists(_cache));
@@ -33,7 +33,7 @@ public sealed class MultilingualSpeechModelTests : IDisposable
     [InlineData(SpeechLanguage.Korean)]
     public async Task EachLanguageSelectsSenseVoiceWithoutAutomaticallyDownloading(SpeechLanguage language)
     {
-        var model = new SpeechModel(_cache, language);
+        SpeechModel model = new(_cache, language);
         Assert.Equal(language, model.Language);
         Assert.Equal("多语种转写 · SenseVoice", model.DisplayName);
         Assert.Equal(model.DisplayName, new SpeechModel(language).DisplayName);
@@ -46,24 +46,24 @@ public sealed class MultilingualSpeechModelTests : IDisposable
     [Fact]
     public async Task OneCacheServesAllMultilingualModesButCorruptionIsDetectedBeforeAudioIsRead()
     {
-        var folder = Directory.CreateDirectory(Path.Combine(_cache, "sensevoice-int8-2.0.4"));
-        foreach (var (name, size) in new[]
+        DirectoryInfo folder = Directory.CreateDirectory(Path.Combine(_cache, "sensevoice-int8-2.0.4"));
+        foreach ((string? name, int size) in new[]
         {
             ("tokens.txt", 315894), ("model.int8.onnx", 239233841),
             ("onnxruntime.dll", 17799168), ("sherpa-onnx-c-api.dll", 5864960)
         })
         {
-            using var file = File.Create(Path.Combine(folder.FullName, name));
+            using FileStream file = File.Create(Path.Combine(folder.FullName, name));
             file.SetLength(size);
         }
 
         Assert.False(new SpeechModel(_cache).IsInstalled);
-        foreach (var language in Enum.GetValues<SpeechLanguage>().Except([SpeechLanguage.LightweightChinese]))
+        foreach (SpeechLanguage language in Enum.GetValues<SpeechLanguage>().Except([SpeechLanguage.LightweightChinese]))
             Assert.True(new SpeechModel(_cache, language).IsInstalled);
 
-        var model = new SpeechModel(_cache, SpeechLanguage.Auto);
-        using var audio = new MemoryStream([1, 2]);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        SpeechModel model = new(_cache, SpeechLanguage.Auto);
+        using MemoryStream audio = new([1, 2]);
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             model.RecognizeAsync(audio, (_, _) => Assert.Fail("损坏模型不应产生字幕"), default));
         Assert.Contains("损坏", error.Message);
         Assert.False(model.IsInstalled);

@@ -16,24 +16,24 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
     [InlineData(true)]
     public Task TranslatedTextKeepsNameAndMedalAndOriginalIsRecoverable(bool showOriginal) => host.RunAsync(() =>
     {
-        var timeline = new MessageTimeline();
+        MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Chat, "听众", "hello", DateTimeOffset.Now)
         {
             Medal = new FanMedal("晚风", 12)
         });
-        var view = new ChatView();
+        ChatView view = new();
         view.Attach(1, timeline);
         view.Measure(new Size(240, 290));
         view.Arrange(new Rect(0, 0, 240, 290));
         view.UpdateLayout();
-        var line = Assert.IsType<ChatLine>(Assert.Single(view.Feed.Items.Cast<object>()));
-        var message = Assert.IsType<MessageText>(FindMessage(view.Feed));
+        ChatLine line = Assert.IsType<ChatLine>(Assert.Single(view.Feed.Items.Cast<object>()));
+        MessageText message = Assert.IsType<MessageText>(FindMessage(view.Feed));
         line.SetTranslation("你好", showOriginal);
         view.UpdateLayout();
-        var visuals = message.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
+        UIElement[] visuals = message.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
         Assert.IsType<MedalBadge>(visuals[0]);
         Assert.IsType<TranslationMark>(visuals[1]);
-        var runs = message.Inlines.OfType<Run>().Select(run => run.Text).ToArray();
+        string[] runs = message.Inlines.OfType<Run>().Select(run => run.Text).ToArray();
         Assert.Equal("听众", runs[0]);
         Assert.Equal("你好", runs[^1]);
         Assert.Equal(showOriginal, runs.Contains("hello"));

@@ -1,6 +1,6 @@
-using DanmakuLite.Services.Rooms;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Services.Rooms;
 
 namespace DanmakuLite.Tests.Services;
 

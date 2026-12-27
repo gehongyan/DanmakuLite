@@ -36,7 +36,7 @@ public partial class ModelHelpWindow
         try
         {
             Directory.CreateDirectory(_info.Folder);
-            using var process = Process.Start(new ProcessStartInfo(_info.Folder) { UseShellExecute = true });
+            using Process? process = Process.Start(new ProcessStartInfo(_info.Folder) { UseShellExecute = true });
             Hint.Text = "请将文件直接放入此目录。";
         }
         catch (Exception ex) when (ex is Win32Exception or UnauthorizedAccessException or IOException or InvalidOperationException)

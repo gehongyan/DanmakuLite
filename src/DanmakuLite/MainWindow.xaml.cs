@@ -1,10 +1,3 @@
-using DanmakuLite.Services.Accounts;
-using DanmakuLite.Models.Layout;
-using DanmakuLite.Models.Settings;
-using DanmakuLite.Services.Captions;
-using DanmakuLite.Services.Persistence;
-using DanmakuLite.Services.Rooms;
-using DanmakuLite.Views.Captions;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -14,10 +7,17 @@ using System.Windows.Threading;
 using DanmakuLite.Effects;
 using DanmakuLite.Interop;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Accounts;
+using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Persistence;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Shell;
 using DanmakuLite.Themes;
 using DanmakuLite.Translation;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite;
 
@@ -302,9 +302,9 @@ public partial class MainWindow
             Session == null ? "字幕设置" : Speech.Listening ? "关闭字幕" :
             !Speech.Installed ? "安装字幕模型" : "开启字幕";
         _shortcuts.UpdateCaptions(label);
-        var pane = _page == Screen.Chat && !_inputOnly ? Chat.Workspace.Captions : null;
+        CaptionPane? pane = _page == Screen.Chat && !_inputOnly ? Chat.Workspace.Captions : null;
         pane?.Display(Speech, label, _translations.Profile.Captions.Mode);
-        var layout = new CaptionLayout(_inputOnly, _compact, pane == null && Speech.Listening,
+        CaptionLayout layout = new(_inputOnly, _compact, pane == null && Speech.Listening,
             pane == null && Speech.StreamError, Chat.ExtraRowsHeight);
         bool visible = _page == Screen.Chat && layout.Visible;
         if (_inputOnly && Captions.Visibility == Visibility.Visible && !visible && Speech.StreamError)
@@ -517,7 +517,7 @@ public partial class MainWindow
             WindowTheme.FollowBackground => _backdrop.IsLight,
             _ => false
         };
-        var colors = light ? _settings.LightColors : _settings.DarkColors;
+        ThemeColors colors = light ? _settings.LightColors : _settings.DarkColors;
         ThemePalette.Apply(this, light, colors);
         ThemePalette.Apply(_roomMenu, light, colors);
         ThemePalette.Apply(_stripMenu, light, colors);
@@ -526,9 +526,9 @@ public partial class MainWindow
         bool content = _page is Screen.Rooms or Screen.Chat;
         // 设置与登录保留独立衬底，确保全透明状态下能看清开关和扫码提示。
         int opacity = content ? _settings.Opacity : Math.Max(85, _settings.Opacity);
-        var color = ThemePalette.Background(light, colors);
+        Color color = ThemePalette.Background(light, colors);
         color.A = (byte)(opacity * 255 / 100);
-        var background = new SolidColorBrush(color);
+        SolidColorBrush background = new(color);
         Frame.Background = background;
         Frame.Visibility = VisibleWhen(opacity > 0);
         HitArea.Visibility = VisibleWhen(opacity == 0);
@@ -718,7 +718,7 @@ public partial class MainWindow
     {
         try
         {
-            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            using Process? browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException)
         {

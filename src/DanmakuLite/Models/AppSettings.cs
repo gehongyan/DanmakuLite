@@ -1,6 +1,6 @@
+using System.Text.Json.Serialization;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
-using System.Text.Json.Serialization;
 using DanmakuLite.Speech;
 using static DanmakuLite.Models.Settings.DisplayPreset;
 
@@ -83,7 +83,7 @@ internal sealed class AppSettings
     {
         get
         {
-            foreach (var kind in EventKinds)
+            foreach (LiveEventKind kind in EventKinds)
                 if (GetReadMode(kind) != ReadMode.Silent && IsEventVisible(kind)) return true;
             return false;
         }
@@ -109,7 +109,7 @@ internal sealed class AppSettings
 
     public bool IsEventVisible(LiveEventKind kind) =>
         LiveEventOptions.IsConfigurable(kind) &&
-        (EventVisibility.TryGetValue(kind.ToString(), out var show) ? show : LiveEventOptions.DefaultVisible(kind, CurrentPreset));
+        (EventVisibility.TryGetValue(kind.ToString(), out bool show) ? show : LiveEventOptions.DefaultVisible(kind, CurrentPreset));
 
     public void SetEventVisible(LiveEventKind kind, bool visible)
     {
@@ -125,7 +125,7 @@ internal sealed class AppSettings
     }
 
     public ReadMode GetReadMode(LiveEventKind kind) =>
-        EventReadModes.TryGetValue(kind, out var selected) && LiveEventOptions.HasReadMode(kind)
+        EventReadModes.TryGetValue(kind, out ReadMode selected) && LiveEventOptions.HasReadMode(kind)
             ? selected : DefaultReadMode(kind);
 
     public ReadMode DefaultReadMode(LiveEventKind kind) => LiveEventOptions.DefaultReadMode(kind, CurrentPreset);

@@ -64,7 +64,7 @@ internal sealed class CaptionTranslationQueue(CaptionHistory history, Func<long>
         _active = batch;
         try
         {
-            while (_active == batch && _pending.TryDequeue(out var line))
+            while (_active == batch && _pending.TryDequeue(out (long Id, string Text) line))
             {
                 string result = await translate(line.Text, batch.Token);
                 if (_active != batch)

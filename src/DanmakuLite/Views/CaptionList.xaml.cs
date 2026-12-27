@@ -1,6 +1,7 @@
-using DanmakuLite.Services.Captions;
+using System.Collections.ObjectModel;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using DanmakuLite.Services.Captions;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Views;
@@ -37,7 +38,7 @@ public partial class CaptionList
 
     internal void Display(SpeechController speech)
     {
-        var lines = speech.CaptionLines;
+        ReadOnlyObservableCollection<CaptionLine> lines = speech.CaptionLines;
         bool opening = Rows.ItemsSource == null;
         Rows.DataContext = speech.LiveOnlyTranslation is { } translation && lines.Count != 0
             ? lines[^1] with { Translation = translation } : null;

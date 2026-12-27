@@ -17,9 +17,9 @@ public sealed class FfmpegLocatorTests : IDisposable
     [Fact]
     public void ExplicitExecutableOverridesEveryAutomaticLocation()
     {
-        var preferred = AddFile("自定义 工具", "FFmpeg.exe");
-        var other = AddFile("other");
-        var directory = Path.GetDirectoryName(other)!;
+        string preferred = AddFile("自定义 工具", "FFmpeg.exe");
+        string other = AddFile("other");
+        string directory = Path.GetDirectoryName(other)!;
         Assert.Equal(preferred, FfmpegLocator.Find($"  \"{preferred}\"  ", [directory], [directory]));
         Assert.Equal(preferred, FfmpegLocator.Find(preferred));
 
@@ -38,16 +38,16 @@ public sealed class FfmpegLocatorTests : IDisposable
     [InlineData("//server/share/ffmpeg.exe")]
     public void InvalidExplicitPathNeverFallsBackToAnotherProgram(string input)
     {
-        var directory = Path.GetDirectoryName(AddFile("other"))!;
+        string directory = Path.GetDirectoryName(AddFile("other"))!;
         Assert.Null(FfmpegLocator.Find(input, [directory], [directory]));
     }
 
     [Fact]
     public void RejectsScriptsOtherExecutablesAndDirectoriesNamedLikeTheBinary()
     {
-        foreach (var name in new[] { "ffmpeg.cmd", "ffmpeg.bat", "ffprobe.exe", "ffmpeg.exe.ps1" })
+        foreach (string? name in new[] { "ffmpeg.cmd", "ffmpeg.bat", "ffprobe.exe", "ffmpeg.exe.ps1" })
             Assert.Null(FfmpegLocator.Find(AddFile("tools", name), [], []));
-        var directory = _root.CreateSubdirectory("ffmpeg.exe").FullName;
+        string directory = _root.CreateSubdirectory("ffmpeg.exe").FullName;
         Assert.Null(FfmpegLocator.Find(directory, [], []));
         Assert.Null(FfmpegLocator.Find(null, [_root.FullName], [Path.Combine(_root.FullName, "tools")]));
     }
@@ -55,8 +55,8 @@ public sealed class FfmpegLocatorTests : IDisposable
     [Fact]
     public void InstalledDirectoriesPrecedePathAndMissingLocationsAreSkipped()
     {
-        var installed = AddFile("installed");
-        var shim = AddFile("shims");
+        string installed = AddFile("installed");
+        string shim = AddFile("shims");
         string[] locations = [Path.Combine(_root.FullName, "missing"), Path.GetDirectoryName(installed)!];
         string?[] paths = [Path.GetDirectoryName(shim)];
         Assert.Equal(installed, FfmpegLocator.Find(null, locations, paths));
@@ -67,10 +67,10 @@ public sealed class FfmpegLocatorTests : IDisposable
     [Fact]
     public void FreshEnvironmentPathsWinOverTheInheritedPath()
     {
-        var first = AddFile("machine");
-        var second = AddFile("user space");
-        var third = AddFile("old process");
-        var path = string.Join(Path.PathSeparator, "", ".", "bin", "  ", $"\"{Path.GetDirectoryName(second)}\"");
+        string first = AddFile("machine");
+        string second = AddFile("user space");
+        string third = AddFile("old process");
+        string path = string.Join(Path.PathSeparator, "", ".", "bin", "  ", $"\"{Path.GetDirectoryName(second)}\"");
         string?[] paths = [null, Path.GetDirectoryName(first), path, Path.GetDirectoryName(third)];
         Assert.Equal(first, FfmpegLocator.Find(null, [], paths));
         File.Delete(first);
@@ -82,10 +82,10 @@ public sealed class FfmpegLocatorTests : IDisposable
     [Fact]
     public void QuotedPathDirectoryExpandsEnvironmentVariables()
     {
-        var executable = AddFile("FFmpeg tools");
-        var variable = OperatingSystem.IsWindows() ? "TEMP" : "HOME";
-        var basePath = Environment.GetEnvironmentVariable(variable)!;
-        var part = Path.GetRelativePath(basePath, Path.GetDirectoryName(executable)!);
+        string executable = AddFile("FFmpeg tools");
+        string variable = OperatingSystem.IsWindows() ? "TEMP" : "HOME";
+        string basePath = Environment.GetEnvironmentVariable(variable)!;
+        string part = Path.GetRelativePath(basePath, Path.GetDirectoryName(executable)!);
         string directory = Path.Combine($"%{variable}%", part);
         Assert.Equal(executable, FfmpegLocator.Find(null, [], [$" \"{directory}\" "]));
     }

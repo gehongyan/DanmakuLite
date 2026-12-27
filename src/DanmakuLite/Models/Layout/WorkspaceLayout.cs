@@ -16,7 +16,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     public static WorkspaceLayout Create(ChatLayout settings, int columns)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var slots = new FeedGroup[Math.Clamp(columns, 1, 3)];
+        FeedGroup[] slots = new FeedGroup[Math.Clamp(columns, 1, 3)];
         void Add(int column, FeedGroup group) => slots[Math.Clamp(column, 1, slots.Length) - 1] |= group;
         Add(settings.Chat, FeedGroup.Chat);
         Add(settings.Gift, FeedGroup.Gift);
@@ -24,10 +24,10 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         Add(settings.Guard, FeedGroup.Guard);
         Add(settings.Entrance, FeedGroup.Entrance);
         Add(settings.Interaction, FeedGroup.Interaction | FeedGroup.Activity | FeedGroup.Room);
-        foreach (var item in settings.Groups) Add(settings.Interaction, item.Id);
+        foreach (EventGroup item in settings.Groups) Add(settings.Interaction, item.Id);
 
-        var active = slots.Where(groups => groups != FeedGroup.None).ToArray();
-        var root = new PaneNode(active[^1]);
+        FeedGroup[] active = slots.Where(groups => groups != FeedGroup.None).ToArray();
+        PaneNode root = new(active[^1]);
         for (int i = active.Length - 2; i >= 0; i--)
             root = new PaneNode(FeedGroup.None, new PaneNode(active[i]), root, Ratio: 1d / (active.Length - i));
         return new WorkspaceLayout(root, []);
@@ -40,7 +40,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     // 反序列化输入可能包含显式 null，验证通过后才按正常布局使用。
     private static bool Validate(PaneNode? root, FloatingPane?[]? floating, FeedGroup? expectedCustom)
     {
-        var seen = FeedGroup.None;
+        FeedGroup seen = FeedGroup.None;
         bool Add(FeedGroup groups)
         {
             if (groups == FeedGroup.None || (seen & groups) != 0) return false;
@@ -73,10 +73,10 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     internal WorkspaceLayout WithGroup(FeedGroup id)
     {
         if ((id & FeedGroup.Custom) == 0 || Contains(id)) return this;
-        var leaf = Root;
+        PaneNode leaf = Root;
         while (leaf.First != null)
         {
-            var (first, second) = leaf.Branches();
+            (PaneNode? first, PaneNode? second) = leaf.Branches();
             leaf = second.HasAny(FeedGroup.All) ? second : first;
         }
         return this with { Root = Root.Replace(leaf, new PaneNode(leaf.Groups | id)) };
@@ -99,11 +99,11 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     internal WorkspaceLayout WithVisibleRoot(FeedGroup available)
     {
         if (Floating.Length == 0 || Root.HasAny(available)) return this;
-        var window = Floating.FirstOrDefault(pane => (pane.Groups & available) != 0);
+        FloatingPane? window = Floating.FirstOrDefault(pane => (pane.Groups & available) != 0);
         if (window == null) return this;
-        var leaf = Root;
+        PaneNode leaf = Root;
         while (leaf.First != null) leaf = leaf.First;
-        var source = window.Groups & available;
+        FeedGroup source = window.Groups & available;
         return Dock(source, leaf.Groups, ((source | leaf.Groups) & FeedGroup.Tools) == 0
             ? DockPosition.Center : DockPosition.Right);
     }
@@ -112,13 +112,13 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     {
         if (!IsValid() || source == FeedGroup.None || target == FeedGroup.None || !Enum.IsDefined(position))
             return this;
-        var leaf = Root.Find(target);
+        PaneNode? leaf = Root.Find(target);
         // 工具面板拥有自己的内容，允许边缘拆分和浮动，不能混入滚动消息流。
         if (((source | target) & FeedGroup.Tools) != 0 && (leaf == null || position == DockPosition.Center)) return this;
         if (leaf == null)
         {
             // 浮窗只合并，不再创建嵌套分割。
-            var pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(target));
+            FloatingPane? pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(target));
             if (pane == null || pane.Groups.HasFlag(source) || DetachForFloating(source) is not { } remaining)
                 return this;
             return remaining with
@@ -131,11 +131,11 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         // 同一叶片内也可以拖出某一类，原位置只保留其余分类。
         bool same = leaf.Groups.HasFlag(source);
         if (same && (position == DockPosition.Center || leaf.Groups == source)) return this;
-        var layout = same ? this : Detach(source);
+        WorkspaceLayout? layout = same ? this : Detach(source);
         if (layout == null) return this;
-        var moved = new PaneNode(source);
-        var other = same ? new PaneNode(leaf.Groups & ~source) : leaf;
-        var destination = position switch
+        PaneNode moved = new(source);
+        PaneNode other = same ? new PaneNode(leaf.Groups & ~source) : leaf;
+        PaneNode destination = position switch
         {
             DockPosition.Left => new PaneNode(FeedGroup.None, moved, other),
             DockPosition.Right => new PaneNode(FeedGroup.None, other, moved),
@@ -149,8 +149,8 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     public WorkspaceLayout Float(FeedGroup source, double left, double top)
     {
         if (!IsValid() || source == FeedGroup.None) return this;
-        var existing = Floating.FirstOrDefault(p => p.Groups == source);
-        var pane = existing == null ? new FloatingPane(source, left, top) : existing with { Left = left, Top = top };
+        FloatingPane? existing = Floating.FirstOrDefault(p => p.Groups == source);
+        FloatingPane pane = existing == null ? new FloatingPane(source, left, top) : existing with { Left = left, Top = top };
         if (pane == existing || !pane.HasValidBounds()) return this;
         if (existing != null)
             return this with { Floating = Floating.Select(p => ReferenceEquals(p, existing) ? pane : p).ToArray() };
@@ -164,7 +164,7 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
         if (!IsValid() || branch is not { Groups: FeedGroup.None } || !double.IsFinite(ratio)) return this;
         ratio = Math.Clamp(ratio, 0.1, 0.9);
         if (branch.Ratio.Equals(ratio)) return this;
-        var root = Root.Replace(branch, branch with { Ratio = ratio });
+        PaneNode root = Root.Replace(branch, branch with { Ratio = ratio });
         return ReferenceEquals(root, Root) ? this : this with { Root = root };
     }
 
@@ -179,13 +179,13 @@ internal sealed record WorkspaceLayout(PaneNode Root, FloatingPane[] Floating)
     {
         if (Root.Find(source) is { } leaf)
         {
-            var rest = leaf.Groups & ~source;
+            FeedGroup rest = leaf.Groups & ~source;
             PaneNode? root = rest == FeedGroup.None
                 ? Root.Remove(leaf)
                 : Root.Replace(leaf, new PaneNode(rest));
             return root == null ? null : this with { Root = root };
         }
-        var pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(source));
+        FloatingPane? pane = Floating.FirstOrDefault(p => p.Groups.HasFlag(source));
         if (pane == null) return null;
         return this with
         {
