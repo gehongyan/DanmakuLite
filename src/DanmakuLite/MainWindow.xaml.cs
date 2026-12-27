@@ -66,7 +66,7 @@ public partial class MainWindow
     internal MainWindow(LocalStore store, IRoomStream? stream = null)
     {
         _store = store;
-        _settings = _store.ReadSettings();
+        _settings = _store.ReadSettings(SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
         _sizing = new WindowSizing(this, _settings);
         _accounts = new AccountSession(_store, _client);
         _backdrop = new BackdropMonitor(this);

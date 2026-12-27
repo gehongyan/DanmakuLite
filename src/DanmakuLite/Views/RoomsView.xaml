@@ -1,6 +1,6 @@
 <UserControl x:Class="DanmakuLite.Views.RoomsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:vm="clr-namespace:DanmakuLite.ViewModels"
+    xmlns:vm="clr-namespace:DanmakuLite.ViewModels;assembly=DanmakuLite.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls">
     <Grid Margin="12,12,12,8">

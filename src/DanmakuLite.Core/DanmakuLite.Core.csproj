@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DanmakuLite</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
+    <ProjectReference Include="../DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+    <InternalsVisibleTo Include="DanmakuLite" />
+    <InternalsVisibleTo Include="DanmakuLite.Avalonia" />
+    <InternalsVisibleTo Include="DanmakuLite.Tests" />
+    <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="DanmakuLite.LICENSE" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="DanmakuLite.THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="../DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt"
+                      LogicalName="DanmakuLite.Speech.THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+</Project>

@@ -34,7 +34,7 @@ internal readonly record struct WorkspaceViewport(double Width, double Height, F
 
     internal bool Fits(WorkspaceLayout layout, FeedGroup extra = FeedGroup.None)
     {
-        Size required = Minimum(layout.Root, Available | extra);
+        PaneSize required = Minimum(layout.Root, Available | extra);
         return !required.IsEmpty && Width >= required.Width && Height >= required.Height;
     }
 
@@ -51,16 +51,16 @@ internal readonly record struct WorkspaceViewport(double Width, double Height, F
         return false;
     }
 
-    internal static Size Minimum(PaneNode node, FeedGroup available)
+    internal static PaneSize Minimum(PaneNode node, FeedGroup available)
     {
         if (node.Groups != FeedGroup.None)
         {
-            return (node.Groups & available) == 0 ? Size.Empty : new Size(PaneWidth, PaneHeight);
+            return (node.Groups & available) == 0 ? PaneSize.Empty : new PaneSize(PaneWidth, PaneHeight);
         }
 
         (PaneNode? firstNode, PaneNode? secondNode) = node.Branches();
-        Size first = Minimum(firstNode, available);
-        Size second = Minimum(secondNode, available);
+        PaneSize first = Minimum(firstNode, available);
+        PaneSize second = Minimum(secondNode, available);
         if (first.IsEmpty)
         {
             return second;
@@ -72,7 +72,7 @@ internal readonly record struct WorkspaceViewport(double Width, double Height, F
         }
 
         return node.Vertical
-            ? new Size(Math.Max(first.Width, second.Width), first.Height + Divider + second.Height)
-            : new Size(first.Width + Divider + second.Width, Math.Max(first.Height, second.Height));
+            ? new PaneSize(Math.Max(first.Width, second.Width), first.Height + Divider + second.Height)
+            : new PaneSize(first.Width + Divider + second.Width, Math.Max(first.Height, second.Height));
     }
 }

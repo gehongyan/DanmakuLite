@@ -9,6 +9,7 @@ using DanmakuLite.Models.Settings;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Messages;
 using DanmakuLite.Views.Toolbar;
+using DanmakuLite.Themes;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -65,7 +66,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         MenuItem chat = menu.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, FeedGroup.Chat));
         Assert.Equal(Visibility.Visible, Part<FrameworkElement>(chat, "Arrow").Visibility);
         Assert.Equal(chat.InputGestureText, Part<TextBlock>(chat, "Hint").Text);
-        Assert.Equal(ThemeColors.Parse(colors.Foreground), ((SolidColorBrush)chat.Foreground).Color);
+        Assert.Equal(WpfColor.Parse(colors.Foreground), ((SolidColorBrush)chat.Foreground).Color);
         Popup popup = Part<Popup>(chat, "PART_Popup");
         Assert.Same(chat, popup.PlacementTarget);
         Arrange(popup.Child);
@@ -79,7 +80,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         Arrange(menu);
         MenuItem row = menu.Items.OfType<MenuItem>().First();
         Assert.Same(menu.FindResource("Ink"), row.Foreground);
-        Assert.NotEqual(ThemeColors.Parse(colors.Foreground), ((SolidColorBrush)row.Foreground).Color);
+        Assert.NotEqual(WpfColor.Parse(colors.Foreground), ((SolidColorBrush)row.Foreground).Color);
     });
 
     [Fact]

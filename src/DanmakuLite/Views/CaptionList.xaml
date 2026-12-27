@@ -1,6 +1,6 @@
 <UserControl x:Class="DanmakuLite.Views.CaptionList"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:speech="clr-namespace:DanmakuLite.Services.Captions"
+    xmlns:speech="clr-namespace:DanmakuLite.Services.Captions;assembly=DanmakuLite.Core"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     xmlns:captions="clr-namespace:DanmakuLite.Views.Captions"

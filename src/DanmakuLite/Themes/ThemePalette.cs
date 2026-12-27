@@ -10,16 +10,16 @@ internal static class ThemePalette
     private static readonly object PaletteKey = new();
 
     public static Color Background(bool light, ThemeColors? colors = null) =>
-        ThemeColors.Parse(colors?.Background) ?? (light ? Color.FromRgb(248, 251, 255) : Color.FromRgb(18, 31, 48));
+        WpfColor.Parse(colors?.Background) ?? (light ? Color.FromRgb(248, 251, 255) : Color.FromRgb(18, 31, 48));
 
     internal static ThemeColors Defaults(bool light)
     {
         ResourceDictionary resources = light
             ? new ResourceDictionary { Source = LightSource }
             : Application.Current.Resources;
-        string BrushColor(string key) => ThemeColors.Hex(resources.Require<SolidColorBrush>(key).Color);
+        string BrushColor(string key) => WpfColor.Hex(resources.Require<SolidColorBrush>(key).Color);
         return new(
-            ThemeColors.Hex(Background(light)),
+            WpfColor.Hex(Background(light)),
             BrushColor("Ink"),
             BrushColor("Muted"),
             BrushColor("Mint"),
@@ -79,12 +79,12 @@ internal static class ThemePalette
             result[key] = brush;
         }
 
-        if (ThemeColors.Parse(colors.Background) is { } background)
+        if (WpfColor.Parse(colors.Background) is { } background)
         {
             Add("Panel", background, 252);
         }
 
-        if (ThemeColors.Parse(colors.Foreground) is { } ink)
+        if (WpfColor.Parse(colors.Foreground) is { } ink)
         {
             Add("Ink", ink);
             Add("Input", ink, 20);
@@ -92,19 +92,19 @@ internal static class ThemePalette
             Add("Line", ink, 34);
             Add("Handle", ink, 140);
         }
-        if (ThemeColors.Parse(colors.Secondary) is { } secondary)
+        if (WpfColor.Parse(colors.Secondary) is { } secondary)
         {
             Add("Muted", secondary);
             Add("InactiveRead", secondary, 190);
         }
-        if (ThemeColors.Parse(colors.Accent) is { } accent)
+        if (WpfColor.Parse(colors.Accent) is { } accent)
         {
             Add("Mint", accent);
             Add("OnMint", ContrastInk(accent));
             Add("AccentPanel", accent, 32);
             Add("AccentLine", accent, 153);
         }
-        if (ThemeColors.Parse(colors.Highlight) is { } highlight)
+        if (WpfColor.Parse(colors.Highlight) is { } highlight)
         {
             Add("Gold", highlight);
             Add("PendingPanel", highlight, light ? (byte)44 : (byte)64);

@@ -119,7 +119,7 @@ public partial class PaletteWindow
 
     private static string? Override(Color value, string? original)
     {
-        string code = ThemeColors.Hex(value);
+        string code = WpfColor.Hex(value);
         return code == original ? null : code;
     }
 

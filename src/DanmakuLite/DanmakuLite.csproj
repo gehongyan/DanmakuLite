@@ -14,21 +14,16 @@
     <Description>浮幕 · 桌面弹幕姬</Description>
   </PropertyGroup>
   <ItemGroup>
-    <!-- WPF 是唯一应用入口。WinForms 仅提供托盘、屏幕和系统颜色对话框，进程 DPI 由清单初始化。 -->
+    <!-- WinForms 仅提供托盘、屏幕和系统颜色对话框，进程 DPI 由清单初始化。 -->
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="QRCoder" Version="1.8.0" />
-    <ProjectReference Include="../DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
-    <ProjectReference Include="../DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
+    <ProjectReference Include="../DanmakuLite.Core/DanmakuLite.Core.csproj" />
     <InternalsVisibleTo Include="DanmakuLite.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
     <Resource Include="Assets/Floating.ico" />
     <Resource Include="Assets/GoogleTranslate.png" />
     <Resource Include="Assets/GoogleTranslateShort.png" />
     <EmbeddedResource Include="Effects/TextContrast.ps" LogicalName="TextContrast.ps" />
-    <EmbeddedResource Include="../../LICENSE" LogicalName="DanmakuLite.LICENSE" />
     <EmbeddedResource Include="Updates/UpdateKey.txt" LogicalName="DanmakuLite.UpdateKey" />
-    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" />
-    <EmbeddedResource Include="../DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt" Link="Speech/THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 </Project>

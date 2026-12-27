@@ -13,8 +13,8 @@ internal sealed class PaneSplit : Grid
     {
         const double divider = WorkspaceViewport.Divider;
         (PaneNode? firstNode, PaneNode? secondNode) = node.Branches();
-        Size a = WorkspaceViewport.Minimum(firstNode, available);
-        Size b = WorkspaceViewport.Minimum(secondNode, available);
+        PaneSize a = WorkspaceViewport.Minimum(firstNode, available);
+        PaneSize b = WorkspaceViewport.Minimum(secondNode, available);
         GridLength ratio = new(node.Ratio, GridUnitType.Star);
         GridLength rest = new(1 - node.Ratio, GridUnitType.Star);
         GridSplitter handle = new()

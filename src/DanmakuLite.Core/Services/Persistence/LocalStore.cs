@@ -31,16 +31,13 @@ internal sealed class LocalStore
     private string SettingsPath => Path.Combine(_folder, "settings.json");
     private string TranslationPath => Path.Combine(_folder, "translation.dat");
 
-    public AppSettings ReadSettings()
+    public AppSettings ReadSettings(double screenWidth = 16384, double screenHeight = 16384)
     {
         SettingsUnavailable = false;
 
         try
         {
-            return SettingsReader.Read(
-                ReadFile(SettingsPath),
-                SystemParameters.VirtualScreenWidth,
-                SystemParameters.VirtualScreenHeight);
+            return SettingsReader.Read(ReadFile(SettingsPath), screenWidth, screenHeight);
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {

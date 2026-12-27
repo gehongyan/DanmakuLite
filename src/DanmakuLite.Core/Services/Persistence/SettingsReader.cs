@@ -73,7 +73,7 @@ internal static class SettingsReader
             settings.HotKey = "";
         }
 
-        settings.HotKey = HotKeyGesture.TryParse(settings.HotKey, out HotKeyGesture gesture)
+        settings.HotKey = DesktopShortcut.TryParse(settings.HotKey, out DesktopShortcut gesture)
             ? gesture.ToString()
             : "";
     }

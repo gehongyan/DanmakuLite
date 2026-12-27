@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
+    <Project Path="src/DanmakuLite.Core/DanmakuLite.Core.csproj" />
     <Project Path="src/DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
     <Project Path="src/DanmakuLite/DanmakuLite.csproj" />
   </Folder>

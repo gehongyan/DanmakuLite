@@ -1,4 +1,5 @@
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views;
 
@@ -21,7 +22,7 @@ public partial class ColorField
             return;
         }
 
-        Value = ThemeColors.Parse(input.Text);
+        Value = WpfColor.Parse(input.Text);
         if (Swatch == null)
         {
             return;
@@ -39,7 +40,7 @@ public partial class ColorField
         dialog.Color = System.Drawing.Color.FromArgb(current.R, current.G, current.B);
         if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
         {
-            LoadCode(ThemeColors.Hex(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)));
+            LoadCode(WpfColor.Hex(Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B)));
         }
     }
 }

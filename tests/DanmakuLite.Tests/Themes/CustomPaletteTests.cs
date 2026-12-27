@@ -50,13 +50,13 @@ public sealed class CustomPaletteTests(WpfTestHost host)
         ThemeColors colors = new(Foreground: "#AFE0FA", Accent: "#FFFF00");
         ThemePalette.Apply(view, false, colors);
         Brush brush = view.Composer.Input.Foreground;
-        Assert.Equal(ThemeColors.Parse(colors.Foreground), Assert.IsType<SolidColorBrush>(brush).Color);
+        Assert.Equal(WpfColor.Parse(colors.Foreground), Assert.IsType<SolidColorBrush>(brush).Color);
         Assert.Equal(Colors.Black, BrushColor(view, "OnMint"));
         ThemePalette.Apply(view, false, colors with { });
         Assert.Same(brush, view.Composer.Input.Foreground);
         ThemePalette.Apply(view, true, new ThemeColors(Accent: "#101010"));
         Assert.Equal(Colors.White, BrushColor(view, "OnMint"));
-        Assert.Equal(ThemeColors.Parse(ThemePalette.Defaults(true).Foreground), BrushColor(view, "Ink"));
+        Assert.Equal(WpfColor.Parse(ThemePalette.Defaults(true).Foreground), BrushColor(view, "Ink"));
         ThemePalette.Apply(view, false, ThemeColors.Default);
         Assert.Empty(view.Resources.MergedDictionaries);
         Assert.Equal(Colors.White, BrushColor(view, "Ink"));
@@ -79,7 +79,7 @@ public sealed class CustomPaletteTests(WpfTestHost host)
             editor.TextColor.HexCode.Text = "ddee00";
             Assert.True(editor.Save.IsEnabled);
             Assert.Equal("#DDEE00", editor.DarkColors.Foreground);
-            Assert.Equal(ThemeColors.Parse("#DDEE00"), BrushColor(editor.Sample, "Ink"));
+            Assert.Equal(WpfColor.Parse("#DDEE00"), BrushColor(editor.Sample, "Ink"));
             editor.Light.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Button button = (Button)editor.Presets.Children[2];
             button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

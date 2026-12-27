@@ -1,4 +1,3 @@
-using System.Windows;
 using DanmakuLite.Models.Layout;
 
 namespace DanmakuLite.Tests.Models;
@@ -32,9 +31,9 @@ public sealed class WorkspaceViewportTests
         FeedGroup shown = FeedGroup.Chat | FeedGroup.Gift;
         WorkspaceViewport viewport = new(560, 100, shown);
 
-        Assert.Equal(new Size(494, 100), WorkspaceViewport.Minimum(saved.Root, shown));
-        Assert.Equal(new Size(744, 206), WorkspaceViewport.Minimum(saved.Root, FeedGroup.All | FeedGroup.Captions));
-        Assert.Equal(Size.Empty, WorkspaceViewport.Minimum(saved.Root, FeedGroup.Rank));
+        Assert.Equal(new PaneSize(494, 100), WorkspaceViewport.Minimum(saved.Root, shown));
+        Assert.Equal(new PaneSize(744, 206), WorkspaceViewport.Minimum(saved.Root, FeedGroup.All | FeedGroup.Captions));
+        Assert.Equal(PaneSize.Empty, WorkspaceViewport.Minimum(saved.Root, FeedGroup.Rank));
         Assert.True(viewport.Fits(saved));
         Assert.False(viewport.Fits(saved, FeedGroup.Captions));
         Assert.Equal(WorkspaceMode.Saved, viewport.Select(3, saved, false, false));

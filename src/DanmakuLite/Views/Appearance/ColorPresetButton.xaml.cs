@@ -1,4 +1,5 @@
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Themes;
 
 namespace DanmakuLite.Views.Appearance;
 
@@ -18,7 +19,7 @@ internal partial class ColorPresetButton
 
     private static SolidColorBrush Swatch(string? code, string? fallback)
     {
-        Color? parsed = ThemeColors.Parse(code) ?? ThemeColors.Parse(fallback);
+        Color? parsed = WpfColor.Parse(code) ?? WpfColor.Parse(fallback);
         return parsed is { } color ? new SolidColorBrush(color) : Brushes.Transparent;
     }
 }
