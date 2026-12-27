@@ -1,3 +1,4 @@
+using DanmakuLite.Themes;
 using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using DanmakuLite.Models;
@@ -62,7 +63,7 @@ internal partial class ToolbarSettingsView : UserControl
         row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
         if (_narrow) row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) });
 
-        var grip = new Thumb { Style = (Style)Resources["Grip"], ToolTip = "拖动调整顺序", Focusable = true };
+        var grip = new Thumb { Style = Resources.Require<Style>("Grip"), ToolTip = "拖动调整顺序", Focusable = true };
         AutomationProperties.SetName(grip, $"拖动{item.Label}");
         grip.DragStarted += (_, e) => { _dragFrom = _dragTo = index; _grabY = e.VerticalOffset; };
         grip.DragDelta += DragOverRow;
@@ -90,7 +91,7 @@ internal partial class ToolbarSettingsView : UserControl
         {
             var button = new Button
             {
-                Content = icon, ToolTip = label, Style = (Style)Resources["MoveButton"],
+                Content = icon, ToolTip = label, Style = Resources.Require<Style>("MoveButton"),
                 IsEnabled = index + direction >= 0 && index + direction < count
             };
             AutomationProperties.SetName(button, label + item.Label);

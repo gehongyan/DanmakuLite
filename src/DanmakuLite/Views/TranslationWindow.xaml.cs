@@ -88,7 +88,7 @@ public partial class TranslationWindow : Window
             var button = new RadioButton
             {
                 Content = choice, IsChecked = choice == selected, FontSize = 12,
-                Style = (Style)FindResource("SegmentChoice")
+                Style = this.RequireResource<Style>("SegmentChoice")
             };
             panel.Children.Add(button);
         }

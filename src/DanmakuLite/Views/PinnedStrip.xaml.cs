@@ -1,3 +1,4 @@
+using DanmakuLite.Themes;
 using System.ComponentModel;
 using DanmakuLite.ViewModels;
 
@@ -98,7 +99,7 @@ internal partial class PinnedStrip : UserControl
         {
             var line = _lines[first + i];
             if (i == PinnedRows.Children.Count)
-                PinnedRows.Children.Add(new HeaderedContentControl { Style = (Style)Resources["PinnedRow"], Height = RowHeight });
+                PinnedRows.Children.Add(new HeaderedContentControl { Style = Resources.Require<Style>("PinnedRow"), Height = RowHeight });
             var row = (HeaderedContentControl)PinnedRows.Children[i];
             row.Tag = line.CanMarkRead;
             if (!ReferenceEquals(row.DataContext, line))

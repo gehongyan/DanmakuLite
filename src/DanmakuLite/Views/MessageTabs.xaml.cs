@@ -1,3 +1,4 @@
+using DanmakuLite.Themes;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.ViewModels;
@@ -79,7 +80,7 @@ internal partial class MessageTabs : UserControl
     {
         MessageTab tab = new()
         {
-            Style = (Style)Resources["Tab"],
+            Style = Resources.Require<Style>("Tab"),
             Content = name,
             Tag = group,
             ToolTip = "右键管理分类，滚轮横向浏览",

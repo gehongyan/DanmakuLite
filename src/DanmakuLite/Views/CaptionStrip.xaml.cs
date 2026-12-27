@@ -1,3 +1,4 @@
+using DanmakuLite.Themes;
 using DanmakuLite.Translation;
 
 namespace DanmakuLite.Views;
@@ -98,7 +99,7 @@ internal partial class CaptionStrip : UserControl
         if (speech.TranslationError is { } message) pair += Environment.NewLine + message;
         CaptionDetails.Text = !speech.Listening ? text : pair + Environment.NewLine +
             (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
-        CaptionText.Foreground = (Brush)FindResource(speech.Error == null ? "Ink" : "Gold");
+        CaptionText.Foreground = this.RequireResource<Brush>(speech.Error == null ? "Ink" : "Gold");
         CaptionText.MaxHeight = layout.SingleLine ? 18 : 36;
         if (translated != null)
         {

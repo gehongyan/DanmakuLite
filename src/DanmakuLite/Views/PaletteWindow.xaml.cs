@@ -50,7 +50,7 @@ public partial class PaletteWindow : Window
                 {
                     Children =
                     {
-                        new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), Child = strip },
+                        new Border { BorderBrush = this.RequireResource<Brush>("Line"), BorderThickness = new Thickness(1), Child = strip },
                         new TextBlock { Text = preset.Name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) }
                     }
                 }
