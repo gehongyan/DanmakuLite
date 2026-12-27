@@ -3,7 +3,6 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -12,12 +11,12 @@
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
-    <!-- WPF initializes per-monitor DPI handling through the manifest before the tray is created. -->
-    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <Product>浮幕</Product>
     <Description>浮幕 · 桌面弹幕姬</Description>
   </PropertyGroup>
   <ItemGroup>
+    <!-- WPF 是唯一应用入口。WinForms 仅提供托盘、屏幕和系统颜色对话框，进程 DPI 由清单初始化。 -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="QRCoder" Version="1.8.0" />
     <ProjectReference Include="../DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
