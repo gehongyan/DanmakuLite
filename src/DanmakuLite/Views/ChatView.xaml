@@ -20,10 +20,18 @@
                     <ControlTemplate TargetType="ListBoxItem" d:DataContext="{d:DesignInstance vm:ChatLine}">
                         <DockPanel Background="Transparent">
                             <!-- 保留按钮的位置，鼠标移入时正文不会因此重新换行。 -->
-                            <Button x:Name="PinMessage" Style="{StaticResource IconButton}" DockPanel.Dock="Right" Visibility="Hidden"
-                                    FontSize="12" Width="24" Height="26" MinHeight="0" VerticalAlignment="Center"
-                                    ToolTip="置顶这条消息" AutomationProperties.Name="置顶这条消息"
-                                    Content="&#xE718;" Click="PinMessageClick" Focusable="False"/>
+                            <Button x:Name="PinMessage"
+                                Style="{StaticResource IconButton}"
+                                DockPanel.Dock="Right"
+                                Visibility="Hidden"
+                                FontSize="12"
+                                Width="24" Height="26" MinHeight="0"
+                                VerticalAlignment="Center"
+                                ToolTip="置顶这条消息"
+                                AutomationProperties.Name="置顶这条消息"
+                                Content="&#xE718;"
+                                Click="PinMessageClick"
+                                Focusable="False"/>
                             <ContentPresenter/>
                         </DockPanel>
                         <ControlTemplate.Triggers>
@@ -33,7 +41,9 @@
                             </Trigger>
                             <DataTrigger Binding="{Binding IsPinned}" Value="True">
                                 <Setter TargetName="PinMessage" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="PinMessage" Property="Background" Value="{DynamicResource GoldPanel}"/>
+                                <Setter TargetName="PinMessage"
+                                    Property="Background"
+                                    Value="{DynamicResource GoldPanel}"/>
                                 <Setter TargetName="PinMessage" Property="Foreground" Value="{DynamicResource Gold}"/>
                                 <Setter TargetName="PinMessage" Property="ToolTip" Value="已置顶，点击取消"/>
                                 <Setter TargetName="PinMessage" Property="AutomationProperties.Name" Value="取消置顶"/>
@@ -48,7 +58,8 @@
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="Margin" Value="0,3,3,0"/>
             <Setter Property="Text" Value="{Binding Time}"/>
-            <Setter Property="Visibility" Value="{Binding ShowTime, Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}"/>
+            <Setter Property="Visibility"
+                Value="{Binding ShowTime, Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}"/>
         </Style>
         <Style x:Key="Message" TargetType="controls:MessageText">
             <Setter Property="ShowNickname" Value="{Binding ShowNickname, Source={StaticResource ChatOptions}}"/>
@@ -89,10 +100,20 @@
                 <StackPanel>
                     <DockPanel x:Name="GiftHeader" TextElement.Foreground="{DynamicResource Mint}">
                         <TextBlock x:Name="GiftTime" Style="{StaticResource When}"/>
-                        <WrapPanel x:Name="GiftValues" DockPanel.Dock="Right" MaxWidth="112" VerticalAlignment="Top" TextElement.FontWeight="SemiBold">
-                            <TextBlock Margin="6,0,0,0" Text="{Binding Count}"
-                                       Visibility="{Binding ShowGiftCount, Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}"/>
-                            <TextBlock Style="{StaticResource GiftAmount}" Text="{Binding GiftPrice}" Foreground="{DynamicResource Ink}">
+                        <WrapPanel x:Name="GiftValues"
+                            DockPanel.Dock="Right"
+                            MaxWidth="112"
+                            VerticalAlignment="Top"
+                            TextElement.FontWeight="SemiBold">
+                            <TextBlock
+                                Margin="6,0,0,0"
+                                Text="{Binding Count}"
+                                Visibility="{Binding ShowGiftCount, Source={StaticResource ChatOptions},
+                                    Converter={StaticResource Visibility}}"/>
+                            <TextBlock
+                                Style="{StaticResource GiftAmount}"
+                                Text="{Binding GiftPrice}"
+                                Foreground="{DynamicResource Ink}">
                                 <TextBlock.ToolTip>
                                     <TextBlock Text="{Binding GiftPrice, StringFormat='礼物标价合计 {0}'}"/>
                                 </TextBlock.ToolTip>
@@ -100,15 +121,23 @@
                         </WrapPanel>
                         <controls:MessageText Style="{StaticResource Message}"/>
                     </DockPanel>
-                    <DockPanel x:Name="Box" Margin="0,3,0,0" TextElement.Foreground="{DynamicResource Muted}" TextElement.FontSize="12">
-                        <TextBlock x:Name="UnitPrice" DockPanel.Dock="Right" Style="{StaticResource GiftAmount}" Text="{Binding BoxPrice}"
-                                   ToolTip="盲盒单价"/>
+                    <DockPanel x:Name="Box"
+                        Margin="0,3,0,0"
+                        TextElement.Foreground="{DynamicResource Muted}"
+                        TextElement.FontSize="12">
+                        <TextBlock x:Name="UnitPrice"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource GiftAmount}"
+                            Text="{Binding BoxPrice}"
+                            ToolTip="盲盒单价"/>
                         <TextBlock Text="{Binding BoxSource}" TextWrapping="Wrap"/>
                     </DockPanel>
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding ActualWidth, ElementName=GiftHeader, Converter={StaticResource NarrowCard}}" Value="True">
+                <DataTrigger
+                    Binding="{Binding ActualWidth, ElementName=GiftHeader, Converter={StaticResource NarrowCard}}"
+                    Value="True">
                     <Setter TargetName="GiftTime" Property="DockPanel.Dock" Value="Top"/>
                     <Setter TargetName="GiftValues" Property="DockPanel.Dock" Value="Bottom"/>
                     <Setter TargetName="GiftValues" Property="MaxWidth" Value="222"/>
@@ -125,19 +154,34 @@
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="SuperChat" DataType="{x:Type vm:ChatLine}">
-            <Border Background="{DynamicResource GoldPanel}" CornerRadius="9" BorderBrush="{DynamicResource GoldLine}" BorderThickness="1" Padding="10,7" Margin="0,3,3,3">
+            <Border
+                Background="{DynamicResource GoldPanel}"
+                CornerRadius="9"
+                BorderBrush="{DynamicResource GoldLine}"
+                BorderThickness="1" Padding="10,7" Margin="0,3,3,3">
                 <StackPanel>
-                    <controls:SuperChatHeader TextElement.Foreground="{DynamicResource Gold}" TextElement.FontWeight="SemiBold">
-                        <Border Background="{DynamicResource Gold}" CornerRadius="4" VerticalAlignment="Center" Padding="5,1"
-                                Visibility="{Binding ShowSuperChatLabel, Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}">
+                    <controls:SuperChatHeader
+                        TextElement.Foreground="{DynamicResource Gold}"
+                        TextElement.FontWeight="SemiBold">
+                        <Border
+                            Background="{DynamicResource Gold}"
+                            CornerRadius="4"
+                            VerticalAlignment="Center"
+                            Padding="5,1"
+                            Visibility="{Binding ShowSuperChatLabel, Source={StaticResource ChatOptions},
+                                Converter={StaticResource Visibility}}">
                             <TextBlock Text="SC" Foreground="{DynamicResource OnGold}" FontSize="11" FontWeight="Bold"/>
                         </Border>
                         <WrapPanel VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource When}" Margin="0,0,4,0" VerticalAlignment="Center"/>
                             <controls:MessageText Style="{StaticResource Message}" VerticalAlignment="Center"/>
                         </WrapPanel>
-                        <TextBlock Text="{Binding Price}" VerticalAlignment="Center" TextWrapping="Wrap"
-                                   Visibility="{Binding ShowSuperChatPrice, Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}"/>
+                        <TextBlock
+                            Text="{Binding Price}"
+                            VerticalAlignment="Center"
+                            TextWrapping="Wrap"
+                            Visibility="{Binding ShowSuperChatPrice, Source={StaticResource ChatOptions},
+                                Converter={StaticResource Visibility}}"/>
                     </controls:SuperChatHeader>
                     <TextBlock TextWrapping="Wrap" Text="{Binding Text}" Foreground="{DynamicResource Ink}"/>
                 </StackPanel>
@@ -180,7 +224,9 @@
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding IsMarkedRead}" Value="True"/>
-                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="False"/>
+                        <Condition
+                            Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                            Value="False"/>
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="MarkRead" Property="Visibility" Value="Hidden"/>
                 </MultiDataTrigger>
@@ -209,9 +255,16 @@
         <StackPanel Grid.Row="1">
             <Button x:Name="ClearUnreadFilter" Style="{StaticResource Link}" Height="24" FontSize="12"
                     Content="仅看未读 · 退出筛选" Visibility="Collapsed" Click="UnreadFilterClick"/>
-            <Border x:Name="StatisticsBar" Visibility="Collapsed" Padding="12,4" Background="{DynamicResource AccentPanel}">
-                <ScrollViewer x:Name="StatisticsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                              Focusable="False" PreviewMouseWheel="StatisticsWheel" CanContentScroll="False">
+            <Border x:Name="StatisticsBar"
+                Visibility="Collapsed"
+                Padding="12,4"
+                Background="{DynamicResource AccentPanel}">
+                <ScrollViewer x:Name="StatisticsScroll"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    Focusable="False"
+                    PreviewMouseWheel="StatisticsWheel"
+                    CanContentScroll="False">
                     <ScrollViewer.MaxHeight>
                         <Binding Path="ActualHeight" RelativeSource="{RelativeSource AncestorType=views:ChatView}">
                             <Binding.Converter><messages:StatisticsHeightConverter/></Binding.Converter>
@@ -223,17 +276,37 @@
             </Border>
             <Border x:Name="Alert" Visibility="Collapsed" Background="{DynamicResource GoldPanel}" Padding="10,1,6,1">
                 <DockPanel>
-                    <Button x:Name="Retry" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="RetryClick" Content="重试"/>
-                    <TextBlock x:Name="AlertText" Foreground="{DynamicResource Gold}" VerticalAlignment="Center" FontSize="12"
-                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    <Button x:Name="Retry"
+                        DockPanel.Dock="Right"
+                        Style="{StaticResource Link}"
+                        Click="RetryClick"
+                        Content="重试"/>
+                    <TextBlock x:Name="AlertText"
+                        Foreground="{DynamicResource Gold}"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 </DockPanel>
             </Border>
         </StackPanel>
         <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
             <workspace:MessagePaneHost x:Name="PaneHost" Templates="{StaticResource ChatTemplates}"/>
-            <TextBlock x:Name="EmptyHint" Text="等待新消息" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
-            <Button x:Name="Jump" Visibility="Collapsed" Click="ResumeClick" VerticalAlignment="Bottom" Margin="0,0,0,6"
-                Background="{DynamicResource Panel}" Foreground="{DynamicResource Mint}" FontSize="12" Padding="12,2" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="EmptyHint"
+                Text="等待新消息"
+                Foreground="{DynamicResource Muted}"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsHitTestVisible="False"/>
+            <Button x:Name="Jump"
+                Visibility="Collapsed"
+                Click="ResumeClick"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,6"
+                Background="{DynamicResource Panel}"
+                Foreground="{DynamicResource Mint}"
+                FontSize="12"
+                Padding="12,2"
+                HorizontalAlignment="Center"/>
         </Grid>
         <Button x:Name="ExpandComposer" Grid.Row="4" Style="{StaticResource Link}" FontSize="12" Height="24"
                 Content="展开发送框" Visibility="Collapsed" Click="ToggleComposerClick"/>

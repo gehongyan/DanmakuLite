@@ -4,8 +4,10 @@
     <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
         <StackPanel>
             <ToggleButton x:Name="ShortcutsToggle" Style="{DynamicResource SettingsSection}" Content="快捷按钮"/>
-            <StackPanel x:Name="ShortcutOptions" Margin="0,0,0,5" TextElement.FontSize="12"
-                        Visibility="{Binding IsChecked, ElementName=ShortcutsToggle, Converter={StaticResource Visibility}}">
+            <StackPanel x:Name="ShortcutOptions"
+                Margin="0,0,0,5"
+                TextElement.FontSize="12"
+                Visibility="{Binding IsChecked, ElementName=ShortcutsToggle, Converter={StaticResource Visibility}}">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,5"
                            Text="拖动左侧手柄或点箭头调整顺序。"/>
                 <StackPanel x:Name="ShortcutRows" SizeChanged="RowsSizeChanged"/>

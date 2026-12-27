@@ -24,11 +24,18 @@
                             <Border x:Name="Under" Grid.Column="0" Background="{DynamicResource Mint}" Height="2"
                                     VerticalAlignment="Bottom" Visibility="Hidden" IsHitTestVisible="False"
                                     RenderTransformOrigin=".5,.5" effects:Motion.Reveal="Underline"/>
-                            <Border x:Name="Badge" Grid.Column="1" MinWidth="14" Height="14" CornerRadius="7" Padding="3,0"
-                                    Background="#C82B50" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,7,0">
-                                <TextBlock x:Name="Number" Text="{Binding Unread, RelativeSource={RelativeSource TemplatedParent}}"
-                                           Foreground="White" FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border x:Name="Badge"
+                                Grid.Column="1"
+                                MinWidth="14" Height="14"
+                                CornerRadius="7" Padding="3,0"
+                                Background="#C82B50"
+                                HorizontalAlignment="Right" VerticalAlignment="Top"
+                                Margin="0,1,7,0">
+                                <TextBlock x:Name="Number"
+                                    Text="{Binding Unread, RelativeSource={RelativeSource TemplatedParent}}"
+                                    Foreground="White"
+                                    FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>

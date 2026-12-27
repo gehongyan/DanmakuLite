@@ -20,13 +20,21 @@
                 <Border x:Name="GoogleBadge" Visibility="Collapsed" Background="White" CornerRadius="2"
                         HorizontalAlignment="Left" VerticalAlignment="Center" Padding="2,1"
                         ToolTip="Google Translate 自动翻译">
-                    <Image Source="/DanmakuLite;component/Assets/GoogleTranslateShort.png" Height="12"
-                           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Powered by Google Translate"/>
+                    <Image
+                        Source="/DanmakuLite;component/Assets/GoogleTranslateShort.png"
+                        Height="12"
+                        RenderOptions.BitmapScalingMode="HighQuality"
+                        AutomationProperties.Name="Powered by Google Translate"/>
                 </Border>
             </Grid>
         </DockPanel>
-        <TextBlock x:Name="IdleHint" Grid.Row="1" Margin="3,0,7,0" VerticalAlignment="Center" TextAlignment="Center"
-                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Muted}"/>
+        <TextBlock x:Name="IdleHint"
+            Grid.Row="1"
+            Margin="3,0,7,0"
+            VerticalAlignment="Center"
+            TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+            FontSize="12"
+            Foreground="{DynamicResource Muted}"/>
         <views:CaptionList x:Name="CaptionRows" Grid.Row="1" FontSize="13" Visibility="Collapsed"/>
     </Grid>
 </UserControl>

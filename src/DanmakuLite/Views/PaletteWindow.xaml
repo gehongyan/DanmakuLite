@@ -19,22 +19,44 @@
             <StackPanel>
                 <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2">
                     <UniformGrid Columns="2">
-                        <RadioButton x:Name="Dark" Content="深色" Height="31" Click="ModeClick" Style="{StaticResource SegmentChoice}"/>
-                        <RadioButton x:Name="Light" Content="浅色" Height="31" Click="ModeClick" Style="{StaticResource SegmentChoice}"/>
+                        <RadioButton x:Name="Dark"
+                            Content="深色"
+                            Height="31"
+                            Click="ModeClick"
+                            Style="{StaticResource SegmentChoice}"/>
+                        <RadioButton x:Name="Light"
+                            Content="浅色"
+                            Height="31"
+                            Click="ModeClick"
+                            Style="{StaticResource SegmentChoice}"/>
                     </UniformGrid>
                 </Border>
                 <UniformGrid x:Name="Presets" Columns="6" Margin="-3,10,-3,10"/>
-                <Border x:Name="Sample" CornerRadius="10" Padding="12,9" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                <Border x:Name="Sample"
+                    CornerRadius="10" Padding="12,9"
+                    BorderBrush="{DynamicResource Line}"
+                    BorderThickness="1">
                     <StackPanel TextElement.Foreground="{DynamicResource Ink}">
-                        <TextBlock><Run Foreground="{DynamicResource Muted}" Text="20:08  小夏  "/><Run Text="晚上好，今天唱什么？"/></TextBlock>
-                        <TextBlock Margin="0,6"><Run Foreground="{DynamicResource Muted}" Text="20:09  "/><Run Foreground="{DynamicResource Mint}" Text="南风"/><Run Text=" 送出 "/><Run Foreground="{DynamicResource Mint}" Text="小花 × 3"/></TextBlock>
+                        <!-- 相邻 Run 之间的换行会被 WPF 解释为一个额外空格。 -->
+                        <TextBlock>
+                            <Run Foreground="{DynamicResource Muted}" Text="20:08  小夏  "/><Run Text="晚上好，今天唱什么？"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,6">
+                            <Run Foreground="{DynamicResource Muted}" Text="20:09  "/><Run
+                                Foreground="{DynamicResource Mint}" Text="南风"/><Run Text=" 送出 "/><Run
+                                Foreground="{DynamicResource Mint}" Text="小花 × 3"/>
+                        </TextBlock>
                         <Border Background="{DynamicResource GoldPanel}" BorderBrush="{DynamicResource GoldLine}"
                                 BorderThickness="1" CornerRadius="7" Padding="7,5">
                             <DockPanel>
                                 <Border Background="{DynamicResource Gold}" Padding="4,1" CornerRadius="4">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource OnGold}" Text="SC"/>
                                 </Border>
-                                <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Gold}" Text="¥ 30" VerticalAlignment="Center"/>
+                                <TextBlock
+                                    DockPanel.Dock="Right"
+                                    Foreground="{DynamicResource Gold}"
+                                    Text="¥ 30"
+                                    VerticalAlignment="Center"/>
                                 <TextBlock Margin="7,0" Text="风铃  祝今晚演出顺利！" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
@@ -47,7 +69,11 @@
                     <views:ColorField x:Name="AccentColor" Tag="强调色与礼物"/>
                     <views:ColorField x:Name="HighlightColor" Tag="SC 与等级"/>
                 </StackPanel>
-                <TextBlock x:Name="Hint" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                <TextBlock x:Name="Hint"
+                    FontSize="12"
+                    Margin="0,6,0,0"
+                    TextWrapping="Wrap"
+                    Foreground="{DynamicResource Muted}"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

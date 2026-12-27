@@ -4,8 +4,9 @@
     SizeChanged="LayoutChanged">
     <StackPanel>
         <ToggleButton x:Name="EventDisplayToggle" Style="{DynamicResource SettingsSection}" Content="直播事件"/>
-        <StackPanel x:Name="EventDisplayOptions" Margin="0,0,0,4"
-                    Visibility="{Binding IsChecked, ElementName=EventDisplayToggle, Converter={StaticResource Visibility}}">
+        <StackPanel x:Name="EventDisplayOptions"
+            Margin="0,0,0,4"
+            Visibility="{Binding IsChecked, ElementName=EventDisplayToggle, Converter={StaticResource Visibility}}">
             <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" Margin="0,0,0,5">
                 <UniformGrid x:Name="EventGroups" Columns="4" TextElement.FontSize="12">
                     <UniformGrid.Resources>
@@ -24,8 +25,10 @@
         <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1">
             <StackPanel>
                 <ToggleButton x:Name="StatisticsToggle" Style="{DynamicResource SettingsSection}" Content="直播间统计"/>
-                <StackPanel x:Name="StatisticsOptions" Margin="0,0,0,5"
-                            Visibility="{Binding IsChecked, ElementName=StatisticsToggle, Converter={StaticResource Visibility}}">
+                <StackPanel x:Name="StatisticsOptions"
+                    Margin="0,0,0,5"
+                    Visibility="{Binding IsChecked, ElementName=StatisticsToggle,
+                        Converter={StaticResource Visibility}}">
                     <TextBlock Text="统计显示在弹幕窗顶部，无需开启账号在线。部分指标开启后会在进房时主动查询，后续按平台推送更新。" TextWrapping="Wrap" FontSize="12"
                                Foreground="{DynamicResource Muted}" Margin="0,0,0,5"/>
                     <UniformGrid x:Name="StatisticsGrid" Columns="2" Margin="-7,0" CheckBox.Click="OptionClick"/>

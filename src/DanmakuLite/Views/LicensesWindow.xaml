@@ -34,7 +34,11 @@
                                         Padding="10,6" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding License}" FontSize="12" Margin="0,2,0,0" Opacity="0.87"/>
+                                        <TextBlock
+                                            Text="{Binding License}"
+                                            FontSize="12"
+                                            Margin="0,2,0,0"
+                                            Opacity="0.87"/>
                                     </StackPanel>
                                 </Border>
                             </ControlTemplate>
@@ -63,9 +67,16 @@
                     <Run Text=" · "/>
                     <Run Text="{Binding License, Mode=OneWay}"/>
                 </TextBlock>
-                <TextBox x:Name="NoticeText" IsReadOnly="True" IsUndoEnabled="False" VerticalContentAlignment="Top"
-                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                         AutomationProperties.Name="许可条款与声明" FontFamily="Consolas, Microsoft YaHei UI" Padding="0,0,6,0"/>
+                <TextBox x:Name="NoticeText"
+                    IsReadOnly="True"
+                    IsUndoEnabled="False"
+                    VerticalContentAlignment="Top"
+                    TextWrapping="Wrap"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    AutomationProperties.Name="许可条款与声明"
+                    FontFamily="Consolas, Microsoft YaHei UI"
+                    Padding="0,0,6,0"/>
             </DockPanel>
         </Border>
     </DockPanel>

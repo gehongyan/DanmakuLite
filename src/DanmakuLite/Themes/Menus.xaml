@@ -42,23 +42,48 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="16"/>
                                     </Grid.ColumnDefinitions>
-                                    <ContentPresenter ContentSource="Icon" Width="16" HorizontalAlignment="Left"
-                                                      VerticalAlignment="Center" TextElement.Foreground="{DynamicResource Mint}"
-                                                      TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-                                    <ContentPresenter ContentSource="Header" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                    <TextBlock x:Name="Hint" Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource Muted}" FontSize="12" Opacity=".8"
-                                               Text="{TemplateBinding InputGestureText}"/>
-                                    <Path x:Name="Check" Grid.Column="3" Data="M1,6 L4.5,9.5 L12,2" Visibility="Collapsed"
-                                          Stroke="{DynamicResource Mint}" StrokeThickness="1.8" StrokeLineJoin="Round"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+                                    <ContentPresenter
+                                        ContentSource="Icon"
+                                        Width="16"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        TextElement.Foreground="{DynamicResource Mint}"
+                                        TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+                                    <ContentPresenter
+                                        ContentSource="Header"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,4,0"/>
+                                    <TextBlock x:Name="Hint"
+                                        Grid.Column="2"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Foreground="{DynamicResource Muted}"
+                                        FontSize="12"
+                                        Opacity=".8"
+                                        Text="{TemplateBinding InputGestureText}"/>
+                                    <Path x:Name="Check"
+                                        Grid.Column="3"
+                                        Data="M1,6 L4.5,9.5 L12,2"
+                                        Visibility="Collapsed"
+                                        Stroke="{DynamicResource Mint}"
+                                        StrokeThickness="1.8"
+                                        StrokeLineJoin="Round"
+                                        StrokeStartLineCap="Round"
+                                        StrokeEndLineCap="Round"
+                                        VerticalAlignment="Center"/>
                                     <Path x:Name="Arrow" Grid.Column="3" Data="M1,1 L5,5 L1,9" Visibility="Collapsed"
                                           Stroke="{DynamicResource Muted}" StrokeThickness="1.4" StrokeLineJoin="Round"
                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,3,0"/>
-                                    <Popup x:Name="PART_Popup" Grid.Column="0" AllowsTransparency="True" Focusable="False"
-                                           Placement="Right" HorizontalOffset="-3" VerticalOffset="-5"
-                                           PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                                           IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <Popup x:Name="PART_Popup"
+                                        Grid.Column="0"
+                                        AllowsTransparency="True"
+                                        Focusable="False"
+                                        Placement="Right"
+                                        HorizontalOffset="-3"
+                                        VerticalOffset="-5"
+                                        PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                        IsOpen="{Binding IsSubmenuOpen,
+                                            RelativeSource={RelativeSource TemplatedParent}}">
                                         <Border Style="{StaticResource MenuFrame}">
                                             <ScrollViewer Style="{StaticResource MenuScroll}">
                                                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
@@ -81,10 +106,14 @@
                                     <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
-                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                                    <Setter TargetName="Row"
+                                        Property="Background"
+                                        Value="{DynamicResource AccentPanel}"/>
                                 </Trigger>
                                 <Trigger Property="IsSubmenuOpen" Value="True">
-                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                                    <Setter TargetName="Row"
+                                        Property="Background"
+                                        Value="{DynamicResource AccentPanel}"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="Row" Property="Opacity" Value=".48"/>

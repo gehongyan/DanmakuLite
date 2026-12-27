@@ -12,49 +12,120 @@
             <RowDefinition/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border x:Name="UpdateBanner" Visibility="Collapsed" Margin="0,0,0,10" Padding="10,6,6,6" CornerRadius="10"
-                Background="{DynamicResource AccentPanel}" BorderBrush="{DynamicResource AccentLine}" BorderThickness="1">
+        <Border x:Name="UpdateBanner"
+            Visibility="Collapsed"
+            Margin="0,0,0,10" Padding="10,6,6,6" CornerRadius="10"
+            Background="{DynamicResource AccentPanel}"
+            BorderBrush="{DynamicResource AccentLine}"
+            BorderThickness="1">
             <DockPanel>
                 <Button x:Name="UpdateNow" DockPanel.Dock="Right" Content="立即更新" Style="{StaticResource Primary}"
                         Click="UpdateNowClick" Height="29" Padding="10,0" ToolTip="下载并校验安装包，安装前会再次确认"/>
-                <Button x:Name="UpdateLater" DockPanel.Dock="Right" Content="稍后" Margin="0,0,3,0" Click="UpdateLaterClick"
-                        ToolTip="本次运行不再提示此版本，仍可在设置中更新"/>
+                <Button x:Name="UpdateLater"
+                    DockPanel.Dock="Right"
+                    Content="稍后"
+                    Margin="0,0,3,0"
+                    Click="UpdateLaterClick"
+                    ToolTip="本次运行不再提示此版本，仍可在设置中更新"/>
                 <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
                            Foreground="{DynamicResource Mint}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                <TextBlock x:Name="UpdateTitle" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock x:Name="UpdateTitle"
+                    VerticalAlignment="Center"
+                    FontWeight="SemiBold"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                    AutomationProperties.LiveSetting="Polite"/>
             </DockPanel>
         </Border>
         <Border Grid.Row="1" Style="{StaticResource Field}">
             <DockPanel>
-                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="2,0,5,0"/>
-                <Button x:Name="Go" Style="{StaticResource IconButton}" DockPanel.Dock="Right" Foreground="{DynamicResource Mint}"
-                        ToolTip="进入直播间 (Enter)" Content="&#xE72A;" Click="GoClick"/>
-                <Button x:Name="ClearQuery" Style="{StaticResource IconButton}" DockPanel.Dock="Right" Visibility="Collapsed"
-                        ToolTip="清空搜索" Content="&#xE711;" FontSize="11" Click="ClearClick"/>
+                <TextBlock
+                    Text="&#xE721;"
+                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                    Foreground="{DynamicResource Muted}"
+                    VerticalAlignment="Center"
+                    Margin="2,0,5,0"/>
+                <Button x:Name="Go"
+                    Style="{StaticResource IconButton}"
+                    DockPanel.Dock="Right"
+                    Foreground="{DynamicResource Mint}"
+                    ToolTip="进入直播间 (Enter)"
+                    Content="&#xE72A;"
+                    Click="GoClick"/>
+                <Button x:Name="ClearQuery"
+                    Style="{StaticResource IconButton}"
+                    DockPanel.Dock="Right"
+                    Visibility="Collapsed"
+                    ToolTip="清空搜索"
+                    Content="&#xE711;"
+                    FontSize="11"
+                    Click="ClearClick"/>
                 <Grid>
-                    <TextBlock x:Name="Hint" IsHitTestVisible="False" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="3,0" Text="全站搜主播、直播间或输入房号"/>
-                    <TextBox x:Name="Query" KeyDown="QueryKeyDown" TextChanged="QueryChanged" AutomationProperties.Name="全站搜索主播、直播间或输入房号和链接"/>
+                    <TextBlock x:Name="Hint"
+                        IsHitTestVisible="False"
+                        Foreground="{DynamicResource Muted}"
+                        VerticalAlignment="Center"
+                        Margin="3,0"
+                        Text="全站搜主播、直播间或输入房号"/>
+                    <TextBox x:Name="Query"
+                        KeyDown="QueryKeyDown"
+                        TextChanged="QueryChanged"
+                        AutomationProperties.Name="全站搜索主播、直播间或输入房号和链接"/>
                 </Grid>
             </DockPanel>
         </Border>
-        <TextBlock x:Name="ErrorText" Grid.Row="2" Margin="4,7,4,1" Foreground="{DynamicResource Gold}" FontSize="12" Visibility="Collapsed" TextWrapping="Wrap"/>
+        <TextBlock x:Name="ErrorText"
+            Grid.Row="2"
+            Margin="4,7,4,1"
+            Foreground="{DynamicResource Gold}"
+            FontSize="12"
+            Visibility="Collapsed"
+            TextWrapping="Wrap"/>
         <DockPanel Grid.Row="3" x:Name="Summary" Margin="3,7,0,4">
-            <Button x:Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" DockPanel.Dock="Right" Click="RefreshClick" ToolTip="刷新列表" FontSize="13"/>
-            <TextBlock x:Name="CountLabel" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+            <Button x:Name="Refresh"
+                Style="{StaticResource IconButton}"
+                Content="&#xE72C;"
+                DockPanel.Dock="Right"
+                Click="RefreshClick"
+                ToolTip="刷新列表"
+                FontSize="13"/>
+            <TextBlock x:Name="CountLabel"
+                Foreground="{DynamicResource Muted}"
+                FontSize="12"
+                VerticalAlignment="Center"/>
         </DockPanel>
         <StackPanel Grid.Row="4" x:Name="Guest" VerticalAlignment="Center" Margin="0,0,0,22">
             <Image Width="52" Height="52" Source="{StaticResource Logo}" RenderOptions.BitmapScalingMode="HighQuality"/>
-            <TextBlock x:Name="GuestTitle" HorizontalAlignment="Center" Text="登录后查看正在直播的关注" FontSize="15" Margin="0,14,0,5"/>
-            <TextBlock HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" Text="也可以直接搜主播或输入房间号" FontSize="12"/>
-            <Button x:Name="Login" Style="{StaticResource Primary}" Content="扫码登录" Margin="0,20,0,0" Width="140" Click="LoginClick"/>
+            <TextBlock x:Name="GuestTitle"
+                HorizontalAlignment="Center"
+                Text="登录后查看正在直播的关注"
+                FontSize="15"
+                Margin="0,14,0,5"/>
+            <TextBlock
+                HorizontalAlignment="Center"
+                Foreground="{DynamicResource Muted}"
+                Text="也可以直接搜主播或输入房间号"
+                FontSize="12"/>
+            <Button x:Name="Login"
+                Style="{StaticResource Primary}"
+                Content="扫码登录"
+                Margin="0,20,0,0"
+                Width="140"
+                Click="LoginClick"/>
         </StackPanel>
         <ListBox x:Name="Matches" Grid.Row="4" Margin="0,0,-6,0" Visibility="Collapsed"
                  ScrollViewer.ScrollChanged="MatchesScrolled" PreviewMouseWheel="MatchesMouseWheel">
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:RoomItem}">
                     <DockPanel Margin="0,1,4,1">
-                        <Button DockPanel.Dock="Right" Click="StarClick" Content="{Binding Star}" FontFamily="Segoe UI Symbol" FontSize="17" Width="30" Padding="0" ToolTip="{Binding StarHint}">
+                        <Button
+                            DockPanel.Dock="Right"
+                            Click="StarClick"
+                            Content="{Binding Star}"
+                            FontFamily="Segoe UI Symbol" FontSize="17"
+                            Width="30"
+                            Padding="0"
+                            ToolTip="{Binding StarHint}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                     <Style.Triggers>
@@ -65,22 +136,46 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Click="ChooseRoom" HorizontalContentAlignment="Stretch" Padding="3,5" ToolTip="{Binding Description}">
+                        <Button
+                            Click="ChooseRoom"
+                            HorizontalContentAlignment="Stretch"
+                            Padding="3,5"
+                            ToolTip="{Binding Description}">
                             <DockPanel>
-                                <controls:Avatar NameText="{Binding Room.Name}" Url="{Binding Room.Avatar}" Width="34" Height="34" Margin="0,0,10,0"/>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding LiveLabel}" VerticalAlignment="Center" FontSize="11" Margin="6,0,0,0">
+                                <controls:Avatar
+                                    NameText="{Binding Room.Name}"
+                                    Url="{Binding Room.Avatar}"
+                                    Width="34" Height="34"
+                                    Margin="0,0,10,0"/>
+                                <TextBlock
+                                    DockPanel.Dock="Right"
+                                    Text="{Binding LiveLabel}"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Margin="6,0,0,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Room.IsLive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Mint}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Room.IsLive}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+                                                </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
                                 <StackPanel>
-                                    <TextBlock Foreground="{DynamicResource Ink}" Text="{Binding Room.Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Foreground="{DynamicResource Muted}" Text="{Binding Description}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock
+                                        Foreground="{DynamicResource Ink}"
+                                        Text="{Binding Room.Name}"
+                                        FontWeight="SemiBold" FontSize="14"
+                                        TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock
+                                        Foreground="{DynamicResource Muted}"
+                                        Text="{Binding Description}"
+                                        FontSize="12"
+                                        Margin="0,2,0,0"
+                                        TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </DockPanel>
                         </Button>
@@ -88,8 +183,24 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock x:Name="NoResults" Grid.Row="4" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource Muted}"/>
-        <Button Grid.Row="5" x:Name="LoadMore" Style="{StaticResource Link}" Visibility="Collapsed" Content="加载更多" Click="LoadMoreClick"/>
-        <Button Grid.Row="5" x:Name="ReLogin" Style="{StaticResource Link}" Visibility="Collapsed" Content="重新扫码登录" Click="LoginClick"/>
+        <TextBlock x:Name="NoResults"
+            Grid.Row="4"
+            Visibility="Collapsed"
+            VerticalAlignment="Center" HorizontalAlignment="Center"
+            Foreground="{DynamicResource Muted}"/>
+        <Button
+            Grid.Row="5"
+            x:Name="LoadMore"
+            Style="{StaticResource Link}"
+            Visibility="Collapsed"
+            Content="加载更多"
+            Click="LoadMoreClick"/>
+        <Button
+            Grid.Row="5"
+            x:Name="ReLogin"
+            Style="{StaticResource Link}"
+            Visibility="Collapsed"
+            Content="重新扫码登录"
+            Click="LoginClick"/>
     </Grid>
 </UserControl>

@@ -10,19 +10,39 @@
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Field}">
                 <DockPanel>
-                    <Button x:Name="EmojiButton" Style="{StaticResource IconButton}" DockPanel.Dock="Right"
-                            ToolTip="直播间表情 · 点击表情直接发送" AutomationProperties.Name="直播间表情" Content="&#xE899;" Click="EmojiClick"/>
-                    <Button x:Name="TranslateDraft" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Link}"
-                            Width="26" Height="30" Padding="0" Click="TranslateDraftClick"
-                            ToolTip="将草稿提交给已选翻译服务，预览后可采用译文" AutomationProperties.Name="翻译弹幕草稿">
+                    <Button x:Name="EmojiButton"
+                        Style="{StaticResource IconButton}"
+                        DockPanel.Dock="Right"
+                        ToolTip="直播间表情 · 点击表情直接发送"
+                        AutomationProperties.Name="直播间表情"
+                        Content="&#xE899;"
+                        Click="EmojiClick"/>
+                    <Button x:Name="TranslateDraft"
+                        DockPanel.Dock="Right"
+                        Visibility="Collapsed"
+                        Style="{StaticResource Link}"
+                        Width="26" Height="30"
+                        Padding="0"
+                        Click="TranslateDraftClick"
+                        ToolTip="将草稿提交给已选翻译服务，预览后可采用译文"
+                        AutomationProperties.Name="翻译弹幕草稿">
                         <controls:TranslationMark/>
                     </Button>
                     <Grid x:Name="TextEntry" Visibility="Collapsed">
-                        <TextBlock Text="{Binding Placeholder}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="3,0" IsHitTestVisible="False">
+                        <TextBlock
+                            Text="{Binding Placeholder}"
+                            Foreground="{DynamicResource Muted}"
+                            VerticalAlignment="Center"
+                            Margin="3,0"
+                            IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers><DataTrigger Binding="{Binding Draft}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Draft}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
@@ -31,12 +51,28 @@
                     </Grid>
                 </DockPanel>
             </Border>
-            <Button Grid.Column="1" x:Name="Send" Style="{StaticResource Primary}" Width="42" Margin="8,0,0,0" Padding="0"
-                    ToolTip="发送弹幕 (Enter)" AutomationProperties.Name="发送弹幕" Click="SendClick">
+            <Button
+                Grid.Column="1"
+                x:Name="Send"
+                Style="{StaticResource Primary}"
+                Width="42"
+                Margin="8,0,0,0" Padding="0"
+                ToolTip="发送弹幕 (Enter)"
+                AutomationProperties.Name="发送弹幕"
+                Click="SendClick">
                 <Grid Width="20" Height="20">
-                    <Path x:Name="SendIcon" Fill="{DynamicResource OnMint}" Data="M1 7 L19 1 13 19 9 11 15 5 8 10 Z" StrokeLineJoin="Round"/>
-                    <Path x:Name="SentIcon" Visibility="Collapsed" Stroke="{DynamicResource OnMint}" StrokeThickness="2.4" Data="M3 10 L8 15 17 5"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    <Path x:Name="SendIcon"
+                        Fill="{DynamicResource OnMint}"
+                        Data="M1 7 L19 1 13 19 9 11 15 5 8 10 Z"
+                        StrokeLineJoin="Round"/>
+                    <Path x:Name="SentIcon"
+                        Visibility="Collapsed"
+                        Stroke="{DynamicResource OnMint}"
+                        StrokeThickness="2.4"
+                        Data="M3 10 L8 15 17 5"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round"
+                        StrokeLineJoin="Round"/>
                 </Grid>
             </Button>
         </Grid>
@@ -45,7 +81,11 @@
                     HorizontalAlignment="Left" Height="32" Margin="3,0,0,0" Padding="4,0" FontSize="12"
                     ToolTip="使用哔哩哔哩客户端扫码登录" AutomationProperties.Name="扫码登录后发弹幕">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="&#xED14;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                    <TextBlock
+                        Text="&#xED14;"
+                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                        Margin="0,0,5,0"
+                        VerticalAlignment="Center"/>
                     <TextBlock Text="扫码登录后发弹幕" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
@@ -57,9 +97,17 @@
         </Popup>
         <Popup x:Name="DraftPopup" PlacementTarget="{Binding ElementName=Editor}" Placement="Top"
                AllowsTransparency="True" StaysOpen="False" VerticalOffset="-4" Closed="DraftPopupClosed">
-            <Border x:Name="DraftPreview" Width="282" Visibility="Collapsed" Padding="12,10" effects:Motion.Reveal="Fade"
-                    BorderBrush="{DynamicResource FrameLine}" BorderThickness="1" Background="{DynamicResource Panel}"
-                    CornerRadius="12" TextElement.Foreground="{DynamicResource Ink}" PreviewKeyDown="DraftPreviewKeyDown">
+            <Border x:Name="DraftPreview"
+                Width="282"
+                Visibility="Collapsed"
+                Padding="12,10"
+                effects:Motion.Reveal="Fade"
+                BorderBrush="{DynamicResource FrameLine}"
+                BorderThickness="1"
+                Background="{DynamicResource Panel}"
+                CornerRadius="12"
+                TextElement.Foreground="{DynamicResource Ink}"
+                PreviewKeyDown="DraftPreviewKeyDown">
                 <StackPanel>
                     <DockPanel TextElement.FontSize="11" TextElement.Foreground="{DynamicResource Muted}">
                         <TextBlock Text="原文"/>
@@ -79,13 +127,28 @@
                         </ScrollViewer>
                     </DockPanel>
                     <DockPanel>
-                        <Button x:Name="AdoptTranslation" DockPanel.Dock="Right" Style="{StaticResource Primary}"
-                                Content="采用译文" Height="30" Padding="9,0" IsEnabled="False" Click="AdoptTranslationClick"/>
+                        <Button x:Name="AdoptTranslation"
+                            DockPanel.Dock="Right"
+                            Style="{StaticResource Primary}"
+                            Content="采用译文"
+                            Height="30"
+                            Padding="9,0"
+                            IsEnabled="False"
+                            Click="AdoptTranslationClick"/>
                         <Button x:Name="CancelTranslation" DockPanel.Dock="Right" Margin="0,0,4,0"
                                 Content="取消" Click="CancelTranslationClick"/>
-                        <Border x:Name="DraftGoogleBadge" Background="White" CornerRadius="3" VerticalAlignment="Center"
-                                HorizontalAlignment="Left" Padding="3,2" Visibility="Collapsed" ToolTip="Google Translate 自动翻译">
-                            <Image Source="/DanmakuLite;component/Assets/GoogleTranslateShort.png" Height="12" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Powered by Google Translate"/>
+                        <Border x:Name="DraftGoogleBadge"
+                            Background="White"
+                            CornerRadius="3"
+                            VerticalAlignment="Center" HorizontalAlignment="Left"
+                            Padding="3,2"
+                            Visibility="Collapsed"
+                            ToolTip="Google Translate 自动翻译">
+                            <Image
+                                Source="/DanmakuLite;component/Assets/GoogleTranslateShort.png"
+                                Height="12"
+                                RenderOptions.BitmapScalingMode="HighQuality"
+                                AutomationProperties.Name="Powered by Google Translate"/>
                         </Border>
                     </DockPanel>
                 </StackPanel>

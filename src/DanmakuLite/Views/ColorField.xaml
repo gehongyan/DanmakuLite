@@ -3,11 +3,18 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Height="40">
     <DockPanel>
-        <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}" Width="102" VerticalAlignment="Center"/>
+        <TextBlock
+            Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}"
+            Width="102"
+            VerticalAlignment="Center"/>
         <Border DockPanel.Dock="Right" Width="100" Height="30" Style="{StaticResource Field}">
-            <TextBox x:Name="HexCode" FontFamily="Consolas, monospace" FontSize="14" TextChanged="CodeChanged"
-                     InputMethod.IsInputMethodEnabled="False" VerticalContentAlignment="Center" Padding="6,0"
-                     AutomationProperties.Name="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <TextBox x:Name="HexCode"
+                FontFamily="Consolas, monospace" FontSize="14"
+                TextChanged="CodeChanged"
+                InputMethod.IsInputMethodEnabled="False"
+                VerticalContentAlignment="Center"
+                Padding="6,0"
+                AutomationProperties.Name="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
         </Border>
         <Button x:Name="Choose" Click="ChooseClick" ToolTip="选择颜色" Margin="0,0,10,0" Height="30"
                 Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"

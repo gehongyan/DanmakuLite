@@ -8,9 +8,14 @@
     <DrawingImage x:Key="Logo">
         <DrawingImage.Drawing>
             <DrawingGroup>
-                <GeometryDrawing Brush="#77F2D4" Geometry="M4 11.5 A7.5 7.5 0 0 1 11.5 4 L22.5 4 A6 6 0 0 1 28.5 10 L28.5 17.2 Q28.5 24.2 21.5 24.2 L15 24.2 L7.8 29.2 L7.8 23.7 Q4 22 4 18Z"/>
+                <GeometryDrawing
+                    Brush="#77F2D4"
+                    Geometry="M4 11.5 A7.5 7.5 0 0 1 11.5 4 L22.5 4 A6 6 0 0 1 28.5 10
+                        L28.5 17.2 Q28.5 24.2 21.5 24.2 L15 24.2 L7.8 29.2 L7.8 23.7 Q4 22 4 18Z"/>
                 <GeometryDrawing Geometry="M10 17 L13.5 11 M16 17 L19.5 11">
-                    <GeometryDrawing.Pen><Pen Brush="#12383B" Thickness="3.2" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#12383B" Thickness="3.2" StartLineCap="Round" EndLineCap="Round"/>
+                    </GeometryDrawing.Pen>
                 </GeometryDrawing>
             </DrawingGroup>
         </DrawingImage.Drawing>
@@ -167,7 +172,12 @@
                             <Thumb>
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Border Background="{DynamicResource Handle}" CornerRadius="2" Width="4" HorizontalAlignment="Right" Margin="0,1,1,1"/>
+                                        <Border
+                                            Background="{DynamicResource Handle}"
+                                            CornerRadius="2"
+                                            Width="4"
+                                            HorizontalAlignment="Right"
+                                            Margin="0,1,1,1"/>
                                     </ControlTemplate>
                                 </Thumb.Template>
                             </Thumb>
@@ -219,14 +229,23 @@
                     <Grid x:Name="Picker">
                         <Border Style="{StaticResource Field}">
                             <DockPanel>
-                                <ToggleButton DockPanel.Dock="Right" Width="32" Focusable="False" Cursor="Hand"
-                                              ClickMode="Press" AutomationProperties.Name="展开模型列表"
-                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton
+                                    DockPanel.Dock="Right"
+                                    Width="32"
+                                    Focusable="False"
+                                    Cursor="Hand"
+                                    ClickMode="Press"
+                                    AutomationProperties.Name="展开模型列表"
+                                    IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
+                                        RelativeSource={RelativeSource TemplatedParent}}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
                                             <Border Background="Transparent">
-                                                <Path Data="M0 0 L5 5 L10 0" Stroke="{DynamicResource Mint}" StrokeThickness="1.5"
-                                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <Path
+                                                    Data="M0 0 L5 5 L10 0"
+                                                    Stroke="{DynamicResource Mint}"
+                                                    StrokeThickness="1.5"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
@@ -237,10 +256,16 @@
                         </Border>
                         <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Picker}"
                                IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
-                            <Border Width="{Binding ActualWidth, ElementName=Picker}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Background="{DynamicResource Panel}" BorderBrush="{DynamicResource FrameLine}"
-                                    BorderThickness="1" CornerRadius="9" Padding="4">
-                                <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <Border
+                                Width="{Binding ActualWidth, ElementName=Picker}"
+                                MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                Background="{DynamicResource Panel}"
+                                BorderBrush="{DynamicResource FrameLine}"
+                                BorderThickness="1" CornerRadius="9" Padding="4">
+                                <ScrollViewer
+                                    CanContentScroll="True"
+                                    VerticalScrollBarVisibility="Auto"
+                                    HorizontalScrollBarVisibility="Disabled">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                                 </ScrollViewer>
                             </Border>
