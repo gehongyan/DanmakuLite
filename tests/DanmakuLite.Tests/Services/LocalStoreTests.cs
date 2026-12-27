@@ -49,7 +49,7 @@ public sealed class LocalStoreTests : IDisposable
             profile.Change(area, options with { Endpoint = "https://example.com" }, null));
         profile = profile.Change(area, options with { Mode = TranslationMode.OpenAi }, null, "");
         Assert.Equal("example-compatible", profile.KeyFor(profile.Captions.Mode));
-        Assert.Empty(profile.BaiduSecret!);
+        Assert.Equal("", profile.BaiduSecret);
         Assert.Equal("example-google", profile.KeyFor(TranslationMode.Google));
         Assert.Null(profile.KeyFor(TranslationMode.Ollama));
         File.WriteAllText(path, "damaged");
@@ -358,7 +358,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.False(settings.CheckForUpdates);
         Assert.False(settings.MaintainPresence);
         Assert.Null(settings.Left);
-        Assert.Equal(-5, settings.Top!.Value);
+        Assert.Equal(-5, settings.Top);
         Assert.Null(settings.FfmpegPath);
         store.SaveSettings(settings);
         AppSettings restored = store.ReadSettings();
@@ -475,7 +475,8 @@ public sealed class LocalStoreTests : IDisposable
         restored.SwitchPreset("观众");
         Assert.Equal(16, restored.FontSize);
         Assert.Equal(3, restored.ChatLayout.Columns);
-        Assert.Equal(-180, Assert.Single(restored.ChatLayout.Workspace!.Floating).Left);
+        Assert.NotNull(restored.ChatLayout.Workspace);
+        Assert.Equal(-180, Assert.Single(restored.ChatLayout.Workspace.Floating).Left);
         Assert.True(restored.IsEventVisible(LiveEventKind.Enter));
         Assert.Equal(ReadMode.Silent, restored.EventReadModes[LiveEventKind.Follow]);
         Assert.Equal(ReadMode.Manual, restored.GetReadMode(LiveEventKind.Like));

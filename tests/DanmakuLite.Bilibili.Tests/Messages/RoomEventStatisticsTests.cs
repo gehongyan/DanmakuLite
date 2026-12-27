@@ -16,7 +16,7 @@ public sealed class RoomEventStatisticsTests
         {
             Assert.Equal(MessageKind.Statistic, message.Kind);
             Assert.Null(message.Id);
-            values.Add(message.Event!.Value, message.Text);
+            values.Add(Assert.NotNull(message.Event), message.Text);
         });
         return values;
     }

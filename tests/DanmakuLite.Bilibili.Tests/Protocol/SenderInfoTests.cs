@@ -37,7 +37,7 @@ public sealed class SenderInfoTests
         LiveMessage line = Chat(user, 17, command);
         Assert.Equal(24, line.WealthLevel);
         Assert.False(line.IsAnonymous);
-        Assert.Equal(12, line.Medal!.Level);
+        Assert.Equal(12, line.Medal?.Level);
         Assert.Equal("甲***", line.Nickname);
         Assert.Equal(17, Chat(null, "17", command).WealthLevel);
         Assert.Equal(0, Chat(null, null, command).WealthLevel);

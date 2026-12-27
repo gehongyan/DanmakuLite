@@ -350,7 +350,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         SelectEntrances(view);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);
         Assert.Equal([LiveEventKind.Enter, LiveEventKind.EntryEffect],
-            view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));
+            view.Feed.Items.Cast<ChatLine>().Select(line => Assert.NotNull(line.Event)));
 
         view.TogglePause();
         timeline.Accept(Entrance("小春", second: 2));

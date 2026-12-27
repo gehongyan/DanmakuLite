@@ -27,7 +27,8 @@ public sealed class ChatViewModelTests
     public void ObservablePropertiesKeepDefaultsAndNotifyOnlyWhenChanged(string name, object initial, object next)
     {
         ChatViewModel model = new();
-        PropertyInfo property = typeof(ChatViewModel).GetProperty(name)!;
+        PropertyInfo? property = typeof(ChatViewModel).GetProperty(name);
+        Assert.NotNull(property);
         List<(string? Name, object? Value)> changes = [];
         model.PropertyChanging += (_, e) => changes.Add((e.PropertyName, property.GetValue(model)));
         model.PropertyChanged += (_, e) => changes.Add((e.PropertyName, property.GetValue(model)));

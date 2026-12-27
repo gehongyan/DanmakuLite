@@ -86,8 +86,8 @@ public sealed class WorkspaceLayoutTests
             Assert.True(split.IsValid());
             Assert.Equal(position is DockPosition.Top or DockPosition.Bottom, split.Root.Vertical);
             bool before = position is DockPosition.Left or DockPosition.Top;
-            Assert.Equal(FeedGroup.Gift, (before ? split.Root.First : split.Root.Second)!.Groups);
-            Assert.Equal(FeedGroup.All & ~FeedGroup.Gift, (before ? split.Root.Second : split.Root.First)!.Groups);
+            Assert.Equal(FeedGroup.Gift, (before ? split.Root.First : split.Root.Second)?.Groups);
+            Assert.Equal(FeedGroup.All & ~FeedGroup.Gift, (before ? split.Root.Second : split.Root.First)?.Groups);
             WorkspaceLayout merged = split.Dock(FeedGroup.Gift, FeedGroup.Chat, DockPosition.Center);
             Assert.Equal(layout.Root, merged.Root);
         }
@@ -101,13 +101,14 @@ public sealed class WorkspaceLayoutTests
         WorkspaceLayout moved = layout.Dock(Support, FeedGroup.Chat, DockPosition.Bottom);
         Assert.True(moved.IsValid());
         Assert.Equal(layout.Root.Ratio, moved.Root.Ratio);
-        Assert.Same(layout.Root.Second!.Second, moved.Root.Second);
+        Assert.NotNull(layout.Root.Second);
+        Assert.Same(layout.Root.Second.Second, moved.Root.Second);
         Assert.Equal(new PaneNode(FeedGroup.None, new(FeedGroup.Chat), new(Support), Vertical: true), moved.Root.First);
         WorkspaceLayout partial = moved.Dock(FeedGroup.Gift, FeedGroup.Entrance, DockPosition.Center);
         Assert.True(partial.IsValid());
-        Assert.Equal(FeedGroup.Guard | FeedGroup.SuperChat, partial.Root.First!.Second!.Groups);
-        Assert.Equal(Activity | FeedGroup.Gift, partial.Root.Second!.Groups);
-        Assert.Equal(Support, moved.Root.First!.Second!.Groups);
+        Assert.Equal(FeedGroup.Guard | FeedGroup.SuperChat, partial.Root.First?.Second?.Groups);
+        Assert.Equal(Activity | FeedGroup.Gift, partial.Root.Second?.Groups);
+        Assert.Equal(Support, moved.Root.First?.Second?.Groups);
     }
 
     [Fact]
@@ -162,7 +163,9 @@ public sealed class WorkspaceLayoutTests
         Assert.Equal(new FloatingPane(Activity, -125, -275, 500, 350), Assert.Single(moved.Floating));
         Assert.Equal(10, layout.Floating[0].Left);
         string json = JsonSerializer.Serialize(Settings with { Workspace = moved });
-        WorkspaceLayout restored = JsonSerializer.Deserialize<ChatLayout>(json)!.Workspace!;
+        ChatLayout? saved = JsonSerializer.Deserialize<ChatLayout>(json);
+        Assert.NotNull(saved?.Workspace);
+        WorkspaceLayout restored = saved.Workspace;
         Assert.True(restored.IsValid());
         Assert.Equal(moved.Root, restored.Root);
         Assert.Equal(moved.Floating, restored.Floating);
@@ -172,18 +175,21 @@ public sealed class WorkspaceLayoutTests
     public void ResizeOnlyTouchesTheReferencedBranchAndRejectsStaleNodes()
     {
         WorkspaceLayout layout = WorkspaceLayout.Create(Settings, 3);
-        PaneNode branch = layout.Root.Second!;
+        PaneNode? branch = layout.Root.Second;
+        Assert.NotNull(branch);
         WorkspaceLayout resized = layout.Resize(branch, 0.65);
         Assert.True(resized.IsValid());
-        Assert.Equal(0.65, resized.Root.Second!.Ratio);
+        Assert.NotNull(resized.Root.Second);
+        Assert.Equal(0.65, resized.Root.Second.Ratio);
         Assert.Same(layout.Root.First, resized.Root.First);
         Assert.Equal(layout.Root.Ratio, resized.Root.Ratio);
         Assert.Same(resized, resized.Resize(branch, 0.6));
         Assert.Same(layout, layout.Resize(branch with { }, 0.3));
-        Assert.Same(layout, layout.Resize(layout.Root.First!, 0.3));
+        Assert.NotNull(layout.Root.First);
+        Assert.Same(layout, layout.Resize(layout.Root.First, 0.3));
         Assert.Same(layout, layout.Resize(branch, double.NaN));
-        Assert.Equal(0.1, layout.Resize(branch, -1).Root.Second!.Ratio);
-        Assert.Equal(0.9, layout.Resize(branch, 2).Root.Second!.Ratio);
+        Assert.Equal(0.1, layout.Resize(branch, -1).Root.Second?.Ratio);
+        Assert.Equal(0.9, layout.Resize(branch, 2).Root.Second?.Ratio);
     }
 
     [Fact]

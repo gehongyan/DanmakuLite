@@ -36,7 +36,7 @@ public sealed class RetainedMessageTests
         }
 
         TimelineEntry[] original = timeline.Read();
-        Assert.Equal(Important, original.Select(row => row.Message.Category!.Value));
+        Assert.Equal(Important, original.Select(row => Assert.NotNull(row.Message.Category)));
         timeline.Accept(Message(LiveEventKind.Enter, "arrival"));
         timeline.Accept(Message(LiveEventKind.Like, "like"));
         Chats(timeline, 30);
@@ -105,7 +105,7 @@ public sealed class RetainedMessageTests
         Chats(timeline, 10);
         Assert.Equal(MessageKind.Chat, Assert.Single(timeline.Read()).Message.Kind);
         timeline.SetVisibleEvents(Important);
-        Assert.Equal(Important, timeline.Read().Select(row => row.Message.Category!.Value));
+        Assert.Equal(Important, timeline.Read().Select(row => Assert.NotNull(row.Message.Category)));
     }
 
     [Fact]

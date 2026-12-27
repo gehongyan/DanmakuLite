@@ -61,10 +61,13 @@ public sealed class FanMedalTests
         room.Accept(chat with { Medal = new FanMedal("小花", 20, 2) });
         room.Accept(chat with { Medal = new FanMedal("歌友", 28, 3, second) });
         room.Accept(chat);
-        Assert.Equal([first, first, null, second, second], room.Read().Select(e => e.Message.Medal!.GuardIcon));
+        Assert.Equal(
+            [first, first, null, second, second],
+            room.Read().Select(entry => Assert.IsType<FanMedal>(entry.Message.Medal).GuardIcon));
         MessageTimeline otherRoom = new();
         otherRoom.Accept(chat);
-        Assert.Null(Assert.Single(otherRoom.Read()).Message.Medal!.GuardIcon);
+        FanMedal medal = Assert.IsType<FanMedal>(Assert.Single(otherRoom.Read()).Message.Medal);
+        Assert.Null(medal.GuardIcon);
     }
 
     [Fact]
@@ -97,7 +100,12 @@ public sealed class FanMedalTests
     {
         object[] badge = new object[] { 24, "歌友", "", 0, 0, "", 0, 0, 0, 0, 3, 1, 123 };
         var medal = new { name = "歌友", level = 24, ruid = 123, guard_level = (int?)null };
-        int Rank(object worn) => Chat(new { medal = worn, guard = new { level = 1 } }, badge).Medal!.GuardLevel;
+        int Rank(object worn)
+        {
+            LiveMessage message = Chat(new { medal = worn, guard = new { level = 1 } }, badge);
+            Assert.NotNull(message.Medal);
+            return message.Medal.GuardLevel;
+        }
         Assert.Equal(0, Rank(medal with { guard_level = 0 }));
         Assert.Equal(2, Rank(medal with { guard_level = 2 }));
         Assert.Equal(0, Rank(medal with { ruid = 124 }));

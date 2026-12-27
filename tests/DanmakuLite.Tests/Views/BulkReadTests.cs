@@ -314,7 +314,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         [
             LiveEventKind.Like,
             LiveEventKind.Follow
-        ], view.Feed.Items.Cast<ChatLine>().Select(line => line.Event!.Value));
+        ], view.Feed.Items.Cast<ChatLine>().Select(line => Assert.NotNull(line.Event)));
         Assert.True(Assert.Single(ReadButtons(view)).DataContext is ChatLine { Event: LiveEventKind.Follow });
         settings.SetReadMode(LiveEventKind.Follow, null);
         view.Configure(settings, compact: false);

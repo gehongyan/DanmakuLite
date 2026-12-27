@@ -181,7 +181,7 @@ public sealed class EntranceTimelineTests
         Assert.Equal(Enumerable.Range(1_901, 100).Select(i => (long)i), history.Read().Select(row =>
             row.Message.UserId));
         Assert.Equal(0, history.NonEntranceRevision);
-        Assert.Equal(2_000, history.RecentEntrance(Lifetime)!.UserId);
+        Assert.Equal(2_000, history.RecentEntrance(Lifetime)?.UserId);
     }
 
     [Fact]

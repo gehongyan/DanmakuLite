@@ -7,8 +7,9 @@ public sealed class TranslationProfileTests
     [Fact]
     public void OldProfilesKeepTheDefaultAndChangingOllamaOnlyAffectsLocalRoutes()
     {
-        TranslationProfile original =
-            System.Text.Json.JsonSerializer.Deserialize<TranslationProfile>("""{"Model":"chat-remote"}""")!;
+        TranslationProfile? original =
+            System.Text.Json.JsonSerializer.Deserialize<TranslationProfile>("""{"Model":"chat-remote"}""");
+        Assert.NotNull(original);
         TranslationOptions local = original.For(TranslationArea.Incoming) with { Mode = TranslationMode.Ollama };
         Assert.Equal("qwen3:1.7b", local.OllamaModel);
         TranslationProfile profile = original.Change(TranslationArea.Captions, local, null)

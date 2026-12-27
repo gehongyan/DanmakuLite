@@ -33,14 +33,16 @@ public sealed class ChatEmoticonTests
             url = "http://i0.hdslb.com/bfs/live/hi.png"
         });
         Assert.Equal("[你好]", message.Text);
-        Assert.Equal(new ChatEmoticon(message.Text, Picture), Assert.Single(message.Emoticons!));
+        Assert.NotNull(message.Emoticons);
+        Assert.Equal(new ChatEmoticon(message.Text, Picture), Assert.Single(message.Emoticons));
     }
 
     [Fact]
     public void LegacyPictureWithoutAnIdentifierUsesTheOriginalTextAsItsLabel()
     {
         LiveMessage message = Read("你好", new { url = Picture });
-        Assert.Equal(new ChatEmoticon("你好", Picture), Assert.Single(message.Emoticons!));
+        Assert.NotNull(message.Emoticons);
+        Assert.Equal(new ChatEmoticon("你好", Picture), Assert.Single(message.Emoticons));
     }
 
     [Theory]
@@ -63,8 +65,9 @@ public sealed class ChatEmoticonTests
         };
         LiveMessage message = Read(text, extra: stringExtra ? JsonSerializer.Serialize(extra) : extra);
         Assert.Equal(text, message.Text);
+        Assert.NotNull(message.Emoticons);
         Assert.Equal([new ChatEmoticon("[你好]", Picture),
-            new ChatEmoticon("[谢谢]", "https://i1.biliimg.com/thanks.gif")], message.Emoticons!);
+            new ChatEmoticon("[谢谢]", "https://i1.biliimg.com/thanks.gif")], message.Emoticons);
     }
 
     [Theory]
@@ -98,6 +101,7 @@ public sealed class ChatEmoticonTests
         string text = string.Concat(emots.Keys);
         LiveMessage message = Read(text, extra: new { emots });
         Assert.Equal(text, message.Text);
-        Assert.Equal(16, message.Emoticons!.Count);
+        Assert.NotNull(message.Emoticons);
+        Assert.Equal(16, message.Emoticons.Count);
     }
 }

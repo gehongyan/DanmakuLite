@@ -26,7 +26,7 @@ public sealed class GuardLevelTests
         });
         Assert.Equal(LiveEventKind.GuardEntry, entry.Event);
         Assert.Equal(level, entry.GuardLevel);
-        Assert.Equal(3, entry.Medal!.GuardLevel);
+        Assert.Equal(3, entry.Medal?.GuardLevel);
 
         LiveMessage required = Read(new
         {

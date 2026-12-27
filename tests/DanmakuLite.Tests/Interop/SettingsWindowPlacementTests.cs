@@ -93,7 +93,7 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
             Assert.True(settings.Origin.Height > origin.Origin.Height);
             SettingsWindowPlacement.Center(window, SettingsWindowPlacement.Default);
             SettingsWindowPlacement.Center(window, SettingsWindowPlacement.Preferred);
-            window.Width = origin.StripWidth!.Value;
+            window.Width = Assert.NotNull(origin.StripWidth);
             window.Height = size.Height;
             origin.Restore(window);
             Assert.Equal(origin.Origin, SettingsWindowPlacement.Capture(window, strip: true).Origin);

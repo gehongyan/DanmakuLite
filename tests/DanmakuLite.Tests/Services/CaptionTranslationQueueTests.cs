@@ -17,11 +17,11 @@ public sealed class CaptionTranslationQueueTests
             return text == "1" ? first.Task : Task.FromResult("译文" + text);
         }, keepHistory: true);
 
-        Task batch = translator.EnqueueAsync(history.Report("1", true)!.Value, "1");
+        Task batch = translator.EnqueueAsync(Assert.NotNull(history.Report("1", true)), "1");
         for (int number = 2; number <= 7; number++)
         {
             string text = number.ToString();
-            await translator.EnqueueAsync(history.Report(text, true)!.Value, text);
+            await translator.EnqueueAsync(Assert.NotNull(history.Report(text, true)), text);
         }
 
         Assert.Equal(["1"], requested);
@@ -61,7 +61,7 @@ public sealed class CaptionTranslationQueueTests
         translator.Configure((_, _) => ++requests == 1
             ? throw new InvalidOperationException("稍后重试")
             : Task.FromResult("Hello"), keepHistory: false);
-        long id = history.Report("你好", true)!.Value;
+        long id = Assert.NotNull(history.Report("你好", true));
 
         await translator.EnqueueAsync(id, "你好");
         Assert.Equal("稍后重试", translator.Error);

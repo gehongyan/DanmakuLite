@@ -40,7 +40,7 @@ public sealed class ChatCategoryTests
 
         LiveEventKind[] kinds = [LiveEventKind.Chat, LiveEventKind.EmoticonChat, LiveEventKind.GuardChat,
             LiveEventKind.GuardEmoticonChat, LiveEventKind.Mirror];
-        Assert.Equal(kinds, timeline.Read(MessageKind.Chat).Select(row => row.Message.Category!.Value));
+        Assert.Equal(kinds, timeline.Read(MessageKind.Chat).Select(row => Assert.NotNull(row.Message.Category)));
         foreach (LiveEventKind kind in kinds)
         {
             timeline.SetVisibleEvents([kind]);

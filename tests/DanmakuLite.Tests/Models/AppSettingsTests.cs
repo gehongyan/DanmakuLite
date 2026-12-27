@@ -27,13 +27,15 @@ public class AppSettingsTests
     [Fact]
     public void ExistingSettingsUseSilentViewerDefaultsAndKeepOnlyExplicitChoices()
     {
-        AppSettings settings = JsonSerializer.Deserialize<AppSettings>("""{"EventVisibility":{"Enter":true}}""")!;
+        AppSettings? settings = JsonSerializer.Deserialize<AppSettings>("""{"EventVisibility":{"Enter":true}}""");
+        Assert.NotNull(settings);
         Assert.Empty(settings.EventReadModes);
         Assert.All(Enum.GetValues<LiveEventKind>(), kind => Assert.Equal(ReadMode.Silent, settings.GetReadMode(kind)));
         foreach (ReadMode mode in Enum.GetValues<ReadMode>())
         {
             settings.SetReadMode(LiveEventKind.Enter, mode);
-            AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+            AppSettings? restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings));
+            Assert.NotNull(restored);
             Assert.Equal(mode, Assert.Single(restored.EventReadModes).Value);
             Assert.Equal(mode, restored.GetReadMode(LiveEventKind.Enter));
             Assert.True(restored.IsEventVisible(LiveEventKind.Enter));
@@ -185,7 +187,8 @@ public class AppSettingsTests
         settings.SwitchPreset("主播");
         Assert.Empty(settings.EventVisibility);
         settings.SetEventVisible(kind, false);
-        AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        AppSettings? restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings));
+        Assert.NotNull(restored);
         Assert.False(restored.IsEventVisible(kind));
         restored.ResetEventVisibility();
         Assert.True(restored.IsEventVisible(kind));
@@ -208,7 +211,8 @@ public class AppSettingsTests
         settings.ResetEventVisibility();
         Assert.True(settings.MaintainPresence);
 
-        AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        AppSettings? restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings));
+        Assert.NotNull(restored);
         Assert.True(restored.MaintainPresence);
         restored.SwitchPreset("观众");
         restored.ResetEventVisibility();
@@ -381,7 +385,8 @@ public class AppSettingsTests
         settings.ChatLayout = new ChatLayout { Columns = 1 };
         settings.SwitchPreset("观众");
         Assert.False(settings.ShowComposer);
-        Assert.Equal(30, Assert.Single(settings.ChatLayout.Workspace!.Floating).Left);
+        Assert.NotNull(settings.ChatLayout.Workspace);
+        Assert.Equal(30, Assert.Single(settings.ChatLayout.Workspace.Floating).Left);
         settings.SwitchPreset("主播");
         Assert.False(settings.ShowComposer);
         Assert.Equal(1, settings.ChatLayout.Columns);
@@ -389,7 +394,8 @@ public class AppSettingsTests
         Assert.True(settings.ShowComposer);
         Assert.Equal(2, settings.ChatLayout.Columns);
         settings.SwitchPreset("观众");
-        Assert.Equal(30, Assert.Single(settings.ChatLayout.Workspace!.Floating).Left);
+        Assert.NotNull(settings.ChatLayout.Workspace);
+        Assert.Equal(30, Assert.Single(settings.ChatLayout.Workspace.Floating).Left);
         Assert.False(settings.ShowComposer);
         settings.ResetPreset();
         Assert.True(settings.ShowComposer);
@@ -424,11 +430,13 @@ public class AppSettingsTests
     [Fact]
     public void WealthLevelDefaultsOnAndPersistsIndependentlyOfNicknameAndMedals()
     {
-        AppSettings settings =
-            JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""")!;
+        AppSettings? settings =
+            JsonSerializer.Deserialize<AppSettings>("""{"ShowNickname":false,"ShowMedals":false}""");
+        Assert.NotNull(settings);
         Assert.True(settings.ShowWealthLevel);
         settings.ShowWealthLevel = false;
-        AppSettings restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        AppSettings? restored = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings));
+        Assert.NotNull(restored);
         Assert.False(restored.ShowWealthLevel);
         Assert.False(restored.ShowNickname);
         Assert.False(restored.ShowMedals);
