@@ -14,6 +14,7 @@ from gpu import GpuMeter
 ROOT = Path(__file__).resolve().parents[1]
 VARIANTS = [(host, kind) for host in ("Wpf", "Avalonia") for kind in ("controls", "draw")]
 STAGES = ("idle", "chat", "burst", "scroll", "resize")
+STEADY_STAGES = ("idle", "grow", "chat", "burst", "scroll")
 MIB = 1024 * 1024
 
 
@@ -72,11 +73,12 @@ def replay(host, kind, output, mode):
                 ready = read(child, "ready")
                 ready["startup_ms"] = (time.perf_counter() - start) * 1000
                 stages = []
-                if mode in ("quick", "full"):
+                if mode in ("quick", "full", "steady"):
                     process = psutil.Process(child.pid)
                     meter = GpuMeter(child.pid)
                     try:
-                        stages = [measure(child, process, meter, stage) for stage in STAGES]
+                        order = STEADY_STAGES if mode == "steady" else STAGES
+                        stages = [measure(child, process, meter, stage) for stage in order]
                     finally:
                         meter.close()
                 if child.wait(timeout=10):
@@ -91,7 +93,7 @@ def replay(host, kind, output, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--mode", choices=("full", "quick", "capture", "probe", "text"), default="full")
+    parser.add_argument("--mode", choices=("full", "quick", "steady", "capture", "probe", "text"), default="full")
     parser.add_argument("--rounds", type=int, default=1)
     args = parser.parse_args()
     if args.rounds < 1:
@@ -121,8 +123,11 @@ def main():
                     scroll_failed = sample["stage"] == "scroll" and (
                         sample["moved"] < sample["count"] - 1
                         or sample["middle"]["LastSequence"] >= sample["initial"]["LastSequence"]
+                        or not sample["state"]["AtEnd"]
                     )
+                    expected_growth = sample["count"] if sample["stage"] == "grow" else 0
                     if (sample["misses"] or sample["sizeErrors"] or scroll_failed
+                            or sample["finalCount"] - sample["initialCount"] != expected_growth
                             or kind == "draw" and sample["stage"] != "idle" and not sample["paints"]
                             or sample["stage"] == "resize" and sample["sizeChanges"] != sample["count"]):
                         problems.append(sample["stage"])

@@ -26,6 +26,12 @@ public static class Replay
             return;
         }
 
+        if (args.Contains("--steady"))
+        {
+            await RunSteadyAsync(view);
+            return;
+        }
+
         // 先让模板、字体和渲染管线完成首轮初始化，随后统一热身。
         for (int i = 0; i < 15; i++)
         {
@@ -51,6 +57,35 @@ public static class Replay
         });
     }
 
+    private static async Task RunSteadyAsync<T>(FeedWindow<T> view) where T : class
+    {
+        // 让三种卡片、容器回收和手动滚动都运行过，再开始计时。
+        for (int i = 0; i < 80; i++)
+        {
+            view.Receive(i % 10 == 9 ? 12 : 1);
+            await view.LayoutAsync();
+            await Task.Delay(80);
+        }
+        for (int i = 0; i < 20; i++)
+        {
+            view.Scroll(i < 10 ? -76 : 76);
+            await view.LayoutAsync();
+            await Task.Delay(24);
+        }
+
+        const int growth = 60;
+        view.ReserveSpace(growth);
+        await view.LayoutAsync();
+        view.Follow();
+        await view.LayoutAsync();
+        await Task.Delay(500);
+        await MeasureAsync("idle", view, 25, 100, null);
+        await MeasureAsync("grow", view, growth, 120, _ => view.Receive(1));
+        await MeasureAsync("chat", view, 100, 120, _ => view.Receive(1));
+        await MeasureAsync("burst", view, 40, 120, _ => view.Receive(12));
+        await MeasureAsync("scroll", view, 100, 24, i => view.Scroll(i < 50 ? -76 : 76));
+    }
+
     private static void Write(object message) => Console.WriteLine(JsonSerializer.Serialize(message));
 
     private static async Task MeasureAsync<T>(string stage, FeedWindow<T> view, int count, int period,
@@ -67,6 +102,7 @@ public static class Replay
         double[] times = new double[count];
         ViewState last = view.Inspect();
         ViewState initial = last, middle = last;
+        int initialCount = view.Count;
         long allocated = GC.GetTotalAllocatedBytes(true);
         int collections = GC.CollectionCount(0);
         long start = Stopwatch.GetTimestamp();
@@ -80,7 +116,7 @@ public static class Replay
             }
 
             ViewState state = view.Inspect();
-            if (stage is "chat" or "burst" or "resize")
+            if (stage is "grow" or "chat" or "burst" or "resize")
             {
                 // 可变行高可能使虚拟列表的估算值偏离底部。把补滚成本也算进用时。
                 for (int retry = 0; retry < 2 && !state.AtEnd; retry++)
@@ -142,6 +178,8 @@ public static class Replay
             sizeChanges,
             corrections,
             sizeErrors,
+            initialCount,
+            finalCount = view.Count,
             initial,
             middle,
             paints = view.Inspect().Paints - initial.Paints,

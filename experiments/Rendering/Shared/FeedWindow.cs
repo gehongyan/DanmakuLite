@@ -8,6 +8,7 @@ public abstract class FeedWindow<T> where T : class
 {
     private int _sequence;
     protected ObservableCollection<T> Items { get; } = [];
+    internal int Count => Items.Count;
     protected abstract T ConvertItem(TimelineEntry entry);
     public abstract void Follow();
     public abstract void Scroll(double delta);
@@ -26,11 +27,25 @@ public abstract class FeedWindow<T> where T : class
         }
     }
 
+    internal void ReserveSpace(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(count, Scenario.Capacity);
+        while (Items.Count > Scenario.Capacity - count)
+        {
+            Items.RemoveAt(0);
+        }
+        Follow();
+    }
+
     public void Receive(int count)
     {
         for (int i = 0; i < count; i++)
         {
-            Items.RemoveAt(0);
+            if (Items.Count == Scenario.Capacity)
+            {
+                Items.RemoveAt(0);
+            }
             Items.Add(ConvertItem(Scenario.Create(++_sequence)));
         }
         Follow();
