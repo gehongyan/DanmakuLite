@@ -131,10 +131,10 @@ public class ChatViewTests(WpfTestHost host)
         view.Composer.EmojiPanel.LoadItems = (_, _) => Task.FromResult<IReadOnlyList<LiveEmoticon>>([item]);
         List<LiveEmoticon?> sent = new();
         view.SendRequested += selected =>
-{
-    sent.Add(selected);
-    view.BeginSend(selected != null);
-};
+        {
+            sent.Add(selected);
+            view.BeginSend(selected != null);
+        };
         Click(view.Composer.EmojiButton);
         EmoticonPicker panel = view.Composer.EmojiPanel;
         panel.Measure(new Size(268, 400));

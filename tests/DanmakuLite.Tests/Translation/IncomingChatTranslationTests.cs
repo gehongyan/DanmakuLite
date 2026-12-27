@@ -80,10 +80,10 @@ public sealed class IncomingChatTranslationTests
         TaskCompletionSource<string> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken cancelled = default;
         queue.Configure((_, token) =>
-{
-    cancelled = token;
-    return response.Task;
-}, false);
+        {
+            cancelled = token;
+            return response.Task;
+        }, false);
         ChatLine oldRoom = Line(1, "old");
         queue.Enqueue(oldRoom);
         queue.Enqueue(Line(2, "waiting"));
@@ -111,10 +111,10 @@ public sealed class IncomingChatTranslationTests
         TaskCompletionSource<string> reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         List<string> sent = new();
         queue.Configure((text, _) =>
-{
-    sent.Add(text);
-    return reply.Task;
-}, true);
+        {
+            sent.Add(text);
+            return reply.Task;
+        }, true);
         ChatLine line = Line(1, "hello");
         queue.Enqueue(line);
         HashSet<ChatLine> visible = [line];

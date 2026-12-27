@@ -70,10 +70,10 @@ public partial class EventGroupWindow
         NameInput.TextChanged += (_, _) => UpdateState();
         SearchInput.TextChanged += (_, _) => Filter();
         Loaded += (_, _) =>
-{
-    NameInput.Focus();
-    NameInput.SelectAll();
-};
+        {
+            NameInput.Focus();
+            NameInput.SelectAll();
+        };
         Filter();
     }
 

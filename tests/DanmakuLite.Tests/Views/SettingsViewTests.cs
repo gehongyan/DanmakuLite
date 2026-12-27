@@ -337,10 +337,10 @@ public sealed class SettingsViewTests(WpfTestHost host)
         SettingsView view = new();
         List<string> requests = [];
         view.RegisterKey += value =>
-{
-    requests.Add(value);
-    return true;
-};
+        {
+            requests.Add(value);
+            return true;
+        };
         view.Open(settings, null, true);
         Assert.Equal(Visibility.Collapsed, view.ClearKey.Visibility);
         Click(view.KeyChoice);
@@ -365,10 +365,10 @@ public sealed class SettingsViewTests(WpfTestHost host)
         SettingsView view = new();
         int attempts = 0;
         view.RegisterKey += _ =>
-{
-    attempts++;
-    return false;
-};
+        {
+            attempts++;
+            return false;
+        };
         view.Open(settings, null, true);
         Click(view.KeyChoice);
         view.RecordKey(Key.X, ModifierKeys.None);

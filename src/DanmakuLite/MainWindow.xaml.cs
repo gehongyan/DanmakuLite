@@ -234,15 +234,15 @@ public partial class MainWindow
 
         _desktop = new DesktopIntegration(this, ToggleFromDesktop, RestoreWindow,
             () =>
-{
-    RestoreWindow();
-    Navigate(Screen.Rooms);
-},
+            {
+                RestoreWindow();
+                Navigate(Screen.Rooms);
+            },
             () =>
-{
-    RestoreWindow();
-    Navigate(Screen.Settings);
-}, Exit);
+            {
+                RestoreWindow();
+                Navigate(Screen.Settings);
+            }, Exit);
         _desktop.SystemSettingsChanged += RefreshSystemTheme;
         _desktop.ResizeEdgeHovered += UpdateHoverFrame;
         UpdateHoverFrame();

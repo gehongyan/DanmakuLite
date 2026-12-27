@@ -26,33 +26,33 @@ internal sealed class MessageMenu : ContextMenu
         Items.Add(_copyLink);
         Items.Add(_openProfile);
         _copyText.Click += (_, _) =>
-{
-    if (_text != null)
-    {
-        CopyRequested?.Invoke(_text, "已复制文本");
-    }
-};
+        {
+            if (_text != null)
+            {
+                CopyRequested?.Invoke(_text, "已复制文本");
+            }
+        };
         _copyName.Click += (_, _) =>
-{
-    if (_name != null)
-    {
-        CopyRequested?.Invoke(_name, "已复制用户昵称");
-    }
-};
+        {
+            if (_name != null)
+            {
+                CopyRequested?.Invoke(_name, "已复制用户昵称");
+            }
+        };
         _copyLink.Click += (_, _) =>
-{
-    if (_profile != null)
-    {
-        CopyRequested?.Invoke(_profile, "已复制主页链接");
-    }
-};
+        {
+            if (_profile != null)
+            {
+                CopyRequested?.Invoke(_profile, "已复制主页链接");
+            }
+        };
         _openProfile.Click += (_, _) =>
-{
-    if (_profile != null)
-    {
-        OpenRequested?.Invoke(_profile);
-    }
-};
+        {
+            if (_profile != null)
+            {
+                OpenRequested?.Invoke(_profile);
+            }
+        };
     }
 
     internal void Attach(FrameworkElement host, ChatViewModel model)

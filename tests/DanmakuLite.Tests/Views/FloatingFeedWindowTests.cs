@@ -98,10 +98,10 @@ public sealed class FloatingFeedWindowTests(WpfTestHost host)
                 window = new FloatingFeedWindow(owner, new FloatingPane(FeedGroup.Gift, 20, 40), new Grid(), "礼物");
                 new WindowInteropHelper(window).EnsureHandle();
                 window.DockRequested += () =>
-{
-    requests++;
-    window.Dismiss();
-};
+                {
+                    requests++;
+                    window.Dismiss();
+                };
                 window.Closed += (_, _) => closed++;
                 window.BoundsChanged += _ => moved++;
                 window.Left += 5;

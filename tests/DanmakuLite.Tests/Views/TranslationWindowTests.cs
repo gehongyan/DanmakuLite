@@ -242,10 +242,10 @@ public sealed class TranslationWindowTests(WpfTestHost host)
         {
             string prompt = "";
             Assert.True(view.RequestDownloadAsync(text =>
-{
-    prompt = text;
-    return false;
-}).IsCompletedSuccessfully);
+            {
+                prompt = text;
+                return false;
+            }).IsCompletedSuccessfully);
             Assert.Equal(0, calls);
             Assert.Contains("qwen3:1.7b", prompt);
             Assert.Contains("1.4 GB", prompt);

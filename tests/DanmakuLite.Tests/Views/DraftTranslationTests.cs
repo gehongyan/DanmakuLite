@@ -144,10 +144,10 @@ public sealed class DraftTranslationTests(WpfTestHost host)
         {
             CancellationToken token = CancellationToken.None;
             view.Composer.ConfigureDraftTranslation((_, ct) =>
-{
-    token = ct;
-    return answer.Task;
-}, google: true);
+            {
+                token = ct;
+                return answer.Task;
+            }, google: true);
             view.Composer.Input.Text = "第一条";
             pending = view.Composer.PreviewDraftAsync();
             Assert.False(view.Composer.AdoptTranslation.IsEnabled);
