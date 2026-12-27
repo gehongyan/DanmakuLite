@@ -3,6 +3,9 @@ using static DanmakuLite.Bilibili.Api.ApiFields;
 
 namespace DanmakuLite.Bilibili.Messages;
 
+/// <summary>弹幕正文中可替换为图片的表情。</summary>
+/// <param name="Label">正文中用于匹配和回退的文字。</param>
+/// <param name="Url">已通过地址校验的图片链接。</param>
 public sealed record ChatEmoticon(string Label, string Url)
 {
     internal static IReadOnlyList<ChatEmoticon>? Read(string body, JsonElement emote, JsonElement details)

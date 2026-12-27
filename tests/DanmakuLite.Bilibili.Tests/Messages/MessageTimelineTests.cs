@@ -8,6 +8,35 @@ public class MessageTimelineTests
         new(kind, "昵称", "内容", DateTimeOffset.UnixEpoch, id);
 
     [Fact]
+    public void ReusingRecentSlotsDoesNotOverwritePausedOrPinnedRecords()
+    {
+        MessageTimeline timeline = new(capacity: 1);
+        timeline.SetVisibleEvents([LiveEventKind.Chat, LiveEventKind.Gift]);
+        timeline.Accept(Event(MessageKind.Chat, "first"));
+        TimelineEntry paused = Assert.Single(timeline.Read());
+        timeline.SetRead(paused, true);
+
+        List<TimelineEntry> snapshot = [];
+        for (int i = 0; i < 50; i++)
+        {
+            timeline.Accept(Event(MessageKind.Chat, $"chat-{i}"));
+            timeline.CopyVisibleTo(snapshot, includePins: true);
+            Assert.Equal($"chat-{i}", Assert.Single(snapshot).Message.Id);
+        }
+
+        Assert.True(timeline.SetPinned(paused, true));
+        timeline.Accept(Event(MessageKind.Gift, "last"));
+        timeline.CopyVisibleTo(snapshot, includePins: true);
+
+        Assert.Collection(snapshot, first => Assert.Same(paused, first), last => Assert.Equal("last", last.Message.Id));
+        Assert.Equal("first", paused.Message.Id);
+        Assert.True(paused.IsMarkedRead);
+        Assert.Equal(1, paused.Sequence);
+        timeline.CopyVisibleTo(snapshot, includePins: false);
+        Assert.Equal("last", Assert.Single(snapshot).Message.Id);
+    }
+
+    [Fact]
     public void IndividualActivitiesKeepEachPersonsLevel()
     {
         foreach (var kind in new[] { LiveEventKind.Like, LiveEventKind.Enter, LiveEventKind.EntryEffect, LiveEventKind.GuardEntry })

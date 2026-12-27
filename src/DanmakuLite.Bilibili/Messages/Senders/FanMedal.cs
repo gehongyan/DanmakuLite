@@ -4,6 +4,16 @@ using static DanmakuLite.Bilibili.Api.ApiFields;
 namespace DanmakuLite.Bilibili.Messages;
 
 // 保留 B 站的 CSS 色值，八位色的最后两位是透明度。
+/// <summary>发言者当前佩戴的粉丝牌及平台下发的配色。</summary>
+/// <param name="Name">灯牌名。</param>
+/// <param name="Level">灯牌等级。</param>
+/// <param name="GuardLevel">灯牌所属房间的大航海等级。</param>
+/// <param name="GuardIcon">对应大航海等级的图标地址。</param>
+/// <param name="ColorStart">背景渐变起始色。</param>
+/// <param name="ColorEnd">背景渐变结束色。</param>
+/// <param name="ColorBorder">描边色。</param>
+/// <param name="ColorText">灯牌文字色。</param>
+/// <param name="ColorLevel">等级文字色。</param>
 public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string? GuardIcon = null,
     string? ColorStart = null, string? ColorEnd = null, string? ColorBorder = null,
     string? ColorText = null, string? ColorLevel = null)

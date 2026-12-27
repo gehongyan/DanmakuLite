@@ -24,8 +24,10 @@ internal sealed class RetainedMessages
 
     internal TimelineEntry? Find(string id) => _byId.Count == 0 ? null : _byId.GetValueOrDefault(id);
 
+    internal bool HasPending => _events.Count != 0 && _pending.Count != 0;
+
     internal IEnumerable<TimelineEntry> WithRecent(LinkedList<TimelineEntry> recent) =>
-        _events.Count == 0 || _pending.Count == 0
+        !HasPending
             ? recent : Before(recent.First?.Value.Sequence).Concat(recent);
 
     private IEnumerable<TimelineEntry> Before(long? firstRecent)
