@@ -1,3 +1,4 @@
+using DanmakuLite.Services.Accounts;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Captions;
@@ -8,7 +9,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using DanmakuLite.Effects;
@@ -39,11 +39,10 @@ public partial class MainWindow
     private readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly CancellationTokenSource _lifetime = new();
     private DesktopIntegration? _desktop;
-    private Account? _account;
+    private readonly AccountSession _accounts;
     private RoomSession? _session;
     private CancellationTokenSource? _connection;
     private CancellationTokenSource? _selecting;
-    private CancellationTokenSource? _restoring;
     private Screen _page;
     private Screen _loginFrom;
     private bool _compact;
@@ -68,6 +67,7 @@ public partial class MainWindow
     {
         _store = store;
         _settings = _store.ReadSettings();
+        _accounts = new AccountSession(_store, _client);
         _backdrop = new BackdropMonitor(this);
         _backdrop.Changed += ApplyAppearance;
         InitializeComponent();
@@ -198,88 +198,46 @@ public partial class MainWindow
 
     private async Task RestoreSessionAsync()
     {
-        using var restore = _restoring = new CancellationTokenSource();
-        string? failure = null;
-        try
+        AccountRestoration? restored = await _accounts.RestoreAsync(() =>
         {
-            var stored = _store.ReadSession();
-            if (string.IsNullOrEmpty(stored)) return;
-            _client.ImportSession(stored);
             if (_page == Screen.Rooms) Rooms.Open(_client, _settings, null, 0, true);
-            var account = await _client.GetAccountAsync(restore.Token);
-            if (restore.IsCancellationRequested) return;
-            _account = account;
-            if (account == null)
-            {
-                _client.ClearSession();
-                _store.ClearSession();
-                failure = "登录已过期，请重新扫码";
-                return;
-            }
+        });
+        if (restored == null || _exiting) return;
+        if (restored.Account is { } account)
+        {
             _settings.SwitchAccount(account.UserId);
             UpdatePresence();
         }
-        catch (Exception ex)
+        if (_page == Screen.Rooms && _selecting == null)
         {
-            if (restore.IsCancellationRequested) return;
-            _client.ClearSession();
-            failure = ex is CryptographicException or InvalidDataException or IOException
-                ? "无法读取保存的登录状态，请重新扫码" : Feedback.Describe(ex);
+            Rooms.Open(_client, _settings, restored.Account, 0, false, keepQuery: true);
         }
-        finally
-        {
-            if (restore == _restoring)
-            {
-                _restoring = null;
-                if (!_exiting)
-                {
-                    if (_page == Screen.Rooms && _selecting == null)
-                        Rooms.Open(_client, _settings, _account, 0, false, keepQuery: true);
-                    if (_page == Screen.Settings) Settings.Open(_settings, _account, _hotKeyActive);
-                    if (failure != null) Toast(failure);
-                }
-            }
-        }
+        if (_page == Screen.Settings) Settings.Open(_settings, restored.Account, _hotKeyActive);
+        if (restored.Error is { } error) Toast(error);
     }
 
     private void SignedIn(Account account, string session)
     {
-        _restoring?.Cancel();
-        _restoring = null;
-        _client.ImportSession(session);
+        string? warning = _accounts.SignIn(account, session);
         Chat.Composer.ClosePicker();
         if (_settings.Owner != 0 && _settings.Owner != account.UserId) ForgetRoom();
-        _account = account;
         _settings.SwitchAccount(account.UserId);
         Rooms.Reset();
         if (_session != null) Connect(_session);
         Navigate(_loginFrom == Screen.Chat && _session != null ? Screen.Chat : Screen.Rooms, _loginFromStrip);
         ScheduleSave();
-        try
-        {
-            _store.SaveSession(session);
-            Toast("登录成功");
-        }
-        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException)
-        {
-            Toast("已登录，未能保存登录状态");
-        }
+        Toast(warning ?? "登录成功");
     }
 
     private void SessionExpired()
     {
         Speech.Stop();
-        if (_account == null) return;
-        _account = null;
+        if (_accounts.Current == null) return;
         StopConnection();
+        string? warning = _accounts.SignOut();
         UpdatePresence();
-        _client.ClearSession();
         Rooms.Reset();
-        try { _store.ClearSession(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Toast("旧登录文件清理失败，请检查目录权限");
-        }
+        if (warning != null) Toast(warning);
         const string hint = "登录已失效，请重新扫码";
         if (_session != null)
         {
@@ -298,25 +256,21 @@ public partial class MainWindow
     private void AccountAction()
     {
         if (Chat.Sending) { Toast("请等待本次发送完成"); return; }
-        if (_account == null) { OpenLogin(); return; }
+        if (_accounts.Current == null) { OpenLogin(); return; }
         ForgetRoom();
-        _client.ClearSession();
-        _account = null;
+        string? warning = _accounts.SignOut();
         _settings.SwitchAccount(0);
         Rooms.Reset();
         Save();
         Navigate(Screen.Rooms);
-        try { _store.ClearSession(); Toast("已退出登录"); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Rooms.Error("未能删除本地登录文件，请检查目录权限");
-        }
+        if (warning == null) Toast("已退出登录");
+        else Rooms.Error(warning);
     }
 
     private async void SelectRoom(long id)
     {
         if (_selecting != null) return;
-        if (_restoring != null) { Rooms.Error("正在恢复登录状态，请稍候再试"); return; }
+        if (_accounts.Restoring) { Rooms.Error("正在恢复登录状态，请稍候再试"); return; }
         using var selecting = _selecting = new CancellationTokenSource();
         Rooms.SetBusy(true);
         try
@@ -374,7 +328,7 @@ public partial class MainWindow
     private void Reconnect()
     {
         if (_session == null) return;
-        if (_account == null) OpenLogin();
+        if (_accounts.Current == null) OpenLogin();
         else Connect(_session);
     }
 
@@ -397,7 +351,7 @@ public partial class MainWindow
             StateLabel.Text = label;
             SetLiveColor(session.IsConnected);
             UpdatePresence();
-            Chat.Status(room.IsLive, _account != null, detail, retry);
+            Chat.Status(room.IsLive, _accounts.Current != null, detail, retry);
             if (!room.IsLive && Speech.Listening) Speech.Stop();
             UpdateSpeech();
         }
@@ -420,7 +374,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             if (connection.IsCancellationRequested || session != _session) return;
-            if (Feedback.NeedsLogin(error) && _account != null) SessionExpired();
+            if (Feedback.NeedsLogin(error) && _accounts.Current != null) SessionExpired();
             else UpdateState("未连接", Feedback.Describe(error), true);
         }
         finally
@@ -437,7 +391,7 @@ public partial class MainWindow
     {
         var roomId = _connection is { IsCancellationRequested: false } && _session is { IsConnected: true, Room.IsLive: true }
             ? _session.Room.RoomId : 0;
-        _presence.Update(_settings.MaintainPresence && !_exiting, _account?.UserId ?? 0, roomId, _session);
+        _presence.Update(_settings.MaintainPresence && !_exiting, _accounts.Current?.UserId ?? 0, roomId, _session);
     }
 
     private void SetLiveColor(bool live)
@@ -505,7 +459,7 @@ public partial class MainWindow
     {
         var session = _session;
         if (session == null || Chat.Sending) return;
-        if (_account == null) { OpenLogin(); return; }
+        if (_accounts.Current == null) { OpenLogin(); return; }
         var text = emoticon == null ? Chat.Draft.Trim() : "";
         if (emoticon == null && text.Length == 0) { Toast("请输入弹幕内容"); Chat.Compose(); return; }
         Chat.BeginSend(emoticon != null);
@@ -598,10 +552,10 @@ public partial class MainWindow
         }
         switch (_page)
         {
-            case Screen.Rooms: Rooms.Open(_client, _settings, _account, _session?.Room.RoomId ?? 0, _restoring != null); break;
+            case Screen.Rooms: Rooms.Open(_client, _settings, _accounts.Current, _session?.Room.RoomId ?? 0, _accounts.Restoring); break;
             case Screen.Login: if (IsVisible) Login.Start(); break;
             case Screen.Settings:
-                Settings.Open(_settings, _account, _hotKeyActive);
+                Settings.Open(_settings, _accounts.Current, _hotKeyActive);
                 if (enteringSettings) Settings.ScrollToTop();
                 UpdatePresence();
                 Settings.ShowSpeech(Speech, _session?.Room.IsLive == true);
@@ -1047,7 +1001,7 @@ public partial class MainWindow
         Speech.Stop();
         _translations.Dispose();
         _selecting?.Cancel();
-        _restoring?.Cancel();
+        _accounts.CancelRestore();
         StopConnection();
         Rooms.Reset();
         Login.Stop();
