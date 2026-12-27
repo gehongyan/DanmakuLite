@@ -45,10 +45,11 @@ public sealed class DanmakuSocketTests
         using var socket = new ScriptedWebSocket(chat, Welcome, Welcome, large);
         using var stop = new CancellationTokenSource();
         var events = new List<string>();
+        Action cancel = stop.Cancel;
         var task = DanmakuSocket.ListenAsync(socket, Connection, () => events.Add("连接成功"), row =>
         {
             events.Add(row.Text);
-            stop.Cancel();
+            cancel();
         }, stop.Token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.True(task.IsCanceled);

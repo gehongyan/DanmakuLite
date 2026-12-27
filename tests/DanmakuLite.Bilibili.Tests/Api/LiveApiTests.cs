@@ -6,7 +6,7 @@ using DanmakuLite.Bilibili.Api;
 
 namespace DanmakuLite.Bilibili.Tests.Api;
 
-public sealed class LiveApiTests
+public sealed partial class LiveApiTests
 {
     private const string Navigation = """
         {"code":0,"data":{"mid":789,"isLogin":true,"wbi_img":{
@@ -220,12 +220,12 @@ public sealed class LiveApiTests
     {
         var handler = new ApiHandler();
         using var client = handler.SignedIn();
-        handler.Queue((_, _) =>
-        {
-            client.ClearSession();
-            return Task.FromResult(ApiHandler.Reply(EmoticonList));
-        });
-        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.GetEmoticonsAsync(321, default));
+        RequestGate gate = handler.PauseNext(EmoticonList);
+        Task request = client.GetEmoticonsAsync(321, default);
+        await gate.WaitForRequestAsync();
+        client.ClearSession();
+        gate.Resume();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => request);
         Assert.Equal(-101, error.Code);
     }
 
@@ -233,12 +233,7 @@ public sealed class LiveApiTests
     public async Task SendWithoutConnectionFetchesSigningKeyAndUsesUpdatedCsrf()
     {
         var handler = new ApiHandler();
-        handler.Queue((req, _) =>
-        {
-            Assert.Equal(HttpMethod.Get, req.Method);
-            Assert.Equal("https://api.bilibili.com/x/web-interface/nav", req.RequestUri!.AbsoluteUri);
-            return Task.FromResult(ApiHandler.Reply(Navigation, "bili_jct=refreshed"));
-        });
+        handler.Queue(Navigation, "bili_jct=refreshed");
         handler.Queue(async (req, ct) =>
         {
             Assert.Equal(HttpMethod.Post, req.Method);
@@ -251,6 +246,8 @@ public sealed class LiveApiTests
         });
         using var client = handler.SignedIn();
         await client.SendAsync(321, "你好", default);
+        Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
+        Assert.Equal("https://api.bilibili.com/x/web-interface/nav", handler.Requests[0].Uri.AbsoluteUri);
         Assert.Equal(2, handler.RequestCount);
     }
 
@@ -283,12 +280,12 @@ public sealed class LiveApiTests
     {
         var handler = new ApiHandler();
         using var client = handler.SignedIn();
-        handler.Queue((_, _) =>
-        {
-            client.ClearSession();
-            return Task.FromResult(ApiHandler.Reply(Navigation));
-        });
-        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.SendAsync(321, "你好", default));
+        RequestGate gate = handler.PauseNext(Navigation);
+        Task request = client.SendAsync(321, "你好", default);
+        await gate.WaitForRequestAsync();
+        client.ClearSession();
+        gate.Resume();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => request);
         Assert.Equal(-101, error.Code);
         Assert.Equal(1, handler.RequestCount);
     }
@@ -321,9 +318,12 @@ public sealed class LiveApiTests
         await Assert.ThrowsAsync<HttpRequestException>(() => client.GetLiveFollowingsAsync(default));
     }
 
+    [GeneratedRegex(@"&wts=([0-9]{10})&w_rid=")]
+    private static partial Regex TimestampPattern();
+
     private static string AssertSignedQuery(Uri uri, string parameters)
     {
-        var match = Regex.Match(uri.Query, @"&wts=([0-9]{10})&w_rid=");
+        Match match = TimestampPattern().Match(uri.Query);
         Assert.True(match.Success, uri.Query);
         var timestamp = match.Groups[1].Value;
         var query = $"{parameters}&wts={timestamp}";

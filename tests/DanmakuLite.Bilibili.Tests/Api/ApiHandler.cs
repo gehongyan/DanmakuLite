@@ -8,7 +8,21 @@ internal sealed class ApiHandler : HttpMessageHandler
 {
     private readonly Queue<Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>> _replies = new();
 
-    internal int RequestCount { get; private set; }
+    private readonly List<(HttpMethod Method, Uri Uri)> _requests = [];
+
+    internal IReadOnlyList<(HttpMethod Method, Uri Uri)> Requests => _requests;
+    internal int RequestCount => _requests.Count;
+
+    internal RequestGate PauseNext(string json)
+    {
+        RequestGate gate = new();
+        Queue(async (_, token) =>
+        {
+            await gate.PauseAsync(token);
+            return Reply(json);
+        });
+        return gate;
+    }
 
     internal BilibiliClient SignedIn()
     {
@@ -43,7 +57,8 @@ internal sealed class ApiHandler : HttpMessageHandler
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        RequestCount++;
+        Uri uri = request.RequestUri ?? throw new InvalidOperationException("模拟请求缺少地址。");
+        _requests.Add((request.Method, uri));
         return _replies.Dequeue()(request, ct);
     }
 }

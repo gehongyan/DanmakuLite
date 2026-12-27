@@ -104,13 +104,12 @@ public sealed class LiveVoiceTests
         var handler = new ApiHandler();
         using var client = handler.SignedIn();
         handler.Queue(Navigation);
-        handler.Queue((_, _) =>
-        {
-            client.ClearSession();
-            return Task.FromResult(ApiHandler.Reply(Play));
-        });
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
-            client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default));
+        RequestGate gate = handler.PauseNext(Play);
+        Task request = client.StreamVoiceAsync(321, (_, _) => Task.CompletedTask, default);
+        await gate.WaitForRequestAsync();
+        client.ClearSession();
+        gate.Resume();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => request);
         Assert.Equal(-101, error.Code);
         Assert.Equal(2, handler.RequestCount);
     }
@@ -219,12 +218,16 @@ public sealed class LiveVoiceTests
     {
         using var input = new MemoryStream(EmptyFlv());
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new FfmpegDecoder().RunAsync(input, async (_, token) =>
-            {
-                await cancel.CancelAsync();
-                token.ThrowIfCancellationRequested();
-            }, cancel.Token));
+        RequestGate reader = new();
+        Task decoding = new FfmpegDecoder().RunAsync(input, async (_, token) =>
+        {
+            await reader.PauseAsync(token);
+            token.ThrowIfCancellationRequested();
+        }, cancel.Token);
+        await reader.WaitForRequestAsync();
+        await cancel.CancelAsync();
+        reader.Resume();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => decoding);
     }
 
     // One offline FLV tag with one second of zero-filled mono 44.1 kHz PCM.

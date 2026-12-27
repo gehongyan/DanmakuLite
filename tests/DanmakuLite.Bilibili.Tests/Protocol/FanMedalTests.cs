@@ -127,15 +127,15 @@ public sealed class FanMedalTests
     [Fact]
     public void GiftAndSuperChatUseTheirSenderAndMedalInfoFields()
     {
-        var medal_info = new { medal_level = 15, medal_name = "小花", medal_color_start = 0xBBDDFF };
+        var medalInfo = new { medal_level = 15, medal_name = "小花", medal_color_start = 0xBBDDFF };
         var sender = new { medal = new { level = 16, name = "小花", guard_level = 2 } };
-        var gift = new { giftName = "花", num = 1, medal_info, sender_uinfo = sender };
-        var sc = new { id = 1, price = 30, message = "你好", medal_info, uinfo = sender };
+        var gift = new { giftName = "花", num = 1, medal_info = medalInfo, sender_uinfo = sender };
+        var sc = new { id = 1, price = 30, message = "你好", medal_info = medalInfo, uinfo = sender };
         var modern = new FanMedal("小花", 16, 2);
         Assert.Equal(modern, Read(new { cmd = "SEND_GIFT", data = gift }).Medal);
         Assert.Equal(modern, Read(new { cmd = "SUPER_CHAT_MESSAGE", data = sc }).Medal);
         Assert.Equal(new FanMedal("小花", 15, ColorStart: "#BBDDFF"),
-            Read(new { cmd = "SUPER_CHAT_MESSAGE", data = new { sc.id, sc.price, sc.message, medal_info } }).Medal);
+            Read(new { cmd = "SUPER_CHAT_MESSAGE", data = new { sc.id, sc.price, sc.message, medal_info = medalInfo } }).Medal);
     }
 
     [Fact]

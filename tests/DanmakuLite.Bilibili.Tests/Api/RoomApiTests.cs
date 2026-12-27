@@ -15,15 +15,12 @@ public sealed class RoomApiTests
     {
         var handler = new ApiHandler();
         handler.Queue(RoomReply);
-        handler.Queue((req, _) =>
-        {
-            Assert.Equal("/live_user/v1/Master/info?uid=789", req.RequestUri!.PathAndQuery);
-            return Task.FromResult(ApiHandler.Reply("""
-                {"code":0,"data":{"info":{"uid":789,"uname":"小松","face":"https://other.test/not-an-avatar"}}}
-                """));
-        });
+        handler.Queue("""
+            {"code":0,"data":{"info":{"uid":789,"uname":"小松","face":"https://other.test/not-an-avatar"}}}
+            """);
         using var client = new BilibiliClient(handler);
         var room = await client.GetRoomAsync(id, default);
+        Assert.Equal("/live_user/v1/Master/info?uid=789", handler.Requests[1].Uri.PathAndQuery);
         Assert.Equal(new Room(123456, 789, "小松", "夜聊", true, null), room);
     }
 
@@ -84,16 +81,13 @@ public sealed class RoomApiTests
     public async Task FollowingPageRequestsOnlyTheSpecifiedPage(string field, int value, bool hasMore)
     {
         var handler = new ApiHandler();
-        handler.Queue((req, _) =>
-        {
-            Assert.Equal("/xlive/web-ucenter/user/following?page=2&page_size=10&ignoreRecord=1&hit_ab=true",
-                req.RequestUri!.PathAndQuery);
-            return Task.FromResult(ApiHandler.Reply($$$"""
-                {"code":0,"data":{"{{{field}}}":{{{value}}},"list":[{"uid":8,"roomid":99,"nickname":"星海"}]}}
-                """));
-        });
+        handler.Queue($$$"""
+            {"code":0,"data":{"{{{field}}}":{{{value}}},"list":[{"uid":8,"roomid":99,"nickname":"星海"}]}}
+            """);
         using var client = handler.SignedIn();
         var page = await client.GetFollowingPageAsync(2, default);
+        Assert.Equal("/xlive/web-ucenter/user/following?page=2&page_size=10&ignoreRecord=1&hit_ab=true",
+            Assert.Single(handler.Requests).Uri.PathAndQuery);
         Assert.Equal(new Room(99, 8, "星海", "", false, null), Assert.Single(page.Items));
         Assert.Equal(hasMore, page.HasMore);
         Assert.Equal(1, handler.RequestCount);
@@ -153,19 +147,16 @@ public sealed class RoomApiTests
         handler.Queue("""
             {"code":0,"data":{"totalPage":2,"list":[{"uid":8,"roomid":99,"nickname":"星海","live_status":0}]}}
             """);
-        handler.Queue((req, _) =>
-        {
-            Assert.Contains("page=2&", req.RequestUri!.Query);
-            return Task.FromResult(ApiHandler.Reply("""
-                {"code":0,"data":{"totalPage":2,"list":[
-                  {"uid":8,"roomid":99,"nickname":"星海","live_status":0},
-                  {"uid":9,"roomid":"101","uname":"兔子","live_status":1}
-                ]}}
-                """));
-        });
+        handler.Queue("""
+            {"code":0,"data":{"totalPage":2,"list":[
+              {"uid":8,"roomid":99,"nickname":"星海","live_status":0},
+              {"uid":9,"roomid":"101","uname":"兔子","live_status":1}
+            ]}}
+            """);
         using var client = handler.SignedIn();
         List<Room> rooms = [];
         await foreach (var page in client.GetFollowingsAsync(default)) rooms.AddRange(page);
+        Assert.Contains("page=2&", handler.Requests[1].Uri.Query);
         Assert.Equal([new Room(99, 8, "星海", "", false, null), new Room(101, 9, "兔子", "", true, null)], rooms);
     }
 }

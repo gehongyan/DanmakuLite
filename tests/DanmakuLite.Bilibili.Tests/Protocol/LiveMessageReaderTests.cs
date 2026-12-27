@@ -40,7 +40,7 @@ public sealed class LiveMessageReaderTests
     public void EmptyOrOversizeChatIsIgnoredAndClockSkewIsClamped(int length, bool accepted)
     {
         var body = new string('字', length);
-        var messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new long[] { 0, 0, 0, 0, long.MaxValue }, body } });
+        var messages = Read(new { cmd = "DANMU_MSG", info = new object[] { new[] { 0, 0, 0, 0, long.MaxValue }, body } });
         if (accepted) Assert.Equal(new LiveMessage(MessageKind.Chat, "", body, Now), Assert.Single(messages));
         else Assert.Empty(messages);
     }
@@ -85,7 +85,7 @@ public sealed class LiveMessageReaderTests
         Assert.Equal("https://i0.hdslb.com/flower.png", gift.GiftIconUrl);
         Assert.Equal("惊喜盲盒", gift.BoxName);
 
-        var malformed = data with { gift_info = data.gift_info with { img_basic = "https://invalid.test/x", gif = "" } };
+        var malformed = data with { gift_info = new { img_basic = "https://invalid.test/x", gif = "" } };
         var fallback = Assert.Single(Read(new { cmd = "SEND_GIFT", data = malformed }));
         Assert.Equal(gift with { GiftIconUrl = null }, fallback);
     }

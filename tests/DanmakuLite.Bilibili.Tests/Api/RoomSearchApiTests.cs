@@ -40,14 +40,10 @@ public sealed class RoomSearchApiTests
                 }}
                 """));
         });
-        handler.Queue((request, _) =>
-        {
-            Assert.Contains("&page=2&", request.RequestUri!.Query);
-            return Task.FromResult(ApiHandler.Reply("""
-                {"code":0,"data":{"pageinfo":{"live_user":{"numPages":2}},
-                  "result":{"live_room":null,"live_user":[{"room_id":89,"uid":10,"uname":"小星","is_live":true}]}}}
-                """));
-        });
+        handler.Queue("""
+            {"code":0,"data":{"pageinfo":{"live_user":{"numPages":2}},
+              "result":{"live_room":null,"live_user":[{"room_id":89,"uid":10,"uname":"小星","is_live":true}]}}}
+            """);
         using var client = handler.SignedIn();
 
         var first = await client.SearchRoomsAsync("  星 & A  ", 1, default);
@@ -59,6 +55,7 @@ public sealed class RoomSearchApiTests
         Assert.Equal(2, handler.RequestCount);
 
         var next = await client.SearchRoomsAsync("星 & A", 2, default);
+        Assert.Contains("&page=2&", handler.Requests[2].Uri.Query);
         Assert.False(next.HasMore);
         Assert.True(Assert.Single(next.Items).IsLive);
         Assert.Equal(3, handler.RequestCount);
@@ -69,11 +66,7 @@ public sealed class RoomSearchApiTests
     {
         var handler = new ApiHandler();
         handler.Queue(Navigation.Replace(@"""code"":0", @"""code"":-101").Replace("true", "false"));
-        handler.Queue((request, _) =>
-        {
-            Assert.Equal("/x/frontend/finger/spi", request.RequestUri!.AbsolutePath);
-            return Task.FromResult(ApiHandler.Reply("""{"code":0,"data":{"b_3":"guest-device"}}"""));
-        });
+        handler.Queue("""{"code":0,"data":{"b_3":"guest-device"}}""");
         for (var i = 0; i < 2; i++)
             handler.Queue((request, _) =>
             {
@@ -83,6 +76,7 @@ public sealed class RoomSearchApiTests
         using var client = new BilibiliClient(handler);
         Assert.Empty((await client.SearchRoomsAsync("音乐", 1, default)).Items);
         Assert.False((await client.SearchRoomsAsync("聊天", 1, default)).HasMore);
+        Assert.Equal("/x/frontend/finger/spi", handler.Requests[1].Uri.AbsolutePath);
         Assert.Equal(4, handler.RequestCount);
         Assert.Empty(client.ExportSession());
     }
@@ -108,12 +102,12 @@ public sealed class RoomSearchApiTests
         var handler = new ApiHandler();
         using var client = handler.SignedIn();
         handler.Queue(Navigation);
-        handler.Queue((_, _) =>
-        {
-            client.ClearSession();
-            return Task.FromResult(ApiHandler.Reply("""{"code":0,"data":{"result":null}}"""));
-        });
-        var error = await Assert.ThrowsAsync<BilibiliException>(() => client.SearchRoomsAsync("音乐", 1, default));
+        RequestGate gate = handler.PauseNext("""{"code":0,"data":{"result":null}}""");
+        Task request = client.SearchRoomsAsync("音乐", 1, default);
+        await gate.WaitForRequestAsync();
+        client.ClearSession();
+        gate.Resume();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => request);
         Assert.Equal(-101, error.Code);
     }
 

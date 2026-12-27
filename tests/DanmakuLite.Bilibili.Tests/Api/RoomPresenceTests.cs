@@ -115,14 +115,13 @@ public sealed class RoomPresenceTests
         using var stop = new CancellationTokenSource();
         var handler = new ApiHandler();
         handler.Queue(Navigation);
-        handler.Queue((_, _) =>
-        {
-            stop.Cancel();
-            return Task.FromResult(ApiHandler.Reply(UserInfo));
-        });
+        RequestGate gate = handler.PauseNext(UserInfo);
         using var client = handler.SignedIn();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), stop.Token));
+        Task presence = client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), stop.Token);
+        await gate.WaitForRequestAsync();
+        await stop.CancelAsync();
+        gate.Resume();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => presence);
         Assert.Equal(2, handler.RequestCount);
     }
 
@@ -177,13 +176,12 @@ public sealed class RoomPresenceTests
         var handler = new ApiHandler();
         using var client = handler.SignedIn();
         handler.Queue(Navigation);
-        handler.Queue((_, _) =>
-        {
-            client.ImportSession(client.ExportSession());
-            return Task.FromResult(ApiHandler.Reply(UserInfo));
-        });
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default));
+        RequestGate gate = handler.PauseNext(UserInfo);
+        Task request = client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default);
+        await gate.WaitForRequestAsync();
+        client.ImportSession(client.ExportSession());
+        gate.Resume();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => request);
         Assert.Equal(-101, error.Code);
         Assert.Equal(2, handler.RequestCount);
     }
@@ -195,12 +193,14 @@ public sealed class RoomPresenceTests
         QueueAcceptedEntry(handler);
         handler.Queue(Success);
         using var client = handler.SignedIn();
-        var error = await Assert.ThrowsAsync<BilibiliException>(() =>
-            client.MaintainPresenceAsync(RoomId, 789, new Progress<string>(), default, (_, _) =>
-            {
-                if (handler.RequestCount == 4) client.ImportSession(client.ExportSession());
-                return Task.CompletedTask;
-            }));
+        RequestGate heartbeat = new();
+        Task presence = client.MaintainPresenceAsync(
+            RoomId, 789, new Progress<string>(), default,
+            (_, token) => handler.RequestCount == 4 ? heartbeat.PauseAsync(token) : Task.CompletedTask);
+        await heartbeat.WaitForRequestAsync();
+        client.ImportSession(client.ExportSession());
+        heartbeat.Resume();
+        BilibiliException error = await Assert.ThrowsAsync<BilibiliException>(() => presence);
         Assert.Equal(-101, error.Code);
         Assert.Equal(4, handler.RequestCount);
     }

@@ -104,15 +104,15 @@ public sealed class RoomStatisticsApiTests
     {
         using var cts = new CancellationTokenSource();
         var handler = new ApiHandler();
-        handler.Queue((_, token) =>
-        {
-            cts.Cancel();
-            Assert.True(token.IsCancellationRequested);
-            return Task.FromResult(ApiHandler.Reply(PublicPage));
-        });
+        RequestGate gate = handler.PauseNext(PublicPage);
         using var client = new BilibiliClient(handler);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            client.GetRoomStatisticsAsync(123, [LiveEventKind.LikeCount], cts.Token));
+        Task selection = client.GetRoomStatisticsAsync(123, [LiveEventKind.LikeCount], cts.Token);
+        CancellationToken requestToken = await gate.WaitForRequestAsync();
+        await cts.CancelAsync();
+        bool requestCanceled = requestToken.IsCancellationRequested;
+        gate.Resume();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => selection);
+        Assert.True(requestCanceled);
         Assert.Equal(1, handler.RequestCount);
     }
 

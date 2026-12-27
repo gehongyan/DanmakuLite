@@ -45,9 +45,9 @@ public sealed class RoomEventStatisticsTests
     [Fact]
     public void RankListAndProtobufUseTheFirstPlaceAsTheCounter()
     {
-        var online_list = new[] { new { rank = 2, uname = "B" }, new { rank = 1, uname = "A" } };
-        Assert.Equal("A", Read("ONLINE_RANK_V2", new { online_list })[LiveEventKind.Rank]);
-        Assert.Equal("A", Read("ONLINE_RANK_V2", new { list = online_list })[LiveEventKind.Rank]);
+        var onlineList = new[] { new { rank = 2, uname = "B" }, new { rank = 1, uname = "A" } };
+        Assert.Equal("A", Read("ONLINE_RANK_V2", new { online_list = onlineList })[LiveEventKind.Rank]);
+        Assert.Equal("A", Read("ONLINE_RANK_V2", new { list = onlineList })[LiveEventKind.Rank]);
         // data.pb 中第 3 号字段是榜单条目，第 4、5 号字段分别是昵称和名次。
         var pb = Convert.ToBase64String(Convert.FromHexString("1A0522014228021A052201412801"));
         Assert.Equal("A", Read("ONLINE_RANK_V3", new { pb })[LiveEventKind.Rank]);
