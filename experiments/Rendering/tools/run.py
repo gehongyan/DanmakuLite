@@ -13,9 +13,32 @@ from gpu import GpuMeter
 
 ROOT = Path(__file__).resolve().parents[1]
 VARIANTS = [(host, kind) for host in ("Wpf", "Avalonia") for kind in ("controls", "draw")]
+COMPARISON = VARIANTS + [("Avalonia", "stock-controls"), ("Avalonia", "stock-draw")]
 STAGES = ("idle", "chat", "burst", "scroll", "resize")
 STEADY_STAGES = ("idle", "grow", "chat", "burst", "scroll")
+SCHEDULES = {"quick": STAGES, "full": STAGES, "steady": STEADY_STAGES, "compare": STEADY_STAGES + ("resize",)}
 MIB = 1024 * 1024
+
+
+def executable(host):
+    return ROOT / host / "bin/Release/net10.0-windows/win-x64" / f"DanmakuLite.RenderLab.{host}.exe"
+
+
+def verify(output):
+    frames = ("initial", "single", "burst", "narrow", "restored")
+    for variant in ("controls", "draw"):
+        reference = output / ("stock-" + variant)
+        candidate = output / variant
+        for folder in (reference, candidate):
+            subprocess.run(
+                [executable("Avalonia"), folder.name, "--verify", folder],
+                check=True, timeout=90, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        for frame in frames:
+            png = frame + ".png"
+            if (reference / png).read_bytes() != (candidate / png).read_bytes():
+                raise RuntimeError(f"Different images for {variant} at {frame}")
+        print(variant, "scroll, recycling and five image comparisons passed", flush=True)
 
 
 def cpu_ms(process):
@@ -54,8 +77,7 @@ def measure(child, process, meter, stage):
 
 def replay(host, kind, output, mode):
     name = f"{host}-{kind}"
-    exe = ROOT / host / "bin/Release/net10.0-windows/win-x64" / f"DanmakuLite.RenderLab.{host}.exe"
-    args = [exe, kind]
+    args = [executable(host), kind]
     if mode == "capture":
         args.extend(["--capture", output / f"{name}.png"])
     elif mode != "full":
@@ -73,12 +95,11 @@ def replay(host, kind, output, mode):
                 ready = read(child, "ready")
                 ready["startup_ms"] = (time.perf_counter() - start) * 1000
                 stages = []
-                if mode in ("quick", "full", "steady"):
+                if mode in SCHEDULES:
                     process = psutil.Process(child.pid)
                     meter = GpuMeter(child.pid)
                     try:
-                        order = STEADY_STAGES if mode == "steady" else STAGES
-                        stages = [measure(child, process, meter, stage) for stage in order]
+                        stages = [measure(child, process, meter, stage) for stage in SCHEDULES[mode]]
                     finally:
                         meter.close()
                 if child.wait(timeout=10):
@@ -90,16 +111,48 @@ def replay(host, kind, output, mode):
                     child.kill()
 
 
+def variants(mode, index):
+    if mode == "compare":
+        # Reverse each pair of rounds. Every variant occupies each position once in six rounds.
+        shift = index // 2 + 3 * (index % 2)
+        return [COMPARISON[(shift + i) % 6] for i in (0, 1, 5, 2, 4, 3)]
+    return [VARIANTS[(index + i) % 4] for i in (0, 1, 3, 2)]
+
+
+def problems(record):
+    if not record["ready"]["state"]["AtEnd"]:
+        yield "startup"
+    for sample in record["stages"]:
+        stage = sample["stage"]
+        scroll_failed = stage == "scroll" and (
+            sample["moved"] < sample["count"] - 1
+            or sample["middle"]["LastSequence"] >= sample["initial"]["LastSequence"]
+            or not sample["state"]["AtEnd"]
+        )
+        expected_growth = sample["count"] if stage == "grow" else 0
+        limit = {"grow": 1, "chat": 1, "burst": 12}.get(stage)
+        recycled = record["name"] in ("Avalonia-controls", "Avalonia-draw")
+        if (sample["misses"] or sample["sizeErrors"] or scroll_failed
+                or sample["finalCount"] - sample["initialCount"] != expected_growth
+                or record["name"].endswith("draw") and stage != "idle" and not sample["paints"]
+                or stage == "resize" and sample["sizeChanges"] != sample["count"]
+                or recycled and limit and sample["prepared"] > limit * sample["count"]):
+            yield stage
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--mode", choices=("full", "quick", "steady", "capture", "probe", "text"), default="full")
+    parser.add_argument("--mode", choices=(*SCHEDULES, "capture", "probe", "text", "verify"), default="full")
     parser.add_argument("--rounds", type=int, default=1)
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("Expected at least one round.")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    if args.mode == "verify":
+        verify(output / "verify")
+        return
     if args.mode == "text":
         for host, styles in (
             ("Wpf", ("controls", "display", "cleartype", "display-cleartype")),
@@ -108,30 +161,18 @@ def main():
             for style in styles:
                 replay(host, style, output, "capture")
         return
+    failed = False
     with (output / f"{args.mode}.jsonl").open("w", encoding="utf-8") as stream:
         for index in range(args.rounds):
-            # Balance order and immediate predecessors across four rounds.
-            for offset in (0, 1, 3, 2):
-                host, kind = VARIANTS[(index + offset) % len(VARIANTS)]
+            for host, kind in variants(args.mode, index):
                 record = replay(host, kind, output, args.mode)
                 record["round"] = index + 1
                 print(json.dumps(record, ensure_ascii=False), file=stream, flush=True)
-                problems = []
-                if not record["ready"]["state"]["AtEnd"]:
-                    problems.append("startup")
-                for sample in record["stages"]:
-                    scroll_failed = sample["stage"] == "scroll" and (
-                        sample["moved"] < sample["count"] - 1
-                        or sample["middle"]["LastSequence"] >= sample["initial"]["LastSequence"]
-                        or not sample["state"]["AtEnd"]
-                    )
-                    expected_growth = sample["count"] if sample["stage"] == "grow" else 0
-                    if (sample["misses"] or sample["sizeErrors"] or scroll_failed
-                            or sample["finalCount"] - sample["initialCount"] != expected_growth
-                            or kind == "draw" and sample["stage"] != "idle" and not sample["paints"]
-                            or sample["stage"] == "resize" and sample["sizeChanges"] != sample["count"]):
-                        problems.append(sample["stage"])
-                print(index + 1, record["name"], "check " + ", ".join(problems) if problems else "ok", flush=True)
+                errors = list(problems(record))
+                failed |= bool(errors)
+                print(index + 1, record["name"], "check " + ", ".join(errors) if errors else "ok", flush=True)
+    if failed:
+        raise SystemExit("One or more replay checks failed.")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,9 @@
     <RootNamespace>RenderLab.AvaloniaApp</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../../src/DanmakuLite.Avalonia/Controls/Virtualization/FeedPanel.cs" Link="FeedPanel.cs" />
+    <Using Include="DanmakuLite.Desktop.Controls.Virtualization" />
+    <ProjectReference Include="../../../src/DanmakuLite.Core/DanmakuLite.Core.csproj" />
     <ProjectReference Include="../Shared/RenderLab.csproj" />
     <PackageReference Include="Avalonia.Win32" Version="12.2.2" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.2" />

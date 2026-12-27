@@ -4,6 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="DanmakuLite.RenderLab.Avalonia" />
+    <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
     <ProjectReference Include="../../../src/DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
   </ItemGroup>
 </Project>

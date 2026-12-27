@@ -18,12 +18,19 @@ python -B tools/run.py --mode full --rounds 4 --output $out
 python -B tools/summarize.py "$out/full.jsonl"
 python -B tools/run.py --mode steady --rounds 4 --output $out
 python -B tools/summarize.py "$out/steady.jsonl"
+python -B tools/run.py --mode verify --output $out
+python -B tools/run.py --mode compare --rounds 4 --output $out
+python -B tools/summarize.py "$out/compare.jsonl"
 ```
 
 - `capture` 输出四张原始 PNG，`text` 额外比较灰度、ClearType、像素对齐和 Skia 的抗锯齿选项。均在独立进程截图。
 - `quick` 用来校验视口、跟随滚动和窗口尺寸。遇到 `check` 时先查对应记录，确认内容确实移动和重排。
 - `full` 包含连续调整窗口大小，`steady` 专测固定尺寸。每轮轮换四个独立进程的启动顺序。
   每四轮各方案在每个位置各运行一次。单进程超时为 90 秒。
+- `verify` 对比 Avalonia 优化前后两种行模板的首次显示、逐条追加、批量追加、缩窄和还原，
+  逐文件比较 10 对 PNG。另检查容器复用、行间距、回看时的锚点、跨页跳转、清空和替换。
+- `compare` 将 Avalonia 原有的两个版本也纳入实测。六个版本按 `steady` 的顺序测试，
+  再各自单独测量 `full` 的缩放阶段。每两轮正序和逆序各执行一次，每六轮覆盖全部启动位置。
 - `probe` 在首次列表就绪后退出。各模式单独写入同名 JSONL，重复运行会覆盖同名结果。
 - `summarize.py` 根据 JSONL 生成同名 CSV。P50 和 P95 按同一方案和阶段的全部操作合并计算，其余资源列取各轮中位数。
   GPU 计数器不可用时留空。检查 `gpu_samples`、`misses` 和 `size_errors`，再解读用时。
@@ -61,6 +68,21 @@ python -B tools/summarize.py "$out/steady.jsonl"
 最多再跟随两次，补滚计入操作耗时。滚动阶段记录起点、中点与终点的序号，缩放阶段逐步校验目标宽高。
 自绘方案额外记录行绘制回调次数。超出目标间隔的操作不会被丢弃。
 
+## Avalonia 虚拟列表
+
+原型使用 `ListBox` 和 `VirtualizingStackPanel`，每次追加后调用 `ScrollIntoView`。
+在本实验的变高列表中，目标行尚未进入视口，这条路径会重新准备许多仍然可见的容器。
+`compare` 保留这条路径作为 `Avalonia-stock-controls` 和 `Avalonia-stock-draw` 两个对照。
+
+默认的 `Avalonia-controls` 和 `Avalonia-draw` 保留相同的 `ListBox`、模板和字体设置。
+`FeedPanel` 用列表的容器生成器回收离开视口的行，淘汰旧消息时只更新保留行的索引。
+`FeedViewport` 记录各行高度，跟随时从尾部向上填充，回看时保留首行和相对位置。
+窗口宽度变化后重新估计行高，再测量实际可见行。未显示的消息不需要创建控件。
+
+CSV 的 `containers_prepared` 统计 Avalonia 的 `ContainerPrepared` 事件，复用旧对象后重新绑定也计数。
+`row_paints` 统计自绘行的绘制回调。这两列取每轮该阶段总数的中位数，空白表示未采集。
+绘制回调不包含合成器平移和重组已有内容的工作，不能据此计算 GPU 重绘的像素数。
+
 ## 指标边界
 
 - 启动时间从拉起进程至收到列表首次就绪信号，含框架、模板初始化和信号序列化。WPF 加载现有 ChatView 资源，
@@ -71,6 +93,6 @@ python -B tools/summarize.py "$out/steady.jsonl"
   RSS 为阶段结束时的工作集，private 为私有提交量，均为 MiB。分配量来自 .NET 托管堆。
 - GPU 来自本进程的 Windows PDH 计数器，busy 为最忙引擎在区间内的占比，gpu_ms 是各引擎时间之和，
   并行时可能重叠。未计桌面合成器。显存取阶段末的快照，不代表峰值或泄漏。
-- 两个框架各有原生虚拟列表，控件版保留不同实现，自绘版共用行布局。测试不访问账号或直播服务。
+- 两个框架的虚拟列表和控件实现不同，自绘版共用行布局。测试不访问账号或直播服务。
   不含输入法、多面板、浮窗、翻译、实时图标下载、置顶或手动已读等完整应用功能。
   测试窗口和原生位图截图的透明合成路径也可能与完整应用在桌面上的呈现有差异。

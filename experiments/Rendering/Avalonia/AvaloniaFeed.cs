@@ -17,20 +17,24 @@ internal sealed class AvaloniaFeed : FeedWindow<TimelineEntry>
     private readonly Window _window;
     private readonly Border _root;
     private readonly ListBox _list;
+    private readonly FeedPanel? _panel;
+    private int _prepared;
     private ScrollViewer Scroller => _list.Scroll as ScrollViewer
         ?? throw new InvalidOperationException("缺少 Avalonia 滚动容器。");
     public override string Backend => $"Skia / {_window.ActualTransparencyLevel}";
     public override double Scale => _window.RenderScaling;
 
-    internal AvaloniaFeed(string variant)
+    internal AvaloniaFeed(string variant, bool stock)
     {
         Seed();
+        _panel = stock ? null : new FeedPanel();
         _list = new ListBox
         {
             ItemsSource = Items,
             ItemTemplate = new FuncDataTemplate<TimelineEntry>((_, _) =>
                 variant == "draw" ? new DrawnRow() : new ControlRow(), supportsRecycling: true),
-            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel { CacheLength = 0 }),
+            ItemsPanel = new FuncTemplate<Panel?>(() =>
+                _panel is null ? new VirtualizingStackPanel { CacheLength = 0 } : _panel),
             // 与 WPF 的 1 DIP 内边框及右侧 5 DIP 滚动条预留对齐。
             Margin = new Thickness(11, 6, 16, 6),
             Padding = new Thickness(0),
@@ -53,6 +57,7 @@ internal sealed class AvaloniaFeed : FeedWindow<TimelineEntry>
                 }
             }
         };
+        _list.ContainerPrepared += (_, _) => _prepared++;
         if (variant is "grayscale" or "subpixel")
         {
             TextOptions.SetTextRenderingMode(_list, variant == "grayscale"
@@ -82,13 +87,24 @@ internal sealed class AvaloniaFeed : FeedWindow<TimelineEntry>
 
     protected override TimelineEntry ConvertItem(TimelineEntry entry) => entry;
 
+    internal Task VerifyAsync(string directory) =>
+        new FeedChecks(this, _list, Items).RunAsync(directory, _panel != null);
+
     public override async Task LayoutAsync()
     {
         _window.UpdateLayout();
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
     }
 
-    public override void Follow() => _list.ScrollIntoView(Items.Count - 1);
+    public override void Follow()
+    {
+        if (_panel is { } panel)
+        {
+            panel.Follow();
+            return;
+        }
+        _list.ScrollIntoView(Items.Count - 1);
+    }
 
     public override void Scroll(double delta) => Scroller.Offset += new Vector(0, delta);
 
@@ -100,10 +116,11 @@ internal sealed class AvaloniaFeed : FeedWindow<TimelineEntry>
 
     public override ViewState Inspect()
     {
-        Control? last = _list.ContainerFromIndex(Items.Count - 1);
+        Control? last = Items.Count == 0 ? null : _list.ContainerFromIndex(Items.Count - 1);
         double bottom = last?.TranslatePoint(new Point(0, last.Bounds.Height), _list)?.Y ?? -1;
         double edge = bottom - _list.Bounds.Height;
-        bool valid = ReferenceEquals(last?.DataContext, Items[^1]) && Math.Abs(edge) <= 2;
+        bool valid = Items.Count == 0 || ReferenceEquals(last?.DataContext, Items[^1])
+            && (Math.Abs(edge) <= 2 || Scroller.Extent.Height <= Scroller.Viewport.Height);
         int count = 0;
         long tail = 0;
         foreach (Control row in _list.GetRealizedContainers())
@@ -115,7 +132,7 @@ internal sealed class AvaloniaFeed : FeedWindow<TimelineEntry>
             }
         }
         return new ViewState(count, valid, Scroller.Offset.Y,
-            _list.Bounds.Width, _list.Bounds.Height, edge, tail, DrawnRow.Paints);
+            _list.Bounds.Width, _list.Bounds.Height, edge, tail, DrawnRow.Paints, _prepared);
     }
 
     public override void Capture(string path)

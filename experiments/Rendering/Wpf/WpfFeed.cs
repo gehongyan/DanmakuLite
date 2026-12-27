@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -18,7 +19,7 @@ internal sealed class WpfFeed : FeedWindow<ChatLine>
     private readonly Window _window;
     private readonly Border _root;
     private readonly MessageListBox _list = new(new PaneFeed(FeedGroup.Messages));
-    private VirtualizingStackPanel? _panel;
+    private IScrollInfo? _panel;
     public override string Backend => $"WPF Tier {RenderCapability.Tier >> 16}";
     public override double Scale => VisualTreeHelper.GetDpi(_list).DpiScaleX;
 
@@ -33,6 +34,11 @@ internal sealed class WpfFeed : FeedWindow<ChatLine>
         _list.FontSize = 14;
         _list.FontFamily = new FontFamily(Scenario.Family);
         _list.Margin = new Thickness(10, 5, 10, 5);
+        if (variant.StartsWith("reuse-", StringComparison.Ordinal))
+        {
+            _list.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(FeedPanel)));
+            variant = variant["reuse-".Length..];
+        }
         if (variant == "draw")
         {
             Uri uri = new("/DanmakuLite.RenderLab.Wpf;component/DrawnTemplate.xaml", UriKind.Relative);
@@ -79,15 +85,15 @@ internal sealed class WpfFeed : FeedWindow<ChatLine>
 
     protected override ChatLine ConvertItem(TimelineEntry entry) => new(entry);
 
-    private VirtualizingStackPanel Panel => _panel ??= FindPanel(_list)
+    private IScrollInfo Panel => _panel ??= FindPanel(_list)
         ?? throw new InvalidOperationException("缺少 WPF 虚拟化面板。");
 
-    private static VirtualizingStackPanel? FindPanel(DependencyObject parent)
+    private static IScrollInfo? FindPanel(DependencyObject parent)
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             DependencyObject child = VisualTreeHelper.GetChild(parent, i);
-            if (child is VirtualizingStackPanel panel)
+            if (child is VirtualizingPanel and IScrollInfo panel)
             {
                 return panel;
             }
@@ -121,17 +127,18 @@ internal sealed class WpfFeed : FeedWindow<ChatLine>
         double bottom = last?.TranslatePoint(new Point(0, last.ActualHeight), _list).Y ?? -1;
         double edge = bottom - _list.ActualHeight;
         bool valid = last?.DataContext == Items[^1] && Math.Abs(edge) <= 2;
-        int count = VisualTreeHelper.GetChildrenCount(Panel);
+        int count = VisualTreeHelper.GetChildrenCount((DependencyObject)Panel);
         long tail = 0;
         for (int i = 0; i < count; i++)
         {
-            if (VisualTreeHelper.GetChild(Panel, i) is FrameworkElement { DataContext: ChatLine line })
+            if (VisualTreeHelper.GetChild((DependencyObject)Panel, i) is FrameworkElement { DataContext: ChatLine line })
             {
                 tail = Math.Max(tail, line.Sequence);
             }
         }
         return new ViewState(count, valid, Panel.VerticalOffset,
-            Panel.ActualWidth, Panel.ViewportHeight, edge, tail, DrawnRow.Paints);
+            ((FrameworkElement)Panel).ActualWidth, Panel.ViewportHeight, edge, tail, DrawnRow.Paints,
+            (Panel as FeedPanel)?.Prepared);
     }
 
     public override void Capture(string path)

@@ -26,9 +26,13 @@ public static class Replay
             return;
         }
 
-        if (args.Contains("--steady"))
+        if (args.Contains("--steady") || args.Contains("--compare"))
         {
             await RunSteadyAsync(view);
+            if (args.Contains("--compare"))
+            {
+                await ResizeAsync(view, 96);
+            }
             return;
         }
 
@@ -45,10 +49,14 @@ public static class Replay
         await MeasureAsync("burst", view, quick ? 8 : 40, 120, _ => view.Receive(12));
         await MeasureAsync("scroll", view, quick ? 12 : 100, 24,
             i => view.Scroll(i < (quick ? 6 : 50) ? -76 : 76));
+        await ResizeAsync(view, quick ? 12 : 96);
+    }
+
+    private static async Task ResizeAsync<T>(FeedWindow<T> view, int count) where T : class
+    {
         view.Follow();
         await view.LayoutAsync();
         await Task.Delay(120);
-        int count = quick ? 12 : 96;
         await MeasureAsync("resize", view, count, 32, i =>
         {
             int step = Math.Min(i + 1, count - 1 - i);
@@ -165,6 +173,7 @@ public static class Replay
         }
 
         await Task.Delay(100);
+        ViewState settled = view.Inspect();
         Write(new
         {
             stage,
@@ -182,7 +191,8 @@ public static class Replay
             finalCount = view.Count,
             initial,
             middle,
-            paints = view.Inspect().Paints - initial.Paints,
+            paints = settled.Paints - initial.Paints,
+            prepared = settled.Prepared - initial.Prepared,
             durationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds,
             allocated = GC.GetTotalAllocatedBytes(true) - allocated,
             collections = GC.CollectionCount(0) - collections,

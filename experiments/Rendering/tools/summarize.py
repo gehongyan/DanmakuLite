@@ -46,6 +46,8 @@ def summarize(records, stage):
     for key in ("durationMs", "cpu_ms", "rss_mib", "private_mib", "gpu_busy_pct",
                 "gpu_ms", "gpu_dedicated_mib", "gpu_shared_mib"):
         data[key] = typical(s[key] for s in samples)
+    data["row_paints"] = typical(s["paints"] for s in samples) if data["name"].endswith("draw") else None
+    data["containers_prepared"] = typical(s.get("prepared") for s in samples)
     return data
 
 
@@ -53,6 +55,7 @@ def load(path):
     groups = defaultdict(list)
     seen = set()
     dimensions = set()
+    schedules = set()
     with path.open(encoding="utf-8") as stream:
         for line in stream:
             r = json.loads(line)
@@ -60,11 +63,15 @@ def load(path):
             if key in seen or not r["stages"]:
                 raise ValueError(f"Repeated or empty run: {key}")
             seen.add(key)
+            schedules.add((r["mode"], tuple((s["stage"], s["period"], s["count"]) for s in r["stages"])))
             state = r["ready"]["state"]
             dimensions.add((r["ready"]["Scale"], state["Width"], state["Height"]))
             groups[r["name"]].append(r)
-    if len(groups) != 4 or len(dimensions) != 1:
-        raise ValueError("Expected four variants with the same DPI and viewport.")
+    if len(schedules) != 1 or len(dimensions) != 1:
+        raise ValueError("Expected the same stages, DPI and viewport.")
+    expected = 6 if next(iter(schedules))[0] == "compare" else 4
+    if len(groups) != expected:
+        raise ValueError(f"Expected {expected} variants.")
     if len({tuple(r["round"] for r in records) for records in groups.values()}) != 1:
         raise ValueError("Unbalanced rounds.")
     return groups

@@ -12,6 +12,8 @@
     <InternalsVisibleTo Include="DanmakuLite" />
     <InternalsVisibleTo Include="DanmakuLite.Avalonia" />
     <InternalsVisibleTo Include="DanmakuLite.Tests" />
+    <InternalsVisibleTo Include="DanmakuLite.Avalonia.Tests" />
+    <InternalsVisibleTo Include="DanmakuLite.RenderLab.Avalonia" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
     <EmbeddedResource Include="../../LICENSE" LogicalName="DanmakuLite.LICENSE" />
     <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="DanmakuLite.THIRD-PARTY-NOTICES.txt" />

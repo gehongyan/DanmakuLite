@@ -24,8 +24,16 @@ internal sealed class Program : Application
                 try
                 {
                     string[] args = lifetime.Args ?? [];
-                    AvaloniaFeed feed = new(args[0]);
-                    await Replay.RunAsync(feed, args);
+                    bool stock = args[0] is "stock-draw" or "stock-controls";
+                    AvaloniaFeed feed = new(stock ? args[0]["stock-".Length..] : args[0], stock);
+                    if (args is [_, "--verify", string directory])
+                    {
+                        await feed.VerifyAsync(directory);
+                    }
+                    else
+                    {
+                        await Replay.RunAsync(feed, args);
+                    }
                     lifetime.Shutdown(0);
                 }
                 catch (Exception error)
