@@ -12,13 +12,22 @@
     <UserControl.Resources>
         <vm:ChatViewModel x:Key="ChatOptions"/>
         <messages:NarrowCardConverter x:Key="NarrowCard"/>
-        <Style x:Key="PinnableRow" TargetType="ListBoxItem">
+        <Style x:Key="PlainRow" TargetType="ListBoxItem">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
                 <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <messages:MessageRow><ContentPresenter/></messages:MessageRow>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PinnableRow" TargetType="ListBoxItem" BasedOn="{StaticResource PlainRow}">
+            <Setter Property="Template">
+                <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem" d:DataContext="{d:DesignInstance vm:ChatLine}">
-                        <DockPanel Background="Transparent">
+                        <messages:MessageRow>
                             <!-- 保留按钮的位置，鼠标移入时正文不会因此重新换行。 -->
                             <Button x:Name="PinMessage"
                                 Style="{StaticResource IconButton}"
@@ -33,7 +42,7 @@
                                 Click="PinMessageClick"
                                 Focusable="False"/>
                             <ContentPresenter/>
-                        </DockPanel>
+                        </messages:MessageRow>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="PinMessage" Property="Visibility" Value="Visible"/>
@@ -241,6 +250,7 @@
                                        SuperChat="{StaticResource SuperChat}"
                                        Interaction="{StaticResource Interaction}"
                                        ManualReadRow="{StaticResource ManualReadRow}"
+                                       PlainRow="{StaticResource PlainRow}"
                                        PinnableRow="{StaticResource PinnableRow}"/>
     </UserControl.Resources>
     <UserControl.DataContext>
@@ -315,8 +325,9 @@
         </Grid>
         <Button x:Name="ExpandComposer" Grid.Row="4" Style="{StaticResource Link}" FontSize="12" Height="24"
                 Content="展开发送框" Visibility="Collapsed" Click="ToggleComposerClick"/>
-        <DockPanel x:Name="EntryBar" Grid.Row="3" Margin="13,2,14,0" Visibility="Collapsed"
-                   TextElement.FontSize="{Binding TextSize}" HorizontalAlignment="Left" Background="Transparent">
+        <messages:MessageRow x:Name="EntryBar" Grid.Row="3" Margin="13,2,14,0" Visibility="Collapsed"
+                             TextElement.FontSize="{Binding TextSize, Source={StaticResource ChatOptions}}"
+                             HorizontalAlignment="Left">
             <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
                   Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
             <StackPanel x:Name="EntryBadges" Orientation="Horizontal" VerticalAlignment="Center"/>
@@ -324,7 +335,7 @@
                        Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
             <TextBlock x:Name="EntryName" Foreground="{DynamicResource Mint}" FontWeight="SemiBold"
                        VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-        </DockPanel>
+        </messages:MessageRow>
         <messages:ChatComposer x:Name="Composer" Grid.Row="4" Margin="13,8,14,12"/>
     </Grid>
 </UserControl>

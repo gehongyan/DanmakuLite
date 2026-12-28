@@ -40,7 +40,7 @@ internal sealed class MessageWorkspace
     private Action<FloatingFeedWindow>? _appearance;
     internal IReadOnlyList<MessagePane> Panes => _panes;
     internal PaneFeed[] Feeds { get; private set; } = [];
-    internal MessageMenu Actions { get; } = new();
+    internal MessageMenu Actions { get; }
     internal PanelCommands Commands { get; }
     internal CaptionPane? Captions { get; private set; }
     internal RankPane? Ranking { get; private set; }
@@ -62,6 +62,7 @@ internal sealed class MessageWorkspace
     {
         _host = host;
         _tabs = new MessageTabCache(host);
+        Actions = new MessageMenu(model);
         Commands = new PanelCommands(this, host);
         _model = model;
         _templates = templates;
@@ -447,7 +448,7 @@ internal sealed class MessageWorkspace
     private MessagePane CreatePane(FeedGroup groups)
     {
         MessagePane pane = new(groups, _model, _templates, _refresh);
-        Actions.Attach(pane.Content, _model);
+        Actions.Attach(pane.Content);
         pane.UnpinRequested += line => UnpinRequested?.Invoke(line);
         pane.ReadRequested += line => ReadRequested?.Invoke(line);
         pane.Feed.Margin = Margin();

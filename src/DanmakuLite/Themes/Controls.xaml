@@ -34,6 +34,7 @@
     <SolidColorBrush x:Key="Line" Color="#20DEEFFF"/>
     <SolidColorBrush x:Key="Ink" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="Input" Color="#16D5E8FF"/>
+    <SolidColorBrush x:Key="MessageHover" Color="#0CD5E8FF"/>
     <SolidColorBrush x:Key="Gold" Color="#FFDA93"/>
     <SolidColorBrush x:Key="PendingPanel" Color="#4DF7B745"/>
     <SolidColorBrush x:Key="OnGold" Color="#563607"/>

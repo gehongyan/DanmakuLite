@@ -16,9 +16,8 @@ internal sealed class MessagePane
     private MessageStackPanel? _panel;
     private bool _scrollPending;
     private readonly ChatViewModel _model;
-    private readonly Style _pinnableRow;
+    private readonly ChatTemplateSelector _templates;
     private PinnedStrip? _strip;
-    private bool _showPins;
 
     internal DockPanel Content { get; } = new();
     internal PaneFeed Messages { get; }
@@ -48,11 +47,12 @@ internal sealed class MessagePane
         Feed = new MessageListBox(Messages);
         _pauseChanged = pauseChanged;
         _model = model;
-        _pinnableRow = templates.PinnableRow;
+        _templates = templates;
         Content.Children.Add(Feed);
         Feed.DataContext = model;
         Feed.SetBinding(Control.FontSizeProperty, nameof(ChatViewModel.TextSize));
         Feed.ItemTemplateSelector = templates;
+        Feed.ItemContainerStyle = templates.PlainRow;
         Feed.ItemsSource = Messages.Items;
         Feed.PreviewMouseWheel += FeedWheel;
         Feed.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(FeedScrolled));
@@ -68,17 +68,10 @@ internal sealed class MessagePane
 
     private void UpdatePins()
     {
-        if (_showPins != _model.ShowMessagePins)
+        Style style = _model.ShowMessagePins ? _templates.PinnableRow : _templates.PlainRow;
+        if (Feed.ItemContainerStyle != style)
         {
-            _showPins = _model.ShowMessagePins;
-            if (_showPins)
-            {
-                Feed.ItemContainerStyle = _pinnableRow;
-            }
-            else
-            {
-                Feed.ClearValue(ItemsControl.ItemContainerStyleProperty);
-            }
+            Feed.ItemContainerStyle = style;
         }
         if (_strip == null)
         {

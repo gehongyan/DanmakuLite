@@ -88,6 +88,7 @@ internal static class ThemePalette
         {
             Add("Ink", ink);
             Add("Input", ink, 20);
+            Add("MessageHover", ink, 12);
             Add("FrameLine", ink, 70);
             Add("Line", ink, 34);
             Add("Handle", ink, 140);

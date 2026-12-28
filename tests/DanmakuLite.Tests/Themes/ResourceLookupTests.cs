@@ -36,6 +36,7 @@ public sealed class ResourceLookupTests(WpfTestHost host)
         Assert.Same(resources.Require<DataTemplate>("SuperChat"), view.PaneHost.Templates.SuperChat);
         Assert.Same(resources.Require<DataTemplate>("Interaction"), view.PaneHost.Templates.Interaction);
         Assert.Same(resources.Require<DataTemplate>("ManualReadRow"), view.PaneHost.Templates.ManualReadRow);
+        Assert.Same(resources.Require<Style>("PlainRow"), view.PaneHost.Templates.PlainRow);
         Assert.Same(resources.Require<Style>("PinnableRow"), view.PaneHost.Templates.PinnableRow);
         Assert.Same(resources["ChatOptions"], view.DataContext);
     });

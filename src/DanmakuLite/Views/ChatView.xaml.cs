@@ -94,7 +94,7 @@ public partial class ChatView : IRoomChat
         MessageViewport.ResizeCompleted += size => Workspace.SetViewportSize(size);
         PaneHost.Loaded += SyncViewport;
         PaneHost.SizeChanged += SyncViewport;
-        Workspace.Actions.Attach(EntryBar, Model);
+        Workspace.Actions.Attach(EntryBar);
         Tabs.Attach(Workspace.Commands);
         Tabs.Selected += SelectFilter;
         StatisticsText.ContextMenuOpening += (_, e) =>
@@ -544,9 +544,9 @@ public partial class ChatView : IRoomChat
     private LiveMessage? RefreshEntrance()
     {
         LiveMessage? latest = _feed.RecentEntrance(!Workspace.IsSplit && !_inputOnly, _live);
-        if (!ReferenceEquals(EntryBar.Tag, latest))
+        if (!ReferenceEquals(EntryBar.DataContext, latest))
         {
-            EntryBar.Tag = latest;
+            EntryBar.DataContext = latest;
         }
 
         if (latest == null)

@@ -7,6 +7,7 @@ using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
+using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Messages;
 using DanmakuLite.Views.Toolbar;
@@ -33,7 +34,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         bar.Configure(new AppSettings().Toolbar, Screen.Chat, 480);
         bar.UpdateAction(ToolbarAction.Pin, true, "窗口置顶", true);
         bar.UpdateAction(ToolbarAction.MarkRead, false, "全部已读", false);
-        MessageMenu messages = new();
+        MessageMenu messages = new(new ChatViewModel());
         messages.Prepare(new LiveMessage(MessageKind.Chat, "春", "你好", DateTimeOffset.UnixEpoch), true);
         RoomMenu room = new(() => 101, _ => { }, (_, _) => { });
         foreach (ContextMenu menu in new[] { room, messages, bar.Menu })

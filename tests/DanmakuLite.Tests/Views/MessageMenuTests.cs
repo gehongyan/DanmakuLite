@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.ViewModels;
 using DanmakuLite.Views.Messages;
 
 namespace DanmakuLite.Tests.Views;
@@ -15,7 +16,7 @@ public sealed class MessageMenuTests(WpfTestHost host)
 
     private static MessageMenu Observe(List<(string Text, string Hint)> copied, List<string> opened)
     {
-        MessageMenu menu = new();
+        MessageMenu menu = new(new ChatViewModel());
         menu.CopyRequested += (text, hint) => copied.Add((text, hint));
         menu.OpenRequested += opened.Add;
         return menu;

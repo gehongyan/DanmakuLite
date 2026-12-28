@@ -10,6 +10,7 @@ internal sealed class ChatTemplateSelector : DataTemplateSelector
     public required DataTemplate SuperChat { get; init; }
     public required DataTemplate Interaction { get; init; }
     public required DataTemplate ManualReadRow { get; init; }
+    public required Style PlainRow { get; init; }
     public required Style PinnableRow { get; init; }
 
     public override DataTemplate SelectTemplate(object? item, DependencyObject container) => item switch
