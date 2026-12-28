@@ -111,6 +111,84 @@ public sealed class ResizeViewportTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task ChangesDuringPreviewWaitForLayoutAndKeepOnlyTheLatestSize() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource source = new(new HwndSourceParameters("Resize during layout") { WindowStyle = 0 });
+        Grid body = new();
+        ResizeViewport viewport = new() { Child = body, Width = 420, Height = 300 };
+        source.RootVisual = viewport;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        List<Size> previews = [];
+        List<Size> layouts = [];
+        TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        body.SizeChanged += (_, e) =>
+        {
+            layouts.Add(e.NewSize);
+            if (e.NewSize.Width == 860)
+            {
+                ready.TrySetResult();
+            }
+        };
+        viewport.ResizePreview += size =>
+        {
+            previews.Add(size);
+            if (size.Width == 640)
+            {
+                // 当前预览还未排列子控件，下一轮尺寸已经到达。
+                viewport.BeginResize();
+                viewport.Width = 750;
+                viewport.BeginResize();
+                viewport.Width = 860;
+            }
+        };
+
+        viewport.BeginResize();
+        viewport.Width = 640;
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        viewport.FinishResize();
+        Assert.Equal([new Size(640, 300), new Size(860, 300)], previews);
+        Assert.Equal(previews, layouts);
+        Assert.Equal(new Size(860, 300), body.RenderSize);
+    });
+
+    [Fact]
+    public Task ReleaseDuringPreviewDoesNotCarryPendingWorkIntoTheNextDrag() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource source = new(new HwndSourceParameters("Release before layout") { WindowStyle = 0 });
+        Grid body = new();
+        ResizeViewport viewport = new() { Child = body, Width = 480, Height = 300 };
+        source.RootVisual = viewport;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        List<Size> completed = [];
+        TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewport.ResizeCompleted += size =>
+        {
+            completed.Add(size);
+            if (completed.Count == 2)
+            {
+                ready.TrySetResult();
+            }
+        };
+        viewport.ResizePreview += _ =>
+        {
+            viewport.FinishResize();
+            if (completed.Count == 1)
+            {
+                viewport.BeginResize();
+                viewport.Width = 630;
+            }
+        };
+
+        viewport.BeginResize();
+        viewport.Width = 540;
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal([new Size(540, 300), new Size(630, 300)], completed);
+        Assert.Equal(new Size(630, 300), body.RenderSize);
+        Assert.False(viewport.IsResizing);
+    });
+
+    [Fact]
     public Task UnloadingDuringResizeCancelsThePreviewWithoutRebuildingPanels() => host.RunTaskAsync(async () =>
     {
         using HwndSource source = new(new HwndSourceParameters("Resize cancellation") { WindowStyle = 0 });

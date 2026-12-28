@@ -6,10 +6,11 @@ namespace DanmakuLite.Views.Workspace;
 // 系统连续拖动窗口边缘时，外框跟随鼠标，消息暂时沿用上一轮排版并贴住底边。
 internal sealed class ResizeViewport : Decorator
 {
-    private static readonly TimeSpan PreviewInterval = TimeSpan.FromMilliseconds(80);
+    private readonly ResizePreviewTiming _timing = new();
     private readonly DispatcherTimer _layoutTimer = new(DispatcherPriority.Loaded);
     private Size? _heldSize;
-    private long _lastPreview;
+    private long? _previewStarted;
+    private long? _layoutFinished;
 
     internal bool IsResizing { get; private set; }
     internal event Action? ResizeStarted;
@@ -19,19 +20,8 @@ internal sealed class ResizeViewport : Decorator
     public ResizeViewport()
     {
         ClipToBounds = true;
-        _layoutTimer.Tick += (_, _) =>
-        {
-            // 外框已完成本轮排列。先选好栏数，再让子控件按最新尺寸统一测量。
-            _lastPreview = Stopwatch.GetTimestamp();
-            ReleasePreview();
-            ResizePreview?.Invoke(RenderSize);
-        };
-        Unloaded += (_, _) =>
-        {
-            // 关闭窗口时只取消预览，避免在卸载过程中重新创建分栏和浮窗。
-            IsResizing = false;
-            ReleasePreview();
-        };
+        _layoutTimer.Tick += Preview;
+        Unloaded += (_, _) => CancelResize();
     }
 
     internal void BeginResize()
@@ -41,15 +31,58 @@ internal sealed class ResizeViewport : Decorator
             return;
         }
 
-        // 按上一次预览的开始时间计算余量，排版耗时也计入间隔。没有新尺寸就不再唤醒。
-        TimeSpan delay = IsResizing ? PreviewInterval - Stopwatch.GetElapsedTime(_lastPreview) : PreviewInterval;
         _heldSize = RenderSize;
-        _layoutTimer.Interval = delay > TimeSpan.Zero ? delay : TimeSpan.Zero;
-        _layoutTimer.Start();
+        if (_previewStarted == null)
+        {
+            SchedulePreview();
+        }
         if (!IsResizing)
         {
             IsResizing = true;
             ResizeStarted?.Invoke();
+        }
+    }
+
+    private void SchedulePreview()
+    {
+        TimeSpan idle = _layoutFinished is long end ? Stopwatch.GetElapsedTime(end) : TimeSpan.Zero;
+        _layoutTimer.Interval = _timing.DelayAfter(idle);
+        _layoutTimer.Start();
+    }
+
+    private void Preview(object? sender, EventArgs e)
+    {
+        _layoutTimer.Stop();
+        Size? previous = _heldSize;
+        _heldSize = null;
+        if (previous == null || previous == RenderSize)
+        {
+            return;
+        }
+
+        // 先监听布局完成，覆盖切栏时同步排列和 WPF 稍后才执行的测量、换行与排列。
+        _previewStarted = Stopwatch.GetTimestamp();
+        LayoutUpdated += OnPreviewLayoutUpdated;
+        InvalidateMeasure();
+        ResizePreview?.Invoke(RenderSize);
+    }
+
+    private void OnPreviewLayoutUpdated(object? sender, EventArgs e)
+    {
+        // 其他视口也可能触发布局通知，等本轮尺寸真正应用后再取样。
+        if (_previewStarted is not long start || !IsMeasureValid || !IsArrangeValid)
+        {
+            return;
+        }
+
+        long end = Stopwatch.GetTimestamp();
+        LayoutUpdated -= OnPreviewLayoutUpdated;
+        _previewStarted = null;
+        _layoutFinished = end;
+        _timing.RecordLayout(Stopwatch.GetElapsedTime(start, end));
+        if (_heldSize != null)
+        {
+            SchedulePreview();
         }
     }
 
@@ -60,22 +93,27 @@ internal sealed class ResizeViewport : Decorator
             return;
         }
 
-        // 松手时即使离上次预览不足一轮，也要按精确尺寸完成布局。
-        IsResizing = false;
-        ReleasePreview();
+        // 松手时不等待下一次预览或尚未结束的计时。
+        CancelResize();
         ResizeCompleted?.Invoke(RenderSize);
     }
 
-    private void ReleasePreview()
+    private void CancelResize()
     {
-        if (_heldSize == null)
-        {
-            return;
-        }
-
+        IsResizing = false;
         _layoutTimer.Stop();
-        _heldSize = null;
-        InvalidateMeasure();
+        if (_previewStarted != null)
+        {
+            LayoutUpdated -= OnPreviewLayoutUpdated;
+            _previewStarted = null;
+        }
+        _layoutFinished = null;
+        _timing.Reset();
+        if (_heldSize != null)
+        {
+            _heldSize = null;
+            InvalidateMeasure();
+        }
     }
 
     protected override Size MeasureOverride(Size available)
