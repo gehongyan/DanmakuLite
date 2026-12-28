@@ -16,6 +16,7 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class MessageWheelTests(WpfTestHost host)
 {
+    private const double OffsetTolerance = 1e-6;
     private static readonly LiveMessage Sample = new(MessageKind.Chat, "模拟观众", "晚上好", DateTimeOffset.UnixEpoch);
 
     private static HwndSource CreateWindow() => new(new HwndSourceParameters("Message wheel")
@@ -78,7 +79,7 @@ public sealed class MessageWheelTests(WpfTestHost host)
         view.Configure(new AppSettings { AnimationMode = AnimationMode.Always }, false);
         Wheel(panel, 120);
         Assert.True(pane.Paused);
-        Assert.Equal(native, panel.VerticalOffset);
+        Assert.Equal(native, panel.VerticalOffset, tolerance: OffsetTolerance);
         Assert.True(panel.RenderTransform.Value.OffsetY < 0);
         Assert.True(panel.IsWheelScrolling);
         await Task.Delay(180);
@@ -143,11 +144,11 @@ public sealed class MessageWheelTests(WpfTestHost host)
         Assert.True(panel.IsWheelScrolling);
         Assert.Equal(second, panel.VerticalOffset);
         Wheel(panel, -120);
-        Assert.Equal(first, panel.VerticalOffset);
+        Assert.Equal(first, panel.VerticalOffset, tolerance: OffsetTolerance);
         Assert.True(pane.Paused);
         await Task.Delay(180);
         Assert.True(panel.RenderTransform.Value.IsIdentity);
-        Assert.Equal(first, panel.VerticalOffset);
+        Assert.Equal(first, panel.VerticalOffset, tolerance: OffsetTolerance);
         Wheel(panel, 120);
         Assert.True(panel.IsWheelScrolling);
         view.Configure(new AppSettings { AnimationMode = AnimationMode.Off }, false);

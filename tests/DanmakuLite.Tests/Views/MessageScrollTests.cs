@@ -230,20 +230,32 @@ public sealed class MessageScrollTests(WpfTestHost host)
         AssertCovered(panel, list);
     });
 
-    [Fact]
-    public Task VariableHeightBurstsStayAlignedWithoutScrollingAPausedPane() => host.RunTaskAsync(async () =>
+    [Theory]
+    [InlineData(14)]
+    [InlineData(16)]
+    public Task VariableHeightBurstsStayAlignedAndKeepHistoryStill(int fontSize) => host.RunTaskAsync(async () =>
     {
         using HwndSource first = CreateWindow();
         using HwndSource second = CreateWindow();
         MessagePane live = CreatePane(first);
-        MessagePane history = CreatePane(second);
+        MessagePane history = CreatePane(second, 0);
+        history.Feed.FontSize = fontSize;
+        Add(history, 500, animate: false);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         history.Paused = true;
         MessageStackPanel pausedPanel = Panel(history);
         pausedPanel.SetVerticalOffset(pausedPanel.VerticalOffset - 130);
         history.Content.UpdateLayout();
+        // 可变行高的虚拟列表会在下一轮布局校正手动滚动的位置。等校正结束再记录回看基准。
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         double position = pausedPanel.VerticalOffset;
         object last = history.Feed.Items[^1];
+        var anchor = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(pausedPanel))
+            .Select(i => (ListBoxItem)VisualTreeHelper.GetChild(pausedPanel, i))
+            .First(row => row.IsVisible && row.TranslatePoint(default, history.Feed).Y >= 0);
+        object message = anchor.DataContext;
+        double top = anchor.TranslatePoint(default, history.Feed).Y;
+        Assert.InRange(top, 0, history.Feed.ActualHeight - 1);
 
         for (int i = 0; i < 25; i++)
         {
@@ -265,6 +277,8 @@ public sealed class MessageScrollTests(WpfTestHost host)
             Assert.InRange(VisualTreeHelper.GetChildrenCount(panel), 1, 32);
             Assert.Same(last, history.Feed.Items[^1]);
             Assert.Equal(position, pausedPanel.VerticalOffset);
+            Assert.Same(message, anchor.DataContext);
+            Assert.Equal(top, anchor.TranslatePoint(default, history.Feed).Y);
             Assert.True(pausedPanel.RenderTransform.Value.IsIdentity);
         }
     });
