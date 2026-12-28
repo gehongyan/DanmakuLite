@@ -5,6 +5,7 @@ using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Interop;
 using DanmakuLite.Models;
+using DanmakuLite.Themes;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -16,7 +17,7 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     {
         SettingsView view = new()
         {
-            FontFamily = new FontFamily("Segoe UI, Noto Sans SC, Microsoft YaHei UI"),
+            FontFamily = Application.Current.Resources.Require<FontFamily>("UiFontFamily"),
             FontSize = 13,
             UseLayoutRounding = true
         };

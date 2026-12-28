@@ -8,11 +8,10 @@ using DanmakuLite.Views.Workspace;
 namespace DanmakuLite.Views.Toolbar;
 
 // 标题栏右键与设置页共用同一个快捷菜单，收纳只影响标题栏按钮。
-internal sealed class ShortcutBar : StackPanel
+internal sealed class ShortcutBar : ShortcutPanel
 {
     private readonly Dictionary<ToolbarAction, Button> _buttons = [];
     private readonly Dictionary<ToolbarAction, MenuItem> _commands = [];
-    private readonly Button _more = Icon("\uE712");
     private readonly Ellipse _dot = new()
     {
         Width = 9,
@@ -25,13 +24,18 @@ internal sealed class ShortcutBar : StackPanel
         Visibility = Visibility.Collapsed
     };
     private ToolbarItem[]? _order;
+    private Screen _screen;
+    private bool _split;
+    private double _size;
+
+    protected override Button More { get; } = Icon("\uE712");
+    protected override bool MenuOpen => Menu.IsOpen || PanelMenu.IsOpen;
     internal ContextMenu Menu { get; } = new();
     internal ContextMenu PanelMenu { get; } = new();
     internal event Action<ToolbarAction>? ActionRequested;
 
     public ShortcutBar()
     {
-        Orientation = Orientation.Horizontal;
         Menu.SetResourceReference(StyleProperty, "ActionMenu");
         _dot.SetResourceReference(Shape.FillProperty, "Gold");
         _dot.SetResourceReference(Shape.StrokeProperty, "Panel");
@@ -60,14 +64,19 @@ internal sealed class ShortcutBar : StackPanel
             command.Click += (_, _) => ActionRequested?.Invoke(action);
             _commands[action] = command;
         }
-        _more.ToolTip = "更多快捷操作";
-        AutomationProperties.SetName(_more, "更多快捷操作");
-        _more.Click += (_, _) => OpenMenu(_more);
-        PanelMenu.Closed += (_, _) => PanelMenu.ClearValue(ContextMenu.PlacementTargetProperty);
+        More.ToolTip = "更多快捷操作";
+        AutomationProperties.SetName(More, "更多快捷操作");
+        More.Click += (_, _) => OpenMenu(More);
+        PanelMenu.Closed += (_, _) =>
+        {
+            PanelMenu.ClearValue(ContextMenu.PlacementTargetProperty);
+            CloseAfterLeave();
+        };
         Menu.Closed += (_, _) =>
         {
             Menu.ClearValue(ContextMenu.PlacementTargetProperty);
             Menu.ClearValue(ContextMenu.PlacementProperty);
+            CloseAfterLeave();
         };
     }
 
@@ -110,7 +119,7 @@ internal sealed class ShortcutBar : StackPanel
     private static Button Icon(string glyph)
     {
         Button button = new()
-        { Content = glyph, Focusable = false };
+        { Content = glyph, Focusable = false, Visibility = Visibility.Collapsed };
         ToolTipService.SetShowOnDisabled(button, true);
         button.SetResourceReference(StyleProperty, "IconButton");
         return button;
@@ -149,44 +158,56 @@ internal sealed class ShortcutBar : StackPanel
         return true;
     }
 
-    internal void Configure(ToolbarItem[] order, Screen screen, double width, bool hover, bool split = false)
+    internal void Configure(ToolbarItem[] order, Screen screen, double width, bool split = false)
     {
-        if (!ReferenceEquals(_order, order))
-        {
-            _order = order;
-            Menu.Items.Clear();
-            Children.Clear();
-            foreach (ToolbarItem item in order)
-            {
-                Children.Add(_buttons[item.Action]);
-                Menu.Items.Add(_commands[item.Action]);
-            }
-            Children.Add(_more);
-        }
         double size = width < 300 ? 26 : width < 360 ? 28 : 30;
-        // 给标题和拖动区预留空间。只在本来要显示的按钮放不下时添加省略号。
-        double reserve = screen == Screen.Rooms ? 168 : width < 290 ? 111 : 155;
-        int slots = Math.Max(1, (int)((width - reserve) / size));
-        _commands[ToolbarAction.MarkCurrentRead].Visibility =
-            screen == Screen.Chat && split ? Visibility.Collapsed : Visibility.Visible;
-        bool Show(ToolbarItem item) =>
-            (item.Action != ToolbarAction.AddPanel || screen == Screen.Chat)
-            && (item.Action != ToolbarAction.MarkCurrentRead || screen == Screen.Chat && !split)
-            && (screen is Screen.Chat or Screen.Rooms || item.Action is ToolbarAction.Hide or ToolbarAction.Exit)
-            && (item.Visibility == ToolbarVisibility.Visible || item.Visibility == ToolbarVisibility.OnHover && hover);
-        bool overflow = order.Count(Show) > slots;
-        if (overflow)
+        bool reordered = !ReferenceEquals(_order, order);
+        if (!reordered && _screen == screen && _split == split && _size == size)
         {
-            slots--;
+            return;
         }
 
+        if (reordered || _screen != screen)
+        {
+            Collapse();
+        }
+        if (reordered)
+        {
+            _order = order;
+            SetButtonOrder(order.OrderBy(item => item.Visibility != ToolbarVisibility.OnHover)
+                .Select(item => _buttons[item.Action]));
+            Menu.Items.Clear();
+            foreach (ToolbarItem item in order)
+            {
+                Menu.Items.Add(_commands[item.Action]);
+            }
+        }
+
+        _screen = screen;
+        _size = size;
+        _split = split;
+        _commands[ToolbarAction.MarkCurrentRead].Visibility =
+            screen == Screen.Chat && split ? Visibility.Collapsed : Visibility.Visible;
+
+        BeginConfiguration(size);
         foreach (ToolbarItem item in order)
         {
             Button button = _buttons[item.Action];
-            button.Width = size;
-            button.Visibility = Show(item) && slots-- > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (item.Visibility == ToolbarVisibility.Overflow || !Available(item.Action, screen, split))
+            {
+                button.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            AddAction(button, item.Visibility == ToolbarVisibility.OnHover);
         }
-        _more.Width = size;
-        _more.Visibility = overflow ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private static bool Available(ToolbarAction action, Screen screen, bool split) => action switch
+    {
+        ToolbarAction.Hide or ToolbarAction.Exit => true,
+        ToolbarAction.AddPanel => screen == Screen.Chat,
+        ToolbarAction.MarkCurrentRead => screen == Screen.Chat && !split,
+        _ => screen is Screen.Chat or Screen.Rooms
+    };
 }

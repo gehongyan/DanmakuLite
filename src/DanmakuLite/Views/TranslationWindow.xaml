@@ -4,7 +4,7 @@
     Title="浮幕 · 字幕翻译" Width="470" SizeToContent="Height" ResizeMode="NoResize"
     ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
     Foreground="{DynamicResource Ink}" Background="{DynamicResource Panel}"
-    FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI" FontSize="13">
+    FontFamily="{StaticResource UiFontFamily}" FontSize="13">
     <Window.Resources>
         <Style x:Key="Choices" TargetType="Border">
             <Setter Property="Padding" Value="2"/>

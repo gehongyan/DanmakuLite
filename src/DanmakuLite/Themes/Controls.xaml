@@ -6,6 +6,8 @@
         <ResourceDictionary Source="Menus.xaml"/>
     </ResourceDictionary.MergedDictionaries>
     <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarWidthKey}">5</sys:Double>
+    <FontFamily x:Key="UiFontFamily">Segoe UI, Microsoft YaHei UI, Noto Sans SC</FontFamily>
+    <sys:Double x:Key="IconFontSize">16</sys:Double>
     <DrawingImage x:Key="Logo">
         <DrawingImage.Drawing>
             <DrawingGroup>
@@ -100,7 +102,7 @@
     </Style>
     <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
-        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontSize" Value="{StaticResource IconFontSize}"/>
         <Setter Property="Width" Value="30"/>
         <Setter Property="Height" Value="30"/>
         <Setter Property="Padding" Value="0"/>

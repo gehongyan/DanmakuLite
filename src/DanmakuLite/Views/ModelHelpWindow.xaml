@@ -4,7 +4,7 @@
     Title="浮幕 · 手动安装字幕模型" Width="658" Height="590" MinWidth="410" MinHeight="360"
     ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
     Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}"
-    FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI" FontSize="13">
+    FontFamily="{StaticResource UiFontFamily}" FontSize="13">
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top">
             <DockPanel>

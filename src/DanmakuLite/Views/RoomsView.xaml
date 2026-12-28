@@ -27,7 +27,8 @@
                     Margin="0,0,3,0"
                     Click="UpdateLaterClick"
                     ToolTip="本次运行不再提示此版本，仍可在设置中更新"/>
-                <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
+                <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           FontSize="{StaticResource IconFontSize}"
                            Foreground="{DynamicResource Mint}" VerticalAlignment="Center" Margin="0,0,7,0"/>
                 <TextBlock x:Name="UpdateTitle"
                     VerticalAlignment="Center"

@@ -7,7 +7,7 @@
     Title="浮幕 · 开源许可与第三方声明" Width="810" Height="560" MinWidth="540" MinHeight="320"
     ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
     Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}"
-    FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI" FontSize="13">
+    FontFamily="{StaticResource UiFontFamily}" FontSize="13">
     <DockPanel Margin="16">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
             <Image Source="{StaticResource Logo}" Width="25" Height="25" Margin="0,0,8,0"/>

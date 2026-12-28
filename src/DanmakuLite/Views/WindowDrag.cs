@@ -1,5 +1,6 @@
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
+using DanmakuLite.Views.Toolbar;
 
 namespace DanmakuLite.Views;
 
@@ -11,7 +12,7 @@ internal static class WindowDrag
         for (DependencyObject? node = source; node != null; node = Parent(node))
         {
             if (node is ButtonBase or TextBoxBase or PasswordBox or Hyperlink or Thumb or ScrollBar
-                or Slider or MenuBase or Popup or (Selector and not ListBox))
+                or Slider or MenuBase or Popup or ShortcutBar or (Selector and not ListBox))
             {
                 return false;
             }

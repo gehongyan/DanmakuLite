@@ -644,7 +644,6 @@ public partial class MainWindow
         bool overGap = visible && !IsMouseOver && _desktop?.IsPointerInside() == true;
         _hoverTimer.IsEnabled = overGap;
         HoverFrame.Visibility = VisibleWhen(visible && (IsMouseOver || overGap));
-        _shortcuts.Arrange();
     }
 
     internal void ApplySettings()
@@ -829,7 +828,10 @@ public partial class MainWindow
         }
         else if (e.Key == Key.Escape)
         {
-            Back();
+            if (!HeaderActions.Collapse())
+            {
+                Back();
+            }
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && _page == Screen.Chat && e.OriginalSource is not (ButtonBase or TextBox))

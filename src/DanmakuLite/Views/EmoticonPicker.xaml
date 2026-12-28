@@ -4,7 +4,7 @@
     xmlns:api="clr-namespace:DanmakuLite.Bilibili.Api;assembly=DanmakuLite.Bilibili"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
-    Width="268" Foreground="{DynamicResource Ink}" FontSize="13" FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI"
+    Width="268" Foreground="{DynamicResource Ink}" FontSize="13" FontFamily="{StaticResource UiFontFamily}"
     UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Grid>
         <Border x:Name="Frame" CornerRadius="12"/>

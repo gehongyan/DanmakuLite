@@ -1,6 +1,6 @@
 namespace DanmakuLite.Controls;
 
-// 作为标题栏 DockPanel 的最后一项，按头像、主播名和快捷按钮之外的实际剩余宽度决定是否显示。
+// 按头像、主播名和收起的快捷栏之外的实际剩余宽度决定是否显示。
 internal sealed class RoomDetails : Grid
 {
     internal TextBlock Title { get; } = new() { FontSize = 13, FontWeight = FontWeights.Medium };

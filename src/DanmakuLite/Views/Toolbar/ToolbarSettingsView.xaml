@@ -9,10 +9,10 @@
                 TextElement.FontSize="12"
                 Visibility="{Binding IsChecked, ElementName=ShortcutsToggle, Converter={StaticResource Visibility}}">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,5"
-                           Text="拖动左侧手柄或点箭头调整顺序。"/>
+                           Text="拖动手柄或点箭头排序。越靠下的「显示」按钮越靠右，窄窗时优先保留。"/>
                 <StackPanel x:Name="ShortcutRows" SizeChanged="RowsSizeChanged"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,5,0,1"
-                           Text="「悬停」随鼠标移入显示。收纳后仍可用快捷菜单。"/>
+                           Text="移到快捷栏或 ‹ 上，向左展开隐藏的按钮。「收纳」仅在快捷菜单中显示。"/>
                 <WrapPanel HorizontalAlignment="Right">
                     <Button x:Name="OpenActions" Style="{StaticResource Link}" Content="快捷菜单"/>
                     <Button x:Name="ResetShortcuts" Style="{StaticResource Link}"

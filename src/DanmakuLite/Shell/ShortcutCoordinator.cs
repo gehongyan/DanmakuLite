@@ -44,7 +44,6 @@ internal sealed class ShortcutCoordinator
         _settings.Toolbar,
         _window.Page,
         _window.Width,
-        _window.HoverFrame.Visibility == Visibility.Visible,
         Chat.Workspace.IsSplit);
 
     internal void UpdateCaptions(string label) =>

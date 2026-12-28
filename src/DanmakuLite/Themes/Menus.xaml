@@ -125,7 +125,7 @@
             </Style>
         </Style.Resources>
         <Setter Property="HasDropShadow" Value="False"/>
-        <Setter Property="FontFamily" Value="Segoe UI, Noto Sans SC, Microsoft YaHei UI"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>

@@ -16,7 +16,7 @@
     WindowStartupLocation="CenterScreen"
     ShowInTaskbar="False"
     Foreground="{DynamicResource Ink}"
-    FontFamily="Segoe UI, Noto Sans SC, Microsoft YaHei UI" FontSize="13"
+    FontFamily="{StaticResource UiFontFamily}" FontSize="13"
     TextOptions.TextFormattingMode="Ideal"
     TextOptions.TextRenderingMode="Grayscale"
     UseLayoutRounding="True"
@@ -38,15 +38,14 @@
             </Grid.RowDefinitions>
             <Border x:Name="Header" Height="49" Background="Transparent"
                     Padding="9,2,8,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                <DockPanel>
-                    <toolbar:ShortcutBar x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center"/>
-                    <Button x:Name="BackButton"
-                        Style="{StaticResource IconButton}"
-                        Content="&#xE72B;"
-                        Click="BackClick"
-                        ToolTip="返回 (Esc)"
-                        Visibility="Collapsed"/>
-                    <Grid>
+                <toolbar:HeaderPanel>
+                    <DockPanel LastChildFill="False">
+                        <Button x:Name="BackButton"
+                            Style="{StaticResource IconButton}"
+                            Content="&#xE72B;"
+                            Click="BackClick"
+                            ToolTip="返回 (Esc)"
+                            Visibility="Collapsed"/>
                         <StackPanel x:Name="SectionTitle" Orientation="Horizontal" Margin="4,0,0,0">
                             <Image
                                 Source="{StaticResource Logo}"
@@ -59,83 +58,82 @@
                                 FontWeight="SemiBold" FontSize="15"
                                 VerticalAlignment="Center"/>
                         </StackPanel>
-                        <DockPanel>
-                            <Button x:Name="AvatarButton"
-                                Visibility="Collapsed"
-                                Margin="2,0,3,0"
-                                MinHeight="0"
-                                VerticalAlignment="Center"
-                                ToolTip="打开直播间"
-                                AutomationProperties.Name="打开直播间">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="Ring" CornerRadius="24" Padding="1" BorderThickness="1"
-                                                BorderBrush="Transparent" Background="Transparent">
-                                            <ContentPresenter/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Ring"
-                                                    Property="BorderBrush"
-                                                    Value="{DynamicResource Mint}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                                <Setter TargetName="Ring"
-                                                    Property="BorderBrush"
-                                                    Value="{DynamicResource Mint}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="Ring" Property="Opacity" Value=".68"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                                <controls:Avatar x:Name="Avatar" Width="34" Height="34"/>
-                            </Button>
-                            <Button x:Name="RoomButton"
-                                HorizontalAlignment="Left"
-                                Padding="3,0" Margin="0,0,6,0"
-                                MaxWidth="184"
-                                Visibility="Collapsed"
-                                Click="RoomsClick"
-                                HorizontalContentAlignment="Left"
-                                AutomationProperties.Name="{Binding ToolTip.(TextBlock.Text),
-                                    RelativeSource={RelativeSource Self},
-                                    FallbackValue=切换直播间}">
-                                <StackPanel VerticalAlignment="Center">
-                                    <DockPanel HorizontalAlignment="Left">
-                                        <TextBlock
-                                            DockPanel.Dock="Right"
-                                            Text="&#xE70D;"
-                                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
-                                            VerticalAlignment="Center"
-                                            Margin="4,0,0,0"/>
-                                        <TextBlock x:Name="RoomName"
-                                            FontWeight="SemiBold" FontSize="15"
-                                            TextTrimming="CharacterEllipsis"
-                                            Foreground="{DynamicResource Ink}"/>
-                                    </DockPanel>
-                                    <DockPanel x:Name="RoomStatus" Margin="0,1,0,0">
-                                        <Ellipse x:Name="Light"
-                                            Fill="{DynamicResource Mint}"
-                                            Width="6" Height="6"
-                                            Margin="0,1,5,0"/>
-                                        <TextBlock x:Name="StateLabel"
-                                            Foreground="{DynamicResource Mint}"
-                                            FontSize="11"/>
-                                        <TextBlock x:Name="Number"
-                                            Margin="6,0,0,0"
-                                            Foreground="{DynamicResource Muted}"
-                                            FontSize="11"
-                                            TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </StackPanel>
-                            </Button>
-                            <controls:RoomDetails x:Name="RoomDetails"
-                                Visibility="{Binding Visibility, ElementName=RoomButton}"/>
-                        </DockPanel>
-                    </Grid>
-                </DockPanel>
+                        <Button x:Name="AvatarButton"
+                            Visibility="Collapsed"
+                            Margin="2,0,3,0"
+                            MinHeight="0"
+                            VerticalAlignment="Center"
+                            ToolTip="打开直播间"
+                            AutomationProperties.Name="打开直播间">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Ring" CornerRadius="24" Padding="1" BorderThickness="1"
+                                            BorderBrush="Transparent" Background="Transparent">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Ring"
+                                                Property="BorderBrush"
+                                                Value="{DynamicResource Mint}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Ring"
+                                                Property="BorderBrush"
+                                                Value="{DynamicResource Mint}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Ring" Property="Opacity" Value=".68"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <controls:Avatar x:Name="Avatar" Width="34" Height="34"/>
+                        </Button>
+                        <Button x:Name="RoomButton"
+                            HorizontalAlignment="Left"
+                            Padding="3,0" Margin="0,0,6,0"
+                            MaxWidth="184"
+                            Visibility="Collapsed"
+                            Click="RoomsClick"
+                            HorizontalContentAlignment="Left"
+                            AutomationProperties.Name="{Binding ToolTip.(TextBlock.Text),
+                                RelativeSource={RelativeSource Self},
+                                FallbackValue=切换直播间}">
+                            <StackPanel VerticalAlignment="Center">
+                                <DockPanel HorizontalAlignment="Left">
+                                    <TextBlock
+                                        DockPanel.Dock="Right"
+                                        Text="&#xE70D;"
+                                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                        VerticalAlignment="Center"
+                                        Margin="4,0,0,0"/>
+                                    <TextBlock x:Name="RoomName"
+                                        FontWeight="SemiBold" FontSize="15"
+                                        TextTrimming="CharacterEllipsis"
+                                        Foreground="{DynamicResource Ink}"/>
+                                </DockPanel>
+                                <DockPanel x:Name="RoomStatus" Margin="0,1,0,0">
+                                    <Ellipse x:Name="Light"
+                                        Fill="{DynamicResource Mint}"
+                                        Width="6" Height="6"
+                                        Margin="0,1,5,0"/>
+                                    <TextBlock x:Name="StateLabel"
+                                        Foreground="{DynamicResource Mint}"
+                                        FontSize="11"/>
+                                    <TextBlock x:Name="Number"
+                                        Margin="6,0,0,0"
+                                        Foreground="{DynamicResource Muted}"
+                                        FontSize="11"
+                                        TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                    <controls:RoomDetails x:Name="RoomDetails"
+                                          Visibility="{Binding Visibility, ElementName=RoomButton}"/>
+                    <toolbar:ShortcutBar x:Name="HeaderActions"/>
+                </toolbar:HeaderPanel>
             </Border>
             <Grid Grid.Row="1">
                 <Grid.RowDefinitions>

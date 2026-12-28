@@ -8,6 +8,42 @@ internal static class Motion
     private static readonly DoubleAnimation Fade = CreateAnimation(0.70, 110);
     private static readonly DoubleAnimation Underline = CreateAnimation(0.48, 145);
 
+    private static bool CanAnimate => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast
+        && !SystemParameters.IsRemoteSession && RenderCapability.Tier > 0;
+
+    internal static void RevealFromRight(FrameworkElement target, double visibleWidth)
+    {
+        double width = target.ActualWidth;
+        double height = target.ActualHeight;
+        if (!CanAnimate || width <= visibleWidth || height <= 0)
+        {
+            return;
+        }
+
+        // 裁剪边界和标题的透明度蒙版共用位移。首帧只露出常显按钮。
+        TranslateTransform edge = new(width - visibleWidth, 0);
+        RectangleGeometry clip = new(new Rect(0, 0, width, height)) { Transform = edge };
+        DoubleAnimation reveal = new()
+        {
+            From = edge.X,
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(120),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        Timeline.SetDesiredFrameRate(reveal, 30);
+        reveal.Completed += (_, _) =>
+        {
+            edge.X = 0;
+            edge.BeginAnimation(TranslateTransform.XProperty, null);
+            if (target.Clip == clip)
+            {
+                target.Clip = null;
+            }
+        };
+        target.Clip = clip;
+        edge.BeginAnimation(TranslateTransform.XProperty, reveal);
+    }
+
     public static readonly DependencyProperty RevealProperty = DependencyProperty.RegisterAttached(
         "Reveal",
         typeof(RevealKind),
@@ -55,8 +91,7 @@ internal static class Motion
     private static void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
     {
         FrameworkElement element = (FrameworkElement)sender;
-        bool play = args.NewValue is true && SystemParameters.ClientAreaAnimation
-            && !SystemParameters.HighContrast && !SystemParameters.IsRemoteSession && RenderCapability.Tier > 0;
+        bool play = args.NewValue is true && CanAnimate;
 
         if (GetReveal(element) == RevealKind.Underline)
         {

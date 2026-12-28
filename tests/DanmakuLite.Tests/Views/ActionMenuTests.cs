@@ -30,7 +30,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
     public Task RoomMessageAndShortcutMenusUseTheSameRowsAndPreserveCommandStates() => host.RunAsync(() =>
     {
         ShortcutBar bar = new();
-        bar.Configure(new AppSettings().Toolbar, Screen.Chat, 480, true);
+        bar.Configure(new AppSettings().Toolbar, Screen.Chat, 480);
         bar.UpdateAction(ToolbarAction.Pin, true, "窗口置顶", true);
         bar.UpdateAction(ToolbarAction.MarkRead, false, "全部已读", false);
         MessageMenu messages = new();
@@ -40,6 +40,7 @@ public sealed class ActionMenuTests(WpfTestHost host)
         {
             Arrange(menu);
             Assert.Same(menu.FindResource("ActionMenu"), menu.Style);
+            Assert.Equal("Segoe UI, Microsoft YaHei UI, Noto Sans SC", menu.FontFamily.Source);
             MenuItem item = menu.Items.OfType<MenuItem>().First(i => i.Visibility == Visibility.Visible);
             Assert.Equal(32, Part<Border>(item, "Row").ActualHeight);
             Assert.Same(menu.FindResource("Ink"), item.Foreground);
