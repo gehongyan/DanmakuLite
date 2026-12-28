@@ -85,6 +85,16 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 使用当前 Windows 用户的 DPAPI 保护。单个文件上限为 4 MiB。设置文件因占用、权限或大小无法读取时，
 本次运行关闭自动观看上报并暂停写回。恢复可读后重启应用。格式损坏的 JSON 可以重新设置并保存。
 
+[共享图片服务](../src/DanmakuLite.Core/Services/Images) 仅从允许的 HTTPS CDN 下载，单张上限 2 MiB。
+同一地址的缩略图和预览复用原始字节。各客户端按地址和尺寸复用解码结果，分别以 16 MiB 的像素预算和
+512 项为目标进行 LRU 淘汰。网络下载和解码各限 3 个并行任务。请求都已取消时才中止下载，
+网络或解码失败后 30 秒内不重复尝试。磁盘缓存只在成功解码后写入，临时文件完成后再替换目标。
+清理时会取消进行中的请求，并阻止迟到的响应重新写入缓存。可见控件仍能显示已经持有的图片。
+
+增加本地数据文件或调整模型和工具目录时，应同步核对[卸载清理范围](../installer/UninstallData.nsh)
+及[卸载测试](../tests/release/test_uninstall_data.py)。完整验证需要 Windows 上的 NSIS。
+测试只编译使用临时目录的清理样例，不执行实际卸载。
+
 测试使用合成事件、模拟传输和临时目录。WPF 测试通过 `WpfTestHost` 在 STA 线程调度控件操作。
 涉及主窗口生命周期时可注入临时 `LocalStore` 与 `IRoomStream`，无需加载用户的真实账号。
 [Avalonia 测试](../tests/DanmakuLite.Avalonia.Tests) 在 Headless 环境使用 Skia 排版和渲染，
