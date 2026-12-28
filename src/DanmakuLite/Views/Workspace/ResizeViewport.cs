@@ -5,19 +5,26 @@ namespace DanmakuLite.Views.Workspace;
 // 系统连续拖动窗口边缘时，外框跟随鼠标，消息暂时沿用上一轮排版并贴住底边。
 internal sealed class ResizeViewport : Decorator
 {
-    private readonly DispatcherTimer _layoutTimer = new(DispatcherPriority.Background)
+    private readonly DispatcherTimer _layoutTimer = new(DispatcherPriority.Loaded)
     {
         Interval = TimeSpan.FromMilliseconds(80)
     };
     private Size? _heldSize;
 
     internal bool IsResizing { get; private set; }
+    internal event Action? ResizeStarted;
+    internal event Action<Size>? ResizePreview;
     internal event Action<Size>? ResizeCompleted;
 
     public ResizeViewport()
     {
         ClipToBounds = true;
-        _layoutTimer.Tick += (_, _) => ReleasePreview();
+        _layoutTimer.Tick += (_, _) =>
+        {
+            // 外框已完成本轮排列。先选好栏数，再让子控件按最新尺寸统一测量。
+            ReleasePreview();
+            ResizePreview?.Invoke(RenderSize);
+        };
         Unloaded += (_, _) =>
         {
             // 关闭窗口时只取消预览，避免在卸载过程中重新创建分栏和浮窗。
@@ -33,8 +40,13 @@ internal sealed class ResizeViewport : Decorator
             return;
         }
 
-        // 从本轮第一次变更起计时，长时间拖动也能看到中间的布局。
-        IsResizing = true;
+        if (!IsResizing)
+        {
+            IsResizing = true;
+            ResizeStarted?.Invoke();
+        }
+
+        // 从本轮第一次变更起计时，不因后续的拖动消息延后预览。
         _heldSize = RenderSize;
         _layoutTimer.Start();
     }
@@ -46,7 +58,7 @@ internal sealed class ResizeViewport : Decorator
             return;
         }
 
-        // 预览期间只更新文字排版。松手后再按最终可用空间切换栏数，避免在临界宽度反复拆建面板。
+        // 松手时即使离上次预览不足一轮，也要按精确尺寸完成布局。
         IsResizing = false;
         ReleasePreview();
         ResizeCompleted?.Invoke(RenderSize);

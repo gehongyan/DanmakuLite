@@ -99,8 +99,33 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         }
     });
 
+    private static async Task PreviewAsync(ChatView view, int width)
+    {
+        TaskCompletionSource preview = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        void CheckSize(object sender, SizeChangedEventArgs e)
+        {
+            if (e.NewSize.Width == width)
+            {
+                preview.TrySetResult();
+            }
+        }
+
+        view.PaneHost.SizeChanged += CheckSize;
+        try
+        {
+            view.MessageViewport.BeginResize();
+            view.Width = width;
+            await preview.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.True(view.MessageViewport.IsResizing);
+        }
+        finally
+        {
+            view.PaneHost.SizeChanged -= CheckSize;
+        }
+    }
+
     [Fact]
-    public Task DraggingAcrossColumnThresholdsOnlyRebuildsAtTheFinalWidth() => host.RunTaskAsync(async () =>
+    public Task DraggingPreviewsColumnsAndKeepsIncomingMessagesBeforeRelease() => host.RunTaskAsync(async () =>
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
@@ -118,54 +143,72 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         int changes = 0;
         workspace.PanelsChanged += () => changes++;
 
-        async Task PreviewAsync(int width)
+        foreach (int width in new[] { 565, 559, 540 })
         {
-            TaskCompletionSource preview = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            void CheckSize(object sender, SizeChangedEventArgs e)
-            {
-                if (e.NewSize.Width == width)
-                {
-                    preview.TrySetResult();
-                }
-            }
-
-            view.PaneHost.SizeChanged += CheckSize;
-            try
-            {
-                view.MessageViewport.BeginResize();
-                view.Width = width;
-                await preview.Task.WaitAsync(TimeSpan.FromSeconds(3));
-            }
-            finally
-            {
-                view.PaneHost.SizeChanged -= CheckSize;
-            }
-        }
-
-        foreach (int width in new[] { 565, 559, 850, 540 })
-        {
-            await PreviewAsync(width);
+            await PreviewAsync(view, width);
             Assert.Same(single, Assert.Single(workspace.Panes));
         }
         view.MessageViewport.FinishResize();
         Assert.Equal(0, changes);
 
-        await PreviewAsync(920);
+        await PreviewAsync(view, 640);
+        Assert.Equal(2, workspace.Panes.Count);
+        Assert.Equal(Visibility.Collapsed, view.Tabs.Visibility);
+        MessagePane chat = workspace.For(FeedGroup.Chat);
+        await PreviewAsync(view, 850);
+        Assert.Same(chat, workspace.For(FeedGroup.Chat));
+        Assert.Equal(1, changes);
+
+        await PreviewAsync(view, 920);
+        Assert.Equal(3, workspace.Panes.Count);
         timeline.Accept(new LiveMessage(MessageKind.Gift, "小星", "鲜花", DateTimeOffset.UnixEpoch));
-        view.Refresh();
-        Assert.Equal(5, single.Feed.Items.Count);
+        view.Refresh(live: true);
+        Assert.Equal(5, workspace.Panes.Sum(pane => pane.Feed.Items.Count));
+        Assert.Equal(3, workspace.For(FeedGroup.Gift).Feed.Items.Count);
         view.MessageViewport.FinishResize();
         view.MessageViewport.FinishResize();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        Assert.Equal(1, changes);
+        Assert.Equal(2, changes);
         Assert.Equal(3, workspace.Panes.Count);
         Assert.Equal(5, workspace.Panes.Sum(pane => pane.Feed.Items.Count));
 
         view.Width = 640;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Assert.Equal(2, workspace.Panes.Count);
-        Assert.Equal(2, changes);
+        Assert.Equal(3, changes);
     });
+
+    [Theory]
+    [InlineData(520, 568, 1, 2)]
+    [InlineData(620, 552, 2, 1)]
+    [InlineData(780, 848, 2, 3)]
+    [InlineData(900, 832, 3, 2)]
+    public Task ReleaseInsideResizeMarginUsesExactWidth(int start, int end, int before, int after) =>
+        host.RunTaskAsync(async () =>
+        {
+            AppSettings settings = new();
+            settings.SwitchPreset("主播");
+            settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
+            settings.ChatLayout = new() { Columns = 3 };
+            ChatView view = Create(settings, new MessageTimeline());
+            view.Width = start;
+            view.Height = 470;
+            using HwndSource source = new(new HwndSourceParameters("Resize margin") { WindowStyle = 0 });
+            source.RootVisual = view;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(before, view.Workspace.Panes.Count);
+            int changes = 0;
+            view.Workspace.PanelsChanged += () => changes++;
+
+            await PreviewAsync(view, end);
+            Assert.Equal(before, view.Workspace.Panes.Count);
+            Assert.Equal(0, changes);
+            view.MessageViewport.FinishResize();
+            Assert.Equal(after, view.Workspace.Panes.Count);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(1, changes);
+            Assert.Equal(4, view.Workspace.Panes.Sum(pane => pane.Feed.Items.Count));
+        });
 
     [Fact]
     public Task ReturningToATabReusesRowsAndOnlyDisplaysIncomingEventsOnSelection() => host.RunAsync(() =>

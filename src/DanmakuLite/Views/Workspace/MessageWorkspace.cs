@@ -69,15 +69,19 @@ internal sealed class MessageWorkspace
         Reflow(notify: false);
     }
 
-    internal void SetViewportSize(Size size)
+    internal void SetViewportSize(Size size, bool preview = false)
     {
-        if (_viewportSize == size)
-        {
-            return;
-        }
-
+        // 预览可能在临界宽度保留了原栏数。松手时尺寸相同也要重新判断，模式不变则复用面板。
         _viewportSize = size;
-        Reflow();
+        Reflow(previewFrom: preview ? _mode : null);
+    }
+
+    internal void StopScrolling()
+    {
+        foreach (MessagePane pane in _panes)
+        {
+            pane.StopScrolling();
+        }
     }
 
     private FeedGroup VisibleTools(WorkspaceLayout? layout)
@@ -351,10 +355,11 @@ internal sealed class MessageWorkspace
 
     private Thickness Margin() => _compact ? new Thickness(8, 2, 5, 1) : new Thickness(12, 4, 8, 0);
 
-    private bool Reflow(bool force = false, bool notify = true)
+    private bool Reflow(bool force = false, bool notify = true, WorkspaceMode? previewFrom = null)
     {
         Window? owner = Window.GetWindow(_host);
-        WorkspaceMode mode = Viewport.Select(_settings.Columns, _projected, _single, owner != null);
+        WorkspaceViewport viewport = Viewport with { PreviewFrom = previewFrom };
+        WorkspaceMode mode = viewport.Select(_settings.Columns, _projected, _single, owner != null);
         if (!force && mode == _mode)
         {
             return false;

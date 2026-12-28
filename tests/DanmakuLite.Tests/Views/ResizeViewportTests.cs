@@ -24,7 +24,11 @@ public sealed class ResizeViewportTests(WpfTestHost host)
 
         SizeTo(400, 320);
         Assert.True(viewport.IsVisible);
+        int started = 0;
+        List<Size> previews = [];
         List<Size> completed = [];
+        viewport.ResizeStarted += () => started++;
+        viewport.ResizePreview += previews.Add;
         viewport.ResizeCompleted += completed.Add;
         for (int i = 1; i <= 120; i++)
         {
@@ -35,6 +39,8 @@ public sealed class ResizeViewportTests(WpfTestHost host)
         }
 
         Assert.True(viewport.IsResizing);
+        Assert.Equal(1, started);
+        Assert.Empty(previews);
         Assert.Empty(completed);
         viewport.FinishResize();
         viewport.FinishResize();
@@ -47,13 +53,73 @@ public sealed class ResizeViewportTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task PreviewCoalescesEachBurstAndReleasesTheLatestSizeImmediately() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource source = new(new HwndSourceParameters("Resize bursts") { WindowStyle = 0 });
+        Grid body = new();
+        ResizeViewport viewport = new() { Child = body, Width = 480, Height = 320 };
+        source.RootVisual = viewport;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        int started = 0;
+        List<Size> previews = [];
+        List<Size> completed = [];
+        viewport.ResizeStarted += () => started++;
+        viewport.ResizePreview += previews.Add;
+        viewport.ResizeCompleted += completed.Add;
+
+        void Drag(int width, int height)
+        {
+            viewport.BeginResize();
+            viewport.Width = width;
+            viewport.Height = height;
+            viewport.UpdateLayout();
+        }
+
+        async Task BurstAsync(int width, int height)
+        {
+            TaskCompletionSource tick = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnPreview(Size size) => tick.TrySetResult();
+            viewport.ResizePreview += OnPreview;
+            try
+            {
+                Size previous = body.RenderSize;
+                Drag(width - 1, height + 1);
+                Drag(width, height);
+                Assert.Equal(previous, body.RenderSize);
+                await tick.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Equal(new Size(width, height), body.RenderSize);
+                Assert.True(viewport.IsResizing);
+                Assert.Empty(completed);
+            }
+            finally
+            {
+                viewport.ResizePreview -= OnPreview;
+            }
+        }
+
+        await BurstAsync(600, 310);
+        await BurstAsync(800, 420);
+        Drag(768, 360);
+        viewport.FinishResize();
+        viewport.UpdateLayout();
+        Assert.Equal(1, started);
+        Assert.Equal([new Size(600, 310), new Size(800, 420)], previews);
+        Assert.Equal(new Size(768, 360), Assert.Single(completed));
+        Assert.Equal(new Size(768, 360), body.RenderSize);
+        Assert.False(viewport.IsResizing);
+    });
+
+    [Fact]
     public Task UnloadingDuringResizeCancelsThePreviewWithoutRebuildingPanels() => host.RunTaskAsync(async () =>
     {
         using HwndSource source = new(new HwndSourceParameters("Resize cancellation") { WindowStyle = 0 });
         ResizeViewport viewport = new() { Child = new Grid(), Width = 480, Height = 320 };
         source.RootVisual = viewport;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        int previews = 0;
         int completed = 0;
+        viewport.ResizePreview += _ => previews++;
         viewport.ResizeCompleted += _ => completed++;
         viewport.BeginResize();
         Assert.True(viewport.IsResizing);
@@ -62,6 +128,7 @@ public sealed class ResizeViewportTests(WpfTestHost host)
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Assert.False(viewport.IsResizing);
         viewport.FinishResize();
+        Assert.Equal(0, previews);
         Assert.Equal(0, completed);
     });
 }

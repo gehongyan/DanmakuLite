@@ -25,6 +25,50 @@ public sealed class WorkspaceViewportTests
     }
 
     [Fact]
+    public void PreviewChangesColumnsOnlyAfterCrossingTheMarginInEitherDirection()
+    {
+        WorkspaceMode mode = WorkspaceMode.Single;
+        void Preview(double width, WorkspaceMode expected)
+        {
+            WorkspaceViewport viewport = new(width, 460, FeedGroup.All) { PreviewFrom = mode };
+            mode = viewport.Select(3, null, single: false, hasOwner: false);
+            Assert.Equal(expected, mode);
+        }
+
+        Preview(575, WorkspaceMode.Single);
+        Preview(576, WorkspaceMode.TwoColumns);
+        Preview(855, WorkspaceMode.TwoColumns);
+        Preview(856, WorkspaceMode.ThreeColumns);
+        Preview(825, WorkspaceMode.ThreeColumns);
+        Preview(824, WorkspaceMode.TwoColumns);
+        Preview(545, WorkspaceMode.TwoColumns);
+        Preview(544, WorkspaceMode.Single);
+        Preview(840, WorkspaceMode.TwoColumns);
+        Preview(960, WorkspaceMode.ThreeColumns);
+        Preview(560, WorkspaceMode.TwoColumns);
+        Preview(0, WorkspaceMode.Single);
+    }
+
+    [Fact]
+    public void SavedLayoutUsesItsVisibleMinimumDuringPreviewAndExactWidthOnRelease()
+    {
+        WorkspaceLayout layout = WorkspaceLayout.Create(new(), 3).AddTool(FeedGroup.Captions, below: false);
+        WorkspaceMode Select(double width, WorkspaceMode? current)
+        {
+            WorkspaceViewport viewport = new(width, 460, FeedGroup.All) { PreviewFrom = current };
+            return viewport.Select(3, layout, single: false, hasOwner: true);
+        }
+
+        // 字幕未启用，三块可见面板和两条分隔线至少需要 744 个逻辑像素。
+        Assert.Equal(WorkspaceMode.TwoColumns, Select(759, WorkspaceMode.TwoColumns));
+        Assert.Equal(WorkspaceMode.Saved, Select(760, WorkspaceMode.TwoColumns));
+        Assert.Equal(WorkspaceMode.Saved, Select(729, WorkspaceMode.Saved));
+        Assert.Equal(WorkspaceMode.TwoColumns, Select(728, WorkspaceMode.Saved));
+        Assert.Equal(WorkspaceMode.Saved, Select(744, null));
+        Assert.Equal(WorkspaceMode.TwoColumns, Select(743, null));
+    }
+
+    [Fact]
     public void HiddenLeavesAndTheirDividersDoNotReserveAnySpace()
     {
         WorkspaceLayout saved = WorkspaceLayout.Create(new(), 3).AddTool(FeedGroup.Captions, below: true);

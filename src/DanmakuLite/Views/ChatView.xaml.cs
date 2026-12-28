@@ -89,7 +89,9 @@ public partial class ChatView : IRoomChat
 
     private void InitializeWorkspace()
     {
-        MessageViewport.ResizeCompleted += Workspace.SetViewportSize;
+        MessageViewport.ResizeStarted += Workspace.StopScrolling;
+        MessageViewport.ResizePreview += size => Workspace.SetViewportSize(size, preview: true);
+        MessageViewport.ResizeCompleted += size => Workspace.SetViewportSize(size);
         PaneHost.Loaded += SyncViewport;
         PaneHost.SizeChanged += SyncViewport;
         Workspace.Actions.Attach(EntryBar, Model);
@@ -178,10 +180,7 @@ public partial class ChatView : IRoomChat
         Motion.SetMode(this, settings.AnimationMode);
         if (!Motion.IsEnabledFor(this))
         {
-            foreach (MessagePane pane in Workspace.Panes)
-            {
-                pane.StopScrolling();
-            }
+            Workspace.StopScrolling();
         }
         Model.ApplyDisplay(settings, compact);
         Workspace.AudienceList.ShowNames(Model.ShowNickname);

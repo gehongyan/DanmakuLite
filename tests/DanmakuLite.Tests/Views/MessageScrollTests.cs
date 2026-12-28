@@ -173,6 +173,45 @@ public sealed class MessageScrollTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task ResizingStopsTheSlideUntilTheNextLiveAppendAfterRelease() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource window = CreateWindow();
+        MessageTimeline timeline = new();
+        ChatView view = new();
+        view.Configure(new AppSettings { AnimationMode = AnimationMode.Always }, compact: false);
+        view.Attach(101, timeline);
+        view.Status(live: true, loggedIn: true);
+        LiveMessage sample = new(MessageKind.Chat, "模拟观众", "晚上好", DateTimeOffset.UnixEpoch);
+        for (int i = 0; i < 60; i++)
+        {
+            timeline.Accept(sample);
+        }
+        view.Refresh();
+        window.RootVisual = view;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MessagePane pane = Assert.Single(view.Workspace.Panes);
+        MessageStackPanel panel = Panel(pane);
+        void Append()
+        {
+            timeline.Accept(sample);
+            view.Refresh(live: true);
+            view.UpdateLayout();
+        }
+
+        Append();
+        Assert.True(panel.RenderTransform.Value.OffsetY > 0);
+        view.MessageViewport.BeginResize();
+        Assert.True(panel.RenderTransform.Value.IsIdentity);
+        Append();
+        Assert.Equal(62, pane.Feed.Items.Count);
+        Assert.True(panel.RenderTransform.Value.IsIdentity);
+        view.MessageViewport.FinishResize();
+        view.UpdateLayout();
+        Append();
+        Assert.True(panel.RenderTransform.Value.OffsetY > 0);
+    });
+
+    [Fact]
     public Task TwoGiftsRetainEnoughRowsAcrossRepeatedLayoutPasses() => host.RunTaskAsync(async () =>
     {
         using HwndSource window = new(new HwndSourceParameters("Gift column")
