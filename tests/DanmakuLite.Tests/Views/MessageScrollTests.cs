@@ -8,6 +8,7 @@ using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Workspace;
@@ -135,7 +136,7 @@ public sealed class MessageScrollTests(WpfTestHost host)
     {
         using HwndSource window = CreateWindow();
         MessageTimeline timeline = new();
-        AppSettings settings = new();
+        AppSettings settings = new() { AnimationMode = AnimationMode.Always };
         ChatView view = new();
         view.Configure(settings, compact: false);
         view.Attach(101, timeline);
@@ -157,13 +158,13 @@ public sealed class MessageScrollTests(WpfTestHost host)
         view.UpdateLayout();
         Assert.True(panel.RenderTransform.Value.IsIdentity);
 
-        // 在系统关闭动画的测试环境里，也要覆盖设置变更时中断当前位移的分支。
-        Add(pane, 1);
+        timeline.Accept(message);
+        view.Refresh(live: true);
+        view.UpdateLayout();
         Assert.True(panel.RenderTransform.Value.OffsetY > 0);
-        settings.SmoothScrolling = false;
+        settings.AnimationMode = AnimationMode.Off;
         view.Configure(settings, compact: false);
         Assert.True(panel.RenderTransform.Value.IsIdentity);
-        timeline.Accept(message);
         timeline.Accept(message);
         view.Refresh(live: true);
         view.UpdateLayout();

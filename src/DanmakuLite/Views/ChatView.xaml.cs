@@ -44,7 +44,6 @@ public partial class ChatView : IRoomChat
 
     private long _statisticsRevision = -1;
     private long _room;
-    private bool _smoothScrolling;
     private (bool Anchor, int Wealth) _entryBadges;
     private bool _split;
     private bool _compact;
@@ -173,14 +172,14 @@ public partial class ChatView : IRoomChat
             Workspace.Actions.Dismiss();
         }
 
-        if (_smoothScrolling && !settings.SmoothScrolling)
+        Motion.SetMode(this, settings.AnimationMode);
+        if (!Motion.IsEnabledFor(this))
         {
             foreach (MessagePane pane in Workspace.Panes)
             {
                 pane.StopScrolling();
             }
         }
-        _smoothScrolling = settings.SmoothScrolling;
         Model.ApplyDisplay(settings, compact);
         Workspace.AudienceList.ShowNames(Model.ShowNickname);
         Workspace.MemberList.ShowNames(Model.ShowNickname);
@@ -647,7 +646,7 @@ public partial class ChatView : IRoomChat
             translate = shared ? EnqueueOnce : _incoming.Enqueue;
         }
 
-        bool animate = live && _smoothScrolling && Motion.CanAnimate
+        bool animate = live && Motion.IsEnabledFor(this)
             && !MessageViewport.IsResizing && !Workspace.IsResizingFloatingWindow;
         foreach (MessagePane pane in panes)
         {

@@ -8,24 +8,27 @@ namespace DanmakuLite.Tests.Models;
 
 public class AppSettingsTests
 {
-    [Fact]
-    public void SmoothScrollingDefaultsOnAndRemainsSharedAcrossPresetSwitchesAndResets()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AnimationModeDefaultsToAutoAndRemainsSharedAcrossPresetSwitchesAndResets(int value)
     {
         AppSettings settings = Assert.IsType<AppSettings>(JsonSerializer.Deserialize<AppSettings>("{}"));
-        Assert.True(settings.SmoothScrolling);
-        settings.SmoothScrolling = false;
+        Assert.Equal(AnimationMode.Automatic, settings.AnimationMode);
+        AnimationMode mode = (AnimationMode)value;
+        settings.AnimationMode = mode;
         settings.SwitchPreset("主播");
         settings.ResetPreset();
-        Assert.False(settings.SmoothScrolling);
+        Assert.Equal(mode, settings.AnimationMode);
 
         string json = JsonSerializer.Serialize(settings);
         AppSettings restored = Assert.IsType<AppSettings>(JsonSerializer.Deserialize<AppSettings>(json));
         restored.SwitchPreset("观众");
         restored.ResetPreset();
-        Assert.False(restored.SmoothScrolling);
-        restored.SmoothScrolling = true;
+        Assert.Equal(mode, restored.AnimationMode);
         restored.SwitchPreset("主播");
-        Assert.True(restored.SmoothScrolling);
+        Assert.Equal(mode, restored.AnimationMode);
     }
 
     [Fact]

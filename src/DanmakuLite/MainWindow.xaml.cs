@@ -648,6 +648,7 @@ public partial class MainWindow
 
     internal void ApplySettings()
     {
+        Motion.SetMode(this, _settings.AnimationMode);
         Topmost = _settings.OnTop;
         _shortcuts.Refresh();
         UpdateSampling();

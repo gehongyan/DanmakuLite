@@ -52,6 +52,12 @@ internal sealed class FloatingFeedWindow : Window
         Width = Math.Clamp(pane.Width, MinWidth, Math.Max(MinWidth, SystemParameters.VirtualScreenWidth));
         Height = Math.Clamp(pane.Height, MinHeight, Math.Max(MinHeight, SystemParameters.VirtualScreenHeight));
         SetBinding(TopmostProperty, new Binding(nameof(Topmost)) { Source = owner, Mode = BindingMode.OneWay });
+        SetBinding(Motion.ModeProperty, new Binding
+        {
+            Path = new PropertyPath(Motion.ModeProperty),
+            Source = owner,
+            Mode = BindingMode.OneWay
+        });
         SetResourceReference(ForegroundProperty, "Ink");
         FontFamily = owner.FontFamily;
         FontSize = owner.FontSize;

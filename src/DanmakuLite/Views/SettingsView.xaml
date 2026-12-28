@@ -237,33 +237,43 @@
                         Foreground="{DynamicResource Mint}"
                         HorizontalAlignment="Right"/>
                 </Grid>
-                <Grid Margin="0,0,0,2">
+                <Grid Height="32" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
+                    <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
+                    <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="9,3">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#192739" Offset="0.5"/>
+                                <GradientStop Color="#EFF3F8" Offset="0.5"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock x:Name="ForegroundPreview" FontSize="13" Foreground="{DynamicResource Mint}"
+                                   Text="弹幕　弹幕" AutomationProperties.Name="深浅背景弹幕预览"/>
+                    </Border>
+                    <CheckBox x:Name="HighContrast"
+                        AutomationProperties.Name="高对比文字"
+                        HorizontalAlignment="Right"
+                        Click="CheckChanged"/>
+                </Grid>
+                <Grid x:Name="AnimationChoices" Height="30" Margin="0,0,0,4"
+                      ToolTip="统一控制平滑滚动、标题栏展开、面板淡入和标签切换。">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*" MaxWidth="90"/>
+                        <ColumnDefinition Width="3*"/>
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <DockPanel Height="32" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
-                        <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
-                        <CheckBox x:Name="HighContrast" DockPanel.Dock="Right"
-                                  AutomationProperties.Name="高对比文字" Click="CheckChanged"/>
-                        <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="6,3">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#192739" Offset="0.5"/>
-                                    <GradientStop Color="#EFF3F8" Offset="0.5"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <TextBlock x:Name="ForegroundPreview" FontSize="13" Foreground="{DynamicResource Mint}"
-                                       Text="弹幕　弹幕" AutomationProperties.Name="深浅背景弹幕预览"/>
-                        </Border>
-                    </DockPanel>
-                    <CheckBox x:Name="SmoothScrolling" Grid.Column="1" Content="平滑滚动" Height="32"
-                              MinWidth="100" Margin="18,0,0,0" Click="CheckChanged"
-                              ToolTip="自动跟随时平滑滚入新消息。刷屏、远程桌面或系统禁用动画时直接显示。"/>
+                    <TextBlock Text="动画效果" VerticalAlignment="Center"/>
+                    <Border Grid.Column="1" Background="{DynamicResource Input}" CornerRadius="8" Padding="2">
+                        <UniformGrid Columns="3">
+                            <RadioButton x:Name="AnimationOff" Style="{StaticResource SegmentChoice}"
+                                         Content="关闭" Click="CheckChanged" FontSize="12" MinWidth="58"
+                                         ToolTip="直接显示最终位置和状态。"/>
+                            <RadioButton x:Name="AnimationAuto" Style="{StaticResource SegmentChoice}"
+                                         Content="自动" Click="CheckChanged" FontSize="12" MinWidth="58"
+                                         ToolTip="远程桌面、系统关闭动画、系统高对比度或软件渲染时停用。"/>
+                            <RadioButton x:Name="AnimationAlways" Style="{StaticResource SegmentChoice}"
+                                         Content="强制开启" Click="CheckChanged" FontSize="12" MinWidth="58"
+                                         ToolTip="忽略环境限制，保留暂停、缩放和过载保护。"/>
+                        </UniformGrid>
+                    </Border>
                 </Grid>
                 <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/>
                 <Border x:Name="BossKeyRow" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="38">
@@ -435,17 +445,27 @@
                     </StackPanel>
                 </Border>
                 <StackPanel x:Name="About">
-                    <DockPanel Margin="0,12,0,4">
-                        <TextBlock Text="更新与关于" Style="{StaticResource SettingsTitle}" Margin="0"/>
-                        <TextBlock x:Name="VersionLabel"
-                            HorizontalAlignment="Right" VerticalAlignment="Center"
-                            FontSize="12"
+                    <Grid Margin="0,7,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <CheckBox x:Name="AutoUpdate" Grid.Column="2" Height="28" MinWidth="114" FontSize="12"
+                                  Click="CheckChanged" Content="自动检查更新"
+                                  ToolTip="启动后及每 6 小时检查，安装前会询问"/>
+                        <TextBlock Text="更新与关于" Style="{StaticResource SettingsTitle}" Margin="0"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock x:Name="VersionLabel" Grid.Column="1"
+                            Margin="6,0" VerticalAlignment="Center" FontSize="11"
                             TextTrimming="CharacterEllipsis"
                             Foreground="{DynamicResource Muted}"
                             ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                    </DockPanel>
-                    <CheckBox x:Name="AutoUpdate" Height="30" Click="CheckChanged" Content="自动检查更新"
-                              ToolTip="启动后及每 6 小时检查，安装前会询问"/>
+                    </Grid>
                     <WrapPanel Margin="-7,0,-7,0">
                         <Button x:Name="UpdateAction" Click="UpdateClick" Style="{StaticResource Link}" Content="检查更新"/>
                         <Button x:Name="RepositoryButton" Click="RepositoryClick" Style="{StaticResource Link}"

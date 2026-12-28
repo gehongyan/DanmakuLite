@@ -14,6 +14,19 @@ public sealed class LocalStoreTests : IDisposable
 {
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N"));
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("897")]
+    public void InvalidAnimationModeFallsBackToAutomatic(string invalid)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), $$"""{"AnimationMode":{{invalid}},"FontSize":17}""");
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
+        Assert.Equal(AnimationMode.Automatic, settings.AnimationMode);
+        Assert.Equal(17, settings.FontSize);
+    }
+
     [Fact]
     public void SessionIsProtectedOnDiskAndErasedOnLogout()
     {
@@ -447,7 +460,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.False(other.TryGetProperty(nameof(AppSettings.FontSize), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.Width), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.OnTop), out _));
-        Assert.False(other.TryGetProperty(nameof(AppSettings.SmoothScrolling), out _));
+        Assert.False(other.TryGetProperty(nameof(AppSettings.AnimationMode), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.HotKey), out _));
     }
 
@@ -563,13 +576,13 @@ public sealed class LocalStoreTests : IDisposable
         store.SaveSettings(new AppSettings
         {
             HighContrast = enabled,
-            SmoothScrolling = !enabled,
+            AnimationMode = enabled ? AnimationMode.Always : AnimationMode.Off,
             Opacity = 0,
             ForegroundOpacity = 47
         });
         AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(enabled, settings.HighContrast);
-        Assert.Equal(!enabled, settings.SmoothScrolling);
+        Assert.Equal(enabled ? AnimationMode.Always : AnimationMode.Off, settings.AnimationMode);
         Assert.Equal(0, settings.Opacity);
         Assert.Equal(47, settings.ForegroundOpacity);
     }

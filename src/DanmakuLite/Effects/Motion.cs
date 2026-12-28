@@ -1,8 +1,9 @@
 using System.Windows.Media.Animation;
+using DanmakuLite.Models.Settings;
 
 namespace DanmakuLite.Effects;
 
-// 仅用于低频出现的控件。避免在消息、计数或字幕内容变更时逐条创建动画。
+// 窗口下的控件共用动画策略。淡入和下划线仅用于低频出现的控件，消息滚动按栏调度。
 internal static class Motion
 {
     private static readonly DoubleAnimation Fade = CreateAnimation(0.70, 110);
@@ -11,11 +12,47 @@ internal static class Motion
     internal static bool CanAnimate => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast
         && !SystemParameters.IsRemoteSession && RenderCapability.Tier > 0;
 
+    internal static readonly DependencyProperty ModeProperty = DependencyProperty.RegisterAttached(
+        "Mode",
+        typeof(AnimationMode),
+        typeof(Motion),
+        new FrameworkPropertyMetadata(AnimationMode.Automatic, FrameworkPropertyMetadataOptions.Inherits, ModeChanged));
+
+    private static readonly DependencyProperty ActiveClipProperty = DependencyProperty.RegisterAttached(
+        "ActiveClip", typeof(RectangleGeometry), typeof(Motion));
+
+    internal static void SetMode(DependencyObject target, AnimationMode mode) => target.SetValue(ModeProperty, mode);
+
+    internal static AnimationMode GetMode(DependencyObject target) => (AnimationMode)target.GetValue(ModeProperty);
+
+    internal static bool IsEnabledFor(DependencyObject target) => GetMode(target) switch
+    {
+        AnimationMode.Off => false,
+        AnimationMode.Always => true,
+        _ => CanAnimate
+    };
+
+    private static void ModeChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is not FrameworkElement element || args.NewValue is AnimationMode.Always)
+        {
+            return;
+        }
+        if (GetReveal(element) != RevealKind.None && !IsEnabledFor(element))
+        {
+            ApplyReveal(element, false);
+        }
+        if (element.ReadLocalValue(ActiveClipProperty) is RectangleGeometry clip && !IsEnabledFor(element))
+        {
+            FinishReveal(element, clip);
+        }
+    }
+
     internal static void RevealFromRight(FrameworkElement target, double visibleWidth)
     {
         double width = target.ActualWidth;
         double height = target.ActualHeight;
-        if (!CanAnimate || width <= visibleWidth || height <= 0)
+        if (!IsEnabledFor(target) || width <= visibleWidth || height <= 0)
         {
             return;
         }
@@ -31,17 +68,27 @@ internal static class Motion
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
         Timeline.SetDesiredFrameRate(reveal, 30);
-        reveal.Completed += (_, _) =>
+        reveal.Completed += (_, _) => FinishReveal(target, clip);
+        target.SetValue(ActiveClipProperty, clip);
+        target.Clip = clip;
+        edge.BeginAnimation(TranslateTransform.XProperty, reveal);
+    }
+
+    private static void FinishReveal(FrameworkElement target, RectangleGeometry clip)
+    {
+        if (clip.Transform is TranslateTransform edge)
         {
             edge.X = 0;
             edge.BeginAnimation(TranslateTransform.XProperty, null);
-            if (target.Clip == clip)
-            {
-                target.Clip = null;
-            }
-        };
-        target.Clip = clip;
-        edge.BeginAnimation(TranslateTransform.XProperty, reveal);
+        }
+        if (target.Clip == clip)
+        {
+            target.Clip = null;
+        }
+        if (target.ReadLocalValue(ActiveClipProperty) == clip)
+        {
+            target.ClearValue(ActiveClipProperty);
+        }
     }
 
     public static readonly DependencyProperty RevealProperty = DependencyProperty.RegisterAttached(
@@ -91,8 +138,11 @@ internal static class Motion
     private static void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
     {
         FrameworkElement element = (FrameworkElement)sender;
-        bool play = args.NewValue is true && CanAnimate;
+        ApplyReveal(element, args.NewValue is true && IsEnabledFor(element));
+    }
 
+    private static void ApplyReveal(FrameworkElement element, bool play)
+    {
         if (GetReveal(element) == RevealKind.Underline)
         {
             if (element.RenderTransform is not ScaleTransform { IsFrozen: false } scale)

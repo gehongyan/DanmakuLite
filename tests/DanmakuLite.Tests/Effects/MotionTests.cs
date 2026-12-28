@@ -5,6 +5,7 @@ using System.Windows.Media;
 using DanmakuLite.Controls;
 using DanmakuLite.Effects;
 using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Tests.Views;
 using DanmakuLite.Views;
 
@@ -13,6 +14,44 @@ namespace DanmakuLite.Tests.Effects;
 [Collection(nameof(WpfCollection))]
 public sealed class MotionTests(WpfTestHost host)
 {
+    [Fact]
+    public Task TheWindowPolicyControlsAllTransitionsAndCancelsActiveEffects() => host.RunAsync(() =>
+    {
+        using HwndSource window = new(new HwndSourceParameters("Motion policy") { WindowStyle = 0 });
+        Grid root = new();
+        Border notice = new() { Width = 105, Height = 25, Opacity = 0.88 };
+        Border marker = new() { Width = 52, Height = 3 };
+        Border toolbar = new() { Width = 192, Height = 32 };
+        Motion.SetReveal(notice, RevealKind.Fade);
+        Motion.SetReveal(marker, RevealKind.Underline);
+        root.Children.Add(notice);
+        root.Children.Add(marker);
+        root.Children.Add(toolbar);
+        Assert.Equal(AnimationMode.Automatic, Motion.GetMode(root));
+        Assert.Equal(Motion.CanAnimate, Motion.IsEnabledFor(marker));
+
+        Motion.SetMode(root, AnimationMode.Always);
+        window.RootVisual = root;
+        root.Measure(new Size(320, 240));
+        root.Arrange(new Rect(0, 0, 320, 240));
+        Motion.RevealFromRight(toolbar, 80);
+        Assert.True(Motion.IsEnabledFor(notice));
+        Assert.True(notice.HasAnimatedProperties);
+        Assert.True(marker.RenderTransform.HasAnimatedProperties);
+        Assert.NotNull(toolbar.Clip);
+
+        Motion.SetMode(root, AnimationMode.Off);
+        Assert.False(Motion.IsEnabledFor(notice));
+        Assert.False(notice.HasAnimatedProperties);
+        Assert.Equal(0.88, notice.Opacity);
+        Assert.True(marker.RenderTransform.Value.IsIdentity);
+        Assert.Null(toolbar.Clip);
+        Motion.RevealFromRight(toolbar, 80);
+        Assert.Null(toolbar.Clip);
+        Motion.SetMode(root, AnimationMode.Automatic);
+        Assert.Equal(Motion.CanAnimate, Motion.IsEnabledFor(notice));
+    });
+
     [Fact]
     public Task RapidVisibilityChangesPreserveOpacityAndLayout() => host.RunAsync(() =>
     {

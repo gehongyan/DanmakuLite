@@ -109,7 +109,9 @@ public partial class SettingsView
         OpacitySlider.Value = settings.Opacity;
         ForegroundSlider.Value = settings.ForegroundOpacity;
         HighContrast.IsChecked = settings.HighContrast;
-        SmoothScrolling.IsChecked = settings.SmoothScrolling;
+        AnimationOff.IsChecked = settings.AnimationMode == AnimationMode.Off;
+        AnimationAuto.IsChecked = settings.AnimationMode == AnimationMode.Automatic;
+        AnimationAlways.IsChecked = settings.AnimationMode == AnimationMode.Always;
         FontSlider.Value = settings.FontSize;
         OnTop.IsChecked = settings.OnTop;
     }
@@ -165,11 +167,9 @@ public partial class SettingsView
         Languages.Columns = width < 300 ? 3 : 6;
         Languages.Rows = width < 300 ? 2 : 1;
         MessageDisplayOptions.Columns = width < 310 ? 1 : 2;
-
-        bool stackScrolling = width < 360;
-        Grid.SetColumn(SmoothScrolling, stackScrolling ? 0 : 1);
-        Grid.SetRow(SmoothScrolling, stackScrolling ? 1 : 0);
-        SmoothScrolling.Margin = stackScrolling ? default : new Thickness(18, 0, 0, 0);
+        Grid.SetRow(AutoUpdate, width < 340 ? 1 : 0);
+        Grid.SetColumn(AutoUpdate, width < 340 ? 0 : 2);
+        Grid.SetColumnSpan(AutoUpdate, width < 340 ? 3 : 1);
 
         bool wide = width >= 680;
         if (wide == (DetailsScroll.Content != null))
@@ -429,7 +429,8 @@ public partial class SettingsView
         _settings.Opacity = (int)OpacitySlider.Value;
         _settings.ForegroundOpacity = (int)ForegroundSlider.Value;
         _settings.HighContrast = HighContrast.IsChecked == true;
-        _settings.SmoothScrolling = SmoothScrolling.IsChecked == true;
+        _settings.AnimationMode = AnimationOff.IsChecked == true ? AnimationMode.Off
+            : AnimationAlways.IsChecked == true ? AnimationMode.Always : AnimationMode.Automatic;
         _settings.Theme = SystemMode.IsChecked == true ? WindowTheme.FollowSystem
             : BackgroundMode.IsChecked == true ? WindowTheme.FollowBackground
             : LightMode.IsChecked == true ? WindowTheme.Light : WindowTheme.Dark;

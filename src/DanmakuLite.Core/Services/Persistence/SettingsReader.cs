@@ -62,6 +62,11 @@ internal static class SettingsReader
             settings.Theme = WindowTheme.Dark;
         }
 
+        if (!Enum.IsDefined(settings.AnimationMode))
+        {
+            settings.AnimationMode = AnimationMode.Automatic;
+        }
+
         if (!Enum.IsDefined(settings.SpeechLanguage))
         {
             settings.SpeechLanguage = SpeechLanguage.LightweightChinese;
