@@ -542,6 +542,7 @@ internal sealed class MessageWorkspace
     {
         PaneSurface surface = Surface(pane.Groups & _available, true);
         FloatingFeedWindow window = new(owner, pane, surface, surface.Title);
+        window.ResizeStarted += StopScrolling;
         _appearance?.Invoke(window);
         window.DockRequested += () =>
         {

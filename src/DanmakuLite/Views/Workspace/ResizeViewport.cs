@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Threading;
 
 namespace DanmakuLite.Views.Workspace;
@@ -5,11 +6,10 @@ namespace DanmakuLite.Views.Workspace;
 // 系统连续拖动窗口边缘时，外框跟随鼠标，消息暂时沿用上一轮排版并贴住底边。
 internal sealed class ResizeViewport : Decorator
 {
-    private readonly DispatcherTimer _layoutTimer = new(DispatcherPriority.Loaded)
-    {
-        Interval = TimeSpan.FromMilliseconds(80)
-    };
+    private static readonly TimeSpan PreviewInterval = TimeSpan.FromMilliseconds(80);
+    private readonly DispatcherTimer _layoutTimer = new(DispatcherPriority.Loaded);
     private Size? _heldSize;
+    private long _lastPreview;
 
     internal bool IsResizing { get; private set; }
     internal event Action? ResizeStarted;
@@ -22,6 +22,7 @@ internal sealed class ResizeViewport : Decorator
         _layoutTimer.Tick += (_, _) =>
         {
             // 外框已完成本轮排列。先选好栏数，再让子控件按最新尺寸统一测量。
+            _lastPreview = Stopwatch.GetTimestamp();
             ReleasePreview();
             ResizePreview?.Invoke(RenderSize);
         };
@@ -40,15 +41,16 @@ internal sealed class ResizeViewport : Decorator
             return;
         }
 
+        // 按上一次预览的开始时间计算余量，排版耗时也计入间隔。没有新尺寸就不再唤醒。
+        TimeSpan delay = IsResizing ? PreviewInterval - Stopwatch.GetElapsedTime(_lastPreview) : PreviewInterval;
+        _heldSize = RenderSize;
+        _layoutTimer.Interval = delay > TimeSpan.Zero ? delay : TimeSpan.Zero;
+        _layoutTimer.Start();
         if (!IsResizing)
         {
             IsResizing = true;
             ResizeStarted?.Invoke();
         }
-
-        // 从本轮第一次变更起计时，不因后续的拖动消息延后预览。
-        _heldSize = RenderSize;
-        _layoutTimer.Start();
     }
 
     internal void FinishResize()

@@ -47,6 +47,39 @@ public sealed class FloatingFeedWindowTests(WpfTestHost host)
     }
 
     [Fact]
+    public Task FloatingViewportSignalsOncePerDragAndStopsOnDismiss() => host.RunAsync(() =>
+    {
+        Window owner = CreateOwner();
+        Grid feed = new();
+        FloatingFeedWindow window = new(owner, new FloatingPane(FeedGroup.Chat, 40, 60), feed, "弹幕");
+        try
+        {
+            int starts = 0;
+            window.ResizeStarted += () => starts++;
+            window.Opacity = 0;
+            window.Show();
+            window.UpdateLayout();
+            ResizeViewport viewport = Assert.IsType<ResizeViewport>(feed.Parent);
+            viewport.BeginResize();
+            viewport.BeginResize();
+            Assert.True(window.IsResizing);
+            Assert.Equal(1, starts);
+            viewport.FinishResize();
+            Assert.False(window.IsResizing);
+            viewport.BeginResize();
+            Assert.Equal(2, starts);
+            window.Dismiss();
+            Assert.False(window.IsResizing);
+            Assert.Null(feed.Parent);
+        }
+        finally
+        {
+            window.Dismiss();
+            owner.Close();
+        }
+    });
+
+    [Fact]
     public Task AppearanceAffectsTheForegroundOnlyAndDismissingReleasesTheFeed() => host.RunAsync(() =>
     {
         Window owner = CreateOwner();

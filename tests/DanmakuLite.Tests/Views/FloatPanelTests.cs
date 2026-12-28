@@ -120,6 +120,52 @@ public sealed class FloatPanelTests(WpfTestHost host)
     }
 
     [Fact]
+    public Task ResizePreviewsKeepFloatingGiftsStableAndRestoreTheSavedLayout() => host.RunAsync(() =>
+    {
+        ChatView view = new();
+        Window owner = new() { Content = view, ShowInTaskbar = false, ShowActivated = false };
+        MessageWorkspace workspace = view.Workspace;
+        try
+        {
+            AppSettings settings = new() { ChatLayout = new ChatLayout() };
+            MessageTimeline timeline = new();
+            view.Configure(settings, false);
+            view.Attach(101, timeline);
+            timeline.Accept(new LiveMessage(MessageKind.Gift, "模拟观众", "鲜花", DateTimeOffset.UnixEpoch));
+            Arrange(view, 920);
+            Assert.True(workspace.FloatPanel(FeedGroup.Gift));
+            ChatLayout saved = settings.ChatLayout;
+            int edits = 0;
+            workspace.LayoutEdited += _ => edits++;
+            FloatingFeedWindow window = Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>());
+            object gift = workspace.For(FeedGroup.Gift).Feed.Items[0];
+
+            foreach (int width in new[] { 552, 568, 552 })
+            {
+                workspace.SetViewportSize(new Size(width, 450), preview: true);
+                Assert.Same(window, Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>()));
+            }
+
+            workspace.SetViewportSize(new Size(540, 450), preview: true);
+            Assert.Empty(owner.OwnedWindows);
+            Assert.Same(gift, Assert.Single(workspace.Panes).Feed.Items[0]);
+            workspace.SetViewportSize(new Size(568, 450), preview: true);
+            Assert.Empty(owner.OwnedWindows);
+            workspace.SetViewportSize(new Size(568, 450));
+            Assert.Equal("礼物", Assert.Single(owner.OwnedWindows.OfType<FloatingFeedWindow>()).Title);
+            Assert.Same(gift, workspace.For(FeedGroup.Gift).Feed.Items[0]);
+            Assert.Single(workspace.Panes.SelectMany(pane => pane.Feed.Items.Cast<object>()));
+            Assert.Same(saved, settings.ChatLayout);
+            Assert.Equal(0, edits);
+        }
+        finally
+        {
+            workspace.CloseWindows();
+            owner.Close();
+        }
+    });
+
+    [Fact]
     public Task InvalidOrHiddenSourcesAndSingleColumnNeverOverwriteSavedPanels() => host.RunAsync(() =>
     {
         ChatView view = new();

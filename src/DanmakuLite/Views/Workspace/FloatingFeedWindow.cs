@@ -26,6 +26,7 @@ internal sealed class FloatingFeedWindow : Window
     private bool _dismissed;
 
     internal bool IsResizing => _viewport.IsResizing;
+    internal event Action? ResizeStarted;
     internal event Action? DockRequested;
     internal event Action<FloatingPane>? BoundsChanged;
 
@@ -94,6 +95,7 @@ internal sealed class FloatingFeedWindow : Window
         };
         DockPanel.SetDock(header, Dock.Top);
         _foreground.Children.Add(header);
+        _viewport.ResizeStarted += () => ResizeStarted?.Invoke();
         _viewport.Child = content;
         _foreground.Children.Add(_viewport);
         _frame.Child = _foreground;
@@ -264,6 +266,7 @@ internal sealed class FloatingFeedWindow : Window
         }
 
         _source = null;
+        ResizeStarted = null;
         DockRequested = null;
         BoundsChanged = null;
         _viewport.FinishResize();

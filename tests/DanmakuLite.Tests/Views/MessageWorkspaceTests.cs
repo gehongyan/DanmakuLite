@@ -99,6 +99,20 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         }
     });
 
+    private static async Task<ChatView> OpenResizableViewAsync(HwndSource source, MessageTimeline timeline, int width)
+    {
+        AppSettings settings = new();
+        settings.SwitchPreset("主播");
+        settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
+        settings.ChatLayout = new() { Columns = 3 };
+        ChatView view = Create(settings, timeline);
+        view.Width = width;
+        view.Height = 470;
+        source.RootVisual = view;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        return view;
+    }
+
     private static async Task PreviewAsync(ChatView view, int width)
     {
         TaskCompletionSource preview = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -127,17 +141,9 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     [Fact]
     public Task DraggingPreviewsColumnsAndKeepsIncomingMessagesBeforeRelease() => host.RunTaskAsync(async () =>
     {
-        AppSettings settings = new();
-        settings.SwitchPreset("主播");
-        settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
-        settings.ChatLayout = new() { Columns = 3 };
-        MessageTimeline timeline = new();
-        ChatView view = Create(settings, timeline);
-        view.Width = 540;
-        view.Height = 470;
         using HwndSource source = new(new HwndSourceParameters("Workspace resize") { WindowStyle = 0 });
-        source.RootVisual = view;
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MessageTimeline timeline = new();
+        ChatView view = await OpenResizableViewAsync(source, timeline, 540);
         MessageWorkspace workspace = view.Workspace;
         MessagePane single = Assert.Single(workspace.Panes);
         int changes = 0;
@@ -186,16 +192,8 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
     public Task ReleaseInsideResizeMarginUsesExactWidth(int start, int end, int before, int after) =>
         host.RunTaskAsync(async () =>
         {
-            AppSettings settings = new();
-            settings.SwitchPreset("主播");
-            settings.SetReadMode(LiveEventKind.Enter, ReadMode.Manual);
-            settings.ChatLayout = new() { Columns = 3 };
-            ChatView view = Create(settings, new MessageTimeline());
-            view.Width = start;
-            view.Height = 470;
             using HwndSource source = new(new HwndSourceParameters("Resize margin") { WindowStyle = 0 });
-            source.RootVisual = view;
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ChatView view = await OpenResizableViewAsync(source, new MessageTimeline(), start);
             Assert.Equal(before, view.Workspace.Panes.Count);
             int changes = 0;
             view.Workspace.PanelsChanged += () => changes++;

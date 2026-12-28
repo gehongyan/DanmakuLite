@@ -131,24 +131,31 @@ public sealed class MessageScrollTests(WpfTestHost host)
         Assert.True(top <= 2, $"列表顶部空隙 {top} DIP");
     }
 
-    [Fact]
-    public Task OnlyLiveAppendsCanMoveTheViewAndTheSwitchAppliesImmediately() => host.RunTaskAsync(async () =>
+    private static async Task<ChatView> OpenLiveChatAsync(
+        HwndSource window, AppSettings settings, MessageTimeline timeline, LiveMessage message)
     {
-        using HwndSource window = CreateWindow();
-        MessageTimeline timeline = new();
-        AppSettings settings = new() { AnimationMode = AnimationMode.Always };
         ChatView view = new();
         view.Configure(settings, compact: false);
         view.Attach(101, timeline);
         view.Status(live: true, loggedIn: true);
         window.RootVisual = view;
-        LiveMessage message = new(MessageKind.Chat, "模拟观众", "晚上好", DateTimeOffset.UnixEpoch);
         for (int i = 0; i < 60; i++)
         {
             timeline.Accept(message);
         }
         view.Refresh();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        return view;
+    }
+
+    [Fact]
+    public Task OnlyLiveAppendsCanMoveTheViewAndTheSwitchAppliesImmediately() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource window = CreateWindow();
+        MessageTimeline timeline = new();
+        AppSettings settings = new() { AnimationMode = AnimationMode.Always };
+        LiveMessage message = new(MessageKind.Chat, "模拟观众", "晚上好", DateTimeOffset.UnixEpoch);
+        ChatView view = await OpenLiveChatAsync(window, settings, timeline, message);
         MessagePane pane = Assert.Single(view.Workspace.Panes);
         MessageStackPanel panel = Panel(pane);
         Assert.True(panel.RenderTransform.Value.IsIdentity);
@@ -177,18 +184,9 @@ public sealed class MessageScrollTests(WpfTestHost host)
     {
         using HwndSource window = CreateWindow();
         MessageTimeline timeline = new();
-        ChatView view = new();
-        view.Configure(new AppSettings { AnimationMode = AnimationMode.Always }, compact: false);
-        view.Attach(101, timeline);
-        view.Status(live: true, loggedIn: true);
+        AppSettings settings = new() { AnimationMode = AnimationMode.Always };
         LiveMessage sample = new(MessageKind.Chat, "模拟观众", "晚上好", DateTimeOffset.UnixEpoch);
-        for (int i = 0; i < 60; i++)
-        {
-            timeline.Accept(sample);
-        }
-        view.Refresh();
-        window.RootVisual = view;
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        ChatView view = await OpenLiveChatAsync(window, settings, timeline, sample);
         MessagePane pane = Assert.Single(view.Workspace.Panes);
         MessageStackPanel panel = Panel(pane);
         void Append()
