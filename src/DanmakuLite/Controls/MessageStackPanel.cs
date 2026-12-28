@@ -1,3 +1,4 @@
+using DanmakuLite.Effects;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
@@ -9,6 +10,7 @@ internal sealed class MessageStackPanel : VirtualizingStackPanel
     private bool _initialized;
     private bool _followEnd;
     private MessageScrollAnimation? _motion;
+    internal bool IsWheelScrolling => _motion?.IsWheelScrolling == true;
 
     public MessageStackPanel()
     {
@@ -36,6 +38,29 @@ internal sealed class MessageStackPanel : VirtualizingStackPanel
     {
         _followEnd = false;
         _motion?.Cancel();
+    }
+
+    public override void MouseWheelUp()
+    {
+        PrepareWheel(VerticalOffset > 0);
+        base.MouseWheelUp();
+    }
+
+    public override void MouseWheelDown()
+    {
+        PrepareWheel(VerticalOffset < ExtentHeight - ViewportHeight);
+        base.MouseWheelDown();
+    }
+
+    private void PrepareWheel(bool canMove)
+    {
+        // 让 WPF 处理系统设置的滚动行数、整页滚动和边界。此处只记录排版前的位置。
+        _followEnd = false;
+        if (canMove && IsVisible && Motion.IsEnabledFor(this))
+        {
+            _motion ??= new MessageScrollAnimation(this);
+            _motion.PrepareWheel();
+        }
     }
 
     protected override void OnCleanUpVirtualizedItem(CleanUpVirtualizedItemEventArgs e)

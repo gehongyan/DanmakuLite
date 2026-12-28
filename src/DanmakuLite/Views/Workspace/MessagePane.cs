@@ -113,11 +113,18 @@ internal sealed class MessagePane
 
     internal void StopScrolling() => _panel?.StopScrolling();
 
+    private MessageStackPanel? FindPanel() =>
+        _scroll?.Content is ItemsPresenter presenter
+        && VisualTreeHelper.GetChildrenCount(presenter) == 1
+        && VisualTreeHelper.GetChild(presenter, 0) is MessageStackPanel { IsItemsHost: true } panel
+        && ReferenceEquals(panel.ScrollOwner, _scroll) ? panel : null;
+
     public void Update(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread, bool animate)
     {
         UpdatePins();
         ChatLine? previous = animate ? Messages.FollowingTail : null;
-        if (previous == null)
+        // 回看时更新未读数不能打断滚轮。回到底边若有积压消息，则立即追到最新。
+        if (previous == null && !Paused && !KeepWheelPosition())
         {
             StopScrolling();
         }
@@ -132,10 +139,7 @@ internal sealed class MessagePane
         }
 
         // 先把本次排版的目标设为末尾，避免先排旧视口再排新视口，两次通知辅助功能。
-        if (Feed.IsVisible && Messages.Items.Count > 0 && _scroll?.Content is ItemsPresenter presenter
-            && VisualTreeHelper.GetChildrenCount(presenter) == 1
-            && VisualTreeHelper.GetChild(presenter, 0) is MessageStackPanel { IsItemsHost: true } panel
-            && ReferenceEquals(panel.ScrollOwner, _scroll))
+        if (Feed.IsVisible && Messages.Items.Count > 0 && FindPanel() is { } panel)
         {
             _panel = panel;
             panel.FollowTail(Feed, previous);
@@ -146,6 +150,10 @@ internal sealed class MessagePane
         _panel = null;
         QueueScroll();
     }
+
+    private bool KeepWheelPosition() =>
+        _panel?.IsWheelScrolling == true && Messages.Items.Count != 0 && Messages.Snapshot.Count != 0
+        && ReferenceEquals(Messages.Items[^1], Messages.Snapshot[^1]);
 
     private void Pause(bool paused)
     {
@@ -182,7 +190,11 @@ internal sealed class MessagePane
             return;
         }
 
-        _scroll = scroller;
+        if (_scroll != scroller)
+        {
+            _scroll = scroller;
+            _panel = FindPanel();
+        }
         if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
         {
             // 换行和卡片更新也可能缩短列表，使旧偏移量超过最新的底边。
@@ -203,6 +215,7 @@ internal sealed class MessagePane
     {
         if (e.OriginalSource is ScrollBar { Orientation: Orientation.Vertical } bar)
         {
+            StopScrolling();
             Pause(e.NewValue < bar.Maximum - 1);
         }
     }
