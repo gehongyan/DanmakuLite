@@ -1,0 +1,136 @@
+using System.IO;
+
+namespace DanmakuLite.Services.Images;
+
+internal sealed class ImageDiskCache(
+    string appFolder,
+    long capacity = 128 * 1024 * 1024,
+    int maxFiles = 4096)
+{
+    private readonly ImageCacheDirectory _directory = new(appFolder, capacity, maxFiles);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private long _generation;
+
+    internal long Generation => Interlocked.Read(ref _generation);
+
+    internal Task<long> GetSizeAsync(CancellationToken token) => InspectAsync(false, token);
+
+    internal Task<long> ClearAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Interlocked.Increment(ref _generation);
+        return InspectAsync(true, token);
+    }
+
+    private async Task<long> InspectAsync(bool clear, CancellationToken token)
+    {
+        // 目录扫描可能涉及数千个文件，即使信号量空闲也不能在设置页线程执行。
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            return _directory.Inspect(clear, token);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    // 读写由共享请求在后台发起。磁盘不可用时保留网络加载和内存缓存。
+    internal async Task<byte[]?> ReadAsync(ImageCacheKey key, long generation, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if (generation != Generation || !_directory.Open(create: false))
+            {
+                return null;
+            }
+
+            FileInfo file = new(Path.Combine(_directory.Folder, key.Name));
+            if (!file.Exists || file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return null;
+            }
+
+            DateTime now = DateTime.UtcNow;
+            if (!ImageCacheKey.IsFresh(file, now))
+            {
+                ImageCacheDirectory.TryDelete(file);
+                return null;
+            }
+
+            await using FileStream input = new(file.FullName, FileMode.Open, FileAccess.Read,
+                FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            if (input.Length is <= 0 or > CdnImages.MaxBytes)
+            {
+                return null;
+            }
+
+            byte[] bytes = new byte[input.Length];
+            await input.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+            return bytes;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    internal async Task SaveAsync(ImageCacheKey key, byte[] bytes, long generation, CancellationToken token)
+    {
+        if (bytes.Length is 0 or > CdnImages.MaxBytes || generation != Generation)
+        {
+            return;
+        }
+
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if (generation != Generation || !_directory.Open(create: true)
+                || !_directory.Reserve(bytes.Length, DateTime.UtcNow, token))
+            {
+                return;
+            }
+
+            string target = Path.Combine(_directory.Folder, key.Name);
+            FileInfo staging = new(Path.Combine(_directory.Folder, $"{Guid.NewGuid():N}.part"));
+            bool committed = false;
+            try
+            {
+                await using (FileStream output = new(staging.FullName, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, 4096, FileOptions.Asynchronous))
+                {
+                    await output.WriteAsync(bytes, token).ConfigureAwait(false);
+                }
+
+                token.ThrowIfCancellationRequested();
+                if (generation == Generation)
+                {
+                    File.Move(staging.FullName, target, overwrite: true);
+                    committed = true;
+                }
+            }
+            finally
+            {
+                if (!committed)
+                {
+                    ImageCacheDirectory.TryDelete(staging);
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // 缓存写入失败不能影响已经解码的图片。
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+}

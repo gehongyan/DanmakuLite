@@ -1,12 +1,10 @@
-using System.Net;
-using System.Runtime.InteropServices;
-
 namespace DanmakuLite.Services.Images;
 
 internal static class CdnImages
 {
-    private const int MaxBytes = 2 * 1024 * 1024;
-    private static readonly SemaphoreSlim Slots = new(3, 3);
+    internal const int MaxBytes = 2 * 1024 * 1024;
+    private static readonly ImageDiskCache Disk = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DanmakuLite"));
     private static readonly HttpClient Client = new(new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
@@ -14,6 +12,20 @@ internal static class CdnImages
         ConnectTimeout = TimeSpan.FromSeconds(4),
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     });
+
+    private static readonly CdnImageLoader Loader = new(Client, Disk);
+
+    // 设置页在 UI 线程清理控件持有的缓存，确保可见图片安全脱离索引，再清理共享请求和磁盘。
+    internal static event Action? CacheCleared;
+
+    internal static Task<long> GetCacheSizeAsync(CancellationToken token = default) => Disk.GetSizeAsync(token);
+
+    internal static Task<long> ClearCacheAsync(CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        CacheCleared?.Invoke();
+        return Loader.ClearAsync(token);
+    }
 
     internal static Uri? ParseUrl(string? value, bool upgradeHttp = false)
     {
@@ -52,63 +64,10 @@ internal static class CdnImages
         return null;
     }
 
-    internal static async Task<T?> FetchAsync<T>(Uri uri, Func<T?> cached, Func<Stream, T?> decode,
-        CancellationToken token) where T : class
-    {
-        if (ParseUrl(uri.AbsoluteUri) == null)
-        {
-            return null;
-        }
-        try
-        {
-            await Slots.WaitAsync(token).ConfigureAwait(false);
-            try
-            {
-                return cached() ?? await DownloadAsync(uri, decode, token).ConfigureAwait(false);
-            }
-            finally
-            {
-                Slots.Release();
-            }
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or IOException
-            or NotSupportedException or FormatException or InvalidOperationException or ArgumentException
-            or COMException or OverflowException)
-        {
-            // 下载或解码失败时保留文字，不记录图片地址。
-            return null;
-        }
-    }
-
-    private static async Task<T?> DownloadAsync<T>(Uri uri, Func<Stream, T?> decode, CancellationToken token)
-        where T : class
-    {
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(8));
-        CancellationToken ct = timeout.Token;
-        using HttpResponseMessage response = await Client.GetAsync(
-            uri,
-            HttpCompletionOption.ResponseHeadersRead,
-            ct)
-            .ConfigureAwait(false);
-        if (response.StatusCode != HttpStatusCode.OK
-            || response.Content.Headers.ContentLength is <= 0 or > MaxBytes
-            || response.Content.Headers.ContentType?.MediaType?.StartsWith(
-                "image/",
-                StringComparison.OrdinalIgnoreCase) != true)
-        {
-            return null;
-        }
-
-        await response.Content.LoadIntoBufferAsync(MaxBytes, ct).ConfigureAwait(false);
-        using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        // 网络读取同步完成时也不在 UI 线程解码，且整个解码过程都在流的有效期内。
-        if (!Thread.CurrentThread.IsThreadPoolThread)
-        {
-            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
-        }
-
-        ct.ThrowIfCancellationRequested();
-        return decode(stream);
-    }
+    internal static Task<T?> FetchAsync<T>(
+        Uri uri,
+        Func<T?> cached,
+        Func<Stream, T?> decode,
+        CancellationToken token,
+        bool avatar = false) where T : class => Loader.FetchAsync(uri, cached, decode, token, avatar);
 }
