@@ -1,5 +1,7 @@
+using Avalonia.Automation;
 using Avalonia.Controls.Templates;
 using DanmakuLite.Desktop.Shell;
+using DanmakuLite.ViewModels.Settings;
 
 namespace DanmakuLite.Desktop.Views.Settings;
 
@@ -7,14 +9,35 @@ internal sealed class AboutSection(DesktopShell shell)
 {
     private const string Repository = "https://github.com/gehongyan/DanmakuLite";
 
-    internal Control Build()
+    internal Control Build(ImageCacheViewModel? imageCache)
     {
         Button source = Ui.Button("代码仓库", () => shell.Desktop.Open(Repository), "link");
         Button versions = Ui.Button("发布记录", () => shell.Desktop.Open($"{Repository}/releases"), "link");
         Button licenses = Ui.Button("开源许可", () => _ = ShowLicenses(), "link");
         source.IsEnabled = versions.IsEnabled = !shell.Context.Demo;
         return Fields.Section("关于浮幕", Ui.Text("Avalonia 客户端 · 本地预览版", "subtle"),
-            Ui.Inline(3, source, versions, licenses));
+            Ui.Inline(3, source, versions, licenses), ImageCacheRow(imageCache));
+    }
+
+    internal static Grid ImageCacheRow(ImageCacheViewModel? imageCache)
+    {
+        TextBlock status = Ui.Text(imageCache?.Status ?? "离线演示", "subtle");
+        ToolTip.SetTip(status, "图片缓存占用的磁盘空间");
+        Button clear = Ui.Button("清除缓存", () => _ = imageCache?.ClearAsync(), "link");
+        AutomationProperties.SetName(clear, "清除图片缓存");
+        ToolTip.SetTip(clear, ImageCacheViewModel.Help);
+        clear.IsEnabled = imageCache is { IsClearing: false };
+        if (imageCache != null)
+        {
+            imageCache.Changed += () =>
+            {
+                status.Text = imageCache.Status;
+                clear.IsEnabled = !imageCache.IsClearing;
+            };
+        }
+        Grid row = Ui.Row("Auto,*,Auto", Ui.Text("图片缓存"), status, clear);
+        row.ColumnSpacing = 8;
+        return row;
     }
 
     private async Task ShowLicenses()

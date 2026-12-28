@@ -8,6 +8,7 @@ using DanmakuLite.Services.Ffmpeg;
 using DanmakuLite.Speech;
 using DanmakuLite.Translation;
 using DanmakuLite.Updates;
+using DanmakuLite.ViewModels.Settings;
 using Microsoft.Win32;
 
 namespace DanmakuLite.Views;
@@ -15,6 +16,7 @@ namespace DanmakuLite.Views;
 /// <summary>管理全局设置与当前模式的布局、事件和快捷操作。</summary>
 public partial class SettingsView
 {
+    private readonly ImageCacheViewModel _imageCache;
     private AppSettings? _settings;
     private bool _keyReady;
     private bool _light;
@@ -44,9 +46,15 @@ public partial class SettingsView
     public event Action<SpeechLanguage>? LanguageChanged;
 
     /// <summary>创建设置页并连接各分区的编辑控件。</summary>
-    public SettingsView()
+    public SettingsView() : this(new ImageCacheViewModel()) { }
+
+    internal SettingsView(ImageCacheViewModel imageCache)
     {
         InitializeComponent();
+        _imageCache = imageCache;
+        _imageCache.Changed += ShowImageCache;
+        ClearImageCache.ToolTip = ImageCacheViewModel.Help;
+        ShowImageCache();
         PresetPanel.Changed += PresetChanged;
         Shortcuts.Changed += () => Changed?.Invoke();
         EventsPanel.Changed += () =>
@@ -63,12 +71,24 @@ public partial class SettingsView
         RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible)
+            if (IsVisible)
+            {
+                _ = _imageCache.RefreshAsync();
+            }
+            else
             {
                 CancelRecording();
             }
         };
     }
+
+    private void ShowImageCache()
+    {
+        ImageCacheStatus.Text = _imageCache.Status;
+        ClearImageCache.IsEnabled = !_imageCache.IsClearing;
+    }
+
+    private async void ClearImageCacheClick(object sender, RoutedEventArgs e) => await _imageCache.ClearAsync();
 
     internal void Open(AppSettings settings, Account? account, bool registered)
     {

@@ -7,6 +7,7 @@ using DanmakuLite.Interop;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
+using DanmakuLite.ViewModels.Settings;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -74,6 +75,42 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
         Assert.Equal(AnimationMode.Off, settings.AnimationMode);
         view.Open(new AppSettings(), null, true);
         Assert.True(view.AnimationAuto.IsChecked);
+    });
+
+    [Fact]
+    public Task ClearingImagesKeepsSettingsAndBothColumnLayoutsStable() => host.RunTaskAsync(async () =>
+    {
+        TaskCompletionSource<long> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ImageCacheViewModel cache = new(_ => Task.FromResult(128L * 1024 * 1024), _ => pending.Task);
+        SettingsView view = new(cache);
+        view.Open(new AppSettings(), null, true);
+        view.Changed += () => throw new InvalidOperationException("清理缓存不应保存设置");
+        await cache.RefreshAsync();
+        Assert.Equal("128 MiB", view.ImageCacheStatus.Text);
+        Assert.Equal("清除缓存", view.ClearImageCache.Content);
+        Assert.Equal(ImageCacheViewModel.Help, view.ClearImageCache.ToolTip);
+        foreach (int width in new[] { 798, 680, 336, 288, 798 })
+        {
+            Layout(view, width, 769);
+            AssertOrder(view.Primary, view.UpdateAction, view.ClearImageCache);
+            Assert.True(view.ImageCacheStatus.ActualWidth >= 90);
+        }
+
+        cache.Changed += () =>
+        {
+            if (!cache.IsClearing)
+            {
+                finished.TrySetResult();
+            }
+        };
+        view.ClearImageCache.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(view.ClearImageCache.IsEnabled);
+        Assert.Equal("正在清除…", view.ImageCacheStatus.Text);
+        pending.SetResult(0);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.True(view.ClearImageCache.IsEnabled);
+        Assert.Equal("已清除 · 0 B", view.ImageCacheStatus.Text);
     });
 
     [Fact]

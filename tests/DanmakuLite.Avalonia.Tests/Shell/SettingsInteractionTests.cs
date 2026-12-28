@@ -5,12 +5,32 @@ using DanmakuLite.Desktop.Views.Settings;
 using DanmakuLite.Desktop.Views.Tools;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Translation;
+using DanmakuLite.ViewModels.Settings;
 
 namespace DanmakuLite.Desktop.Tests.Shell;
 
 [Collection(nameof(UiCollection))]
 public sealed class SettingsInteractionTests(UiHost ui)
 {
+    [Fact]
+    public Task ImageCacheActionUpdatesUsageAndStaysUnavailableInDemo() => ui.RunAsync(async () =>
+    {
+        Grid demo = AboutSection.ImageCacheRow(null);
+        Assert.False(Assert.Single(demo.Children.OfType<Button>()).IsEnabled);
+
+        ImageCacheViewModel cache = new(_ => Task.FromResult(0L), _ => Task.FromResult(0L));
+        Grid row = AboutSection.ImageCacheRow(cache);
+        await cache.RefreshAsync();
+        Button clear = Assert.Single(row.Children.OfType<Button>());
+        Assert.Equal("清除缓存", clear.Content);
+        Assert.Equal(ImageCacheViewModel.Help, ToolTip.GetTip(clear));
+        TextBlock status = Assert.Single(row.Children.OfType<TextBlock>(), item => item.Text == "0 B");
+        Assert.True(clear.IsEnabled);
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("已清除 · 0 B", status.Text);
+        Assert.True(clear.IsEnabled);
+    });
+
     [Theory]
     [InlineData(Key.A, KeyModifiers.Control | KeyModifiers.Alt, "Ctrl+Alt+A")]
     [InlineData(Key.F8, KeyModifiers.None, "F8")]

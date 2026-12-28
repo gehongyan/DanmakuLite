@@ -21,8 +21,8 @@
         <ScrollViewer x:Name="SettingsScroll"
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="Primary" Margin="18,12,18,14">
-                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
+            <StackPanel x:Name="Primary" Margin="18,10,18,10">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,9">
                     <DockPanel>
                         <controls:Avatar x:Name="Face" Width="40" Height="40" Margin="0,0,10,0"/>
                         <Button x:Name="AccountAction"
@@ -35,7 +35,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <DockPanel Margin="0,10,0,6">
+                <DockPanel Margin="0,8,0,4">
                     <TextBlock Text="外观" Style="{StaticResource SettingsTitle}" Margin="0" VerticalAlignment="Center"/>
                     <Button x:Name="EditColors" Style="{StaticResource Link}" Margin="9,0,0,0" Content="自定义配色"
                             FontSize="12" Click="EditColorsClick" ToolTip="分别编辑深色和浅色。跟随系统或背景时自动切换两套配色。"/>
@@ -195,8 +195,8 @@
                     Foreground="{DynamicResource Gold}"
                     TextWrapping="Wrap"
                     FontSize="12"/>
-                <TextBlock Text="字幕" Style="{StaticResource SettingsTitle}"/>
-                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,8">
+                <TextBlock Text="字幕" Style="{StaticResource SettingsTitle}" Margin="0,8,0,5"/>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
                     <StackPanel>
                         <StackPanel x:Name="SpeechChoices" Margin="0,0,0,6">
                             <DockPanel>
@@ -312,7 +312,7 @@
                             ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                     </StackPanel>
                 </Border>
-                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,7,0,5">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,4,0,4">
                     <StackPanel>
                         <TextBlock Text="翻译" Style="{StaticResource SettingsTitle}" Margin="0,4,0,5"/>
                         <DockPanel Height="28">
@@ -333,7 +333,7 @@
                     </StackPanel>
                 </Border>
                 <StackPanel x:Name="About">
-                    <Grid Margin="0,7,0,1">
+                    <Grid Margin="0,5,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition/>
@@ -362,9 +362,17 @@
                         <TextBlock x:Name="UpdateStatus" Margin="7,0" VerticalAlignment="Center" TextWrapping="Wrap"
                                    FontSize="12" Visibility="Collapsed" Foreground="{DynamicResource Muted}"/>
                     </WrapPanel>
+                    <DockPanel>
+                        <TextBlock Text="图片缓存" VerticalAlignment="Center"/>
+                        <Button x:Name="ClearImageCache" DockPanel.Dock="Right" Style="{StaticResource Link}"
+                                Content="清除缓存" Click="ClearImageCacheClick" AutomationProperties.Name="清除图片缓存"/>
+                        <TextBlock x:Name="ImageCacheStatus" Margin="8,0" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                                   ToolTip="图片缓存占用的磁盘空间" AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
                     <Border
                         BorderBrush="{DynamicResource Line}"
-                        BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,5,0,0">
+                        BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0,4,0,0">
                         <DockPanel>
                             <Button
                                 Style="{StaticResource Link}"
