@@ -21,7 +21,11 @@ def load(path):
             groups[key].append(record)
 
     period = config["Interval"]
-    workloads = [(1, 480, False)] + [(size, period, size == 12) for size in (1, 2, 12, 60, 120)]
+    split = config.get("split", False)
+    if split:
+        workloads = [(size, period, True) for size in (12, 120)]
+    else:
+        workloads = [(1, 480, False)] + [(size, period, size == 12) for size in (1, 2, 12, 60, 120)]
     if set(groups) != {(*work, enabled) for work in workloads for enabled in (False, True)}:
         raise ValueError("Expected a pair for every scroll workload.")
     for key, runs in groups.items():
@@ -29,6 +33,8 @@ def load(path):
         if sorted(r["round"] for r in runs) != list(range(config["rounds"])) or any(
                 r["batches"] != batches for r in runs):
             raise ValueError(f"Unbalanced rounds or batch counts: {key}")
+        if split and any(len(r.get("paneAnimations", [])) != 3 for r in runs):
+            raise ValueError(f"Missing per-pane animation counts: {key}")
     return config, groups
 
 
@@ -59,7 +65,15 @@ def summarize(runs, processors):
         "misses": sum(r["misses"] for r in runs),
         "gaps": sum(r["gaps"] for r in runs),
         "max_rows": max(r["maxRows"] for r in runs),
+        **pane_counts(runs),
     }
+
+
+def pane_counts(runs):
+    if len(runs[0].get("paneAnimations", [])) != 3:
+        return {}
+    return {key: sum(r["paneAnimations"][i] for r in runs)
+            for i, key in enumerate(("chat_animations", "gift_animations", "sc_animations"))}
 
 
 def main():

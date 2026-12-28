@@ -47,20 +47,26 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 & ./Wpf/bin/Release/net10.0-windows/win-x64/DanmakuLite.RenderLab.Wpf.exe --scroll |
     Set-Content -Encoding utf8 "$out/scroll.jsonl"
 python -B tools/summarize_scroll.py "$out/scroll.jsonl"
+& ./Wpf/bin/Release/net10.0-windows/win-x64/DanmakuLite.RenderLab.Wpf.exe --scroll --split |
+    Set-Content -Encoding utf8 "$out/split.jsonl"
+python -B tools/summarize_scroll.py "$out/split.jsonl"
 ```
 
 回放使用实际的消息时间线、筛选、WPF 面板和行模板，离线预填 500 条，关闭礼物图下载。
 每种负载用相同数据成对回放，预热后跑四轮，每轮交换开关顺序。低频每 480 ms 追加一条，
 其余每 120 ms 追加 1、2、12、60、120 条。每批 12 条混合弹幕、礼物和 SC，其余为纯弹幕。
-开启动画组绕过系统环境限制，保留面板的自适应降级。首行的 `CanAnimate` 表示此环境下正式客户端是否允许动画。
+`--split` 使用弹幕、礼物、SC 三栏分别显示混合消息，每栏宽 400 DIP，每 120 ms 追加 12 或 120 条。
+开启动画组绕过系统环境限制，保留面板的自适应降级。首行的 `CanAnimate` 表示「自动」在当前环境是否启用动画。
 远程桌面或纯软件渲染下的结果不能代表本地硬件加速。
 
 - `layout_p95_ms` 从追加开始到更新布局、调度器执行后台优先级回调为止，不包括等待整段动画播放。
   `input_p95_ms` 是后台线程投递到 UI 输入优先级队列后的等待时间。两者均合并四轮样本计算，不等同于屏幕帧率。
 - `cpu_machine_pct` 为进程 CPU 时间占所有逻辑处理器的比例，`cpu_core_pct` 以单核为 100%。
   CPU、托管分配速率和阶段结束时的工作集取各轮中位数。工作集包含 WPF 缓存及其他阶段遗留的内存。
-- `animations` 是布局后检测到正位移的批次数。`late` 表示批次耗时超过投送间隔，
-  `misses` 和 `gaps` 分别检查扣除动画位移后的末行对齐和可见列表顶部空隙，容差 2 DIP。
+- `animations` 是布局后至少一栏检测到正位移的批次数。三栏模式另有各栏动画次数，`max_rows` 为各栏合计的峰值。
+- `late` 表示批次耗时超过投送间隔，`misses` 和 `gaps` 分别检查扣除动画位移后的末行对齐和可见区域内的空隙，
+  容差 2 DIP。异常批次的序号、栏索引、位移、底边偏差和剩余滚动距离保存在原始样本的 `anomalies` 中。
+  每组计时结束后再等待 220 ms，确保所有栏位移归零、末行对齐且视口无空隙。
 
 ## 负载与校验
 

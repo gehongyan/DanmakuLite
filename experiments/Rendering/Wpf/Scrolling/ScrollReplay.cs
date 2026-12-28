@@ -4,20 +4,25 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DanmakuLite.Bilibili.Messages;
+using DanmakuLite.Controls;
 using DanmakuLite.Effects;
 
 namespace RenderLab.WpfApp.Scrolling;
 
 internal static class ScrollReplay
 {
-    private const int Interval = 120;
+    private const int Interval = MessageListBox.RefreshIntervalMs;
 
     internal static async Task RunAsync(string[] args)
     {
         bool quick = args.Contains("--quick");
+        bool split = args.Contains("--split");
         int rounds = quick ? 1 : 4;
         int batches = quick ? 10 : 50;
-        ScrollWindow window = new();
+        (int Size, int Period)[] loads = split
+            ? [(12, Interval), (120, Interval)]
+            : [(1, 480), (1, Interval), (2, Interval), (12, Interval), (60, Interval), (120, Interval)];
+        ScrollWindow window = new(split);
         try
         {
             window.Show();
@@ -29,6 +34,7 @@ internal static class ScrollReplay
                 Scale = VisualTreeHelper.GetDpi(window).DpiScaleY,
                 Processors = Environment.ProcessorCount,
                 Interval,
+                split,
                 rounds,
                 batches
             }));
@@ -36,12 +42,9 @@ internal static class ScrollReplay
 
             for (int round = 0; round < rounds; round++)
             {
-                foreach ((int size, int period) in new[]
+                foreach ((int size, int period) in loads)
                 {
-                    (1, 480), (1, Interval), (2, Interval), (12, Interval), (60, Interval), (120, Interval)
-                })
-                {
-                    bool mixed = size == 12;
+                    bool mixed = split || size == 12;
                     int steps = period == Interval ? batches : batches / 2;
                     LiveMessage[] messages = Messages(size * steps, mixed);
                     for (int run = 0; run < 2; run++)
@@ -51,7 +54,15 @@ internal static class ScrollReplay
                         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                         await Task.Delay(550);
                         window.Inspect();
-                        await MeasureAsync(window, messages, round, size, period, steps, mixed, enabled);
+                        string result = await MeasureAsync(
+                            window, messages, round, size, period, steps, mixed, enabled);
+                        await Task.Delay(220);
+                        var settled = window.Inspect();
+                        if (settled.Animated || !settled.AtEnd || settled.Gap)
+                        {
+                            throw new InvalidOperationException($"回放结束后仍有位移、空隙或未跟到底部，批量 {size}。");
+                        }
+                        Console.WriteLine(result);
                     }
                 }
             }
@@ -69,7 +80,7 @@ internal static class ScrollReplay
         {
             int count = quick ? 10 : 48;
             int burst = mixed ? 12 : 120;
-            LiveMessage[] warmup = Messages((burst + 1) * count, mixed);
+            LiveMessage[] warmup = Messages((burst + 1) * count, mixed || window.PaneCount > 1);
             window.Reset(warmup);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             for (int i = 0; i < count * 2; i++)
@@ -97,11 +108,13 @@ internal static class ScrollReplay
         return messages;
     }
 
-    private static async Task MeasureAsync(ScrollWindow window, LiveMessage[] messages, int round, int size,
+    private static async Task<string> MeasureAsync(ScrollWindow window, LiveMessage[] messages, int round, int size,
         int period, int batches, bool mixed, bool enabled)
     {
         using Process process = Process.GetCurrentProcess();
         double[] timings = new double[batches];
+        int[] paneAnimations = new int[window.PaneCount];
+        List<ScrollAnomaly> anomalies = [];
         int animations = 0, misses = 0, gaps = 0, maxRows = 0;
         using InputDelayProbe probe = new();
         process.Refresh();
@@ -115,7 +128,7 @@ internal static class ScrollReplay
             window.Append(messages, size, enabled);
             await Dispatcher.Yield(DispatcherPriority.Background);
             timings[i] = Math.Round(Stopwatch.GetElapsedTime(tick).TotalMilliseconds, 3);
-            var state = window.Inspect();
+            var state = window.Inspect(paneAnimations, anomalies);
             animations += state.Animated ? 1 : 0;
             misses += state.AtEnd ? 0 : 1;
             gaps += state.Gap ? 1 : 0;
@@ -130,7 +143,7 @@ internal static class ScrollReplay
         process.Refresh();
         double cpuMs = (process.TotalProcessorTime - cpu).TotalMilliseconds;
         long bytes = GC.GetTotalAllocatedBytes(true) - allocated;
-        Console.WriteLine(JsonSerializer.Serialize(new
+        return JsonSerializer.Serialize(new
         {
             round,
             size,
@@ -142,13 +155,15 @@ internal static class ScrollReplay
             cpuMs,
             bytes,
             animations,
+            paneAnimations,
             misses,
             gaps,
+            anomalies,
             maxRows,
             gen0 = GC.CollectionCount(0) - collections,
             workingSet = process.WorkingSet64,
             timings,
             input = probe.Samples
-        }));
+        });
     }
 }
