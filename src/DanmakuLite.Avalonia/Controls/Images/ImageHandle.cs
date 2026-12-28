@@ -17,7 +17,6 @@ internal sealed class ImageHandle(ImageCache cache, ImageEntry entry, Action cha
         }
 
         _disposed = true;
-        entry.Unsubscribe(changed);
-        cache.Trim();
+        cache.Release(entry, changed);
     }
 }

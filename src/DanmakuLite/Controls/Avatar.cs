@@ -15,8 +15,6 @@ public sealed class Avatar : CdnThumbnail
     private static readonly Typeface Font = new(new FontFamily("Microsoft YaHei UI"),
         FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
-    private static readonly Dictionary<string, TaskCompletionSource<BitmapSource?>> Fetching = [];
-
     /// <summary>创建按比例填充圆形区域的头像。</summary>
     public Avatar() : base(Stretch.UniformToFill) { }
 
@@ -28,7 +26,7 @@ public sealed class Avatar : CdnThumbnail
     }
 
     private protected override Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
-        LoadAvatarAsync(uri, base.GetImageAsync, token);
+        LoadAvatarAsync(Images, uri, static (source, ct) => LoadAsync(source, ThumbnailSize, ct, avatar: true), token);
 
     internal static Uri? CroppedSource(Uri original)
     {
@@ -52,73 +50,34 @@ public sealed class Avatar : CdnThumbnail
     }
 
     internal static async Task<BitmapSource?> LoadAvatarAsync(
+        ThumbnailCache cache,
         Uri original,
         Func<Uri, CancellationToken, Task<BitmapSource?>> load,
         CancellationToken token)
     {
-        if (CroppedSource(original) is not { } cropped)
+        if (token.IsCancellationRequested)
         {
-            return await load(original, token).ConfigureAwait(false);
+            return null;
         }
-        // 同一头像可同时出现在房间列表和标题栏。复用已成功的任一路径，避免重复试探失败的缩略地址。
-        TaskCompletionSource<BitmapSource?> owner;
-        while (true)
+
+        int generation = cache.Generation;
+        if (CroppedSource(original) is { } cropped)
         {
-            if (token.IsCancellationRequested)
+            // 同一头像可出现在多个控件中，任一地址已成功时都无需再尝试裁剪。
+            if ((cache.Find(cropped, ThumbnailSize) ?? cache.Find(original, ThumbnailSize)) is { } cached)
             {
-                return null;
+                return cached;
             }
 
-            Task<BitmapSource?> pending;
-            lock (Fetching)
+            BitmapSource? image = await cache.GetAsync(cropped, ThumbnailSize, load, token).ConfigureAwait(false);
+            // 清理操作只会取消共享加载，控件本身可能仍可见，不能据此再下载原图。
+            if (image != null || token.IsCancellationRequested || generation != cache.Generation)
             {
-                if ((CachedThumbnail(cropped) ?? CachedThumbnail(original)) is { } cached)
-                {
-                    return cached;
-                }
-
-                if (!Fetching.TryGetValue(original.AbsoluteUri, out TaskCompletionSource<BitmapSource?>? current))
-                {
-                    owner = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    Fetching.Add(original.AbsoluteUri, owner);
-                    break;
-                }
-                pending = current.Task;
-            }
-            try
-            {
-                return await pending.WaitAsync(token).ConfigureAwait(false);
-            }
-            // 最先请求的控件被回收，仍在显示头像的控件可接手。
-            catch (OperationCanceledException) { }
-        }
-        BitmapSource? image = null;
-        try
-        {
-            image = await load(cropped, token).ConfigureAwait(false);
-            if (image == null && !token.IsCancellationRequested)
-            {
-                image = await load(original, token).ConfigureAwait(false);
-            }
-
-            return image;
-        }
-        finally
-        {
-            lock (Fetching)
-            {
-                Fetching.Remove(original.AbsoluteUri);
-            }
-
-            if (token.IsCancellationRequested)
-            {
-                owner.SetCanceled(token);
-            }
-            else
-            {
-                owner.SetResult(image);
+                return image;
             }
         }
+
+        return await cache.GetAsync(original, ThumbnailSize, load, token).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>

@@ -4,57 +4,79 @@ using SkiaSharp;
 
 namespace DanmakuLite.Desktop.Controls.Images;
 
-internal sealed class ImageCache(bool offline) : IDisposable
+// 所有订阅与淘汰操作都在 UI 线程完成，图像下载和解码在后台进行。
+internal sealed class ImageCache : IDisposable
 {
-    private const int Capacity = 64;
-    private const int ThumbnailSize = 96;
     private readonly Dictionary<(Uri, int), LinkedListNode<ImageEntry>> _entries = [];
-    private readonly LinkedList<ImageEntry> _recency = new();
-    private int _pixels;
+    private readonly LinkedList<ImageEntry> _recency = [];
+    private readonly Func<Uri, int, bool, CancellationToken, Task<Bitmap?>> _load;
+    private readonly bool _offline;
+    private long _bytes;
     private bool _disposed;
 
-    internal ImageHandle? Acquire(string? url, Action changed, bool preview = false)
+    internal ImageCache(bool offline, Func<Uri, int, bool, CancellationToken, Task<Bitmap?>>? load = null)
     {
-        if (offline || _disposed || CdnImages.ParseUrl(url, upgradeHttp: true) is not { } uri)
+        _offline = offline;
+        _load = load ?? FetchAsync;
+        if (!offline)
+        {
+            CdnImages.CacheCleared += Clear;
+        }
+    }
+
+    internal ImageHandle? Acquire(string? url, Action changed, bool preview = false, bool avatar = false)
+    {
+        if (_offline || _disposed || CdnImages.ParseUrl(url, upgradeHttp: true) is not { } uri)
         {
             return null;
         }
 
-        int size = preview ? 320 : ThumbnailSize;
+        int size = preview ? ImageCacheLimits.PreviewSize : ImageCacheLimits.ThumbnailSize;
         if (_entries.TryGetValue((uri, size), out LinkedListNode<ImageEntry>? node))
         {
-            if (!node.Value.Active && node.Value.FailedAt is { } failed
-                && DateTime.UtcNow - failed > TimeSpan.FromMinutes(1))
-            {
-                Remove(node);
-            }
-            else
+            if (node != _recency.First)
             {
                 _recency.Remove(node);
                 _recency.AddFirst(node);
-                node.Value.Subscribe(changed);
-                return new ImageHandle(this, node.Value, changed);
             }
+            node.Value.Subscribe(changed);
+            return new ImageHandle(this, node.Value, changed);
         }
 
         ImageEntry entry = new(uri, size);
         entry.Subscribe(changed);
-        _entries.Add((uri, size), _recency.AddFirst(entry));
-        _ = LoadAsync(entry);
+        node = _recency.AddFirst(entry);
+        _entries.Add((uri, size), node);
+        _ = LoadAsync(node, avatar);
         Trim();
         return new ImageHandle(this, entry, changed);
     }
 
-    private async Task LoadAsync(ImageEntry entry)
+    private static Task<Bitmap?> FetchAsync(Uri uri, int size, bool avatar, CancellationToken token) =>
+        CdnImages.FetchAsync(uri, static () => null, stream => Decode(stream, size), token, avatar);
+
+    private async Task LoadAsync(LinkedListNode<ImageEntry> node, bool avatar)
     {
+        ImageEntry entry = node.Value;
         CancellationToken token = entry.Token;
-        Bitmap? image = await CdnImages.FetchAsync<Bitmap>(entry.Uri, static () => null,
-            stream => Decode(stream, entry.Size), token);
-        if (!token.IsCancellationRequested && image != null)
+        Bitmap? image = await _load(entry.Uri, entry.Size, avatar, token);
+        if (token.IsCancellationRequested)
         {
-            _pixels += image.PixelSize.Width * image.PixelSize.Height;
+            image?.Dispose();
+            return;
         }
-        entry.Complete(image);
+
+        if (image == null)
+        {
+            // 失败重试的间隔统一由共享下载层管理。
+            Remove(node);
+            return;
+        }
+
+        long bytes = ImageCacheLimits.BitmapBytes(
+            image.PixelSize.Width, image.PixelSize.Height, image.Format?.BitsPerPixel ?? 32);
+        _bytes += bytes;
+        entry.Complete(image, bytes);
         Trim();
     }
 
@@ -78,10 +100,35 @@ internal sealed class ImageCache(bool offline) : IDisposable
             : Bitmap.DecodeToHeight(encoded, Math.Min(size, height));
     }
 
-    internal void Trim()
+    internal void Release(ImageEntry entry, Action changed)
+    {
+        entry.Unsubscribe(changed);
+        if (entry.Active)
+        {
+            return;
+        }
+
+        if (!_entries.TryGetValue((entry.Uri, entry.Size), out LinkedListNode<ImageEntry>? node)
+            || node.Value != entry)
+        {
+            // 清理后可能已有新的同名条目。旧位图由最后一个句柄释放。
+            entry.Dispose();
+        }
+        else if (entry.Bitmap == null)
+        {
+            Remove(node);
+        }
+        else
+        {
+            Trim();
+        }
+    }
+
+    private void Trim()
     {
         LinkedListNode<ImageEntry>? node = _recency.Last;
-        while (node != null && (_entries.Count > Capacity || _pixels > Capacity * ThumbnailSize * ThumbnailSize))
+        while (node != null && (_entries.Count > ImageCacheLimits.MaximumEntries
+            || _bytes > ImageCacheLimits.MaximumBytes))
         {
             LinkedListNode<ImageEntry>? older = node.Previous;
             if (!node.Value.Active)
@@ -94,22 +141,39 @@ internal sealed class ImageCache(bool offline) : IDisposable
 
     private void Remove(LinkedListNode<ImageEntry> node)
     {
-        _recency.Remove(node);
         ImageEntry entry = node.Value;
         _entries.Remove((entry.Uri, entry.Size));
-        _pixels -= entry.Pixels;
+        _recency.Remove(node);
+        _bytes -= entry.Bytes;
         entry.Dispose();
+    }
+
+    internal void Clear()
+    {
+        foreach (ImageEntry entry in _recency)
+        {
+            if (_disposed || !entry.Active || entry.Bitmap == null)
+            {
+                entry.Dispose();
+            }
+        }
+        _entries.Clear();
+        _recency.Clear();
+        _bytes = 0;
     }
 
     public void Dispose()
     {
-        _disposed = true;
-        foreach (ImageEntry entry in _recency)
+        if (_disposed)
         {
-            entry.Dispose();
+            return;
         }
-        _entries.Clear();
-        _recency.Clear();
-        _pixels = 0;
+
+        _disposed = true;
+        if (!_offline)
+        {
+            CdnImages.CacheCleared -= Clear;
+        }
+        Clear();
     }
 }

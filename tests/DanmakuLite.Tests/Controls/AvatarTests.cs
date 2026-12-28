@@ -49,6 +49,7 @@ public class AvatarTests
     [InlineData(false)]
     public async Task SimultaneousRequestsShareTheSuccessfulThumbnailOrFallback(bool supported)
     {
+        ThumbnailCache cache = new();
         Uri uri = new($"https://i0.hdslb.com/bfs/face/cache-{supported}.jpg");
         Uri? cropped = Avatar.CroppedSource(uri);
         Assert.NotNull(cropped);
@@ -65,16 +66,15 @@ public class AvatarTests
                 return null;
             }
 
-            CdnThumbnail.CacheImage(source, 96, bitmap);
             return bitmap;
         }
 
-        Task<BitmapSource?> first = Avatar.LoadAvatarAsync(uri, Fetch, default);
-        Task<BitmapSource?> second = Avatar.LoadAvatarAsync(uri, Fetch, default);
+        Task<BitmapSource?> first = Avatar.LoadAvatarAsync(cache, uri, Fetch, default);
+        Task<BitmapSource?> second = Avatar.LoadAvatarAsync(cache, uri, Fetch, default);
         ready.SetResult();
         Assert.Same(bitmap, await first);
         Assert.Same(bitmap, await second);
-        Assert.Same(bitmap, await Avatar.LoadAvatarAsync(uri, Fetch, default));
+        Assert.Same(bitmap, await Avatar.LoadAvatarAsync(cache, uri, Fetch, default));
         Assert.Equal(supported ? new[] { cropped } : new[] { cropped, uri }, requests);
     }
 
@@ -83,12 +83,64 @@ public class AvatarTests
     {
         using CancellationTokenSource cancellation = new();
         Uri uri = new("https://i0.hdslb.com/bfs/face/cancelled.png");
-        BitmapSource? image = await Avatar.LoadAvatarAsync(uri, (source, _) =>
+        BitmapSource? image = await Avatar.LoadAvatarAsync(new ThumbnailCache(), uri, (source, _) =>
         {
             Assert.Equal(Avatar.CroppedSource(uri), source);
             cancellation.Cancel();
             return Task.FromResult<BitmapSource?>(null);
         }, cancellation.Token);
         Assert.Null(image);
+    }
+
+    [Fact]
+    public async Task ClearingDuringACropStopsFallbackEvenWhileTheControlIsStillVisible()
+    {
+        ThumbnailCache cache = new();
+        Uri uri = new("https://i0.hdslb.com/bfs/face/clearing.png");
+        using CancellationTokenSource control = new();
+        TaskCompletionSource<CancellationToken> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<BitmapSource?> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<Uri> requests = [];
+        Task<BitmapSource?> pending = Avatar.LoadAvatarAsync(cache, uri, (source, token) =>
+        {
+            requests.Add(source);
+            started.TrySetResult(token);
+            return response.Task;
+        }, control.Token);
+        CancellationToken shared = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        cache.Clear();
+        response.SetResult(null);
+
+        Assert.Null(await pending.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(control.IsCancellationRequested);
+        Assert.True(shared.IsCancellationRequested);
+        Assert.Equal(Avatar.CroppedSource(uri), Assert.Single(requests));
+    }
+
+    [Fact]
+    public async Task OnlyTheRemainingControlUsesTheFallbackWhenTheFirstControlIsRecycled()
+    {
+        ThumbnailCache cache = new();
+        Uri uri = new("https://i0.hdslb.com/bfs/face/recycled.png");
+        Uri? cropped = Avatar.CroppedSource(uri);
+        Assert.NotNull(cropped);
+        BitmapSource bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
+        bitmap.Freeze();
+        using CancellationTokenSource control = new();
+        TaskCompletionSource<BitmapSource?> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<Uri> requests = [];
+        Task<BitmapSource?> Fetch(Uri source, CancellationToken token)
+        {
+            requests.Add(source);
+            return source == cropped ? response.Task : Task.FromResult<BitmapSource?>(bitmap);
+        }
+
+        Task<BitmapSource?> first = Avatar.LoadAvatarAsync(cache, uri, Fetch, control.Token);
+        Task<BitmapSource?> second = Avatar.LoadAvatarAsync(cache, uri, Fetch, default);
+        control.Cancel();
+        Assert.Null(await first.WaitAsync(TimeSpan.FromSeconds(10)));
+        response.SetResult(null);
+        Assert.Same(bitmap, await second.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal([cropped, uri], requests);
     }
 }

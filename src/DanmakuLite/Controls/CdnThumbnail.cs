@@ -12,12 +12,11 @@ public abstract class CdnThumbnail : FrameworkElement
         nameof(Url), typeof(string), typeof(CdnThumbnail),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, OnSourceChanged));
 
-    private const int MaxEntries = 64;
-    private protected const int ThumbnailSize = 96;
-    private const int PreviewSize = 320;
-    private static readonly Dictionary<(string Url, int Size), BitmapSource> Images = [];
-    private static readonly Queue<(string Url, int Size)> ImageKeys = [];
-    private static int _cachedPixels;
+    private protected const int ThumbnailSize = ImageCacheLimits.ThumbnailSize;
+    private const int PreviewSize = ImageCacheLimits.PreviewSize;
+    private protected static readonly ThumbnailCache Images = new();
+
+    static CdnThumbnail() => CdnImages.CacheCleared += Images.Clear;
 
     private readonly Stretch _stretch;
     private readonly bool _upgradeHttp;
@@ -119,70 +118,21 @@ public abstract class CdnThumbnail : FrameworkElement
 
     internal static Uri? ParseUrl(string? value, bool upgradeHttp = false) => CdnImages.ParseUrl(value, upgradeHttp);
 
-    private protected static BitmapSource? CachedThumbnail(Uri uri)
-    {
-        lock (Images)
-        {
-            return Images.GetValueOrDefault((uri.AbsoluteUri, ThumbnailSize));
-        }
-    }
+    private protected static BitmapSource? CachedThumbnail(Uri uri) => Images.Find(uri, ThumbnailSize);
 
     private protected virtual Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
-        LoadAsync(uri, ThumbnailSize, token);
+        Images.GetAsync(uri, ThumbnailSize, static (source, ct) => LoadAsync(source, ThumbnailSize, ct), token);
 
     internal static Task<BitmapSource?> GetPreviewAsync(string? url, CancellationToken token) =>
         ParseUrl(url, upgradeHttp: true) is { } uri
-            ? LoadAsync(uri, PreviewSize, token)
+            ? Images.GetAsync(uri, PreviewSize, static (source, ct) => LoadAsync(source, PreviewSize, ct), token)
             : Task.FromResult<BitmapSource?>(null);
 
-    private static async Task<BitmapSource?> LoadAsync(Uri uri, int size, CancellationToken token)
-    {
-        BitmapSource? Cached()
-        {
-            lock (Images)
-            {
-                return Images.GetValueOrDefault((uri.AbsoluteUri, size));
-            }
-        }
+    private protected static Task<BitmapSource?> LoadAsync(
+        Uri uri, int size, CancellationToken token, bool avatar = false) =>
+        CdnImages.FetchAsync(uri, () => Images.Find(uri, size), stream => Decode(stream, size), token, avatar);
 
-        if (Cached() is { } cached)
-        {
-            return cached;
-        }
-
-        BitmapSource? image = await CdnImages.FetchAsync(uri, Cached, stream => Decode(stream, size), token)
-            .ConfigureAwait(false);
-        if (image != null && !token.IsCancellationRequested)
-        {
-            CacheImage(uri, size, image);
-            return image;
-        }
-
-        return null;
-    }
-
-    internal static void CacheImage(Uri uri, int size, BitmapSource image)
-    {
-        (string AbsoluteUri, int size) key = (uri.AbsoluteUri, size);
-        lock (Images)
-        {
-            if (!Images.TryAdd(key, image))
-            {
-                return;
-            }
-
-            ImageKeys.Enqueue(key);
-            _cachedPixels += image.PixelWidth * image.PixelHeight;
-            // 大图和缩略图分别缓存，共用原有的项数和像素预算。
-            while (ImageKeys.Count > MaxEntries || _cachedPixels > MaxEntries * ThumbnailSize * ThumbnailSize)
-            {
-                (string Url, int Size) oldest = ImageKeys.Dequeue();
-                BitmapSource removed = Images[oldest];
-                _cachedPixels -= removed.PixelWidth * removed.PixelHeight;
-                Images.Remove(oldest);
-            }
-        }
-    }
+    internal static void CacheImage(Uri uri, int size, BitmapSource image) => Images.Store(uri, size, image);
 
     internal static BitmapSource? Decode(Stream stream, int size)
     {

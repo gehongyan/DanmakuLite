@@ -45,7 +45,7 @@ internal sealed class Portrait : Border
     {
         if (VisualRoot != null && _handle == null)
         {
-            _handle = _cache.Acquire(_url, Refresh);
+            _handle = _cache.Acquire(_url, Refresh, avatar: true);
             Refresh();
         }
     }
