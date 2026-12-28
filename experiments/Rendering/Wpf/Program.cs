@@ -1,4 +1,5 @@
 using System.Windows;
+using RenderLab.WpfApp.Scrolling;
 
 namespace RenderLab.WpfApp;
 
@@ -19,8 +20,15 @@ internal static class Program
         {
             try
             {
-                WpfFeed feed = new(args[0]);
-                await Replay.RunAsync(feed, args);
+                if (args is ["--scroll", ..])
+                {
+                    await ScrollReplay.RunAsync(args);
+                }
+                else
+                {
+                    WpfFeed feed = new(args[0]);
+                    await Replay.RunAsync(feed, args);
+                }
                 app.Shutdown(0);
             }
             catch (Exception error)
