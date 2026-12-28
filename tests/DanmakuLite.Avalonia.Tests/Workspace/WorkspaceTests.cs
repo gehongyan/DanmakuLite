@@ -48,15 +48,30 @@ public sealed class WorkspaceTests(UiHost ui)
             {
                 timeline.Accept(SampleMessages.At(i));
             }
+            timeline.Accept(new LiveMessage(MessageKind.Chat, "听众", "[花]", DateTimeOffset.UtcNow, "guard-emote")
+            {
+                Event = LiveEventKind.GuardEmoticonChat
+            });
             feed.Tick();
             await Flush();
             Assert.True(workspace.Split);
             Assert.Equal(2, feed.Panes.Count);
-            Assert.Equal(16, feed.TotalUnread);
+            ChatLine[] chats = feed.Panes[0].Feed.Items
+                .Where(line => line.Event is LiveEventKind.GuardChat or LiveEventKind.GuardEmoticonChat)
+                .ToArray();
+            Assert.Equal(["demo-5", "demo-17", "demo-29", "demo-41", "guard-emote"], chats.Select(line => line.Id));
+            Assert.All(chats, line =>
+            {
+                Assert.Equal(ReadMode.OnDisplay, line.ReadMode);
+                Assert.False(line.IsUnread);
+                Assert.False(line.CanMarkRead);
+            });
+            // 每轮样例各有一条礼物、SC 和大航海进场需要手动已读。
+            Assert.Equal(12, feed.TotalUnread);
             ChatLine sc = feed.Panes[1].Feed.Items.First(item => item.Kind == MessageKind.SuperChat);
             feed.Rows.Read(sc);
             Assert.True(sc.IsMarkedRead);
-            Assert.Equal(15, feed.TotalUnread);
+            Assert.Equal(11, feed.TotalUnread);
             feed.Rows.Pin(sc);
             Assert.Contains(sc, feed.Panes[1].Feed.Pinned);
             Assert.Contains(sc, feed.Panes[1].Feed.Items);
