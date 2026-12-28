@@ -115,6 +115,10 @@
                                         Property="Background"
                                         Value="{DynamicResource AccentPanel}"/>
                                 </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Row" Property="Background"
+                                            Value="{DynamicResource PressedPanel}"/>
+                                </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="Row" Property="Opacity" Value=".48"/>
                                 </Trigger>

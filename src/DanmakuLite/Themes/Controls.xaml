@@ -5,6 +5,7 @@
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Menus.xaml"/>
         <ResourceDictionary Source="PaneDivider.xaml"/>
+        <ResourceDictionary Source="SettingsInputs.xaml"/>
     </ResourceDictionary.MergedDictionaries>
     <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarWidthKey}">5</sys:Double>
     <FontFamily x:Key="UiFontFamily">Segoe UI, Microsoft YaHei UI, Noto Sans SC</FontFamily>
@@ -42,6 +43,7 @@
     <SolidColorBrush x:Key="Handle" Color="#8CD3E3F2"/>
     <SolidColorBrush x:Key="Panel" Color="#FC172D40"/>
     <SolidColorBrush x:Key="AccentPanel" Color="#207CEACB"/>
+    <SolidColorBrush x:Key="PressedPanel" Color="#377CEACB"/>
     <SolidColorBrush x:Key="AccentLine" Color="#997CEACB"/>
     <BooleanToVisibilityConverter x:Key="Visibility"/>
     <Style x:Key="SegmentChoice" TargetType="RadioButton">
@@ -55,11 +57,37 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource Input}"/>
+                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource AccentPanel}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource OnMint}"/>
                             <Setter TargetName="Choice" Property="Background" Value="{DynamicResource Mint}"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True"/>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Choice" Property="Opacity" Value=".88"/>
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="False"/>
+                                <Condition Property="IsPressed" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource PressedPanel}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+                        </MultiTrigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Choice" Property="Opacity" Value=".84"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Choice" Property="Opacity" Value=".48"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -86,15 +114,29 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource AccentLine}"/>
+                            <Setter TargetName="Body" Property="Opacity" Value=".88"/>
                         </Trigger>
+                        <!-- 只为透明按钮补底色，保留快捷按钮的开启状态和主操作的实色背景。 -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="Background" Value="{x:Static Brushes.Transparent}"/>
+                                <Condition Property="IsEnabled" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Body" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                            <Setter TargetName="Body" Property="Opacity" Value="1"/>
+                        </MultiTrigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource Mint}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Body" Property="Opacity" Value=".68"/>
+                            <Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                            <Setter TargetName="Body" Property="Opacity" Value=".8"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Body" Property="BorderBrush" Value="Transparent"/>
                             <Setter TargetName="Body" Property="Opacity" Value=".54"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -176,12 +218,28 @@
                             <Thumb>
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Border
-                                            Background="{DynamicResource Handle}"
-                                            CornerRadius="2"
-                                            Width="4"
-                                            HorizontalAlignment="Right"
-                                            Margin="0,1,1,1"/>
+                                        <Grid Background="Transparent">
+                                            <Border x:Name="Handle" Background="{DynamicResource Handle}"
+                                                CornerRadius="2" Width="4" HorizontalAlignment="Right"
+                                                Margin="0,1,1,1" IsHitTestVisible="False"/>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Handle" Property="Background"
+                                                        Value="{DynamicResource AccentLine}"/>
+                                                <Setter TargetName="Handle" Property="Opacity" Value=".82"/>
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter TargetName="Handle" Property="Background"
+                                                        Value="{DynamicResource AccentLine}"/>
+                                                <Setter TargetName="Handle" Property="Opacity" Value="1"/>
+                                                <Setter TargetName="Handle" Property="RenderTransform">
+                                                    <Setter.Value>
+                                                        <ScaleTransform ScaleX="1.25"/>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Thumb.Template>
                             </Thumb>
@@ -244,13 +302,26 @@
                                         RelativeSource={RelativeSource TemplatedParent}}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
-                                            <Border Background="Transparent">
+                                            <Border x:Name="Arrow" Background="Transparent" CornerRadius="5">
                                                 <Path
                                                     Data="M0 0 L5 5 L10 0"
                                                     Stroke="{DynamicResource Mint}"
                                                     StrokeThickness="1.5"
                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Arrow" Property="Background"
+                                                            Value="{DynamicResource Input}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Arrow" Property="Background"
+                                                            Value="{DynamicResource AccentPanel}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Arrow" Property="Opacity" Value=".8"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                 </ToggleButton>

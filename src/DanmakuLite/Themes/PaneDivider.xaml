@@ -54,9 +54,9 @@
                             <Setter TargetName="Halo" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
-                            <Setter Property="Background" Value="{DynamicResource Mint}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource OnMint}"/>
-                            <Setter TargetName="Halo" Property="Background" Value="{DynamicResource Mint}"/>
+                            <Setter Property="Background" Value="{DynamicResource AccentLine}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+                            <Setter TargetName="Halo" Property="Background" Value="{DynamicResource PressedPanel}"/>
                             <Setter TargetName="Halo" Property="Visibility" Value="Visible"/>
                             <Setter Property="ToolTipService.IsEnabled" Value="False"/>
                         </Trigger>

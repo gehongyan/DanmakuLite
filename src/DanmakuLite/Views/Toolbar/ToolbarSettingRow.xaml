@@ -1,6 +1,7 @@
 <Grid x:Class="DanmakuLite.Views.Toolbar.ToolbarSettingRow" x:ClassModifier="internal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:effects="clr-namespace:DanmakuLite.Effects"
     xmlns:settings="clr-namespace:DanmakuLite.Models.Settings;assembly=DanmakuLite.Core">
     <Grid.Resources>
         <Style x:Key="Grip" TargetType="Thumb">
@@ -9,7 +10,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
                         <Border x:Name="Area" Background="Transparent" CornerRadius="5">
-                            <Path
+                            <Path x:Name="Dots" IsHitTestVisible="False" RenderTransformOrigin=".5,.5"
                                 Fill="{DynamicResource Muted}"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Data="M0,0 h2 v2 h-2 z M5,0 h2 v2 h-2 z
@@ -17,11 +18,19 @@
                                     M0,10 h2 v2 h-2 z M5,10 h2 v2 h-2 z"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Dots" Property="Fill" Value="{DynamicResource Mint}"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource Input}"/>
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                                <Setter TargetName="Dots" Property="Fill" Value="{DynamicResource Mint}"/>
+                                <Setter TargetName="Dots" Property="effects:Motion.FeedbackScale" Value="1.1"/>
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
-                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource AccentPanel}"/>
+                                <Setter TargetName="Area" Property="Background" Value="{DynamicResource PressedPanel}"/>
+                                <Setter TargetName="Dots" Property="Fill" Value="{DynamicResource Mint}"/>
+                                <Setter TargetName="Dots" Property="effects:Motion.FeedbackScale" Value=".9"/>
+                                <Setter Property="ToolTipService.IsEnabled" Value="False"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

@@ -43,6 +43,25 @@ public sealed class CustomPaletteTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task PressedHandlesUseASoftTintInBothVariantsOfEveryPreset() => host.RunAsync(() =>
+    {
+        Grid target = new();
+        foreach (ColorPreset preset in ColorPreset.All)
+        {
+            foreach (bool light in new[] { false, true })
+            {
+                ThemePalette.Apply(target, light, preset.For(light));
+                Color hover = BrushColor(target, "AccentPanel");
+                Color pressed = BrushColor(target, "PressedPanel");
+                Assert.True(pressed.A > hover.A);
+                Assert.True(pressed.A <= (light ? 51 : 64));
+                Assert.True(pressed.A < BrushColor(target, "AccentLine").A);
+                Assert.Equal((hover.R, hover.G, hover.B), (pressed.R, pressed.G, pressed.B));
+            }
+        }
+    });
+
+    [Fact]
     public Task ChangingOneColorDoesNotReplaceTheDraftOrTheOtherTheme() => host.RunAsync(() =>
     {
         ChatView view = new();

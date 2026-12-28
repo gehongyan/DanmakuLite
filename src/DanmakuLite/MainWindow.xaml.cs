@@ -248,6 +248,8 @@ public partial class MainWindow
         _desktop.ResizeEdgeHovered += UpdateHoverFrame;
         _desktop.Sizing += Chat.MessageViewport.BeginResize;
         _desktop.SizingCompleted += Chat.MessageViewport.FinishResize;
+        Chat.MessageViewport.ResizeStarted += UpdateHoverFrame;
+        _desktop.SizingCompleted += UpdateHoverFrame;
         UpdateHoverFrame();
         _hotKeyActive = _desktop.TrySetHotKey(_settings.HotKey);
         if (_settings.Version == 0)
@@ -644,6 +646,14 @@ public partial class MainWindow
         bool overGap = visible && !IsMouseOver && _desktop?.IsPointerInside() == true;
         _hoverTimer.IsEnabled = overGap;
         HoverFrame.Visibility = VisibleWhen(visible && (IsMouseOver || overGap));
+
+        bool corner = overGap && _desktop?.LastResizeEdge == WindowHit.BottomRight;
+        double scale = _desktop?.IsSizing == true ? 0.9 : corner ? 1.1 : 1;
+        if (Motion.GetFeedbackScale(Grip) != scale)
+        {
+            Grip.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, scale == 1 ? "Handle" : "AccentLine");
+            Motion.SetFeedbackScale(Grip, scale);
+        }
     }
 
     internal void ApplySettings()
@@ -775,7 +785,23 @@ public partial class MainWindow
         }
         // 在 ListBoxItem 捕获鼠标之前交给系统移动，滚轮和滚动条仍由列表处理。
         e.Handled = true;
-        DragMove();
+        if (!StripHandle.IsMouseOver)
+        {
+            DragMove();
+            return;
+        }
+
+        StripHandle.SetResourceReference(Border.BackgroundProperty, "PressedPanel");
+        Motion.SetFeedbackScale(StripDots, 0.88);
+        try
+        {
+            DragMove();
+        }
+        finally
+        {
+            StripHandle.ClearValue(Border.BackgroundProperty);
+            Motion.SetFeedbackScale(StripDots, 1);
+        }
     }
 
     private void StripHandleClick(object sender, MouseButtonEventArgs e)

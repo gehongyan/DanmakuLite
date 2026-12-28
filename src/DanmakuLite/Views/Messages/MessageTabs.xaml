@@ -13,7 +13,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="controls:MessageTab">
-                        <Grid Background="Transparent">
+                        <Grid x:Name="Surface" Background="Transparent">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -49,7 +49,12 @@
                                 <Setter TargetName="Under" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Input}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background"
+                                        Value="{DynamicResource PressedPanel}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

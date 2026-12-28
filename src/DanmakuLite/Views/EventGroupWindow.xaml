@@ -43,6 +43,16 @@
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource Mint}"/>
                             </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource Mint}"/>
+                                <Setter TargetName="Body" Property="Background" Value="{DynamicResource PressedPanel}"/>
+                                <Setter TargetName="Box" Property="Opacity" Value=".84"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Body" Property="Background" Value="Transparent"/>
+                                <Setter TargetName="Body" Property="Opacity" Value=".48"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

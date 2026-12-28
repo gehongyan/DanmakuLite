@@ -63,6 +63,7 @@ public sealed class DesktopIntegration : IDisposable
     /// <summary>是否允许通过窗口边缘调整尺寸。</summary>
     public bool ResizeEnabled { get; set; } = true;
     internal bool IsSizing { get; private set; }
+    internal WindowHit LastResizeEdge { get; private set; } = WindowHit.Client;
     internal bool HorizontalResizeOnly { get; set; }
     internal event Action? SystemSettingsChanged;
     internal event Action? ResizeEdgeHovered;
@@ -172,6 +173,7 @@ public sealed class DesktopIntegration : IDisposable
                 handled = true;
                 break;
             case WmNcMouseMove:
+                LastResizeEdge = (WindowHit)wParam;
                 ResizeEdgeHovered?.Invoke();
                 break;
             case WmEnterSizeMove:

@@ -18,5 +18,6 @@
     <SolidColorBrush x:Key="Handle" Color="#8C274458"/>
     <SolidColorBrush x:Key="Panel" Color="#FCF4F9FD"/>
     <SolidColorBrush x:Key="AccentPanel" Color="#1A007862"/>
+    <SolidColorBrush x:Key="PressedPanel" Color="#2C007862"/>
     <SolidColorBrush x:Key="AccentLine" Color="#99006B59"/>
 </ResourceDictionary>

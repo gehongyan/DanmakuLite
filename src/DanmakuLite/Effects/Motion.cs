@@ -21,6 +21,17 @@ internal static class Motion
     private static readonly DependencyProperty ActiveClipProperty = DependencyProperty.RegisterAttached(
         "ActiveClip", typeof(RectangleGeometry), typeof(Motion));
 
+    private static readonly DependencyProperty ActiveScaleProperty = DependencyProperty.RegisterAttached(
+        "ActiveScale", typeof(ScaleTransform), typeof(Motion));
+
+    public static readonly DependencyProperty FeedbackScaleProperty = DependencyProperty.RegisterAttached(
+        "FeedbackScale", typeof(double), typeof(Motion), new PropertyMetadata(1d, FeedbackScaleChanged));
+
+    public static double GetFeedbackScale(DependencyObject target) => (double)target.GetValue(FeedbackScaleProperty);
+
+    public static void SetFeedbackScale(DependencyObject target, double value) =>
+        target.SetValue(FeedbackScaleProperty, value);
+
     internal static void SetMode(DependencyObject target, AnimationMode mode) => target.SetValue(ModeProperty, mode);
 
     internal static AnimationMode GetMode(DependencyObject target) => (AnimationMode)target.GetValue(ModeProperty);
@@ -46,6 +57,38 @@ internal static class Motion
         {
             FinishReveal(element, clip);
         }
+        if (element.ReadLocalValue(ActiveScaleProperty) is ScaleTransform scale && !IsEnabledFor(element))
+        {
+            AnimateScale(scale, null);
+        }
+    }
+
+    // 仅缩放开关圆点、滑块等装饰图形。文字、外层命中范围和布局尺寸保持不变。
+    private static void FeedbackScaleChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is not FrameworkElement element)
+        {
+            return;
+        }
+
+        if (element.ReadLocalValue(ActiveScaleProperty) is not ScaleTransform scale)
+        {
+            scale = new ScaleTransform();
+            element.RenderTransform = scale;
+            element.SetValue(ActiveScaleProperty, scale);
+        }
+
+        double current = scale.ScaleX;
+        double next = (double)args.NewValue;
+        scale.ScaleX = scale.ScaleY = next;
+        bool animate = element.IsVisible && element.IsEnabled && IsEnabledFor(element) && current != next;
+        AnimateScale(scale, animate ? CreateAnimation(current, next < current ? 70 : 100) : null);
+    }
+
+    private static void AnimateScale(ScaleTransform scale, DoubleAnimation? animation)
+    {
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
     }
 
     internal static void RevealFromRight(FrameworkElement target, double visibleWidth)

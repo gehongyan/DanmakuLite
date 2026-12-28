@@ -53,6 +53,46 @@ public sealed class MotionTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task HandleFeedbackKeepsItsHitAreaAndReflectsTheLatestStateWhenAnimationsStop() => host.RunAsync(() =>
+    {
+        using HwndSource source = new(new HwndSourceParameters("Handle feedback") { WindowStyle = 0 });
+        Border dot = new() { Width = 14, Height = 14, RenderTransformOrigin = new Point(0.5, 0.5) };
+        Border track = new() { Width = 34, Height = 20, Child = dot };
+        Motion.SetMode(track, AnimationMode.Always);
+        source.RootVisual = track;
+        track.Measure(new Size(34, 20));
+        track.Arrange(new Rect(0, 0, 34, 20));
+        Assert.Equal(1, Motion.GetFeedbackScale(dot));
+        Motion.SetFeedbackScale(dot, 1.14);
+        ScaleTransform scale = Assert.IsType<ScaleTransform>(dot.RenderTransform);
+        Assert.True(scale.HasAnimatedProperties);
+        for (int i = 0; i < 10; i++)
+        {
+            Motion.SetFeedbackScale(dot, i % 2 == 0 ? 1.14 : 0.8);
+        }
+        Motion.SetMode(track, AnimationMode.Off);
+        Assert.Same(scale, dot.RenderTransform);
+        Assert.False(scale.HasAnimatedProperties);
+        Assert.Equal(0.8, scale.ScaleX);
+        Assert.Equal(scale.ScaleX, scale.ScaleY);
+        Assert.True(track.IsMeasureValid);
+        Assert.Equal(new Size(34, 20), track.RenderSize);
+        Assert.Equal(new Size(14, 14), dot.RenderSize);
+
+        dot.ClearValue(Motion.FeedbackScaleProperty);
+        Assert.True(scale.Value.IsIdentity);
+        Assert.False(scale.HasAnimatedProperties);
+        Motion.SetMode(track, AnimationMode.Automatic);
+        Motion.SetFeedbackScale(dot, 1.14);
+        Assert.Equal(Motion.CanAnimate, scale.HasAnimatedProperties);
+        Motion.SetMode(track, AnimationMode.Always);
+        track.IsEnabled = false;
+        Motion.SetFeedbackScale(dot, 1);
+        Assert.False(scale.HasAnimatedProperties);
+        Assert.True(scale.Value.IsIdentity);
+    });
+
+    [Fact]
     public Task RapidVisibilityChangesPreserveOpacityAndLayout() => host.RunAsync(() =>
     {
         using HwndSource source = new(new HwndSourceParameters("Motion") { WindowStyle = 0 });

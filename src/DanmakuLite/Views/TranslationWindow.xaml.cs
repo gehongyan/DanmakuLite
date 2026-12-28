@@ -1,5 +1,6 @@
 using System.Security;
 using System.Windows.Controls.Primitives;
+using DanmakuLite.Effects;
 using DanmakuLite.Themes;
 using DanmakuLite.Translation;
 
@@ -89,6 +90,10 @@ public partial class TranslationWindow
     {
         base.OnSourceInitialized(e);
         ThemePalette.ApplyFromOwner(this);
+        if (Owner != null)
+        {
+            Motion.SetMode(this, Motion.GetMode(Owner));
+        }
     }
 
     private void AddLanguages(Panel panel, string[] choices, string selected)

@@ -102,6 +102,7 @@ internal static class ThemePalette
             Add("Mint", accent);
             Add("OnMint", ContrastInk(accent));
             Add("AccentPanel", accent, 32);
+            Add("PressedPanel", accent, light ? (byte)44 : (byte)55);
             Add("AccentLine", accent, 153);
         }
         if (WpfColor.Parse(colors.Highlight) is { } highlight)
