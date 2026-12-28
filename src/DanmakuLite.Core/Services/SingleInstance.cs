@@ -3,7 +3,9 @@ namespace DanmakuLite.Services;
 internal sealed class SingleInstance : IDisposable
 {
     private readonly EventWaitHandle _activate;
-    private RegisteredWaitHandle? _listener;
+    private readonly Lock _gate = new();
+    private Thread? _listener;
+    private volatile bool _disposed;
 
     private SingleInstance(EventWaitHandle activate) => _activate = activate;
 
@@ -28,18 +30,57 @@ internal sealed class SingleInstance : IDisposable
 
     internal void Listen(Action activate)
     {
-        if (_listener != null)
+        lock (_gate)
         {
-            throw new InvalidOperationException("已在监听窗口唤回请求。");
-        }
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_listener != null)
+            {
+                throw new InvalidOperationException("已在监听窗口唤回请求。");
+            }
 
-        _listener = ThreadPool.RegisterWaitForSingleObject(_activate, (_, _) => activate(),
-            null, Timeout.Infinite, executeOnlyOnce: false);
+            // 线程池注销通知可能早于底层句柄释放。独立监听线程只在系统事件上等待，
+            // 退出时可以确定最后一次等待已经结束，随后再释放单实例占用。
+            Thread listener = new(() => WaitForActivation(activate))
+            {
+                IsBackground = true,
+                Name = "DanmakuLite.Activation"
+            };
+            listener.Start();
+            _listener = listener;
+        }
+    }
+
+    private void WaitForActivation(Action activate)
+    {
+        while (!_disposed)
+        {
+            _activate.WaitOne();
+            if (!_disposed)
+            {
+                // 两个客户端都只向 UI 线程投递请求，避免在这里等待窗口操作完成。
+                activate();
+            }
+        }
     }
 
     public void Dispose()
     {
-        _listener?.Unregister(null);
+        Thread? listener;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            listener = _listener;
+        }
+
+        if (listener != null && listener != Thread.CurrentThread)
+        {
+            _activate.Set();
+            listener.Join();
+        }
         _activate.Dispose();
     }
 }

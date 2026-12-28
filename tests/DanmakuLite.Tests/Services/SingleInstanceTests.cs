@@ -33,4 +33,41 @@ public sealed class SingleInstanceTests
         using SingleInstance? restarted = SingleInstance.TryStart(name);
         Assert.NotNull(restarted);
     }
+
+    [Fact]
+    public void ClosingAnIdleListenerReleasesOwnershipWithoutRequestingActivation()
+    {
+        string name = $"DanmakuLite.Tests.{Guid.NewGuid():N}";
+        using SingleInstance? owner = SingleInstance.TryStart(name);
+        Assert.NotNull(owner);
+        int activations = 0;
+        owner.Listen(() => Interlocked.Increment(ref activations));
+        Assert.Throws<InvalidOperationException>(() => owner.Listen(() => { }));
+        owner.Dispose();
+        Assert.Equal(0, Volatile.Read(ref activations));
+        Assert.Throws<ObjectDisposedException>(() => owner.Listen(() => { }));
+
+        using SingleInstance? restarted = SingleInstance.TryStart(name);
+        Assert.NotNull(restarted);
+        owner.Dispose();
+        Assert.Null(SingleInstance.TryStart(name));
+    }
+
+    [Fact]
+    public async Task ActivationCanCloseTheInstanceAndImmediatelyRestart()
+    {
+        string name = $"DanmakuLite.Tests.{Guid.NewGuid():N}";
+        using SingleInstance? owner = SingleInstance.TryStart(name);
+        Assert.NotNull(owner);
+        TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        owner.Listen(() =>
+        {
+            owner.Dispose();
+            closed.SetResult();
+        });
+        Assert.Null(SingleInstance.TryStart(name));
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        using SingleInstance? restarted = SingleInstance.TryStart(name);
+        Assert.NotNull(restarted);
+    }
 }
