@@ -2,7 +2,7 @@
 
 一个可以置顶的 Windows 桌面弹幕姬。把直播间的弹幕、礼物和醒目留言（SC）放在手边，缩成迷你模式后只留输入框和一行可选字幕。
 
-**[国内镜像下载 v0.3.4 · Windows x64][mirror]** · [GitHub 最新版][releases]
+**[国内镜像下载 v0.3.5 · Windows x64][mirror]** · [GitHub 最新版][releases]
 
 [使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
 
@@ -164,5 +164,5 @@ WPF 单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。
 
 平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
 
-[mirror]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.3.4-win-x64-Setup.exe
+[mirror]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.3.5-win-x64-Setup.exe
 [releases]: https://github.com/gehongyan/DanmakuLite/releases/latest
