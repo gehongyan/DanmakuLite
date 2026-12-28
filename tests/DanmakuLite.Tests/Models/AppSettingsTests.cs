@@ -67,18 +67,19 @@ public class AppSettingsTests
     }
 
     [Fact]
-    public void StreamerUsesManualReadingForSupportAndGuardsAndKeepsBackgroundEventsSilent()
+    public void StreamerUsesManualReadingForSupportAndGuardEntryAndKeepsBackgroundEventsSilent()
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
         LiveEventKind[] events = Enum.GetValues<LiveEventKind>();
-        LiveEventKind[] manual = [
-                LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard,
+        LiveEventKind[] manual =
+        [
+            LiveEventKind.Gift,
+            LiveEventKind.SuperChat,
+            LiveEventKind.Guard,
             LiveEventKind.GuardRenew,
-            LiveEventKind.GuardChat,
-            LiveEventKind.GuardEmoticonChat,
             LiveEventKind.GuardEntry
-            ];
+        ];
         LiveEventKind[] silent = [LiveEventKind.Mirror, LiveEventKind.Recall, LiveEventKind.Mvp, LiveEventKind.Battle,
             LiveEventKind.Notice, LiveEventKind.Effect, LiveEventKind.Activity];
         Assert.All(manual, kind => Assert.Equal(ReadMode.Manual, settings.GetReadMode(kind)));

@@ -40,8 +40,8 @@ internal static class LiveEventOptions
     {
         LiveEventKind.Chat => new("普通文字弹幕", FeedGroup.Chat, true, ReadMode.OnDisplay),
         LiveEventKind.EmoticonChat => new("普通表情包弹幕", FeedGroup.Chat, true, ReadMode.OnDisplay),
-        LiveEventKind.GuardChat => new("大航海文字弹幕", FeedGroup.Chat, true, ReadMode.Manual),
-        LiveEventKind.GuardEmoticonChat => new("大航海表情包弹幕", FeedGroup.Chat, true, ReadMode.Manual),
+        LiveEventKind.GuardChat => new("大航海文字弹幕", FeedGroup.Chat, true, ReadMode.OnDisplay),
+        LiveEventKind.GuardEmoticonChat => new("大航海表情包弹幕", FeedGroup.Chat, true, ReadMode.OnDisplay),
         LiveEventKind.Gift => new("礼物", FeedGroup.Gift, true, ReadMode.Manual),
         LiveEventKind.SuperChat => new("醒目留言（SC）", FeedGroup.SuperChat, true, ReadMode.Manual),
         LiveEventKind.Mirror => new("跨房同步弹幕", FeedGroup.Chat, false, ReadMode.Silent),

@@ -218,10 +218,7 @@ public sealed class ReadModeTests(WpfTestHost host)
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
-        if (activity is LiveEventKind.Enter or LiveEventKind.EntryEffect)
-        {
-            settings.SetReadMode(activity, ReadMode.Manual);
-        }
+        settings.SetReadMode(activity, ReadMode.Manual);
 
         MessageTimeline timeline = new();
         ChatView view = Open(timeline, settings);

@@ -216,9 +216,11 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Assert.True(emote.OnDisplay.IsChecked);
         Assert.True(entry.OnDisplay.IsChecked);
         Assert.True(effect.OnDisplay.IsChecked);
-        Assert.True(guardChat.Manual.IsChecked);
-        Assert.True(guardEmote.Manual.IsChecked);
+        Assert.True(guardChat.OnDisplay.IsChecked);
+        Assert.True(guardEmote.OnDisplay.IsChecked);
         Assert.True(guardEntry.Manual.IsChecked);
+        Select(guardChat.Manual);
+        Assert.True(guardEmote.OnDisplay.IsChecked);
         Toggle(chat.VisibilityToggle);
         Toggle(guardEmote.VisibilityToggle);
         Toggle(entry.VisibilityToggle);
@@ -238,6 +240,10 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
         Select(view.PresetPanel.Streamer);
         Assert.False(chat.VisibilityToggle.IsChecked);
         Assert.False(guardEmote.VisibilityToggle.IsChecked);
+        Assert.True(guardEntry.Silent.IsChecked);
+        Assert.True(guardChat.Manual.IsChecked);
+        guardChat.FollowPreset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.True(guardChat.OnDisplay.IsChecked);
         Assert.True(guardEntry.Silent.IsChecked);
     });
 

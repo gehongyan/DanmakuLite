@@ -169,8 +169,11 @@ public sealed class PresetChatTests(WpfTestHost host)
         timeline.Accept(Message(MessageKind.Interaction, "follow", LiveEventKind.Follow));
         Layout(view);
 
-        Assert.Equal(7, view.Tabs.All.Unread);
-        Assert.Equal(2, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(5, view.Tabs.All.Unread);
+        Assert.Equal(0, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(["chat", "emote", "guard-chat", "guard-emote"],
+            view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
+        Assert.All(view.Feed.Items.Cast<ChatLine>(), line => Assert.False(line.CanMarkRead));
         Assert.Equal(1, view.Tabs[FeedGroup.Gift].Unread);
         Assert.Equal(1, view.Tabs[FeedGroup.SuperChat].Unread);
         Assert.Equal(2, view.Tabs[FeedGroup.Guard].Unread);
@@ -178,12 +181,36 @@ public sealed class PresetChatTests(WpfTestHost host)
         Assert.Equal(0, view.Tabs[FeedGroup.Interaction].Unread);
         view.ToggleUnreadFilter();
         Layout(view);
-        Assert.Equal(["guard-chat", "guard-emote"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
+        Assert.Empty(view.Feed.Items);
         Assert.Equal(["gift", "sc", "guard", "renew", "member"],
             view.Workspace.For(FeedGroup.Gift).Feed.Items.Cast<ChatLine>().Select(line => line.Id));
         view.MarkCurrentRead();
         Assert.Equal(0, view.Tabs.All.Unread);
         Assert.All(view.Workspace.Panes, pane => Assert.Empty(pane.Feed.Items));
+    });
+
+    [Fact]
+    public Task StreamerReadsGuardTextAndEmotesOnlyWhenTheirTabIsDisplayed() => host.RunAsync(() =>
+    {
+        AppSettings settings = new();
+        settings.SwitchPreset("主播");
+        MessageTimeline timeline = new();
+        ChatView view = Open(settings, timeline);
+        Layout(view, 336);
+        view.Tabs[FeedGroup.Gift].IsChecked = true;
+        timeline.Accept(Message(MessageKind.Chat, "guard-chat", LiveEventKind.GuardChat));
+        timeline.Accept(Message(MessageKind.Chat, "guard-emote", LiveEventKind.GuardEmoticonChat));
+        Layout(view, 336);
+        Assert.Equal(2, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(2, view.Tabs.All.Unread);
+
+        view.Tabs[FeedGroup.Chat].IsChecked = true;
+        Layout(view, 336);
+        Assert.Equal(["guard-chat", "guard-emote"], view.Feed.Items.Cast<ChatLine>().Select(line => line.Id));
+        Assert.All(view.Feed.Items.Cast<ChatLine>(), line => Assert.False(line.CanMarkRead));
+        Assert.Equal(0, view.Tabs[FeedGroup.Chat].Unread);
+        Assert.Equal(0, view.Tabs.All.Unread);
+        Assert.False(view.HasReadAction);
     });
 
     [Fact]
@@ -195,14 +222,18 @@ public sealed class PresetChatTests(WpfTestHost host)
         ChatView view = Open(settings, timeline);
         PaneSurface chat = Descendants<PaneSurface>(view).Single(s => s.Groups == FeedGroup.Chat);
         PaneSurface support = Descendants<PaneSurface>(view).Single(s => s.Groups.HasFlag(FeedGroup.Gift));
-        // 两种大航海弹幕都改成即读后，左栏只在有未读时占用按钮位置。
-        Assert.Equal(Visibility.Visible, chat.MarkPaneRead.Visibility);
-        Assert.False(chat.MarkPaneRead.IsEnabled);
-        settings.SetReadMode(LiveEventKind.GuardChat, ReadMode.OnDisplay);
+        Assert.Equal(Visibility.Collapsed, chat.MarkPaneRead.Visibility);
+        settings.SetReadMode(LiveEventKind.GuardChat, ReadMode.Manual);
+        settings.SetReadMode(LiveEventKind.GuardEmoticonChat, ReadMode.Manual);
         view.Configure(settings, false);
         Layout(view);
         Assert.Equal(Visibility.Visible, chat.MarkPaneRead.Visibility);
-        settings.SetReadMode(LiveEventKind.GuardEmoticonChat, ReadMode.OnDisplay);
+        Assert.False(chat.MarkPaneRead.IsEnabled);
+        settings.SetReadMode(LiveEventKind.GuardChat, null);
+        view.Configure(settings, false);
+        Layout(view);
+        Assert.Equal(Visibility.Visible, chat.MarkPaneRead.Visibility);
+        settings.SetReadMode(LiveEventKind.GuardEmoticonChat, null);
         view.Configure(settings, false);
         Layout(view);
         Assert.Equal(Visibility.Collapsed, chat.MarkPaneRead.Visibility);

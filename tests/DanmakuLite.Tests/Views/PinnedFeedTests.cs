@@ -6,6 +6,7 @@ using System.Windows.Media;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Messages;
@@ -23,10 +24,11 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         element.UpdateLayout();
     }
 
-    private static ChatView Open(MessageTimeline timeline, int width = 380)
+    private static ChatView Open(MessageTimeline timeline, int width = 380, Action<AppSettings>? configure = null)
     {
         AppSettings settings = new();
         settings.SwitchPreset("主播");
+        configure?.Invoke(settings);
         ChatView view = new();
         view.Configure(settings, compact: false);
         view.Attach(101, timeline);
@@ -142,7 +144,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         MessageTimeline timeline = new();
         timeline.Accept(new LiveMessage(MessageKind.Chat, "夏", "你好", DateTimeOffset.UnixEpoch, "guard")
         { Event = LiveEventKind.GuardChat });
-        ChatView view = Open(timeline, 760);
+        ChatView view = Open(timeline, 760, settings => settings.SetReadMode(LiveEventKind.GuardChat, ReadMode.Manual));
         Window owner = new()
         { Content = view, ShowActivated = false, ShowInTaskbar = false };
         try
