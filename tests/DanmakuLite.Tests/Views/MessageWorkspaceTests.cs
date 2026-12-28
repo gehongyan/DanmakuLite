@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -385,6 +386,37 @@ public sealed class MessageWorkspaceTests(WpfTestHost host)
         Arrange(view, 920);
         Assert.True(view.Workspace.IsSeparatePanel(FeedGroup.Gift));
         Assert.Equal(3, view.Workspace.Panes.Count);
+    });
+
+    [Fact]
+    public Task BalancingASubdivisionPreservesTheOuterRatioAndSurvivesReopening() => host.RunAsync(() =>
+    {
+        AppSettings settings = new() { ChatLayout = new() };
+        WorkspaceLayout initial = WorkspaceLayout.Create(settings.ChatLayout, 2);
+        PaneNode right = initial.Root.Branches().Second;
+        WorkspaceLayout layout = initial.Dock(FeedGroup.Gift, right.Groups, DockPosition.Top);
+        layout = layout.Resize(layout.Root, 0.58);
+        layout = layout.Resize(layout.Root.Branches().Second, 0.64);
+        settings.ChatLayout = settings.ChatLayout with { Workspace = layout };
+        ChatView view = Create(settings, new());
+        Arrange(view, 880);
+        GridSplitter divider = Children<GridSplitter>(view.PaneHost)
+            .Single(handle => handle.ResizeDirection == GridResizeDirection.Rows);
+        ListBox feed = view.Workspace.For(FeedGroup.Gift).Feed;
+        divider.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = Control.PreviewMouseDoubleClickEvent
+        });
+        Arrange(view, 880);
+        Assert.Same(feed, view.Workspace.For(FeedGroup.Gift).Feed);
+        Assert.Equal(layout.Resize(layout.Root.Branches().Second, 0.5), settings.ChatLayout.Workspace);
+
+        ChatView restored = Create(settings, new());
+        Arrange(restored, 880);
+        PaneSplit root = Assert.IsType<PaneSplit>(restored.PaneHost.Children[0]);
+        PaneSplit nested = Assert.IsType<PaneSplit>(root.Children[1]);
+        Assert.Equal(0.58, root.ColumnDefinitions[0].Width.Value, 4);
+        Assert.Equal(nested.RowDefinitions[0].ActualHeight, nested.RowDefinitions[2].ActualHeight, 4);
     });
 
     [Fact]
