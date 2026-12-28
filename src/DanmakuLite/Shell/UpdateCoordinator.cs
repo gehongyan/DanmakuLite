@@ -28,8 +28,18 @@ internal sealed class UpdateCoordinator : IDisposable
 
     internal void Start()
     {
+        _window.ContentRendered += FirstRender;
         _timer.Start();
         Run(manual: false);
+    }
+
+    private void FirstRender(object? sender, EventArgs e)
+    {
+        _window.ContentRendered -= FirstRender;
+        if (!_window.ClosingDown)
+        {
+            InstalledPackageCleanup.Schedule(_window.Lifetime);
+        }
     }
 
     private void CheckOnTimer(object? sender, EventArgs e) => Run(manual: false);
@@ -103,6 +113,7 @@ internal sealed class UpdateCoordinator : IDisposable
 
     public void Dispose()
     {
+        _window.ContentRendered -= FirstRender;
         _timer.Stop();
         _timer.Tick -= CheckOnTimer;
         _window.Rooms.UpdateRequested -= OpenAvailableUpdate;

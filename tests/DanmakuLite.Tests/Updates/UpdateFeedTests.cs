@@ -41,6 +41,76 @@ public sealed class UpdateFeedTests : IDisposable
         Assert.Null(await new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
+    [Fact]
+    public async Task ReopeningTheInstallerReusesOnlyTheFileVerifiedAgainstTheLatestManifest()
+    {
+        UpdateHandler handler = new(new StringContent(_fixture.Manifest()), new StringContent(Package));
+        using HttpClient client = new(handler);
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+        UpdateRelease release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
+        string path = await feed.DownloadAsync(release, _directory, default);
+        Assert.Equal(2, handler.Requests.Count);
+
+        UpdateHandler retry = new(new StringContent(_fixture.Manifest()));
+        using HttpClient secondClient = new(retry);
+        UpdateFeed reopened = new(secondClient, Root, _fixture.Key);
+        UpdateRelease next = Assert.IsType<UpdateRelease>(await reopened.CheckAsync(Current, default));
+        Assert.Equal(path, await reopened.DownloadAsync(next, _directory, default));
+        Assert.Equal(new Uri(Root, "latest.json"), Assert.Single(retry.Requests));
+        Assert.Equal(Package, await File.ReadAllTextAsync(path));
+    }
+
+    [Theory]
+    [InlineData("pack")]
+    [InlineData("changed")]
+    [InlineData("package!")]
+    public async Task InvalidCachedInstallerIsReplacedOnlyAfterDownloadingVerifiedBytes(string invalid)
+    {
+        UpdateRelease release = _fixture.Release();
+        string path = Path.Combine(Directory.CreateDirectory(_directory).FullName, release.FileName);
+        await File.WriteAllTextAsync(path, invalid);
+        UpdateHandler handler = new(new StringContent(Package));
+        using HttpClient client = new(handler);
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+
+        Assert.Equal(path, await feed.DownloadAsync(release, _directory, default));
+        Assert.Equal(new Uri(Root, release.FileName), Assert.Single(handler.Requests));
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(_directory)));
+        Assert.Equal(Package, await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task MatchingDigestDoesNotOverrideSignedSizeOrPermitAFailedReplacement()
+    {
+        UpdateHandler handler = new(new StringContent(_fixture.Manifest(size: 8)), new StringContent("changed!"));
+        using HttpClient client = new(handler);
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+        UpdateRelease release = Assert.IsType<UpdateRelease>(await feed.CheckAsync(Current, default));
+        string path = Path.Combine(Directory.CreateDirectory(_directory).FullName, release.FileName);
+        await File.WriteAllTextAsync(path, Package);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => feed.DownloadAsync(release, _directory, default));
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(_directory)));
+        Assert.Equal(Package, await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task CancelledRequestDoesNotReturnAnExistingValidInstaller()
+    {
+        UpdateRelease release = _fixture.Release();
+        string path = Path.Combine(Directory.CreateDirectory(_directory).FullName, release.FileName);
+        await File.WriteAllTextAsync(path, Package);
+        UpdateHandler handler = new();
+        using HttpClient client = new(handler);
+        UpdateFeed feed = new(client, Root, _fixture.Key);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            feed.DownloadAsync(release, _directory, new CancellationToken(true)));
+        Assert.Empty(handler.Requests);
+        Assert.Equal(Package, await File.ReadAllTextAsync(path));
+    }
+
     [Theory]
     [InlineData("0.2", 7)]
     [InlineData("0.2.0.1", 7)]

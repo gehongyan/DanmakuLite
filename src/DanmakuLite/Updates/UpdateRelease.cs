@@ -11,7 +11,7 @@ internal sealed class UpdateRelease
     public Version Version { get; }
     public long Size { get; }
     public string Sha256 { get; }
-    public string FileName => $"DanmakuLite-{Version}-win-x64-Setup.exe";
+    public string FileName => InstallerName(Version);
 
     private UpdateRelease(Version version, long size, string sha256)
     {
@@ -19,6 +19,14 @@ internal sealed class UpdateRelease
         Size = size;
         Sha256 = sha256;
     }
+
+    internal static string InstallerName(Version version) => $"DanmakuLite-{version}-win-x64-Setup.exe";
+
+    internal static Version? ParseStableVersion(string? value) =>
+        Version.TryParse(value, out Version? version)
+        && version.Build >= 0 && version.Revision < 0 && version.ToString() == value
+        && version.Major <= 65535 && version.Minor <= 65535 && version.Build <= 65535
+            ? version : null;
 
     internal static UpdateRelease Verify(ReadOnlyMemory<byte> json, string publicKey)
     {
@@ -34,9 +42,7 @@ internal sealed class UpdateRelease
                 && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
 
             if (root.ValueKind != JsonValueKind.Object
-                || !Version.TryParse(Read("version"), out Version? version)
-                || version.Build < 0 || version.Revision >= 0 || version.ToString() != Read("version")
-                || version.Major > 65535 || version.Minor > 65535 || version.Build > 65535
+                || ParseStableVersion(Read("version")) is not { } version
                 || !root.TryGetProperty("size", out JsonElement sizeField)
                 || sizeField.ValueKind != JsonValueKind.Number
                 || !sizeField.TryGetInt64(out long size) || size is <= 0 or > MaxPackageBytes

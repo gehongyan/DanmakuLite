@@ -62,6 +62,18 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
         try
         {
             CancellationToken token = timeout.Token;
+            // 用户可能在上次下载完成后取消了安装。只复用与本次签名清单完全一致的文件。
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            token.ThrowIfCancellationRequested();
+            string folder = Path.GetFullPath(directory);
+            string target = Path.Combine(folder, release.FileName);
+            UpdatePackageCache.CheckPath(target);
+            if (await UpdatePackageCache.MatchesAsync(target, release, token).ConfigureAwait(false))
+            {
+                token.ThrowIfCancellationRequested();
+                return target;
+            }
+
             // 来源固定在应用内。清单不能改变安装包的下载地址或本地文件名。
             using HttpResponseMessage response = await client.GetAsync(new Uri(_root, release.FileName),
                 HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
@@ -76,12 +88,14 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
             }
 
             await using Stream input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            string target = Path.Combine(Directory.CreateDirectory(directory).FullName, release.FileName);
+            UpdatePackageCache.CheckPath(target);
+            Directory.CreateDirectory(folder);
             string staging = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 await SaveVerifiedAsync(input, staging, release, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
+                UpdatePackageCache.CheckPath(target);
                 File.Move(staging, target, true);
                 return target;
             }

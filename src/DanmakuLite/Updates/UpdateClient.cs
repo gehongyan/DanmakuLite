@@ -71,8 +71,7 @@ internal sealed class UpdateClient : IDisposable
     {
         ct.ThrowIfCancellationRequested();
         string key = PublicKey.Value;
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "DanmakuLite", "Updates");
+        string folder = UpdatePackageCache.Folder;
         try
         {
             return await new UpdateFeed(_oss, new Uri(Oss), key).DownloadAsync(update, folder, ct);
@@ -86,6 +85,7 @@ internal sealed class UpdateClient : IDisposable
 
     public static void Launch(string path, UpdateRelease update)
     {
+        UpdatePackageCache.CheckPath(path);
         // 保持只读句柄直到创建安装进程，阻止校验后被改写或替换。
         using FileStream file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (update.Version <= AppVersion.Current || file.Length != update.Size
