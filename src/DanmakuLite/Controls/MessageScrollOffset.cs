@@ -6,8 +6,8 @@ namespace DanmakuLite.Controls;
 // 移动已排好的行。只在过渡期间调度，按实际用时跳帧，避免暂停或刷屏后积压动画。
 internal sealed class MessageScrollOffset
 {
-    private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(90);
     private readonly MessageStackPanel _panel;
+    private readonly Action _completed;
     private readonly TranslateTransform _transform = new();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background)
     {
@@ -16,18 +16,19 @@ internal sealed class MessageScrollOffset
     private long _started;
     private double _distance;
     private double _scale;
+    private double _cruiseMs;
 
-    internal MessageScrollOffset(MessageStackPanel panel)
+    internal MessageScrollOffset(MessageStackPanel panel, Action completed)
     {
         _panel = panel;
+        _completed = completed;
         _timer.Tick += Step;
     }
 
     internal double Value => _transform.Y;
     internal bool IsRunning => _timer.IsEnabled;
-    internal bool IsInProgress => IsRunning && Stopwatch.GetElapsedTime(_started) < Duration;
 
-    internal void Start(double distance)
+    internal void Start(double distance, bool continuous, TimeSpan layout)
     {
         _scale = VisualTreeHelper.GetDpi(_panel).DpiScaleY;
         _distance = Math.Round(LimitToRealizedRows(distance) * _scale);
@@ -37,6 +38,8 @@ internal sealed class MessageScrollOffset
         }
 
         _panel.RenderTransform = _transform;
+        // 排版耗时也占用了本轮刷新的时间。按剩余时间计算速度，避免连续满屏追加时越落越远。
+        _cruiseMs = continuous ? MessageListBox.RefreshIntervalMs - Math.Min(40, layout.TotalMilliseconds) : 0;
         _started = Stopwatch.GetTimestamp();
         _transform.Y = _distance / _scale;
         _timer.Start();
@@ -88,9 +91,10 @@ internal sealed class MessageScrollOffset
 
     private void Step(object? sender, EventArgs e)
     {
-        // 二次缓出，位移对齐到物理像素，避免文字在运动中落在半像素上。
-        double remaining = 1 - Stopwatch.GetElapsedTime(_started) / Duration;
-        double pixels = remaining > 0 ? Math.Round(Math.Abs(_distance) * remaining * remaining) : 0;
+        // 位移对齐到物理像素，避免文字在运动中落在半像素上。
+        double elapsed = Stopwatch.GetElapsedTime(_started).TotalMilliseconds;
+        double remaining = Remaining(elapsed);
+        double pixels = Math.Round(Math.Abs(_distance) * remaining);
         if (pixels < 1 || Value == 0)
         {
             Stop();
@@ -100,12 +104,26 @@ internal sealed class MessageScrollOffset
         _transform.Y = Math.CopySign(Math.Min(Math.Abs(Value), pixels / _scale), _distance);
     }
 
+    private double Remaining(double elapsed)
+    {
+        if (_cruiseMs == 0)
+        {
+            double fraction = Math.Max(0, 1 - elapsed / 90);
+            return fraction * fraction;
+        }
+        // 连续消息先匀速移动，只有下一批迟迟未到时才在末段减速停住。
+        const double deceleration = 40;
+        double left = Math.Max(0, _cruiseMs + deceleration / 2 - elapsed);
+        return left >= deceleration ? 1 - elapsed / _cruiseMs : left * left / (2 * deceleration * _cruiseMs);
+    }
+
     internal void Stop()
     {
         if (IsRunning)
         {
             _timer.Stop();
             _transform.Y = 0;
+            _completed();
         }
     }
 }

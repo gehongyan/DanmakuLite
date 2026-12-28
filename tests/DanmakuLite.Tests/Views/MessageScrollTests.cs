@@ -224,11 +224,15 @@ public sealed class MessageScrollTests(WpfTestHost host)
             await Dispatcher.Yield(DispatcherPriority.Background);
 
             MessageStackPanel panel = Panel(live);
-            Assert.True(panel.RenderTransform.Value.IsIdentity);
+            if (i % 2 != 0)
+            {
+                Assert.True(panel.RenderTransform.Value.IsIdentity);
+            }
             AssertTopIsCovered(panel, live.Feed);
             var container = live.Feed.ItemContainerGenerator.ContainerFromIndex(live.Feed.Items.Count - 1);
             ListBoxItem tail = Assert.IsType<ListBoxItem>(container);
-            double bottom = tail.TranslatePoint(new Point(0, tail.ActualHeight), live.Feed).Y;
+            double bottom = tail.TranslatePoint(new Point(0, tail.ActualHeight), live.Feed).Y
+                - panel.RenderTransform.Value.OffsetY;
             Assert.InRange(Math.Abs(bottom - live.Feed.ActualHeight), 0, 2);
             Assert.InRange(VisualTreeHelper.GetChildrenCount(panel), 1, 32);
             Assert.Same(last, history.Feed.Items[^1]);
@@ -266,29 +270,113 @@ public sealed class MessageScrollTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task BurstsSkipAnimationAndOnlyResumeAfterQuietTime() => host.RunTaskAsync(async () =>
+    public Task BurstsJoinTwoViewportsWithoutRealizingTheSkippedHistory() => host.RunTaskAsync(async () =>
     {
         using HwndSource window = CreateWindow();
         MessagePane pane = CreatePane(window);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         MessageStackPanel panel = Panel(pane);
-        foreach (int size in new[] { 12, 60, 120, 3, 1 })
+        int slides = 0;
+        foreach (int size in new[] { 3, 6, 12, 60, 120, 120, 120, 3, 1 })
         {
+            long previous = Assert.IsType<ChatLine>(pane.Feed.Items[^1]).Sequence;
             Add(pane, size);
             Assert.Same(panel, Panel(pane));
-            Assert.True(panel.RenderTransform.Value.IsIdentity);
-            Assert.InRange(VisualTreeHelper.GetChildrenCount(panel), 1, 32);
+            Assert.Equal(previous + size, Assert.IsType<ChatLine>(pane.Feed.Items[^1]).Sequence);
+            Assert.Equal(500, pane.Feed.Items.Count);
+            Assert.InRange(VisualTreeHelper.GetChildrenCount(panel), 1, 48);
+            Assert.InRange(panel.RenderTransform.Value.OffsetY, 0, panel.ViewportHeight * 1.5 + 1);
+            AssertCovered(panel, pane.Feed);
+            if (size >= 60 && panel.RenderTransform.Value.OffsetY > panel.ViewportHeight * 0.85)
+            {
+                slides++;
+            }
+            await Task.Delay(75);
+            AssertCovered(panel, pane.Feed);
         }
-        await Task.Delay(600);
+        Assert.True(slides > 0);
+        await Task.Delay(230);
+        Assert.True(panel.RenderTransform.Value.IsIdentity);
+        AssertCovered(panel, pane.Feed);
+    });
+
+    private static void AssertCovered(MessageStackPanel panel, ListBox list)
+    {
+        double bottom = 1;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(panel); i++)
+        {
+            if (VisualTreeHelper.GetChild(panel, i) is not ListBoxItem { IsVisible: true } row)
+            {
+                continue;
+            }
+            double y = row.TranslatePoint(default, list).Y;
+            if (y + row.ActualHeight <= 0 || y >= list.ActualHeight)
+            {
+                continue;
+            }
+            Assert.True(y <= bottom + 1, $"行间空隙 {y - bottom} DIP");
+            bottom = Math.Max(bottom, y + row.ActualHeight);
+        }
+        Assert.True(bottom >= list.ActualHeight - 2, $"底部空隙 {list.ActualHeight - bottom} DIP");
+    }
+
+    [Fact]
+    public Task FullScreenBurstKeepsRowsJoinedAndSkippedHistoryRemainsScrollable() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource window = CreateWindow();
+        MessagePane pane = CreatePane(window);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MessageStackPanel panel = Panel(pane);
+        Add(pane, 120, mixed: true);
+        var shift = Assert.IsType<TranslateTransform>(panel.RenderTransform);
+        double distance = shift.Y;
+        Assert.True(distance > panel.ViewportHeight * 0.85);
+        for (int i = 10; i >= 3; i--)
+        {
+            shift.Y = Math.Round(distance * i / 10);
+            AssertCovered(panel, pane.Feed);
+        }
+
+        pane.Paused = true;
+        Assert.True(panel.RenderTransform.Value.IsIdentity);
+        AssertCovered(panel, pane.Feed);
+        ChatLine skipped = Assert.IsType<ChatLine>(pane.Feed.Items[^60]);
+        Assert.Equal(561, skipped.Sequence);
+        pane.Feed.ScrollIntoView(skipped);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var item = pane.Feed.ItemContainerGenerator.ContainerFromItem(skipped);
+        ListBoxItem row = Assert.IsType<ListBoxItem>(item);
+        Assert.Same(skipped, row.DataContext);
+        Assert.InRange(row.TranslatePoint(default, pane.Feed).Y, -1, pane.Feed.ActualHeight - 1);
+        AssertCovered(panel, pane.Feed);
+        double offset = panel.VerticalOffset;
+        Add(pane, 120);
+        Assert.Equal(offset, panel.VerticalOffset);
+        Assert.Same(skipped, row.DataContext);
+        Assert.True(panel.RenderTransform.Value.IsIdentity);
+        AssertCovered(panel, pane.Feed);
+    });
+
+    [Fact]
+    public Task InterruptedMotionContinuesFromTheCurrentVisualPosition() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource window = CreateWindow();
+        MessagePane pane = CreatePane(window);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MessageStackPanel panel = Panel(pane);
         Add(pane, 1);
         Assert.True(panel.RenderTransform.Value.OffsetY > 0);
         ChatLine first = Assert.IsType<ChatLine>(pane.Feed.Items[^1]);
+        var row = Assert.IsType<ListBoxItem>(pane.Feed.ItemContainerGenerator.ContainerFromItem(first));
+        double before = row.TranslatePoint(default, pane.Feed).Y;
         Add(pane, 1);
         Assert.Same(first, pane.Feed.Items[^2]);
         Assert.Equal(first.Sequence + 1, Assert.IsType<ChatLine>(pane.Feed.Items[^1]).Sequence);
-        Assert.True(panel.RenderTransform.Value.IsIdentity);
+        Assert.InRange(Math.Abs(row.TranslatePoint(default, pane.Feed).Y - before), 0, 1);
         Add(pane, 1);
         Assert.Same(first, pane.Feed.Items[^3]);
+        Assert.InRange(Math.Abs(row.TranslatePoint(default, pane.Feed).Y - before), 0, 1);
+        await Task.Delay(230);
         Assert.True(panel.RenderTransform.Value.IsIdentity);
     });
 

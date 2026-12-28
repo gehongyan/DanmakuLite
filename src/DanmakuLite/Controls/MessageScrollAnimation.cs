@@ -6,23 +6,26 @@ namespace DanmakuLite.Controls;
 // WPF 一次完成真实滚动。以同一行排版前后的位置差衔接画面，滚轮和新消息共用一个位移。
 internal sealed class MessageScrollAnimation(MessageStackPanel panel)
 {
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan LayoutBudget = TimeSpan.FromMilliseconds(32);
+    private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan LayoutBudget = TimeSpan.FromMilliseconds(72);
+    private static readonly TimeSpan ContinuousInterval = TimeSpan.FromMilliseconds(190);
     private MessageScrollOffset? _offset;
+    private OutgoingMessageRows? _outgoing;
     private ListBoxItem? _anchor;
     private ChatLine? _previous;
     private double _bottom;
     private long _started;
     private long _busy;
+    private long _lastAppend;
+    private bool _continuous;
     private bool _wheel;
 
-    private double MaximumDistance => Math.Min(_wheel ? 144 : 80, panel.ViewportHeight / 3);
+    private double MaximumDistance => _wheel ? Math.Min(144, panel.ViewportHeight / 3) : panel.ViewportHeight * 1.5;
     internal bool IsWheelScrolling => _wheel && (_anchor != null || _offset?.IsRunning == true);
 
     internal void Prepare(ListBox list, ChatLine previous)
     {
-        // 最后一帧可能晚于下一批到达。只在动画确实还没走完时触发降级。
-        bool interrupted = _anchor != null || _offset?.IsInProgress == true;
+        double offset = _offset?.Value ?? 0;
         Cancel();
         int count = list.Items.Count;
         if (count < 2 || ReferenceEquals(list.Items[count - 1], previous))
@@ -30,27 +33,26 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
             return;
         }
 
-        // 最多合并两条新消息。只查倒数第二、三行，刷屏时直接跟随，不启动计时器或排队。
-        int index = count - 2;
-        if (!ReferenceEquals(list.Items[index], previous))
-        {
-            index--;
-        }
         long now = Stopwatch.GetTimestamp();
-        if (interrupted || index < 0 || !ReferenceEquals(list.Items[index], previous))
-        {
-            _busy = now;
-            return;
-        }
         if ((_busy != 0 && Stopwatch.GetElapsedTime(_busy, now) < Cooldown)
             || panel.ScrollOwner is not { ScrollableHeight: > 0 } scroll
             || scroll.ScrollableHeight - scroll.VerticalOffset >= 1
-            || list.ItemContainerGenerator.ContainerFromIndex(index) is not ListBoxItem anchor
+            || list.ItemContainerGenerator.ContainerFromItem(previous) is not ListBoxItem anchor
             || !ReferenceEquals(anchor.DataContext, previous))
         {
             return;
         }
-        Capture(anchor, previous, 0);
+        bool burst = count >= 3 && !ReferenceEquals(list.Items[count - 2], previous)
+            && !ReferenceEquals(list.Items[count - 3], previous);
+        _continuous = burst || offset > 0
+            || (_lastAppend != 0 && Stopwatch.GetElapsedTime(_lastAppend, now) < ContinuousInterval);
+        _lastAppend = now;
+        Capture(anchor, previous, offset);
+        if (burst)
+        {
+            _outgoing ??= new OutgoingMessageRows(panel);
+            _outgoing.Capture(previous, offset, _bottom);
+        }
     }
 
     internal void PrepareWheel()
@@ -93,10 +95,14 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
         {
             return false;
         }
+        if (_outgoing?.Contains(row) == true)
+        {
+            return true;
+        }
         double top = VisualTreeHelper.GetOffset(row).Y;
         if (_anchor != null)
         {
-            double extra = MaximumDistance;
+            double extra = _wheel ? MaximumDistance : 80;
             return top < panel.ViewportHeight + (_wheel ? extra : 0) && top + row.RenderSize.Height + extra > 0;
         }
         double y = top + (_offset?.Value ?? 0);
@@ -107,6 +113,10 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
     {
         if (_anchor is not { } anchor)
         {
+            if (_offset?.IsRunning == true)
+            {
+                _outgoing?.Arrange();
+            }
             _offset?.CheckBounds();
             return;
         }
@@ -116,26 +126,36 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
         _previous = null;
         if (!valid || !panel.IsVisible)
         {
+            Cancel();
             return;
         }
-        if (Stopwatch.GetElapsedTime(_started) > LayoutBudget)
+        TimeSpan layout = Stopwatch.GetElapsedTime(_started);
+        if (layout > LayoutBudget)
         {
             _busy = Stopwatch.GetTimestamp();
+            Cancel();
             return;
         }
 
-        double delta = _bottom - (VisualTreeHelper.GetOffset(anchor).Y + anchor.ActualHeight);
+        double joined = _outgoing?.Arrange() ?? 0;
+        double delta = joined > 0 ? joined : _bottom - (VisualTreeHelper.GetOffset(anchor).Y + anchor.ActualHeight);
         double distance = Math.Clamp(delta, _wheel ? -MaximumDistance : 0, MaximumDistance);
         if (Math.Abs(distance) >= 1)
         {
-            _offset ??= new MessageScrollOffset(panel);
-            _offset.Start(distance);
+            _offset ??= new MessageScrollOffset(panel, () => _outgoing?.Clear());
+            _offset.Start(distance, _continuous, layout);
+        }
+        if (_offset?.IsRunning != true)
+        {
+            _outgoing?.Clear();
         }
     }
 
     internal void Cancel()
     {
         _wheel = false;
+        _continuous = false;
+        _outgoing?.Clear();
         _anchor = null;
         _previous = null;
         _offset?.Stop();

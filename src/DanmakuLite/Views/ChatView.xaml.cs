@@ -30,7 +30,10 @@ public partial class ChatView : IRoomChat
     private readonly FeedProjection _feed = new();
     private readonly IncomingChatTranslation _incoming = new();
     private readonly HashSet<ChatLine> _queuedTranslations = [];
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private readonly DispatcherTimer _clock = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(MessageListBox.RefreshIntervalMs)
+    };
     private ChatViewModel Model { get; }
 
     private MessageTimeline Timeline => _feed.Timeline;
