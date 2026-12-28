@@ -203,6 +203,34 @@ public sealed class MessageScrollTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task ASecondMeasureCanShrinkTheTailWithoutLeavingAnOverscroll() => host.RunTaskAsync(async () =>
+    {
+        using HwndSource window = CreateWindow();
+        MessagePane pane = CreatePane(window);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        MessageStackPanel panel = Panel(pane);
+        Add(pane, 12, mixed: true);
+        ListBox list = pane.Feed;
+        var container = list.ItemContainerGenerator.ContainerFromIndex(list.Items.Count - 1);
+        ListBoxItem last = Assert.IsType<ListBoxItem>(container);
+        double height = last.ActualHeight;
+        last.Height = height + 19;
+        list.UpdateLayout();
+        panel.SetVerticalOffset(double.PositiveInfinity);
+        list.UpdateLayout();
+        Assert.True(last.ActualHeight > height);
+
+        // 模拟卡片在第一次排列后少换一行。此时还没执行下一轮调度器回调。
+        last.ClearValue(FrameworkElement.HeightProperty);
+        list.UpdateLayout();
+        Assert.Equal(height, last.ActualHeight);
+        Assert.InRange(Math.Abs(panel.ExtentHeight - panel.ViewportHeight - panel.VerticalOffset), 0, 1);
+        double edge = last.TranslatePoint(new Point(0, height), list).Y - panel.RenderTransform.Value.OffsetY;
+        Assert.InRange(Math.Abs(edge - list.ActualHeight), 0, 2);
+        AssertCovered(panel, list);
+    });
+
+    [Fact]
     public Task VariableHeightBurstsStayAlignedWithoutScrollingAPausedPane() => host.RunTaskAsync(async () =>
     {
         using HwndSource first = CreateWindow();

@@ -101,9 +101,10 @@ internal sealed class MessageStackPanel : VirtualizingStackPanel
         }
 
         Size size = base.MeasureOverride(constraint);
-        // WPF 会分次测量换行与卡片。只在本次跟随的排版完成前，对有偏差的测量再校正一次。
-        if (_followEnd && ExtentHeight > ViewportHeight
-            && Math.Abs(ExtentHeight - ViewportHeight - VerticalOffset) >= 1)
+        // 换行与卡片在首次排列后仍可能变矮。只修正跟随中的越界，保留用户主动回看的位置。
+        double remaining = ExtentHeight - ViewportHeight - VerticalOffset;
+        if (ExtentHeight > ViewportHeight && Math.Abs(remaining) >= 1
+            && (_followEnd || remaining < 0 && ItemsControl.GetItemsOwner(this) is MessageListBox { FollowEnd: true }))
         {
             SetVerticalOffset(double.PositiveInfinity);
             size = base.MeasureOverride(constraint);
