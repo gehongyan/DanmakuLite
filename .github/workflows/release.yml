@@ -61,9 +61,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Test release ordering and integrity checks
-        run: python -B -m unittest discover -s tests/release
-
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: steps.release.outputs.reused != 'true'
         with:
@@ -72,6 +69,9 @@ jobs:
       - name: Install NSIS
         if: steps.release.outputs.reused != 'true'
         run: choco install nsis.install --version=3.12.0 --yes --no-progress --allow-downgrade
+
+      - name: Test release integrity and uninstaller cleanup
+        run: python -B -m unittest discover -s tests/release
 
       - name: Test and package
         if: steps.release.outputs.reused != 'true'

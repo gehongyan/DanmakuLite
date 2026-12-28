@@ -9,6 +9,8 @@ AllowSkipFiles off
 !include "x64.nsh"
 !include "Sections.nsh"
 !include "FileFunc.nsh"
+!include "nsDialogs.nsh"
+!include "UninstallData.nsh"
 
 !define APP "DanmakuLite"
 !define BINARY "..\artifacts\win-x64\DanmakuLite.exe"
@@ -40,8 +42,7 @@ InstallDir "$LOCALAPPDATA\Programs\${APP}"
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnAutoUpdate
 !insertmacro MUI_PAGE_FINISH
 
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "将移除浮幕和快捷方式，保留本机设置及登录状态。如需清除登录状态，请先在浮幕中退出登录。卸载前请从托盘退出浮幕。"
-!insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.ConfirmRemoval un.ReadRemovalChoice
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
@@ -56,6 +57,34 @@ VIAddVersionKey "LegalCopyright" "© DanmakuLite"
 Var PreviousDir
 Var RuntimeFound
 Var AutoUpdate
+Var ClearDataCheck
+Var ClearData
+
+Function un.ConfirmRemoval
+  !insertmacro MUI_HEADER_TEXT "卸载浮幕" "卸载前请先从托盘退出浮幕。"
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    SetErrorLevel 1603
+    Quit
+  ${EndIf}
+  ${NSD_CreateLabel} 0 0 100% 28u "将移除以下位置的浮幕及其快捷方式。$\r$\n$INSTDIR"
+  Pop $0
+  ${NSD_CreateCheckbox} 0 33u 100% 15u "同时清除浮幕数据"
+  Pop $ClearDataCheck
+  ${NSD_Check} $ClearDataCheck
+  ${NSD_CreateLabel} 12u 51u 94% 43u "删除本机登录凭据、设置、翻译密钥、字幕模型、图片缓存、更新包和浮幕下载的便携版 FFmpeg。删除后无法恢复。"
+  Pop $0
+  ${NSD_CreateLabel} 12u 96u 94% 20u "取消勾选即可保留这些数据，方便以后重新安装。"
+  Pop $0
+  nsDialogs::Show
+FunctionEnd
+
+Function un.ReadRemovalChoice
+  ${NSD_GetState} $ClearDataCheck $ClearData
+FunctionEnd
+
+!insertmacro DefineDataCleanup "un." "$LOCALAPPDATA"
 
 Function SkipOnAutoUpdate
   ${If} $AutoUpdate == 1
@@ -256,6 +285,14 @@ Section "Uninstall"
   ${EndIf}
   !insertmacro RemoveLink "$SMPROGRAMS" "StartShortcut"
   !insertmacro RemoveLink "$DESKTOP" "DesktopShortcut"
+  ; A silent uninstall never confirms the optional data removal.
+  ${IfNot} ${Silent}
+  ${AndIf} $ClearData == ${BST_CHECKED}
+    Call un.ClearAppData
+    ${If} $ClearFailed == 1
+      MessageBox MB_OK|MB_ICONEXCLAMATION "部分浮幕数据无法清除，请检查文件占用、权限或目录链接。"
+    ${EndIf}
+  ${EndIf}
   DeleteRegKey HKCU "${UNINST_KEY}"
   Delete "$INSTDIR\${UNINSTALLER}"
   RMDir "$INSTDIR"
