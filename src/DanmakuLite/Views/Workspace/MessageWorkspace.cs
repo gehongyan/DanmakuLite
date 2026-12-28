@@ -51,6 +51,7 @@ internal sealed class MessageWorkspace
     internal event Action? ToggleCaptions;
     internal bool CanManagePanels => !_single && _settings.Columns > 1 && Viewport.CanSplit;
     internal bool IsSplit => _surfaces.Count > 0;
+    internal bool IsResizingFloatingWindow => _windows.Exists(static window => window.IsResizing);
     internal FeedGroup AvailablePanels => _available;
     internal event Action<ChatLayout>? LayoutEdited;
     internal event Action<FeedGroup>? MarkReadRequested;

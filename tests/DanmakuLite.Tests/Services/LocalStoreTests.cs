@@ -447,6 +447,7 @@ public sealed class LocalStoreTests : IDisposable
         Assert.False(other.TryGetProperty(nameof(AppSettings.FontSize), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.Width), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.OnTop), out _));
+        Assert.False(other.TryGetProperty(nameof(AppSettings.SmoothScrolling), out _));
         Assert.False(other.TryGetProperty(nameof(AppSettings.HotKey), out _));
     }
 
@@ -559,9 +560,16 @@ public sealed class LocalStoreTests : IDisposable
     public void ContrastChoiceAndBothOpacityValuesSurviveRestart(bool enabled)
     {
         LocalStore store = new(_folder);
-        store.SaveSettings(new AppSettings { HighContrast = enabled, Opacity = 0, ForegroundOpacity = 47 });
+        store.SaveSettings(new AppSettings
+        {
+            HighContrast = enabled,
+            SmoothScrolling = !enabled,
+            Opacity = 0,
+            ForegroundOpacity = 47
+        });
         AppSettings settings = new LocalStore(_folder).ReadSettings();
         Assert.Equal(enabled, settings.HighContrast);
+        Assert.Equal(!enabled, settings.SmoothScrolling);
         Assert.Equal(0, settings.Opacity);
         Assert.Equal(47, settings.ForegroundOpacity);
     }

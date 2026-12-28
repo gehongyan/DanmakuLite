@@ -25,6 +25,7 @@ internal sealed class FloatingFeedWindow : Window
     private bool _dockPending;
     private bool _dismissed;
 
+    internal bool IsResizing => _viewport.IsResizing;
     internal event Action? DockRequested;
     internal event Action<FloatingPane>? BoundsChanged;
 

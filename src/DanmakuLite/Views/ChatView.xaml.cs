@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using DanmakuLite.Controls;
+using DanmakuLite.Effects;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
@@ -43,6 +44,7 @@ public partial class ChatView : IRoomChat
 
     private long _statisticsRevision = -1;
     private long _room;
+    private bool _smoothScrolling;
     private (bool Anchor, int Wealth) _entryBadges;
     private bool _split;
     private bool _compact;
@@ -131,7 +133,7 @@ public partial class ChatView : IRoomChat
             _ = _incoming.TickAsync(IsReading);
         }
 
-        Refresh(translateNew: true);
+        Refresh(live: true);
     }
 
     private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -171,6 +173,14 @@ public partial class ChatView : IRoomChat
             Workspace.Actions.Dismiss();
         }
 
+        if (_smoothScrolling && !settings.SmoothScrolling)
+        {
+            foreach (MessagePane pane in Workspace.Panes)
+            {
+                pane.StopScrolling();
+            }
+        }
+        _smoothScrolling = settings.SmoothScrolling;
         Model.ApplyDisplay(settings, compact);
         Workspace.AudienceList.ShowNames(Model.ShowNickname);
         Workspace.MemberList.ShowNames(Model.ShowNickname);
@@ -584,7 +594,7 @@ public partial class ChatView : IRoomChat
         return latest;
     }
 
-    internal void Refresh(bool translateNew = false)
+    internal void Refresh(bool live = false)
     {
         // 单行提示按收到时间过期，即使消息列表没有更新也要检查。
         LiveMessage? preview = RefreshEntrance();
@@ -600,7 +610,7 @@ public partial class ChatView : IRoomChat
         }
 
         UpdateUnreadCounts();
-        UpdatePanes(translateNew);
+        UpdatePanes(live);
     }
 
     private void UpdateUnreadCounts()
@@ -619,7 +629,7 @@ public partial class ChatView : IRoomChat
         Workspace.UpdateUnread(Subscriptions.Manual);
     }
 
-    private void UpdatePanes(bool translateNew)
+    private void UpdatePanes(bool live)
     {
         IReadOnlyList<MessagePane> panes = Workspace.Panes;
         bool paused = panes.Any(pane => pane.Paused);
@@ -631,15 +641,17 @@ public partial class ChatView : IRoomChat
 
         HashSet<string>? recalled = paused ? Timeline.ReadRecalledIds() : null;
         Action<ChatLine>? translate = null;
-        if (translateNew && _incoming.Enabled && _room > 0 && IsVisible)
+        if (live && _incoming.Enabled && _room > 0 && IsVisible)
         {
             bool shared = panes.Count > 1 && (Workspace.AvailablePanels & FeedGroup.Custom) != 0;
             translate = shared ? EnqueueOnce : _incoming.Enqueue;
         }
 
+        bool animate = live && _smoothScrolling && Motion.CanAnimate
+            && !MessageViewport.IsResizing && !Workspace.IsResizingFloatingWindow;
         foreach (MessagePane pane in panes)
         {
-            pane.Update(recalled, translate, OnlyUnread);
+            pane.Update(recalled, translate, OnlyUnread, animate);
         }
 
         _queuedTranslations.Clear();

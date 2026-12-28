@@ -47,6 +47,41 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     }
 
     [Fact]
+    public Task SmoothScrollingStaysInAppearanceAndUpdatesBothModes() => host.RunAsync(() =>
+    {
+        AppSettings settings = new();
+        SettingsView view = new();
+        view.Open(settings, null, true);
+        Assert.True(view.SmoothScrolling.IsChecked);
+        foreach (int width in new[] { 798, 680, 360, 340, 336, 288, 798 })
+        {
+            Layout(view, width, 769);
+            Assert.True(view.Primary.IsAncestorOf(view.SmoothScrolling));
+            Rect bounds = view.SmoothScrolling.TransformToAncestor(view.Primary)
+                .TransformBounds(new Rect(view.SmoothScrolling.RenderSize));
+            Rect contrast = view.HighContrast.TransformToAncestor(view.Primary)
+                .TransformBounds(new Rect(view.HighContrast.RenderSize));
+            Assert.False(bounds.IntersectsWith(contrast));
+            Assert.InRange(bounds.Right, bounds.Width, view.Primary.ActualWidth + 1);
+            if (width < 360)
+            {
+                Assert.InRange(Math.Abs(bounds.Left), 0, 1);
+                Assert.InRange(Math.Abs(bounds.Right - contrast.Right), 0, 1);
+            }
+            Assert.True(bounds.Bottom <= view.KeyChoice.TranslatePoint(default, view.Primary).Y + 1);
+        }
+
+        view.SmoothScrolling.IsChecked = false;
+        view.SmoothScrolling.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.False(settings.SmoothScrolling);
+        settings.SwitchPreset("主播");
+        view.LoadPreset(settings);
+        Assert.False(view.SmoothScrolling.IsChecked);
+        view.Open(new AppSettings(), null, true);
+        Assert.True(view.SmoothScrolling.IsChecked);
+    });
+
+    [Fact]
     public Task ShortUpdateStatusFitsBesideActionsAndLongErrorsCanWrapAndScroll() => host.RunAsync(() =>
     {
         SettingsView view = Open();

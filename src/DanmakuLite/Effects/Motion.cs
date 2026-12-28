@@ -8,7 +8,7 @@ internal static class Motion
     private static readonly DoubleAnimation Fade = CreateAnimation(0.70, 110);
     private static readonly DoubleAnimation Underline = CreateAnimation(0.48, 145);
 
-    private static bool CanAnimate => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast
+    internal static bool CanAnimate => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast
         && !SystemParameters.IsRemoteSession && RenderCapability.Tier > 0;
 
     internal static void RevealFromRight(FrameworkElement target, double visibleWidth)

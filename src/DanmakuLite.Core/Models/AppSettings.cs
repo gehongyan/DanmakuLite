@@ -22,6 +22,7 @@ internal sealed class AppSettings
     public int Opacity { get; set; } = 80;
     public int ForegroundOpacity { get; set; } = 100;
     public bool HighContrast { get; set; }
+    public bool SmoothScrolling { get; set; } = true;
     public WindowTheme Theme { get; set; }
     public ThemeColors DarkColors { get; set; } = ThemeColors.Default;
     public ThemeColors LightColors { get; set; } = ThemeColors.Default;

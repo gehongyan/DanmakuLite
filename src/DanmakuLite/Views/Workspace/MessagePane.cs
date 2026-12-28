@@ -13,6 +13,7 @@ internal sealed class MessagePane
 {
     private readonly Action _pauseChanged;
     private ScrollViewer? _scroll;
+    private MessageStackPanel? _panel;
     private bool _scrollPending;
     private readonly ChatViewModel _model;
     private readonly Style _pinnableRow;
@@ -26,8 +27,20 @@ internal sealed class MessagePane
     internal event Action<ChatLine>? ReadRequested;
     public ListBox Feed { get; }
     public int UnreadCount { get => Messages.UnreadCount; set => Messages.UnreadCount = value; }
-    public bool Paused { get => Messages.Paused; set => Messages.Paused = value; }
     public FeedGroup Groups => Messages.Groups;
+
+    public bool Paused
+    {
+        get => Messages.Paused;
+        set
+        {
+            if (value)
+            {
+                StopScrolling();
+            }
+            Messages.Paused = value;
+        }
+    }
 
     public MessagePane(FeedGroup groups, ChatViewModel model, ChatTemplateSelector templates, Action pauseChanged)
     {
@@ -48,6 +61,7 @@ internal sealed class MessagePane
 
     public void Clear()
     {
+        StopScrolling();
         Messages.Clear();
         _strip?.Update(Pinned, _model);
     }
@@ -97,9 +111,16 @@ internal sealed class MessagePane
         return top < Feed.ActualHeight && top + row.ActualHeight > 0;
     }
 
-    public void Update(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread)
+    internal void StopScrolling() => _panel?.StopScrolling();
+
+    public void Update(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread, bool animate)
     {
         UpdatePins();
+        ChatLine? previous = animate ? Messages.FollowingTail : null;
+        if (previous == null)
+        {
+            StopScrolling();
+        }
         if (!Messages.Synchronize(recalled, translate, onlyUnread))
         {
             return;
@@ -113,13 +134,16 @@ internal sealed class MessagePane
         // 先把本次排版的目标设为末尾，避免先排旧视口再排新视口，两次通知辅助功能。
         if (Feed.IsVisible && Messages.Items.Count > 0 && _scroll?.Content is ItemsPresenter presenter
             && VisualTreeHelper.GetChildrenCount(presenter) == 1
-            && VisualTreeHelper.GetChild(presenter, 0) is VirtualizingStackPanel { IsItemsHost: true } panel
+            && VisualTreeHelper.GetChild(presenter, 0) is MessageStackPanel { IsItemsHost: true } panel
             && ReferenceEquals(panel.ScrollOwner, _scroll))
         {
-            panel.SetVerticalOffset(double.PositiveInfinity);
+            _panel = panel;
+            panel.FollowTail(Feed, previous);
             return;
         }
 
+        StopScrolling();
+        _panel = null;
         QueueScroll();
     }
 
@@ -161,7 +185,8 @@ internal sealed class MessagePane
         _scroll = scroller;
         if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0)
         {
-            if (!Paused && scroller.ScrollableHeight - scroller.VerticalOffset >= 1)
+            // 换行和卡片更新也可能缩短列表，使旧偏移量超过最新的底边。
+            if (!Paused && Math.Abs(scroller.ScrollableHeight - scroller.VerticalOffset) >= 1)
             {
                 QueueScroll();
             }

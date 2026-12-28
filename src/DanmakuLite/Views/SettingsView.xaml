@@ -237,22 +237,33 @@
                         Foreground="{DynamicResource Mint}"
                         HorizontalAlignment="Right"/>
                 </Grid>
-                <Grid Height="32" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
-                    <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
-                    <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="9,3">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                <GradientStop Color="#192739" Offset="0.5"/>
-                                <GradientStop Color="#EFF3F8" Offset="0.5"/>
-                            </LinearGradientBrush>
-                        </Border.Background>
-                        <TextBlock x:Name="ForegroundPreview" FontSize="13" Foreground="{DynamicResource Mint}"
-                                   Text="弹幕　弹幕" AutomationProperties.Name="深浅背景弹幕预览"/>
-                    </Border>
-                    <CheckBox x:Name="HighContrast"
-                        AutomationProperties.Name="高对比文字"
-                        HorizontalAlignment="Right"
-                        Click="CheckChanged"/>
+                <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Height="32" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
+                        <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="HighContrast" DockPanel.Dock="Right"
+                                  AutomationProperties.Name="高对比文字" Click="CheckChanged"/>
+                        <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="6,3">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#192739" Offset="0.5"/>
+                                    <GradientStop Color="#EFF3F8" Offset="0.5"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock x:Name="ForegroundPreview" FontSize="13" Foreground="{DynamicResource Mint}"
+                                       Text="弹幕　弹幕" AutomationProperties.Name="深浅背景弹幕预览"/>
+                        </Border>
+                    </DockPanel>
+                    <CheckBox x:Name="SmoothScrolling" Grid.Column="1" Content="平滑滚动" Height="32"
+                              MinWidth="100" Margin="18,0,0,0" Click="CheckChanged"
+                              ToolTip="自动跟随时平滑滚入新消息。刷屏、远程桌面或系统禁用动画时直接显示。"/>
                 </Grid>
                 <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/>
                 <Border x:Name="BossKeyRow" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="38">

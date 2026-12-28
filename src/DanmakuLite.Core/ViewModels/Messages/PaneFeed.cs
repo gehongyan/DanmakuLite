@@ -33,6 +33,9 @@ internal sealed class PaneFeed(FeedGroup groups)
 
     internal bool IsWaiting(ChatLine line) => Paused && line.Sequence > _last;
 
+    // 恢复暂停时先追到最新，下一批才是可以平滑跟随的新记录。
+    internal ChatLine? FollowingTail => !Paused && !_jumpToEnd && Items.Count > 0 ? Items[^1] : null;
+
     internal void BeginSnapshot()
     {
         Snapshot.Clear();

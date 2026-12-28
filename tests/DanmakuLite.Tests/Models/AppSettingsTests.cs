@@ -9,6 +9,26 @@ namespace DanmakuLite.Tests.Models;
 public class AppSettingsTests
 {
     [Fact]
+    public void SmoothScrollingDefaultsOnAndRemainsSharedAcrossPresetSwitchesAndResets()
+    {
+        AppSettings settings = Assert.IsType<AppSettings>(JsonSerializer.Deserialize<AppSettings>("{}"));
+        Assert.True(settings.SmoothScrolling);
+        settings.SmoothScrolling = false;
+        settings.SwitchPreset("主播");
+        settings.ResetPreset();
+        Assert.False(settings.SmoothScrolling);
+
+        string json = JsonSerializer.Serialize(settings);
+        AppSettings restored = Assert.IsType<AppSettings>(JsonSerializer.Deserialize<AppSettings>(json));
+        restored.SwitchPreset("观众");
+        restored.ResetPreset();
+        Assert.False(restored.SmoothScrolling);
+        restored.SmoothScrolling = true;
+        restored.SwitchPreset("主播");
+        Assert.True(restored.SmoothScrolling);
+    }
+
+    [Fact]
     public void EveryLiveEventHasAConsistentLabelFeedAndReadPolicy()
     {
         foreach (LiveEventKind kind in Enum.GetValues<LiveEventKind>())
