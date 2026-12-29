@@ -47,6 +47,13 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
   [MessageRow](../src/DanmakuLite.Avalonia/Views/Feed/MessageRow.cs) 自绘正文和徽章，已读和置顶按钮保留原生控件。
   每栏最多另存 24 个已清空数据的隐藏容器，以便复用已应用的控件模板。正在操作的行不参加复用。
   最近离开屏幕的排版最多保留 64 份，包含图片、译文和长文本的行不进入该缓存。
+- WPF 和 Avalonia 共用 [ScrollTransition](../src/DanmakuLite.Core/Presentation/Virtualization/ScrollTransition.cs)。
+  滚轮与新消息先定位实际视口，再按排版前后的位置差平移画面。Avalonia 的
+  [FeedScroll](../src/DanmakuLite.Avalonia/Controls/Virtualization/FeedScroll.cs) 只在过渡期间请求渲染帧。
+  过渡用的旧行离开画面后回收，单批超过一屏时直接拼接上一屏与最新一屏。
+- 普通窗口与迷你模式分别保存字幕历史高度。
+  [MiniCaptionLayout](../src/DanmakuLite.Core/Models/Layout/MiniCaptionLayout.cs) 从窗口高度中扣除输入区、标题和翻译标识。
+  两端只在用户拖动时保存新高度，临时缩放和收起字幕不改写普通窗口尺寸。
 - `./scripts/preview-avalonia.ps1 -OutputRoot artifacts/preview` 生成预览目录和压缩包。相同提交再次打包需换输出目录。
   预览脚本不使用签名密钥，也不进入 WPF 的安装和自动更新流程。性能回放见[渲染实验](../experiments/Rendering)。
 
