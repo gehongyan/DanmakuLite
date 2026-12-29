@@ -1,0 +1,95 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTheme x:Key="MenuFrame" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrameLine}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="MinWidth" Value="154" />
+        <Setter Property="Padding" Value="4" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type Separator}" TargetType="Separator">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource Line}" Height="1" Margin="9,4" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI, Noto Sans SC" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="WindowManagerAddShadowHint" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Theme="{StaticResource MenuFrame}">
+                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </ScrollViewer>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Row" Background="{TemplateBinding Background}" CornerRadius="6"
+                        Padding="9,5" MinHeight="32">
+                    <Grid ColumnDefinitions="24,*,Auto,16">
+                        <ContentPresenter Name="Icon" Content="{TemplateBinding Icon}" Width="16"
+                                          HorizontalAlignment="Left" VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Mint}" />
+                        <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" Margin="0,0,4,0"
+                                          VerticalAlignment="Center" Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          RecognizesAccessKey="False" />
+                        <TextBlock Name="Hint" Grid.Column="2" Margin="14,0,0,0" FontSize="12" Opacity=".8"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource Muted}"
+                                   IsVisible="{Binding InputGesture, RelativeSource={RelativeSource TemplatedParent},
+                                       Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Text="{TemplateBinding InputGesture}" />
+                        <Path Name="Check" IsVisible="False" Data="M1 6 L4.5 9.5 L12 2" StrokeThickness="1.8"
+                              Stroke="{DynamicResource Mint}" StrokeJoin="Round" StrokeLineCap="Round"
+                              VerticalAlignment="Center" HorizontalAlignment="Left" />
+                        <Path Name="Arrow" IsVisible="False" Grid.Column="3" Margin="0,0,3,0" Data="M1 1 L5 5 L1 9"
+                              Stroke="{DynamicResource Muted}" StrokeThickness="1.4" StrokeJoin="Round"
+                              HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <Popup Name="PART_Popup" Placement="RightEdgeAlignedTop" PlacementTarget="{Binding #Row}"
+                               WindowManagerAddShadowHint="False" HorizontalOffset="-3" VerticalOffset="-5"
+                               IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
+                            <Border Theme="{StaticResource MenuFrame}">
+                                <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsPresenter Name="PART_ItemsPresenter"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked /template/ Path#Check, ^:not(:empty) /template/ Path#Arrow">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:icon /template/ Path#Check">
+            <Setter Property="Grid.Column" Value="3" />
+        </Style>
+        <Style Selector="^:pointerover:not(:disabled), ^:selected, ^:open">
+            <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Border#Row">
+            <Setter Property="Opacity" Value="0.48" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

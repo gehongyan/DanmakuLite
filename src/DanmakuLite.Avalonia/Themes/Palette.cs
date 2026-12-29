@@ -15,16 +15,28 @@ internal sealed class Palette
         Muted = Brush(colors.Secondary, light ? 0x35495B : 0xE0EAF4);
         Mint = Brush(colors.Accent, light ? 0x006B59 : 0x7CEACB);
         Gold = Brush(colors.Highlight, light ? 0x804900 : 0xFFDA93);
-        OnMint = Contrast(Mint);
-        OnGold = Contrast(Gold);
+        bool customAccent = ThemeColors.Parse(colors.Accent).HasValue;
+        bool customGold = ThemeColors.Parse(colors.Highlight).HasValue;
+        bool customInk = ThemeColors.Parse(colors.Foreground).HasValue;
+        OnMint = customAccent ? Contrast(Mint) : Brush(null, light ? 0xFFFFFF : 0x10363A);
+        OnGold = customGold ? Contrast(Gold) : Brush(null, light ? 0xFFFFFF : 0x563607);
         Medal = Brush(null, light ? 0xD2E4FF : 0x27466E);
         MedalInk = Brush(null, light ? 0x264B81 : 0xD2E7FF);
-        Input = Fade(Ink, 17);
-        Line = Fade(Ink, 32);
-        AccentPanel = Fade(Mint, 35);
-        GoldPanel = Fade(Gold, 25);
-        GoldLine = Fade(Gold, 120);
-        PendingPanel = Fade(colors.Highlight == null ? Brush(null, 0xFFB338) : Gold, light ? 74 : 56);
+        Panel = ThemeColors.Parse(colors.Background).HasValue
+            ? Fade(Surface, 252) : Argb(light ? 0xFCF4F9FDu : 0xFC172D40u);
+        InactiveRead = ThemeColors.Parse(colors.Secondary).HasValue
+            ? Fade(Muted, 190) : Brush(null, light ? 0x5E7381 : 0x9FB7C2);
+        Input = customInk ? Fade(Ink, 20) : Argb(light ? 0x100E3350u : 0x16D5E8FFu);
+        MessageHover = customInk ? Fade(Ink, 12) : Argb(light ? 0x0C0E3350u : 0x0CD5E8FFu);
+        Line = customInk ? Fade(Ink, 34) : Argb(light ? 0x29132E45u : 0x20DEEFFFu);
+        FrameLine = customInk ? Fade(Ink, 70) : Argb(light ? 0x40233C51u : 0x52E4F0FFu);
+        Handle = customInk ? Fade(Ink, 140) : Argb(light ? 0x8C274458u : 0x8CD3E3F2u);
+        AccentPanel = customAccent ? Fade(Mint, 32) : Argb(light ? 0x1A007862u : 0x207CEACBu);
+        PressedPanel = customAccent ? Fade(Mint, light ? 44 : 55) : Argb(light ? 0x2C007862u : 0x377CEACBu);
+        AccentLine = Fade(Mint, 153);
+        GoldPanel = customGold ? Fade(Gold, 26) : Argb(light ? 0x35FFC95Du : 0x624F351Du);
+        GoldLine = customGold ? Fade(Gold, 110) : Argb(light ? 0x76935900u : 0x69F2BC6Cu);
+        PendingPanel = customGold ? Fade(Gold, light ? 44 : 64) : Argb(light ? 0x52FFC246u : 0x4DF7B745u);
     }
 
     internal static Palette Current { get; private set; } = new(false, ThemeColors.Default);
@@ -32,6 +44,13 @@ internal sealed class Palette
     internal bool Light { get; }
     internal ThemeColors Colors { get; }
     internal ISolidColorBrush Surface { get; }
+    internal ISolidColorBrush Panel { get; }
+    internal ISolidColorBrush InactiveRead { get; }
+    internal ISolidColorBrush MessageHover { get; }
+    internal ISolidColorBrush FrameLine { get; }
+    internal ISolidColorBrush Handle { get; }
+    internal ISolidColorBrush AccentLine { get; }
+    internal ISolidColorBrush PressedPanel { get; }
     internal ISolidColorBrush Ink { get; }
     internal ISolidColorBrush Muted { get; }
     internal ISolidColorBrush Mint { get; }
@@ -67,7 +86,10 @@ internal sealed class Palette
         app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
         app.Resources["Ink"] = p.Ink;
         app.Resources["Muted"] = p.Muted;
-        app.Resources["Subtle"] = Fade(p.Muted, 195);
+        app.Resources["Subtle"] = p.Muted;
+        app.Resources["InactiveRead"] = p.InactiveRead;
+        app.Resources["MedalFill"] = p.Medal;
+        app.Resources["MedalInk"] = p.MedalInk;
         app.Resources["Mint"] = p.Mint;
         app.Resources["OnMint"] = p.OnMint;
         app.Resources["Gold"] = p.Gold;
@@ -75,11 +97,17 @@ internal sealed class Palette
         app.Resources["Surface"] = p.Surface;
         app.Resources["Input"] = p.Input;
         app.Resources["Line"] = p.Line;
-        app.Resources["FrameLine"] = Fade(p.Ink, 56);
+        app.Resources["FrameLine"] = p.FrameLine;
+        app.Resources["Panel"] = p.Panel;
+        app.Resources["MessageHover"] = p.MessageHover;
+        app.Resources["Handle"] = p.Handle;
+        app.Resources["PressedPanel"] = p.PressedPanel;
+        app.Resources["AccentLine"] = p.AccentLine;
         app.Resources["AccentPanel"] = p.AccentPanel;
         app.Resources["GoldPanel"] = p.GoldPanel;
+        app.Resources["GoldLine"] = p.GoldLine;
+        app.Resources["PendingPanel"] = p.PendingPanel;
         app.Resources["Danger"] = Brush(null, light ? 0x9C2838 : 0xFFA6AD);
-        app.Resources["SystemAccentColor"] = p.Mint.Color;
         return true;
     }
 
@@ -93,7 +121,7 @@ internal sealed class Palette
     {
         Color c = brush.Color;
         double luminance = 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
-        return luminance > 0.20 ? Brush(null, 0x10212B) : Brushes.White;
+        return luminance > 0.179 ? Brushes.Black : Brushes.White;
     }
 
     private static double Linear(byte channel)
@@ -101,6 +129,8 @@ internal sealed class Palette
         double value = channel / 255d;
         return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
     }
+
+    private static ISolidColorBrush Argb(uint argb) => new ImmutableSolidColorBrush(Color.FromUInt32(argb));
 
     internal static ISolidColorBrush Brush(string? custom, int fallback)
     {

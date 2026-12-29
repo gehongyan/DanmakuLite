@@ -1,0 +1,55 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTheme x:Key="{x:Type GridSplitter}" TargetType="GridSplitter">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="{DynamicResource Line}" />
+        <Setter Property="Foreground" Value="{DynamicResource Handle}" />
+        <Setter Property="ZIndex" Value="-1" />
+        <Setter Property="Margin" Value="-2,0" />
+        <Setter Property="Cursor" Value="SizeWestEast" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <LayoutTransformControl Name="Surface">
+                    <Grid Background="Transparent" RowDefinitions="*,32,*">
+                        <Border Width="1" Margin="0,4,0,0" Background="{TemplateBinding Background}" />
+                        <Border Grid.Row="2" Width="1" Margin="0,0,0,4" Background="{TemplateBinding Background}" />
+                        <Border Name="Halo" Grid.Row="1" Width="6" CornerRadius="3" IsVisible="False"
+                                Background="{DynamicResource AccentPanel}" />
+                        <Path Grid.Row="1" Width="4" Height="20" Fill="{TemplateBinding Foreground}">
+                            <Path.Data>
+                                <GeometryGroup>
+                                    <EllipseGeometry Center="2,3" RadiusX="1.75" RadiusY="1.75" />
+                                    <EllipseGeometry Center="2,10" RadiusX="1.75" RadiusY="1.75" />
+                                    <EllipseGeometry Center="2,17" RadiusX="1.75" RadiusY="1.75" />
+                                </GeometryGroup>
+                            </Path.Data>
+                        </Path>
+                    </Grid>
+                </LayoutTransformControl>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^[ResizeDirection=Rows]">
+            <Setter Property="Margin" Value="0,-2" />
+            <Setter Property="Cursor" Value="SizeNorthSouth" />
+        </Style>
+        <Style Selector="^[ResizeDirection=Rows] /template/ LayoutTransformControl#Surface">
+            <Setter Property="LayoutTransform">
+                <RotateTransform Angle="90" />
+            </Setter>
+        </Style>
+        <Style Selector="^:pointerover, ^:pressed">
+            <Setter Property="Background" Value="{DynamicResource AccentLine}" />
+        </Style>
+        <Style Selector="^:pointerover, ^:focus, ^:pressed">
+            <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#Halo, ^:focus /template/ Border#Halo,
+                         ^:pressed /template/ Border#Halo">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pressed /template/ Border#Halo">
+            <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

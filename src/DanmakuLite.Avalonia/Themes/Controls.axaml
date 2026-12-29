@@ -1,14 +1,10 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Style Selector="Window">
-        <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="Background" Value="{DynamicResource Surface}" />
-        <Setter Property="UseLayoutRounding" Value="True" />
+    <Style Selector="Border">
+        <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
     </Style>
     <Style Selector="TextBlock.subtle">
-        <Setter Property="Foreground" Value="{DynamicResource Subtle}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="TextBlock.mint">
@@ -28,46 +24,30 @@
         <Setter Property="CornerRadius" Value="9" />
         <Setter Property="Padding" Value="12,10" />
     </Style>
-    <Style Selector="Button">
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="7" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Padding" Value="8,4" />
-        <Setter Property="MinHeight" Value="28" />
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <ContentPresenter Name="PART_ContentPresenter"
-                                  Padding="{TemplateBinding Padding}"
-                                  Background="{TemplateBinding Background}"
-                                  BorderBrush="{TemplateBinding BorderBrush}"
-                                  BorderThickness="{TemplateBinding BorderThickness}"
-                                  CornerRadius="{TemplateBinding CornerRadius}"
-                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                  Content="{TemplateBinding Content}"
-                                  ContentTemplate="{TemplateBinding ContentTemplate}"
-                                  RecognizesAccessKey="False">
-                    <ContentPresenter.Transitions>
-                        <Transitions>
-                            <BrushTransition Property="Background" Duration="0:0:0.085" />
-                        </Transitions>
-                    </ContentPresenter.Transitions>
-                </ContentPresenter>
-            </ControlTemplate>
-        </Setter>
+    <Style Selector="Border.field">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="7,0,2,0" />
+    </Style>
+    <Style Selector="Border.field:focus-within">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
     </Style>
     <Style Selector="Button.icon">
-        <Setter Property="Width" Value="28" />
-        <Setter Property="Height" Value="28" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="0" />
     </Style>
-    <Style Selector="Button.link">
+    <Style Selector="Button.link, Button.read-action">
         <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.read-action:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource InactiveRead}" />
+    </Style>
+    <Style Selector="Button.read-action:disabled /template/ Border#Body">
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.soft">
         <Setter Property="Background" Value="{DynamicResource Input}" />
@@ -76,25 +56,12 @@
         <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
         <Setter Property="Foreground" Value="{DynamicResource Mint}" />
     </Style>
-    <Style Selector="Button:pointerover">
-        <Setter Property="Background" Value="{DynamicResource Input}" />
-        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
-    </Style>
     <Style Selector="Button.primary">
         <Setter Property="Background" Value="{DynamicResource Mint}" />
         <Setter Property="Foreground" Value="{DynamicResource OnMint}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="12,5" />
-    </Style>
-    <Style Selector="Button.primary:pointerover">
-        <Setter Property="Opacity" Value="0.91" />
-    </Style>
-    <Style Selector="Button:pressed">
-        <Setter Property="Opacity" Value="0.74" />
-    </Style>
-    <Style Selector="Button:disabled">
-        <Setter Property="Opacity" Value="0.5" />
-        <Setter Property="Cursor" Value="Arrow" />
+        <Setter Property="Height" Value="35" />
+        <Setter Property="Padding" Value="12,0" />
     </Style>
     <Style Selector="Button.pill">
         <Setter Property="Background" Value="{DynamicResource Gold}" />
@@ -105,70 +72,37 @@
         <Setter Property="Padding" Value="8,1" />
         <Setter Property="MinHeight" Value="22" />
     </Style>
-    <Style Selector="TextBox">
-        <Setter Property="MinHeight" Value="32" />
-        <Setter Property="Padding" Value="9,5" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="Background" Value="{DynamicResource Input}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="CaretBrush" Value="{DynamicResource Mint}" />
-        <Setter Property="SelectionBrush" Value="{DynamicResource AccentPanel}" />
-    </Style>
-    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{DynamicResource Input}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Mint}" />
-    </Style>
-    <Style Selector="CheckBox">
-        <Setter Property="MinHeight" Value="26" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="ComboBox">
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="Background" Value="{DynamicResource Input}" />
+    <Style Selector="Button.segment">
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="MinHeight" Value="28" />
-    </Style>
-    <Style Selector="ListBox">
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-    </Style>
-    <Style Selector="ListBoxItem">
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Margin" Value="0" />
+        <Setter Property="Height" Value="25" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <ContentPresenter Content="{TemplateBinding Content}"
-                                  ContentTemplate="{TemplateBinding ContentTemplate}"
-                                  HorizontalContentAlignment="Stretch" />
-            </ControlTemplate>
-        </Setter>
+        <Setter Property="Padding" Value="0,4" />
+        <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="ScrollBar:vertical">
-        <Setter Property="Width" Value="7" />
+    <Style Selector="Button.segment:focus, Button.segment:pointerover">
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
     </Style>
-    <Style Selector="ContextMenu">
-        <Setter Property="Background" Value="{DynamicResource Surface}" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FrameLine}" />
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="4" />
-        <Setter Property="MinWidth" Value="150" />
-    </Style>
-    <Style Selector="MenuItem">
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-    </Style>
-    <Style Selector="MenuItem:pointerover">
+    <Style Selector="Button.segment:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.segment.active">
+        <Setter Property="Background" Value="{DynamicResource Mint}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnMint}" />
+    </Style>
+    <Style Selector="Button.primary:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
+                     Button.pill:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
+                     Button.soft:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
+                     Button.active:pointerover:not(:pressed):not(:disabled) /template/ Border#Body">
+        <Setter Property="Opacity" Value="0.88" />
+    </Style>
+    <Style Selector="Button.segment:pressed:not(.active)">
+        <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.segment:pressed /template/ Border#Body">
+        <Setter Property="Opacity" Value="0.84" />
+    </Style>
+    <Style Selector="Button.segment:disabled /template/ Border#Body">
+        <Setter Property="Opacity" Value="0.48" />
     </Style>
 </Styles>

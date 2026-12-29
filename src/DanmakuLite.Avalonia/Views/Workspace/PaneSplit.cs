@@ -18,7 +18,6 @@ internal sealed class PaneSplit : Grid
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             ShowsPreview = false,
-            Background = Brushes.Transparent,
             Focusable = true
         };
         ToolTip.SetTip(splitter, "拖动调整面板大小");
@@ -41,19 +40,6 @@ internal sealed class PaneSplit : Grid
         Children.Add(first);
         Children.Add(splitter);
         Children.Add(second);
-        Border line = new() { IsHitTestVisible = false };
-        line.Bind(Border.BackgroundProperty, line.GetResourceObservable("Line"));
-        if (vertical)
-        {
-            line.Height = 1;
-            SetRow(line, 1);
-        }
-        else
-        {
-            line.Width = 1;
-            SetColumn(line, 1);
-        }
-        Children.Add(line);
 
         void SaveRatio()
         {
@@ -65,7 +51,5 @@ internal sealed class PaneSplit : Grid
         }
         splitter.DragCompleted += (_, _) => SaveRatio();
         splitter.KeyUp += (_, _) => SaveRatio();
-        splitter.PointerEntered += (_, _) => line.Background = Palette.Current.Mint;
-        splitter.PointerExited += (_, _) => line.Background = Palette.Current.Line;
     }
 }

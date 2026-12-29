@@ -1,0 +1,89 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ControlTheme x:Key="ScrollThumb" TargetType="Thumb">
+        <Setter Property="MinHeight" Value="12" />
+        <Setter Property="Background" Value="{DynamicResource Handle}" />
+        <Setter Property="Padding" Value="0,1,1,1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <Border Name="Handle" Background="{TemplateBinding Background}" CornerRadius="2"
+                            RenderTransformOrigin="0%,0%" IsHitTestVisible="False" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover, ^:pressed">
+            <Setter Property="Background" Value="{DynamicResource AccentLine}" />
+        </Style>
+        <Style Selector="^:pointerover:not(:pressed) /template/ Border#Handle">
+            <Setter Property="Opacity" Value="0.82" />
+        </Style>
+        <Style Selector="^:pressed /template/ Border#Handle">
+            <Setter Property="RenderTransform" Value="scale(1.25,1)" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type RepeatButton}" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Track Name="PART_Track" Orientation="{TemplateBinding Orientation}"
+                       Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                       Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}">
+                    <Track.DecreaseButton>
+                        <RepeatButton Name="PART_PageUpButton" />
+                    </Track.DecreaseButton>
+                    <Track.Thumb>
+                        <Thumb Name="Grip" Theme="{StaticResource ScrollThumb}" />
+                    </Track.Thumb>
+                    <Track.IncreaseButton>
+                        <RepeatButton Name="PART_PageDownButton" />
+                    </Track.IncreaseButton>
+                </Track>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:vertical">
+            <Setter Property="Width" Value="5" />
+        </Style>
+        <Style Selector="^:vertical /template/ Track#PART_Track">
+            <Setter Property="IsDirectionReversed" Value="True" />
+        </Style>
+        <Style Selector="^:horizontal">
+            <Setter Property="Height" Value="5" />
+        </Style>
+        <Style Selector="^:horizontal /template/ Thumb#Grip">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="12" />
+            <Setter Property="Padding" Value="1,0,1,1" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ScrollContentPresenter 和 ScrollBar 通过所属 ScrollViewer 绑定视口、范围和偏移。 -->
+    <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
+        <Setter Property="AllowAutoHide" Value="False" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" Background="{TemplateBinding Background}">
+                    <ScrollContentPresenter Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}"
+                                            Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    <ScrollBar Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical" />
+                    <ScrollBar Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

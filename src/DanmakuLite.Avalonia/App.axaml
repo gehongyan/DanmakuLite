@@ -3,8 +3,20 @@
              x:Class="DanmakuLite.Desktop.App"
              x:ClassModifier="internal"
              RequestedThemeVariant="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="Themes/Hosts.axaml" />
+                <ResourceInclude Source="Themes/Buttons.axaml" />
+                <ResourceInclude Source="Themes/Scrolling.axaml" />
+                <ResourceInclude Source="Themes/Inputs.axaml" />
+                <ResourceInclude Source="Themes/Selectors.axaml" />
+                <ResourceInclude Source="Themes/Menus.axaml" />
+                <ResourceInclude Source="Themes/Divider.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
     <Application.Styles>
-        <FluentTheme DensityStyle="Compact" />
         <StyleInclude Source="Themes/Controls.axaml" />
     </Application.Styles>
 </Application>

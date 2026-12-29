@@ -47,8 +47,7 @@ internal sealed class AppearancePreferences(DesktopShell shell)
             TickFrequency = 1,
             SmallChange = 1,
             LargeChange = max > 20 ? 5 : 1,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, -7)
+            VerticalAlignment = VerticalAlignment.Center
         };
         TextBlock current = Ui.Text(value.ToString(CultureInfo.InvariantCulture) + suffix, "mint");
         current.TextAlignment = TextAlignment.Right;

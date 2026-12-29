@@ -24,7 +24,7 @@ internal static class Ui
         return block;
     }
 
-    internal static TextBlock Glyph(string icon, double size = 15) => new()
+    internal static TextBlock Glyph(string icon, double size = 16) => new()
     {
         Text = icon,
         FontFamily = Symbols,
@@ -115,7 +115,9 @@ internal static class Ui
         MenuItem item = new() { Header = label, IsEnabled = enabled };
         if (icon != null)
         {
-            item.Icon = Glyph(icon, 14);
+            TextBlock glyph = Glyph(icon, 14);
+            glyph.Bind(TextBlock.ForegroundProperty, glyph.GetResourceObservable("Mint"));
+            item.Icon = glyph;
         }
         item.Click += (_, _) => click();
         return item;

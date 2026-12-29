@@ -60,7 +60,7 @@ internal static class Fields
                 selected = index;
                 buttons[index].Classes.Add("active");
                 changed(index);
-            });
+            }, "segment");
             option.HorizontalAlignment = HorizontalAlignment.Stretch;
             option.Classes.Set("active", i == selected);
             buttons[i] = option;
