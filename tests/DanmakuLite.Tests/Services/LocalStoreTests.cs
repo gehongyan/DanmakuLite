@@ -28,6 +28,20 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public void CaptionHeightsRoundTripSeparatelyFromDisplayModesAndTheNormalWindow()
+    {
+        LocalStore store = new(_folder);
+        AppSettings settings = new() { Height = 391, CaptionHistoryHeight = 157, MiniCaptionHistoryHeight = 225 };
+        settings.SwitchPreset("主播");
+        store.SaveSettings(settings);
+        AppSettings restored = new LocalStore(_folder).ReadSettings();
+        restored.SwitchPreset("观众");
+        Assert.Equal(391, restored.Height);
+        Assert.Equal(157, restored.CaptionHistoryHeight);
+        Assert.Equal(225, restored.MiniCaptionHistoryHeight);
+    }
+
+    [Fact]
     public void SessionIsProtectedOnDiskAndErasedOnLogout()
     {
         LocalStore store = new(_folder);

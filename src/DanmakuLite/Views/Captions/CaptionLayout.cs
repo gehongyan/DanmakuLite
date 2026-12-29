@@ -1,16 +1,18 @@
 using System.Globalization;
+using DanmakuLite.Models.Layout;
 
 namespace DanmakuLite.Views.Captions;
 
 internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Listening, bool StreamError,
     double ExtraRowsHeight = 0)
 {
-    internal const double MinimumListHeight = 44;
+    internal const double MinimumListHeight = MiniCaptionLayout.MinimumHeight;
     internal const string ResizeHint = "上下拖动调整字幕高度 · 双击或 Home 恢复自动高度 · 方向键微调";
 
     public bool Visible => Listening || (!Strip && StreamError);
     public bool SingleLine => Strip || Compact;
-    public double StripHeight => Listening ? 80 : 54;
+    public double StripHeight => MiniCaptionLayout.ComposerHeight + (Listening ? 26 : 0);
+    internal double ExpandedBase(bool credit) => StripHeight + (credit ? 12 : 0);
 
     // 普通小窗还要留出一行弹幕。收起时按紧凑标题、输入框和可能出现的翻译标记计算。
     public double MinimumHeight(bool expanded) => expanded
@@ -29,7 +31,7 @@ internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Lis
 
         if (Strip)
         {
-            return 144;
+            return MiniCaptionLayout.PreferredHeight(preferred);
         }
 
         windowHeight = Math.Max(windowHeight, MinimumHeight(true));

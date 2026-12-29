@@ -433,16 +433,20 @@ public partial class MainWindow
         GoogleBadge.Visibility = VisibleWhen(google
             || _page == Screen.Chat && !_inputOnly && _translations.Profile.Incoming.Mode == TranslationMode.Google);
         Chat.Margin = google && _inputOnly && !Captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
-        double listHeight = Captions.Expanded
-            ? layout.ListHeight(
-                Height,
-                GoogleBadge.Visibility == Visibility.Visible,
-                Chat.Alert.Visibility == Visibility.Visible,
-                _settings.CaptionHistoryHeight)
-            : 0;
+        double listHeight = 0;
         if (_inputOnly)
         {
-            _sizing.ResizeStrip(layout.StripHeight + listHeight + (Captions.Expanded && google ? 12 : 0));
+            if (_desktop != null)
+            {
+                _desktop.HorizontalResizeOnly = !Captions.Expanded;
+            }
+            double fixedHeight = Captions.Expanded ? layout.ExpandedBase(google) : layout.StripHeight;
+            listHeight = _sizing.ResizeStrip(fixedHeight, Captions.Expanded);
+        }
+        else if (Captions.Expanded)
+        {
+            listHeight = layout.ListHeight(Height, GoogleBadge.Visibility == Visibility.Visible,
+                Chat.Alert.Visibility == Visibility.Visible, _settings.CaptionHistoryHeight);
         }
 
         Captions.Display(layout, _translations.Profile.Captions, Width, listHeight);
@@ -733,9 +737,15 @@ public partial class MainWindow
 
         if (_inputOnly)
         {
-            if (e.WidthChanged)
+            bool userResize = _desktop?.IsSizing == true;
+            bool historyChanged = e.HeightChanged && _sizing.ResizeMiniHistory(e.NewSize.Height, userResize);
+            if (e.WidthChanged || historyChanged)
             {
                 UpdateSpeech();
+            }
+            if (historyChanged && userResize)
+            {
+                ScheduleSave();
             }
 
             return;

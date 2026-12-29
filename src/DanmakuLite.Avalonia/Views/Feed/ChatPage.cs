@@ -113,6 +113,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
     internal event Action? OpenCaptionSettings;
     internal event Action<double>? CaptionMinimumChanged;
     internal event Action? CaptionHeightChanged;
+    internal event Action<MiniCaptionLayout>? MiniLayoutChanged;
+    internal MiniCaptionLayout MiniHistory { get; } = new();
     internal ChatWorkspace Workspace { get; }
     internal FeedController Feed { get; }
     internal ChatComposer Composer { get; }
@@ -224,11 +226,18 @@ internal sealed class ChatPage : UserControl, IRoomChat
         double extra = (subscriptions.HasStatistics ? 26 : 0) + (entrance ? 30 : 0);
         CaptionLayout layout = new(_strip, _compact, !separate && _speech.Listening,
             !separate && _speech.StreamError, extra);
+        double preference = _context.Settings.MiniCaptionHistoryHeight;
+        double miniHeight = MiniHistory.Expanded ? MiniHistory.HistoryHeight : preference;
         _captions.Update(layout, _owner.ClientSize, _googleIncoming, _status.IsVisible,
-            _context.Settings.CaptionHistoryHeight);
+            _strip ? miniHeight : _context.Settings.CaptionHistoryHeight);
         _credit.Show(!_strip && _googleIncoming || _captions.GoogleCredit);
         // 迷你模式的单行字幕和翻译标识共享输入区留白，避免输入框随翻译结果跳动。
         _editor.Margin = _strip && _credit.IsVisible && !_captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
+        double fixedHeight = _strip && _captions.Expanded ? layout.ExpandedBase(_credit.IsVisible) : 0;
+        if (MiniHistory.Configure(fixedHeight, preference))
+        {
+            MiniLayoutChanged?.Invoke(MiniHistory);
+        }
         CaptionMinimumChanged?.Invoke(!_strip && layout.Visible ? layout.MinimumHeight(_captions.Expanded) : 0);
     }
 

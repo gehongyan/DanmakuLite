@@ -1,5 +1,6 @@
 using DanmakuLite.Interop;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
 
 namespace DanmakuLite.Shell;
 
@@ -7,6 +8,7 @@ namespace DanmakuLite.Shell;
 internal sealed class WindowSizing(Window window, AppSettings settings)
 {
     private SettingsWindowPlacement? _origin;
+    private readonly MiniCaptionLayout _mini = new();
     private int _arrangements;
 
     internal bool Adjusting => _arrangements > 0;
@@ -39,6 +41,7 @@ internal sealed class WindowSizing(Window window, AppSettings settings)
         settings.Width = SettingsWindowPlacement.Default.Width;
         settings.Height = SettingsWindowPlacement.Default.Height;
         settings.CaptionHistoryHeight = 0;
+        settings.MiniCaptionHistoryHeight = 0;
     }
 
     internal void SizeForPage(Screen page, bool strip)
@@ -53,6 +56,7 @@ internal sealed class WindowSizing(Window window, AppSettings settings)
                 return;
             }
 
+            _mini.Configure(0, 0);
             window.MaxHeight = double.PositiveInfinity;
             if (IsTemporary(page))
             {
@@ -84,14 +88,38 @@ internal sealed class WindowSizing(Window window, AppSettings settings)
         SetHeight(minimum, Math.Max(minimum, settings.Height), double.PositiveInfinity);
     }
 
-    internal void ResizeStrip(double height)
+    internal double ResizeStrip(double height, bool expanded = false)
     {
+        bool changed = _mini.Configure(expanded ? height : 0, settings.MiniCaptionHistoryHeight);
+        if (expanded)
+        {
+            if (changed)
+            {
+                SetHeight(_mini.MinimumWindowHeight, _mini.WindowHeight, double.PositiveInfinity);
+            }
+            return _mini.HistoryHeight;
+        }
+
         if (window.Height.Equals(height) && window.MinHeight.Equals(height) && window.MaxHeight.Equals(height))
         {
-            return;
+            return 0;
         }
 
         SetHeight(height, height, height);
+        return 0;
+    }
+
+    internal bool ResizeMiniHistory(double windowHeight, bool userResize)
+    {
+        if (!_mini.Resize(windowHeight))
+        {
+            return false;
+        }
+        if (userResize)
+        {
+            settings.MiniCaptionHistoryHeight = _mini.HistoryHeight;
+        }
+        return true;
     }
 
     private void SetHeight(double minimum, double height, double maximum)

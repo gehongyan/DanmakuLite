@@ -243,6 +243,75 @@ public sealed class SettingsInteractionTests(UiHost ui)
     });
 
     [Fact]
+    public Task MiniResizeEdgesOnlyMoveTheExpandedListAndKeepTheComposerAnchored() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            await Flush(window);
+            Size original = window.ClientSize;
+            var shell = window.Shell;
+            shell.Settings.CaptionHistoryHeight = 132;
+            shell.Show(Screen.Chat, true);
+            shell.Captions.Toggle();
+            await Flush(window);
+            var strip = Assert.Single(window.GetVisualDescendants().OfType<CaptionStrip>());
+            var input = shell.Timeline.Composer;
+            double inputHeight = input.Bounds.Height;
+            double BottomInset() =>
+                window.ClientSize.Height - input.TranslatePoint(new Point(0, input.Bounds.Height), window)!.Value.Y;
+            double inset = BottomInset();
+            Assert.Null(window.ResizeEdge(new Point(100, 2)));
+            Assert.Equal(WindowEdge.West, window.ResizeEdge(new Point(2, 40)));
+            strip.ToggleHistory();
+            await Flush(window);
+            Assert.Equal(SizeToContent.Manual, window.SizeToContent);
+            Assert.Equal(124, window.MinHeight);
+            Assert.Equal(WindowEdge.North, window.ResizeEdge(new Point(100, 2)));
+            Assert.Equal(WindowEdge.South, window.ResizeEdge(new Point(100, 222)));
+            Assert.Equal(WindowEdge.SouthEast, window.ResizeEdge(new Point(window.ClientSize.Width - 3, 222)));
+
+            foreach (double height in new double[] { 310, 151, 124, 256 })
+            {
+                window.ResizeMiniHistory(height, userResize: true);
+                window.Height = height;
+                await Flush(window);
+                Assert.Equal(height - 80, strip.HistoryHeight);
+                Assert.Equal(height - 80, shell.Settings.MiniCaptionHistoryHeight);
+                Assert.Equal(132, shell.Settings.CaptionHistoryHeight);
+                Assert.Equal(original.Height, shell.Settings.Height);
+                Assert.Equal(inputHeight, input.Bounds.Height);
+                Assert.Equal(inset, BottomInset());
+            }
+            UiHost.Render(window, "mini-captions-dragged");
+            window.Height = 210;
+            await Flush(window);
+            Assert.Equal(130, strip.HistoryHeight);
+            Assert.Equal(176, shell.Settings.MiniCaptionHistoryHeight);
+            strip.ToggleHistory();
+            await Flush(window);
+            Assert.Equal(80, window.ClientSize.Height);
+            Assert.Equal(SizeToContent.Height, window.SizeToContent);
+            Assert.Null(window.ResizeEdge(new Point(100, 78)));
+            strip.ToggleHistory();
+            await Flush(window);
+            Assert.Equal(256, window.ClientSize.Height);
+            shell.Back();
+            await Flush(window);
+            Assert.Equal(original, window.ClientSize);
+            strip.ToggleHistory();
+            await Flush(window);
+            Assert.Equal(132, strip.HistoryHeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task MiniModeFitsLiveCaptionsAndRestoresOriginalWindow() => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);

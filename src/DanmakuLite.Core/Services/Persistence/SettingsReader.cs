@@ -55,6 +55,7 @@ internal static class SettingsReader
         settings.Width = Math.Clamp(settings.Width, 240, Math.Max(240, maxWidth));
         settings.Height = Math.Clamp(settings.Height, 160, Math.Max(160, maxHeight));
         settings.CaptionHistoryHeight = Math.Clamp(settings.CaptionHistoryHeight, 0, Math.Max(160, maxHeight));
+        settings.MiniCaptionHistoryHeight = Math.Clamp(settings.MiniCaptionHistoryHeight, 0, Math.Max(160, maxHeight));
         settings.Opacity = Math.Clamp(settings.Opacity, 0, 100);
         settings.ForegroundOpacity = Math.Clamp(settings.ForegroundOpacity, 5, 100);
         settings.FontSize = Math.Clamp(settings.FontSize, 12, 19);

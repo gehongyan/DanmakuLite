@@ -12,6 +12,7 @@ internal sealed class WindowWorkArea
     private bool _closed;
 
     internal bool Adjusting => _moving || _pending;
+    internal bool IsSizing { get; private set; }
 
     internal WindowWorkArea(Window window, Action? settled = null)
     {
@@ -33,8 +34,12 @@ internal sealed class WindowWorkArea
             case NativeMethods.WmEnterSizeMove:
                 _moving = true;
                 break;
+            case NativeMethods.WmSizing:
+                IsSizing = true;
+                break;
             case NativeMethods.WmExitSizeMove:
                 _moving = false;
+                IsSizing = false;
                 Check();
                 break;
             case NativeMethods.WmDisplayChange:

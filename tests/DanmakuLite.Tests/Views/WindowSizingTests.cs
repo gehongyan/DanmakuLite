@@ -56,6 +56,54 @@ public sealed class WindowSizingTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task DraggingMiniHistoryOnlyChangesTheSubtitleArea() => host.RunAsync(() =>
+    {
+        AppSettings settings = new() { Height = 390, CaptionHistoryHeight = 164 };
+        Window window = new();
+        try
+        {
+            WindowSizing sizing = new(window, settings);
+            sizing.SizeForPage(Screen.Chat, strip: true);
+            sizing.ResizeStrip(80);
+            Assert.False(sizing.ResizeMiniHistory(280, true));
+            Assert.Equal(144, sizing.ResizeStrip(80, expanded: true));
+            Assert.Equal(224, window.Height);
+            Assert.Equal(124, window.MinHeight);
+            Assert.Equal(double.PositiveInfinity, window.MaxHeight);
+            Assert.False(sizing.ResizeMiniHistory(120, true));
+            Assert.False(sizing.ResizeMiniHistory(double.NaN, true));
+            window.Height = 280;
+            Assert.True(sizing.ResizeMiniHistory(window.Height, true));
+            Assert.Equal(200, sizing.ResizeStrip(80, expanded: true));
+            Assert.Equal(280, window.Height);
+            Assert.Equal(200, settings.MiniCaptionHistoryHeight);
+            Assert.Equal(164, settings.CaptionHistoryHeight);
+            Assert.Equal(390, settings.Height);
+
+            // 译文标识占据自己的 12 像素，切换后仍保留用户选择的列表高度。
+            Assert.Equal(200, sizing.ResizeStrip(92, expanded: true));
+            Assert.Equal(292, window.Height);
+            Assert.Equal(136, window.MinHeight);
+            Assert.True(sizing.ResizeMiniHistory(240, false));
+            Assert.Equal(200, settings.MiniCaptionHistoryHeight);
+            sizing.ResizeStrip(80);
+            Assert.Equal(80, window.MinHeight);
+            Assert.Equal(80, window.MaxHeight);
+            Assert.Equal(200, sizing.ResizeStrip(80, expanded: true));
+            Assert.Equal(280, window.Height);
+            sizing.SizeForPage(Screen.Chat, strip: false);
+            Assert.Equal(390, window.Height);
+            sizing.Reset();
+            Assert.Equal(0, settings.CaptionHistoryHeight);
+            Assert.Equal(0, settings.MiniCaptionHistoryHeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task SettingsAndLoginPreserveTheFirstStripUntilReturnOrReset() => host.RunAsync(() =>
     {
         AppSettings settings = new() { Width = 390, Height = 205 };

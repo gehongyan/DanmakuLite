@@ -81,6 +81,23 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         }
     }
 
+    internal void SetMiniHistory(MiniCaptionLayout layout)
+    {
+        if (layout.Expanded)
+        {
+            // 展开时改为系统调整窗口尺寸，避免内容高度与用户拖动互相覆盖。
+            window.SizeToContent = SizeToContent.Manual;
+            window.MinHeight = layout.MinimumWindowHeight;
+            window.Height = layout.WindowHeight;
+        }
+        else
+        {
+            window.MinHeight = MiniCaptionLayout.ComposerHeight;
+            window.Height = MiniCaptionLayout.ComposerHeight;
+            window.SizeToContent = SizeToContent.Height;
+        }
+    }
+
     internal void Arrange(Screen page, bool mini)
     {
         bool chat = page == Screen.Chat && !mini;
@@ -130,7 +147,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             else if (mini)
             {
                 width = Math.Clamp(width, 280, 460);
-                height = 54;
+                height = MiniCaptionLayout.ComposerHeight;
                 window.MinHeight = height;
             }
 
@@ -171,6 +188,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         settings.Width = AppSettings.DefaultWidth;
         settings.Height = AppSettings.DefaultHeight;
         settings.CaptionHistoryHeight = 0;
+        settings.MiniCaptionHistoryHeight = 0;
         var screen = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
         PixelRect work = screen?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
         double scale = screen?.Scaling ?? 1;

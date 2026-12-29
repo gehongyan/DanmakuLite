@@ -80,6 +80,14 @@ internal sealed class MainWindow : Window
         Palette.SetTextRendering(this);
         ApplyTheme();
         Shell = new DesktopShell(this);
+        Shell.Timeline.MiniLayoutChanged += layout =>
+        {
+            if (Shell.Mini)
+            {
+                _placement.SetMiniHistory(layout);
+                _workArea.Check();
+            }
+        };
         Shell.Timeline.CaptionMinimumChanged += height =>
         {
             double previous = Height;
@@ -121,8 +129,12 @@ internal sealed class MainWindow : Window
         AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
         PointerExited += (_, _) => ShowEdge(null);
         PointerReleased += (_, _) => _grip.Classes.Remove("sizing");
-        SizeChanged += (_, _) =>
+        SizeChanged += (_, e) =>
         {
+            if (Shell.Mini && e.HeightChanged)
+            {
+                ResizeMiniHistory(e.NewSize.Height, _workArea.IsSizing);
+            }
             SavePosition();
             Shell.Resized();
         };
@@ -339,13 +351,27 @@ internal sealed class MainWindow : Window
         _notice.Start();
     }
 
-    private WindowEdge? ResizeEdge(Point point)
+    internal void ResizeMiniHistory(double height, bool userResize)
+    {
+        if (!Shell.Mini || !Shell.Timeline.MiniHistory.Resize(height))
+        {
+            return;
+        }
+        if (userResize)
+        {
+            Settings.MiniCaptionHistoryHeight = Shell.Timeline.MiniHistory.HistoryHeight;
+            ScheduleSave();
+        }
+        Shell.Timeline.RefreshSpeech();
+    }
+
+    internal WindowEdge? ResizeEdge(Point point)
     {
         if (!CanResize || WindowState != WindowState.Normal || Shell.Page is not (Screen.Chat or Screen.Settings))
         {
             return null;
         }
-        return WindowGrip.Edge(point, Bounds.Size, Shell.Mini);
+        return WindowGrip.Edge(point, Bounds.Size, Shell.Mini && !Shell.Timeline.MiniHistory.Expanded);
     }
 
     private void ShowEdge(WindowEdge? edge)
