@@ -27,6 +27,7 @@ internal sealed class MessageRow : ListBoxItem
     static MessageRow()
     {
         ClipToBoundsProperty.OverrideDefaultValue<MessageRow>(true);
+        AffectsRender<MessageRow>(ForegroundContrast.OutlineProperty);
     }
 
     internal MessageRow(RowHost host)
@@ -265,16 +266,13 @@ internal sealed class MessageRow : ListBoxItem
         }
         double width = Math.Max(0, Bounds.Width - (Pins && !_below ? PinWidth : 0));
         Rect bounds = new(0, 1, width, Math.Max(0, Bounds.Height - 2));
-        if (_host.HighContrast)
-        {
-            context.DrawRectangle(colors.Surface, null, bounds, 7, 7);
-        }
         if (Manual && !_line.IsMarkedRead)
         {
             context.DrawRectangle(colors.PendingPanel, null, bounds, 7, 7);
             context.DrawRectangle(colors.Gold, null, new Rect(0, 5, 3, Math.Max(0, Bounds.Height - 10)), 1.5, 1.5);
         }
         double top = (Bounds.Height - _bodyHeight - (_below ? ReadHeight : 0)) / 2;
-        _document.Draw(context, new Point(Manual ? 7 : 0, Math.Round(top)));
+        Point origin = new(Manual ? 7 : 0, Math.Round(top));
+        _document.Draw(context, origin, GetValue(ForegroundContrast.OutlineProperty));
     }
 }

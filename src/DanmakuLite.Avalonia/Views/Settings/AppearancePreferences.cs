@@ -7,7 +7,7 @@ namespace DanmakuLite.Desktop.Views.Settings;
 internal sealed class AppearancePreferences(DesktopShell shell)
 {
     private AppSettings Settings => shell.Settings;
-    private readonly ContrastSample _sample = new();
+    private readonly ForegroundContrast _preview = new(new ContrastSample());
 
     internal Control Build(CheckBox pin)
     {
@@ -87,9 +87,9 @@ internal sealed class AppearancePreferences(DesktopShell shell)
                     new GradientStop(Color.Parse("#EFF3F8"), 0.5)
                 }
             },
-            Child = _sample
+            Child = _preview
         };
-        UpdateSample();
+        _preview.Apply(Settings);
         Grid row = new()
         {
             Margin = new Thickness(0, 0, 0, 2),
@@ -97,13 +97,6 @@ internal sealed class AppearancePreferences(DesktopShell shell)
         };
         ToolTip.SetTip(row, "深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。");
         return row;
-    }
-
-    private void UpdateSample()
-    {
-        _sample.Opacity = Settings.ForegroundOpacity / 100d;
-        _sample.ShowOutline = Settings.HighContrast;
-        _sample.InvalidateVisual();
     }
 
     private Grid Range(string title, int min, int max, int value, string suffix, Action<int> set)
@@ -137,7 +130,7 @@ internal sealed class AppearancePreferences(DesktopShell shell)
     private void Changed(bool reconfigure = true)
     {
         shell.Window.ApplyAppearance();
-        UpdateSample();
+        _preview.Apply(Settings);
         if (reconfigure)
         {
             shell.ConfigureChat();

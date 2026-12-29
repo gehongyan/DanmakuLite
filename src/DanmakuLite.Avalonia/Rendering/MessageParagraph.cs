@@ -57,7 +57,14 @@ internal sealed class MessageParagraph(TextRunProperties normal) : ITextSource, 
         _layout = new TextLayout(this, _paragraph, maxWidth: width, textRunCache: _cache);
     }
 
-    internal void Draw(DrawingContext context, double x, double y) => _layout?.Draw(context, new Point(x, y));
+    internal void Draw(DrawingContext context, Point origin, TextOutline? outline)
+    {
+        if (_layout != null)
+        {
+            outline?.Draw(context, _layout, origin);
+            _layout.Draw(context, origin);
+        }
+    }
 
     public void Dispose()
     {

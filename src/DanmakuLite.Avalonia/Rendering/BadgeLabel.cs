@@ -19,6 +19,9 @@ internal sealed class BadgeLabel(TextLayout layout, Action release)
 
     internal void Draw(DrawingContext context, Point point) => layout.Draw(context, point);
 
+    internal void DrawOutline(TextOutline outline, DrawingContext context, Point point) =>
+        outline.Draw(context, layout, point);
+
     internal void Release()
     {
         if (--_references == 0)

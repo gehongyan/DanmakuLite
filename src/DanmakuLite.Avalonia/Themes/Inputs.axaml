@@ -1,4 +1,5 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:ui="using:DanmakuLite.Desktop.Controls"
                     xmlns:fx="using:DanmakuLite.Desktop.Themes"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
@@ -20,26 +21,28 @@
                         Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}">
                     <Grid>
-                        <TextBlock Name="Placeholder" IsVisible="False" IsHitTestVisible="False"
-                                   Foreground="{TemplateBinding PlaceholderForeground}"
-                                   Text="{TemplateBinding PlaceholderText}" TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <ui:OverlayText Name="Placeholder" IsVisible="False" IsHitTestVisible="False"
+                                        Foreground="{TemplateBinding PlaceholderForeground}"
+                                        Text="{TemplateBinding PlaceholderText}" TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Hidden"
                                       VerticalScrollBarVisibility="Hidden" BringIntoViewOnFocusChange="False">
-                            <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text}"
-                                           TextAlignment="{TemplateBinding TextAlignment}"
-                                           TextWrapping="{TemplateBinding TextWrapping}"
-                                           LineHeight="{TemplateBinding LineHeight}"
-                                           CaretIndex="{TemplateBinding CaretIndex}"
-                                           CaretBrush="{TemplateBinding CaretBrush}"
-                                           CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
-                                           SelectionBrush="{TemplateBinding SelectionBrush}"
-                                           SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
-                                           SelectionStart="{TemplateBinding SelectionStart}"
-                                           SelectionEnd="{TemplateBinding SelectionEnd}"
-                                           PasswordChar="{TemplateBinding PasswordChar}"
-                                           RevealPassword="{TemplateBinding RevealPassword}"
-                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            <ui:InputOutline>
+                                <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text}"
+                                               TextAlignment="{TemplateBinding TextAlignment}"
+                                               TextWrapping="{TemplateBinding TextWrapping}"
+                                               LineHeight="{TemplateBinding LineHeight}"
+                                               CaretIndex="{TemplateBinding CaretIndex}"
+                                               CaretBrush="{TemplateBinding CaretBrush}"
+                                               CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                               SelectionBrush="{TemplateBinding SelectionBrush}"
+                                               SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                               SelectionStart="{TemplateBinding SelectionStart}"
+                                               SelectionEnd="{TemplateBinding SelectionEnd}"
+                                               PasswordChar="{TemplateBinding PasswordChar}"
+                                               RevealPassword="{TemplateBinding RevealPassword}"
+                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </ui:InputOutline>
                         </ScrollViewer>
                     </Grid>
                 </Border>

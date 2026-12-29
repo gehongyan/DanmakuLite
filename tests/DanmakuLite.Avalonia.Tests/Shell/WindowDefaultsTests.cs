@@ -28,6 +28,12 @@ public sealed class WindowDefaultsTests(UiHost ui)
         };
         picker.Styles.Add(style);
         using ThemeHost host = new(picker);
+        Assert.Equal(Palette.Current.Input.Color, ThemeHost.ColorOf(picker.Background));
+        picker.Background = Brushes.Transparent;
+        Palette.Apply(Application.Current!, new AppSettings(), true);
+        Assert.Equal(Colors.Transparent, ThemeHost.ColorOf(picker.Background));
+        picker.ClearValue(Border.BackgroundProperty);
+        Assert.Equal(Palette.Current.Input.Color, ThemeHost.ColorOf(picker.Background));
         Assert.Equal(new Thickness(4), picker.Padding);
         picker.Padding = new Thickness(6);
         Assert.Equal(new Thickness(6), picker.Padding);

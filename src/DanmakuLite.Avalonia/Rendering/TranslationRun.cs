@@ -2,7 +2,7 @@ using Avalonia.Media.TextFormatting;
 
 namespace DanmakuLite.Desktop.Rendering;
 
-internal sealed class TranslationRun(FeedTypography font) : DrawableTextRun, IDisposable
+internal sealed class TranslationRun(FeedTypography font) : DrawableTextRun, IOutlinedRun, IDisposable
 {
     private readonly BadgeLabel _left = font.Label("文", 10, font.Colors.Mint);
     private readonly BadgeLabel _right = font.Label("A", 10, font.Colors.Mint);
@@ -12,10 +12,18 @@ internal sealed class TranslationRun(FeedTypography font) : DrawableTextRun, IDi
     public override Size Size => new(22, 16);
     public override double Baseline => 12;
 
+    private Point EnglishPosition(Point origin) => new(origin.X + 18 - _right.Width, origin.Y + 16 - _right.Height);
+
+    public void DrawOutline(TextOutline outline, DrawingContext context, Point origin)
+    {
+        _left.DrawOutline(outline, context, origin);
+        _right.DrawOutline(outline, context, EnglishPosition(origin));
+    }
+
     public override void Draw(DrawingContext context, Point origin)
     {
         _left.Draw(context, origin);
-        _right.Draw(context, new Point(origin.X + 18 - _right.Width, origin.Y + 16 - _right.Height));
+        _right.Draw(context, EnglishPosition(origin));
     }
 
     public void Dispose()

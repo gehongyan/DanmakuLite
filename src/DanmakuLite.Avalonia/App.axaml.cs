@@ -18,18 +18,6 @@ internal sealed partial class App : Application
         _demo = demo;
     }
 
-    internal static FontManagerOptions Fonts() => new()
-    {
-        FontFallbacks =
-        [
-            new FontFallback
-            {
-                FontFamily = new FontFamily("Segoe UI Symbol"),
-                UnicodeRange = new UnicodeRange(0x1F600, 0x1F64F)
-            }
-        ]
-    };
-
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);

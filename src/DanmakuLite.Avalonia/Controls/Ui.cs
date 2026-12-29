@@ -17,7 +17,7 @@ internal static class Ui
 
     internal static TextBlock Text(string text, string? style = null, bool wrap = false)
     {
-        TextBlock block = new()
+        TextBlock block = new OverlayText
         {
             Text = text,
             VerticalAlignment = VerticalAlignment.Center,
@@ -31,7 +31,7 @@ internal static class Ui
         return block;
     }
 
-    internal static TextBlock Glyph(string icon, double size = 16) => new()
+    internal static TextBlock Glyph(string icon, double size = 16) => new OverlayText
     {
         Text = icon,
         FontFamily = Symbols,
@@ -48,7 +48,7 @@ internal static class Ui
         mark.Children.Add(Letter("A", HorizontalAlignment.Right, VerticalAlignment.Bottom));
         return mark;
 
-        static TextBlock Letter(string value, HorizontalAlignment horizontal, VerticalAlignment vertical) => new()
+        static OverlayText Letter(string value, HorizontalAlignment horizontal, VerticalAlignment vertical) => new()
         {
             Text = value,
             FontSize = 10,

@@ -6,6 +6,7 @@ namespace DanmakuLite.Desktop.Views.Workspace;
 internal sealed class PanelWindow : Window
 {
     private readonly Border _backdrop;
+    private readonly ForegroundContrast _foreground;
     private readonly FloatingPane _saved;
     private bool _retiring;
     private bool _ready;
@@ -45,7 +46,8 @@ internal sealed class PanelWindow : Window
         header.Margin = new Thickness(0, 0, 0, 3);
         Grid foreground = Ui.Rows("Auto,*", header, surface);
         foreground.Margin = new Thickness(8, 5, 8, 8);
-        _backdrop = new Border { Child = foreground, CornerRadius = new CornerRadius(12), ClipToBounds = true };
+        _foreground = new ForegroundContrast(foreground);
+        _backdrop = new Border { Child = _foreground, CornerRadius = new CornerRadius(12), ClipToBounds = true };
         Content = _backdrop;
         AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
@@ -74,10 +76,7 @@ internal sealed class PanelWindow : Window
         Topmost = settings.OnTop;
         Motion.Configure(this, settings.AnimationMode);
         _backdrop.Background = Palette.Fade(Palette.Current.Surface, (int)Math.Round(settings.Opacity * 2.55));
-        if (_backdrop.Child != null)
-        {
-            _backdrop.Child.Opacity = settings.ForegroundOpacity / 100d;
-        }
+        _foreground.Apply(settings);
     }
 
     private void MovePressed(object? sender, PointerPressedEventArgs e)

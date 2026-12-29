@@ -181,7 +181,7 @@ internal sealed class MessageDocument : IDisposable
         return row + 2 * top;
     }
 
-    internal void Draw(DrawingContext context, Point origin)
+    internal void Draw(DrawingContext context, Point origin, TextOutline? outline)
     {
         using var offset = context.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y));
         if (Line.Kind == MessageKind.Gift)
@@ -194,12 +194,12 @@ internal sealed class MessageDocument : IDisposable
             Rect card = new(.5, 3.5, Math.Max(0, _width - 4), _height - 7);
             context.DrawRectangle(_colors.GoldPanel, _outline, card, 9, 9);
         }
-        _time?.Draw(context, _timestamp.X, _timestamp.Y);
-        _tag?.Draw(context, _label.X, _label.Y);
-        _main.Draw(context, _sender.X, _sender.Y);
-        _body?.Draw(context, _detail.X, _detail.Y);
-        _price?.Draw(context, _amount.X, _amount.Y);
-        _unitPrice?.Draw(context, _unit.X, _unit.Y);
+        _time?.Draw(context, _timestamp, outline);
+        _tag?.Draw(context, _label, outline);
+        _main.Draw(context, _sender, outline);
+        _body?.Draw(context, _detail, outline);
+        _price?.Draw(context, _amount, outline);
+        _unitPrice?.Draw(context, _unit, outline);
     }
 
     public void Dispose()

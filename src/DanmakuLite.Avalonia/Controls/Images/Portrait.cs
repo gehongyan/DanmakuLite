@@ -4,7 +4,7 @@ namespace DanmakuLite.Desktop.Controls.Images;
 
 internal sealed class Portrait : Border
 {
-    private readonly TextBlock _letter = new()
+    private readonly TextBlock _letter = new OverlayText
     {
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,

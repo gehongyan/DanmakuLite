@@ -59,7 +59,7 @@ internal sealed class FeedController
     {
         Model.ApplyDisplay(_settings, compact);
         Subscriptions.Apply(_settings, Timeline);
-        Rows.Apply(_settings.HighContrast);
+        Rows.Apply();
         _projection.Invalidate();
     }
 

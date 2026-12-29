@@ -21,7 +21,7 @@ internal sealed class MainWindow : Window
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         VerticalContentAlignment = VerticalAlignment.Stretch
     };
-    private readonly Grid _main;
+    private readonly ForegroundContrast _main;
     private readonly TextBlock _message = Ui.Text("", null, true);
     private readonly Border _toast;
     private readonly Border _miniBar;
@@ -81,7 +81,7 @@ internal sealed class MainWindow : Window
             _placement.SetCaptionMinimum(Shell.Page == Screen.Chat && !Shell.Mini ? height : 0);
         _miniBar = CreateMiniHandle();
         Grid pages = Ui.Row("Auto,*", _miniBar, _page);
-        _main = Ui.Rows("Auto,*", Shell.Header, pages);
+        _main = new ForegroundContrast(Ui.Rows("Auto,*", Shell.Header, pages));
         _message.MaxLines = 4;
         _message.FontSize = 12;
         _toast = new Border
@@ -259,7 +259,7 @@ internal sealed class MainWindow : Window
         Motion.Configure(this, Settings.AnimationMode);
         int opacity = chat ? Settings.Opacity : Math.Max(85, Settings.Opacity);
         _frame.Background = Palette.Fade(Palette.Current.Surface, Math.Max(1, opacity * 255 / 100));
-        _main.Opacity = chat ? Settings.ForegroundOpacity / 100d : 1;
+        _main.Apply(Settings, chat);
         ApplyTopmost();
         UpdateBackdrop();
     }

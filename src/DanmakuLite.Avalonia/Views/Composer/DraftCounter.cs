@@ -21,8 +21,13 @@ internal sealed class DraftCounter
         StrokeJoin = PenLineJoin.Round
     };
     private readonly Viewbox _glyph = new();
-    private readonly TextBlock _over = new() { Text = "超限", TextAlignment = TextAlignment.Center, FontSize = 12 };
-    private readonly TextBlock _compact = new() { FontSize = 11, TextAlignment = TextAlignment.Center };
+    private readonly TextBlock _over = new OverlayText
+    {
+        Text = "超限",
+        TextAlignment = TextAlignment.Center,
+        FontSize = 12
+    };
+    private readonly TextBlock _compact = new OverlayText { FontSize = 11, TextAlignment = TextAlignment.Center };
     private readonly Viewbox _compactBox = new()
     {
         MaxWidth = 38,
@@ -33,7 +38,7 @@ internal sealed class DraftCounter
     private int? _limit;
     private bool _narrow;
 
-    internal TextBlock Label { get; } = new()
+    internal TextBlock Label { get; } = new OverlayText
     {
         FontSize = 11,
         MinWidth = 34,

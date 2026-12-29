@@ -10,7 +10,6 @@ public sealed class UiHost : IDisposable
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseSkia()
         .UseHarfBuzz()
-        .With(App.Fonts())
         .UseHeadless(new AvaloniaHeadlessPlatformOptions
         {
             UseHeadlessDrawing = false,

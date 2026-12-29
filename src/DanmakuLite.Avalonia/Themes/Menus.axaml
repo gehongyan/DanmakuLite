@@ -20,7 +20,7 @@
     <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI, Noto Sans SC" />
+        <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="WindowManagerAddShadowHint" Value="False" />
         <Setter Property="Template">
@@ -97,7 +97,7 @@
     <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter">
         <Setter Property="Background" Value="{DynamicResource Panel}" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-        <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI" />
+        <Setter Property="FontFamily" Value="Microsoft YaHei UI, Microsoft YaHei, Segoe UI" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="MinWidth" Value="146" />
         <Setter Property="Template">

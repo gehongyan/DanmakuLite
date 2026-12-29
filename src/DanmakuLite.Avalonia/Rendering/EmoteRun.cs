@@ -3,7 +3,7 @@ using DanmakuLite.Desktop.Controls.Images;
 
 namespace DanmakuLite.Desktop.Rendering;
 
-internal sealed class EmoteRun : DrawableTextRun, IDisposable
+internal sealed class EmoteRun : DrawableTextRun, IOutlinedRun, IDisposable
 {
     private readonly ImageHandle? _image;
     private readonly TextLayout _fallback;
@@ -23,6 +23,16 @@ internal sealed class EmoteRun : DrawableTextRun, IDisposable
     public override Size Size => new(_side + 3, _side);
     public override double Baseline => _side * 0.78;
 
+    private Point Centered(Point origin) => new(origin.X, origin.Y + (_side - _fallback.Height) / 2);
+
+    public void DrawOutline(TextOutline outline, DrawingContext context, Point origin)
+    {
+        if (_image?.Bitmap == null)
+        {
+            outline.Draw(context, _fallback, Centered(origin));
+        }
+    }
+
     public override void Draw(DrawingContext context, Point origin)
     {
         if (_image?.Bitmap is { } bitmap)
@@ -34,7 +44,7 @@ internal sealed class EmoteRun : DrawableTextRun, IDisposable
         }
         else
         {
-            _fallback.Draw(context, new Point(origin.X, origin.Y + (_side - _fallback.Height) / 2));
+            _fallback.Draw(context, Centered(origin));
         }
     }
 

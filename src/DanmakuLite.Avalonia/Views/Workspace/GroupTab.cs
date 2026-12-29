@@ -45,7 +45,7 @@ internal sealed class GroupTab : Button
             RenderTransformOrigin = RelativePoint.Center
         };
         _underline.Bind(Border.BackgroundProperty, _underline.GetResourceObservable("Mint"));
-        _badge = new TextBlock
+        _badge = new OverlayText
         {
             FontFamily = new FontFamily("Segoe UI"),
             FontSize = 10,

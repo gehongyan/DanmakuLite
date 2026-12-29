@@ -19,7 +19,6 @@ internal static class Program
             .UseWin32()
             .UseSkia()
             .UseHarfBuzz()
-            .With(App.Fonts())
             .StartWithClassicDesktopLifetime(args, ShutdownMode.OnMainWindowClose);
     }
 }

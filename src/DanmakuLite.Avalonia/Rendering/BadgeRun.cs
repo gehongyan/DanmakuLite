@@ -5,7 +5,7 @@ using DanmakuLite.Themes;
 
 namespace DanmakuLite.Desktop.Rendering;
 
-internal sealed class BadgeRun : DrawableTextRun, IDisposable
+internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
 {
     private readonly BadgeLabel _label;
     private bool _released;
@@ -101,6 +101,17 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
         };
     }
 
+    public void DrawOutline(TextOutline outline, DrawingContext context, Point origin)
+    {
+        if (!_medal && _fill is ISolidColorBrush { Color.A: < 255 })
+        {
+            _label.DrawOutline(outline, context, LabelPosition(origin));
+        }
+    }
+
+    private Point LabelPosition(Point origin) =>
+        new(origin.X + _leading + _labelLeft, origin.Y + (_height - _label.Height) / 2);
+
     public override void Draw(DrawingContext context, Point origin)
     {
         double x = origin.X + _leading;
@@ -125,7 +136,7 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
             _role.Draw(context, new Point(x + (_guard == null ? 7 : -3), center - _role.Height / 2));
         }
 
-        _label.Draw(context, new Point(x + _labelLeft, center - _label.Height / 2));
+        _label.Draw(context, LabelPosition(origin));
         if (_level != null)
         {
             double offset = x + _width - _levelWidth - 2;
