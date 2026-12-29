@@ -29,7 +29,7 @@ internal static class MessageContent
         {
             if (line.GiftIconUrl is { } url)
             {
-                main.Add(new EmoteRun(images, url, "🎁", font, 20, repaint, fallbackSize: 14));
+                main.Add(new EmoteRun(images, url, "🎁", font, 20, repaint, fallbackSize: 14, title: line.Text));
             }
             else
             {

@@ -12,6 +12,7 @@ internal sealed class RowHost(
     Action<ChatLine> pin)
 {
     internal ImageCache Images { get; } = images;
+    internal InlineImagePreview Preview { get; } = new(images);
     internal FeedTypography Font { get; private set; } = new(model, Palette.Current);
     internal MessageLayoutCache Layouts { get; } = new();
     internal event Action? Changed;

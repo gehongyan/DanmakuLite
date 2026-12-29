@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Desktop.Controls;
+using DanmakuLite.Desktop.Controls.Images;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Desktop.Views.Composer;
 

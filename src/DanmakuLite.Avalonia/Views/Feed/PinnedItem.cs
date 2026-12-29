@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Automation;
-using DanmakuLite.Desktop.Views.Composer;
+using DanmakuLite.Desktop.Controls.Images;
 
 namespace DanmakuLite.Desktop.Views.Feed;
 
@@ -155,7 +155,12 @@ internal sealed class PinnedItem : UserControl
         if (_icon != summary.Icon)
         {
             _icon = summary.Icon;
-            _gift.Child = _icon == null ? null : new EmojiImage(_rows.Images, "🎁", _icon);
+            EmojiImage? image = _icon == null ? null : new EmojiImage(_rows.Images, "🎁", _icon);
+            if (image != null)
+            {
+                EmojiImage.Preview(image, _rows.Images, line.Text, _icon);
+            }
+            _gift.Child = image;
         }
         UpdateRead();
     }

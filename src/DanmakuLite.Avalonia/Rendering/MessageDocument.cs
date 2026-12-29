@@ -25,6 +25,7 @@ internal sealed class MessageDocument : IDisposable
 
     internal ChatLine Line { get; }
     internal bool Reusable { get; }
+    internal EmoteRun? ImageAt(Point position) => _main.ImageAt(position);
 
     internal MessageDocument(ChatLine line, FeedTypography font, ImageCache images, Action repaint)
     {

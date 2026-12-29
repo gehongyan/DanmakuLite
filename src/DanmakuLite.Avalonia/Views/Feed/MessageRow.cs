@@ -52,7 +52,13 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             AttachLine(null);
         };
         PointerEntered += (_, _) => Hover(true);
-        PointerExited += (_, _) => Hover(false);
+        PointerExited += (_, _) =>
+        {
+            _host.Preview.Leave(this);
+            Hover(false);
+        };
+        PointerPressed += (_, _) => _host.Preview.Leave(this);
+        PointerWheelChanged += (_, _) => _host.Preview.Leave(this);
         ContextRequested += (_, e) =>
         {
             if (_line is not { } line)
@@ -83,7 +89,26 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
     private bool Pins => _host.Font.Display.ShowMessagePins;
     private bool Manual => _line?.CanMarkRead == true;
     internal double BodyLeft => Manual && _line?.IsMarkedRead == false ? PendingInset : _readShift;
+    internal Point BodyOrigin => new(BodyLeft,
+        Math.Round((Bounds.Height - _bodyHeight - (_below ? ReadHeight : 0)) / 2));
     private double ActionsWidth => (Manual ? ReadWidth : 0) + (Pins ? PinWidth : 0);
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (e.Pointer.Type == PointerType.Touch || _menuOpen || _document == null)
+        {
+            return;
+        }
+        PointerPoint pointer = e.GetCurrentPoint(this);
+        if (pointer.Properties.IsLeftButtonPressed || pointer.Properties.IsRightButtonPressed)
+        {
+            _host.Preview.Leave(this);
+            return;
+        }
+        Point point = pointer.Position - (Vector)BodyOrigin;
+        _host.Preview.Hover(this, _document.ImageAt(point));
+    }
 
     private void Hover(bool value)
     {
@@ -109,6 +134,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
         {
             _line.PropertyChanged -= LineChanged;
         }
+        _host.Preview.Leave(this);
         if (_document != null)
         {
             _host.Layouts.Return(_document);
@@ -130,6 +156,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
 
     private void Renew()
     {
+        _host.Preview.Leave(this);
         _document?.Dispose();
         _document = null;
         if (_line != null)
@@ -304,8 +331,6 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             context.DrawRectangle(colors.PendingPanel, null, bounds, 7, 7);
             context.DrawRectangle(colors.Gold, null, new Rect(0, 5, 3, Math.Max(0, Bounds.Height - 10)), 1.5, 1.5);
         }
-        double top = (Bounds.Height - _bodyHeight - (_below ? ReadHeight : 0)) / 2;
-        Point origin = new(BodyLeft, Math.Round(top));
-        _document.Draw(context, origin, GetValue(ForegroundContrast.OutlineProperty));
+        _document.Draw(context, BodyOrigin, GetValue(ForegroundContrast.OutlineProperty));
     }
 }

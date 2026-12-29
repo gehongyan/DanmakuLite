@@ -1,12 +1,14 @@
 using Avalonia.Automation;
-using Avalonia.Controls.Primitives;
-using DanmakuLite.Desktop.Controls.Images;
+using Avalonia.Media.Imaging;
 
-namespace DanmakuLite.Desktop.Views.Composer;
+namespace DanmakuLite.Desktop.Controls.Images;
 
 /// <summary>缩略图随虚拟化行回收，只有打开预览时才获取较大的图片。</summary>
 internal sealed class EmojiImage : UserControl
 {
+    internal const int ShowDelay = 1000;
+    internal const int BetweenShowDelay = 100;
+
     private ImageHandle? _handle;
 
     internal EmojiImage(ImageCache images, string label, string? url, bool preview = false)
@@ -18,6 +20,7 @@ internal sealed class EmojiImage : UserControl
         if (preview)
         {
             image.MaxWidth = image.MaxHeight = 160;
+            RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
             Content = Ui.Stack(5, image, text);
         }
         else
@@ -46,15 +49,29 @@ internal sealed class EmojiImage : UserControl
         };
     }
 
-    internal static void Preview(Button button, ImageCache images, string label, string? url)
+    internal static void Preview(Control target, ImageCache images, string label, string? url)
     {
-        AutomationProperties.SetName(button, label);
-        ToolTip.SetPlacement(button, PlacementMode.Top);
-        ToolTip.SetTip(button, new ToolTip
+        AutomationProperties.SetName(target, label);
+        ToolTip.SetPlacement(target, PlacementMode.TopEdgeAlignedLeft);
+        ToolTip.SetVerticalOffset(target, 0);
+        ToolTip.SetShowDelay(target, ShowDelay);
+        ToolTip.SetBetweenShowDelay(target, BetweenShowDelay);
+        ToolTip.SetTip(target, label);
+        ToolTip.AddToolTipOpeningHandler(target, (_, _) =>
         {
-            Padding = new Thickness(8),
-            BorderThickness = default,
-            Content = new EmojiImage(images, label, url, preview: true) { MaxWidth = 160 }
+            if (ToolTip.GetTip(target) is not ToolTip)
+            {
+                ToolTip.SetTip(target, CreatePreview(images, label, url));
+            }
         });
     }
+
+    internal static ToolTip CreatePreview(ImageCache images, string label, string? url) => new()
+    {
+        IsHitTestVisible = false,
+        Focusable = false,
+        Padding = new Thickness(8),
+        BorderThickness = default,
+        Content = new EmojiImage(images, label, url, preview: true) { MaxWidth = 160 }
+    };
 }

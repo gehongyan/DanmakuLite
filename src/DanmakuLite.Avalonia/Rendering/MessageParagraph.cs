@@ -9,6 +9,7 @@ internal sealed class MessageParagraph(TextRunProperties normal) : ITextSource, 
     private readonly TextRunCache _cache = new();
     private readonly GenericTextParagraphProperties _paragraph = new(normal, textWrapping: TextWrapping.Wrap);
     private TextLayout? _layout;
+    private bool _hasImages;
 
     internal bool Empty => _runs.Count == 0;
     internal bool Multiline => _layout?.TextLines.Count > 1;
@@ -23,7 +24,26 @@ internal sealed class MessageParagraph(TextRunProperties normal) : ITextSource, 
         }
     }
 
-    internal void Add(DrawableTextRun run) => _runs.Add(run);
+    internal void Add(DrawableTextRun run)
+    {
+        _hasImages |= run is EmoteRun;
+        _runs.Add(run);
+    }
+
+    internal EmoteRun? ImageAt(Point position)
+    {
+        if (_hasImages)
+        {
+            foreach (TextRun run in _runs)
+            {
+                if (run is EmoteRun image && image.Bounds.Contains(position))
+                {
+                    return image;
+                }
+            }
+        }
+        return null;
+    }
 
     public TextRun? GetTextRun(int textSourceIndex)
     {
