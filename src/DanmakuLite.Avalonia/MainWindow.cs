@@ -38,15 +38,20 @@ internal sealed class MainWindow : Window
     internal bool HotKeyActive { get; private set; }
     private AppSettings Settings => Context.Settings;
 
+    static MainWindow()
+    {
+        MinWidthProperty.OverrideDefaultValue<MainWindow>(240);
+        MinHeightProperty.OverrideDefaultValue<MainWindow>(160);
+        TransparencyLevelHintProperty.OverrideDefaultValue<MainWindow>([WindowTransparencyLevel.Transparent]);
+    }
+
     internal MainWindow(bool demo, bool play = true, LocalStore? store = null, bool native = true)
     {
         _native = native && !demo;
         Title = demo ? "浮幕 · 离线演示" : "浮幕 · Avalonia";
+        // 显式切换原生窗口装饰，并覆盖 Window 主题的 Surface 背景。
         WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
-        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-        MinWidth = 240;
-        MinHeight = 160;
         using Stream icon = AssetLoader.Open(new Uri("avares://DanmakuLite.Avalonia/Assets/Floating.ico"));
         Icon = new WindowIcon(icon);
 

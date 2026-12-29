@@ -69,9 +69,10 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             double scale = display?.Scaling ?? 1;
             double width = settings.Width;
             double height = settings.Height;
-            window.MinWidth = 240;
+            // 撤销上一页的临时尺寸，让普通窗口重新采用样式或类型默认值。
+            window.ClearValue(Window.MinWidthProperty);
+            window.ClearValue(Window.MinHeightProperty);
             window.SizeToContent = SizeToContent.Manual;
-            window.MinHeight = mini ? 54 : 160;
             if (page == Screen.Settings)
             {
                 width = Math.Max(826, width);
@@ -88,6 +89,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             {
                 width = Math.Clamp(width, 280, 460);
                 height = 54;
+                window.MinHeight = height;
             }
 
             PixelPoint origin = _normalOrigin ?? window.Position;

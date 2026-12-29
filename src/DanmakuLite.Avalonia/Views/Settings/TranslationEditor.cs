@@ -85,12 +85,14 @@ internal sealed class TranslationEditor
         _fields.Children.AddRange([header, Ui.Text(Purpose(), "subtle", true), mode, Ui.Text("原文语言"),
             _source, Ui.Text("翻译为"), _target, _keep, _options, _notice, _trial]);
         _dialog = new Sheet($"浮幕 · {title}", Ui.Stack(0, _fields, _result, _credit),
-            shell.Context.Demo ? "完成" : "保存", 470, 730, _test)
+            shell.Context.Demo ? "完成" : "保存", _test)
         {
-            Validate = Validate,
+            Width = 470,
+            MaxHeight = 730,
             CanResize = false,
-            Background = Palette.Current.Panel
+            Validate = Validate
         };
+        _dialog.Bind(Window.BackgroundProperty, _dialog.GetResourceObservable("Panel"));
         _dialog.Closed += (_, _) =>
         {
             _closed = true;

@@ -7,11 +7,15 @@ internal sealed class ContrastSample : Control
 {
     internal bool ShowOutline { get; set; }
 
+    static ContrastSample()
+    {
+        WidthProperty.OverrideDefaultValue<ContrastSample>(65);
+        HeightProperty.OverrideDefaultValue<ContrastSample>(17);
+    }
+
     internal ContrastSample()
     {
         AutomationProperties.SetName(this, "深浅背景弹幕预览");
-        Width = 65;
-        Height = 17;
     }
 
     public override void Render(DrawingContext context)

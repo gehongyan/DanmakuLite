@@ -12,13 +12,17 @@ internal sealed class StatisticsStrip : UserControl
     private readonly RoomTools _tools;
     private long _revision = -1;
 
+    static StatisticsStrip()
+    {
+        MarginProperty.OverrideDefaultValue<StatisticsStrip>(new Thickness(10, 0, 8, 2));
+        MinHeightProperty.OverrideDefaultValue<StatisticsStrip>(22);
+    }
+
     internal StatisticsStrip(ChatWorkspace workspace, RoomTools tools)
     {
         _workspace = workspace;
         _tools = tools;
         Content = new OverflowStrip(_items, "全部直播间统计", Menu);
-        Margin = new Thickness(10, 0, 8, 2);
-        MinHeight = 22;
         IsVisible = false;
         Ui.AttachMenu(this, () => workspace.Menu(FeedGroup.Rank));
     }

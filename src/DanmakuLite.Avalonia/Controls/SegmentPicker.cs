@@ -10,14 +10,18 @@ internal sealed class SegmentPicker : Border
     private readonly Button[] _options;
     private int _selected;
 
+    static SegmentPicker()
+    {
+        PaddingProperty.OverrideDefaultValue<SegmentPicker>(new Thickness(2));
+        CornerRadiusProperty.OverrideDefaultValue<SegmentPicker>(new CornerRadius(8));
+    }
+
     internal SegmentPicker(string[] labels, int selected, Action<int> changed, double height = 25, double size = 13)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(selected);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(selected, labels.Length);
         _selected = selected;
         _changed = changed;
-        Padding = new Thickness(2);
-        CornerRadius = new CornerRadius(8);
         Bind(BackgroundProperty, this.GetResourceObservable("Input"));
         _grid = new UniformGrid { Columns = labels.Length };
         Child = _grid;

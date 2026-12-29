@@ -15,13 +15,17 @@ internal sealed class Portrait : Border
     private ImageHandle? _handle;
     private string? _url;
 
+    static Portrait()
+    {
+        VerticalAlignmentProperty.OverrideDefaultValue<Portrait>(VerticalAlignment.Center);
+        ClipToBoundsProperty.OverrideDefaultValue<Portrait>(true);
+    }
+
     internal Portrait(ImageCache cache, double size)
     {
         _cache = cache;
         Width = Height = size;
-        VerticalAlignment = VerticalAlignment.Center;
         CornerRadius = new CornerRadius(size / 2);
-        ClipToBounds = true;
         _letter.FontSize = size / 2;
         _letter.Foreground = Brushes.DarkSlateGray;
         Background = Brushes.PaleTurquoise;

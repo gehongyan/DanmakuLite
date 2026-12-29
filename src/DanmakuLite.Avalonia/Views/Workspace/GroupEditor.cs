@@ -37,8 +37,9 @@ internal sealed class GroupEditor
             body.Children.Add(list);
         }
 
-        _dialog = new Sheet(existing == null ? "新建事件分组" : "编辑事件分组", body, "保存", width: 444)
+        _dialog = new Sheet(existing == null ? "新建事件分组" : "编辑事件分组", body, "保存")
         {
+            Width = 444,
             Validate = Validate
         };
     }

@@ -22,11 +22,15 @@ internal sealed class MessageRow : ListBoxItem
     private bool? _marked;
     private bool? _pinned;
 
+    static MessageRow()
+    {
+        ClipToBoundsProperty.OverrideDefaultValue<MessageRow>(true);
+    }
+
     internal MessageRow(RowHost host)
     {
         _host = host;
         Template = null;
-        ClipToBounds = true;
         DataContextChanged += (_, _) => AttachLine(DataContext as ChatLine);
         AttachedToVisualTree += (_, _) =>
         {

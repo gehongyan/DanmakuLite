@@ -5,27 +5,28 @@ namespace DanmakuLite.Desktop.Controls;
 // 所有需要确认的操作共用本地模态窗口，Esc 和标题栏关闭都视为取消。
 internal sealed class Sheet : Window
 {
-    private readonly TextBlock _error = Ui.Text("", null, true);
+    private readonly TextBlock _error = Ui.Text(string.Empty, null, true);
     private readonly Button _accept;
     private readonly Button _cancel;
 
-    internal Sheet(string title, Control body, string confirm, double width = 395, double maximumHeight = 620,
-        Control? auxiliary = null)
+    static Sheet()
+    {
+        WindowStartupLocationProperty.OverrideDefaultValue<Sheet>(WindowStartupLocation.CenterOwner);
+        ShowInTaskbarProperty.OverrideDefaultValue<Sheet>(false);
+        MinWidthProperty.OverrideDefaultValue<Sheet>(285);
+        WidthProperty.OverrideDefaultValue<Sheet>(395);
+        MinHeightProperty.OverrideDefaultValue<Sheet>(140);
+        MaxHeightProperty.OverrideDefaultValue<Sheet>(620);
+        SizeToContentProperty.OverrideDefaultValue<Sheet>(SizeToContent.Height);
+    }
+
+    internal Sheet(string title, Control body, string confirm, Control? auxiliary = null)
     {
         Title = title;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-        MinWidth = 285;
-        Width = width;
-        MinHeight = 140;
-        MaxHeight = maximumHeight;
-        SizeToContent = SizeToContent.Height;
-        CanResize = true;
-        Bind(BackgroundProperty, this.GetResourceObservable("Surface"));
         Palette.SetTextRendering(this);
         using Stream icon = AssetLoader.Open(new Uri("avares://DanmakuLite.Avalonia/Assets/Floating.ico"));
         Icon = new WindowIcon(icon);
-        _error.Foreground = Palette.Current.Gold;
+        _error.Bind(TextBlock.ForegroundProperty, _error.GetResourceObservable("Gold"));
         _error.IsVisible = false;
         body.AddHandler(TextBox.TextChangedEvent, (_, _) => _error.IsVisible = false);
         body.AddHandler(Avalonia.Controls.Primitives.SelectingItemsControl.SelectionChangedEvent,

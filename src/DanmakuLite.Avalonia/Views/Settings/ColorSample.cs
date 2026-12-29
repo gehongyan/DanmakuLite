@@ -2,10 +2,14 @@ namespace DanmakuLite.Desktop.Views.Settings;
 
 internal sealed class ColorSample : Border
 {
+    static ColorSample()
+    {
+        CornerRadiusProperty.OverrideDefaultValue<ColorSample>(new CornerRadius(10));
+        PaddingProperty.OverrideDefaultValue<ColorSample>(new Thickness(12, 9));
+    }
+
     internal ColorSample()
     {
-        CornerRadius = new CornerRadius(10);
-        Padding = new Thickness(12, 9);
         Bind(BackgroundProperty, this.GetResourceObservable("Surface"));
         Border badge = new()
         {

@@ -31,6 +31,11 @@ internal sealed class ChatComposer : UserControl
     internal event Action? Expired;
     internal TextBox Input => _input;
 
+    static ChatComposer()
+    {
+        MarginProperty.OverrideDefaultValue<ChatComposer>(new Thickness(9, 5, 8, 8));
+    }
+
     internal ChatComposer(ClientContext context, ChatViewModel model)
     {
         _model = model;
@@ -57,7 +62,6 @@ internal sealed class ChatComposer : UserControl
         _controls = Ui.Row("*,Auto,Auto,Auto", _input, _translate, _emoji, _send);
         _controls.ColumnSpacing = 2;
         Content = Ui.Stack(0, _preview, new Panel { Children = { _controls, _login } });
-        Margin = new Thickness(9, 5, 8, 8);
         _input.KeyDown += KeyPressed;
         _input.KeyUp += (_, e) =>
         {

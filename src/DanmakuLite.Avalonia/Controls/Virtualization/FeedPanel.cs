@@ -20,10 +20,14 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     private double _lastOffset;
     private bool _publishing;
 
+    static FeedPanel()
+    {
+        ClipToBoundsProperty.OverrideDefaultValue<FeedPanel>(true);
+    }
+
     internal FeedPanel()
     {
         _measure = MeasureRow;
-        ClipToBounds = true;
     }
 
     public event EventHandler? ScrollInvalidated;

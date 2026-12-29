@@ -7,14 +7,18 @@ internal sealed class TranslationCredit : Border
 {
     private static readonly Lazy<Bitmap> Logo = new(Load);
 
+    static TranslationCredit()
+    {
+        HorizontalAlignmentProperty.OverrideDefaultValue<TranslationCredit>(HorizontalAlignment.Right);
+        VerticalAlignmentProperty.OverrideDefaultValue<TranslationCredit>(VerticalAlignment.Center);
+        BackgroundProperty.OverrideDefaultValue<TranslationCredit>(Brushes.White);
+        PaddingProperty.OverrideDefaultValue<TranslationCredit>(new Thickness(3, 1));
+        CornerRadiusProperty.OverrideDefaultValue<TranslationCredit>(new CornerRadius(2));
+    }
+
     internal TranslationCredit()
     {
         IsVisible = false;
-        HorizontalAlignment = HorizontalAlignment.Right;
-        VerticalAlignment = VerticalAlignment.Center;
-        Background = Brushes.White;
-        Padding = new Thickness(3, 1);
-        CornerRadius = new CornerRadius(2);
         Ui.Hint(this, "Powered by Google Translate");
     }
 

@@ -61,7 +61,7 @@ internal sealed class AboutSection(DesktopShell shell)
         };
         ComboBox names = Fields.Choose(items.Select(x => x.Name).ToArray(), 0, Select);
         Select(0);
-        Sheet sheet = new("开源许可", Ui.Stack(8, names, scope, content), "完成", 532);
+        Sheet sheet = new("开源许可", Ui.Stack(8, names, scope, content), "完成") { Width = 532 };
         await sheet.ShowInfo(shell.Window);
 
         void Select(int index)

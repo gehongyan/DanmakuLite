@@ -22,6 +22,11 @@ internal sealed class WindowHeader : UserControl
     private int _pending = -1;
     private (bool Small, bool Avatar, int Slots)? _capacity;
 
+    static WindowHeader()
+    {
+        BackgroundProperty.OverrideDefaultValue<WindowHeader>(Brushes.Transparent);
+    }
+
     internal WindowHeader(DesktopShell shell)
     {
         _shell = shell;
@@ -41,7 +46,6 @@ internal sealed class WindowHeader : UserControl
         layout.Margin = new Thickness(7, 4);
         layout.Background = Brushes.Transparent;
         Content = layout;
-        Background = Brushes.Transparent;
         Ui.AttachMenu(this, Menu);
         PointerPressed += (_, args) =>
         {

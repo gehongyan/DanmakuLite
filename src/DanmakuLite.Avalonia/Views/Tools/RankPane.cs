@@ -14,6 +14,11 @@ internal sealed class RankPane : UserControl
     private readonly Button _more;
     private readonly Dictionary<RoomRankKind, Button> _periods = [];
 
+    static RankPane()
+    {
+        PaddingProperty.OverrideDefaultValue<RankPane>(new Thickness(9, 2, 6, 5));
+    }
+
     internal RankPane(RankListViewModel model, DesktopActions desktop)
     {
         _model = model;
@@ -52,7 +57,6 @@ internal sealed class RankPane : UserControl
         bar.ColumnSpacing = 4;
         _hint.Margin = new Thickness(4, 6);
         Content = Ui.Rows("Auto,*,Auto,Auto", bar, _entries, _hint, _more);
-        Padding = new Thickness(9, 2, 6, 5);
         AttachedToVisualTree += (_, _) =>
         {
             _model.Changed += Update;

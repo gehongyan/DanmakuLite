@@ -10,18 +10,23 @@ internal sealed class PanelWindow : Window
     internal event Action? DockRequested;
     internal event Action<FloatingPane>? Moved;
 
+    static PanelWindow()
+    {
+        ShowActivatedProperty.OverrideDefaultValue<PanelWindow>(false);
+        ShowInTaskbarProperty.OverrideDefaultValue<PanelWindow>(false);
+        MinWidthProperty.OverrideDefaultValue<PanelWindow>(244);
+        MinHeightProperty.OverrideDefaultValue<PanelWindow>(132);
+        TransparencyLevelHintProperty.OverrideDefaultValue<PanelWindow>([WindowTransparencyLevel.Transparent]);
+    }
+
     internal PanelWindow(Window owner, FloatingPane pane, Control surface, string name)
     {
         _saved = pane;
         Title = $"浮幕 · {name}";
-        ShowActivated = false;
-        ShowInTaskbar = false;
         Icon = owner.Icon;
-        MinWidth = 244;
-        MinHeight = 132;
         Width = pane.Width;
         Height = pane.Height;
-        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        // 背景透明度由 _backdrop 控制，窗口本身不能使用主题的 Surface。
         Background = Brushes.Transparent;
         Palette.SetTextRendering(this);
         _backdrop = new Border { Child = surface };

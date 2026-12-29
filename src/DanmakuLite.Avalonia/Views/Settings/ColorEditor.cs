@@ -31,10 +31,12 @@ internal sealed class ColorEditor
         StackPanel fields = Ui.Stack(0, _fields);
         fields.Margin = new Thickness(0, 10, 0, 6);
         StackPanel content = Ui.Stack(0, _modes, _presets, _sample, fields, _hint);
-        _dialog = new Sheet("浮幕 · 自定义配色", content, "保存", 476, 584, _reset)
+        _dialog = new Sheet("浮幕 · 自定义配色", content, "保存", _reset)
         {
+            Width = 476,
             MinWidth = 404,
             MinHeight = 310,
+            MaxHeight = 584,
             Validate = Validate
         };
         Switch(light);

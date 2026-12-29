@@ -17,6 +17,11 @@ internal sealed class CaptionsPane : UserControl
     private bool _follow = true;
     private bool _scheduled;
 
+    static CaptionsPane()
+    {
+        PaddingProperty.OverrideDefaultValue<CaptionsPane>(new Thickness(9, 0, 6, 5));
+    }
+
     internal CaptionsPane(SpeechController speech, Action toggle, DesktopActions desktop, Func<bool>? google = null)
     {
         _speech = speech;
@@ -52,7 +57,6 @@ internal sealed class CaptionsPane : UserControl
         }, supportsRecycling: true);
         _lines.AddHandler(ScrollViewer.ScrollChangedEvent, Scrolled);
         Content = Ui.Rows("Auto,*,Auto,Auto", bar, _lines, _liveOnly, _credit);
-        Padding = new Thickness(9, 0, 6, 5);
         AttachedToVisualTree += (_, _) =>
         {
             _speech.Changed += Update;

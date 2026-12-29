@@ -229,8 +229,9 @@ internal sealed class CaptionManager
             return;
         }
         string instructions = _engine.Model.InstallInfo.ManualInstructions;
-        Sheet dialog = new("手动安装语音模型", Ui.Stack(10, Ui.Text(instructions, null, true),
-            Ui.Button("复制安装说明", () => desktop.Copy(instructions), "link")), "完成", 530);
+        Button copy = Ui.Button("复制安装说明", () => desktop.Copy(instructions), "link");
+        StackPanel body = Ui.Stack(10, Ui.Text(instructions, null, true), copy);
+        Sheet dialog = new("手动安装语音模型", body, "完成") { Width = 530 };
         await dialog.ShowInfo(_owner);
         if (!_closed)
         {

@@ -22,10 +22,14 @@ internal sealed class ColorField : Grid
     internal string Label { get; }
     internal uint? Rgb => ThemeColors.Parse(_edit.Text);
 
+    static ColorField()
+    {
+        HeightProperty.OverrideDefaultValue<ColorField>(40);
+    }
+
     internal ColorField(string label, Action changed)
     {
         Label = label;
-        Height = 40;
         ColumnDefinitions = new ColumnDefinitions("102,*,100");
         _swatch.Bind(Border.BorderBrushProperty, _swatch.GetResourceObservable("FrameLine"));
         Button choose = Ui.Button(label, Choose);
