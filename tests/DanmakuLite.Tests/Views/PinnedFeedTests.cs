@@ -89,7 +89,7 @@ public sealed class PinnedFeedTests(WpfTestHost host)
         Assert.Equal(1, pane.UnreadCount);
         PinnedStrip strip = Assert.IsType<PinnedStrip>(pane.Content.Children[0]);
         Click(Find(strip, "MarkRead", gift));
-        Assert.Equal("✓ 已读", Find(pane.Feed, "MarkRead", gift).Content);
+        Assert.NotNull(Find(pane.Feed, "MarkRead", gift).ContentTemplate);
         Assert.Equal(0, view.Tabs.All.Unread);
         Click(Find(pane.Feed, "MarkRead", gift));
         Assert.Equal("已读", Find(strip, "MarkRead", gift).Content);

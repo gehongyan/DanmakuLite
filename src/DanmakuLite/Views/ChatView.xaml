@@ -199,6 +199,14 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="ReadReceipt">
+            <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                <Path x:Name="ReceiptCheck" Width="14" Height="12" Margin="0,0,2,0" VerticalAlignment="Center"
+                      Data="M1,6 L4.5,9.5 L12,2" Stroke="{DynamicResource Muted}" StrokeThickness="1.8"
+                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="ManualReadRow" DataType="{x:Type vm:ChatLine}">
             <Border x:Name="Row" CornerRadius="7" Margin="0,1">
                 <DockPanel>
@@ -228,7 +236,8 @@
                 <DataTrigger Binding="{Binding IsMarkedRead}" Value="True">
                     <Setter TargetName="Row" Property="Background" Value="Transparent"/>
                     <Setter TargetName="PendingBar" Property="Visibility" Value="Hidden"/>
-                    <Setter TargetName="MarkRead" Property="Content" Value="✓ 已读"/>
+                    <Setter TargetName="MarkRead" Property="ContentTemplate" Value="{StaticResource ReadReceipt}"/>
+                    <Setter TargetName="MarkRead" Property="AutomationProperties.Name" Value="标为未读"/>
                     <Setter TargetName="MarkRead" Property="ToolTip" Value="点击标为未读"/>
                     <Setter TargetName="MarkRead" Property="Background" Value="{DynamicResource Input}"/>
                     <Setter TargetName="MarkRead" Property="Foreground" Value="{DynamicResource Muted}"/>

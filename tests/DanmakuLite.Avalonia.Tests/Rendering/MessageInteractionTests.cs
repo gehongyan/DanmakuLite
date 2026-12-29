@@ -27,6 +27,10 @@ public sealed class MessageInteractionTests(UiHost ui)
             Assert.True(first.IsMarkedRead);
             Assert.Equal(unread - 1, feed.TotalUnread);
             Assert.False(first.IsPinned);
+            Button receipt = Find(row, "标为未读");
+            Assert.Equal("已读", receipt.Content);
+            Assert.Single(receipt.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(),
+                icon => icon.Name == "ReceiptCheck");
 
             UiHost.Render(window, "pin-hover");
             Button pin = Find(row, "置顶消息");
@@ -54,6 +58,7 @@ public sealed class MessageInteractionTests(UiHost ui)
             Assert.NotSame(first, next);
             Assert.False(next.IsMarkedRead);
             Assert.False(next.IsPinned);
+            Assert.Null(Find(after, "标为已读").ContentTemplate);
             Click(Find(after, "标为已读"));
             await Flush();
             Assert.True(next.IsMarkedRead);

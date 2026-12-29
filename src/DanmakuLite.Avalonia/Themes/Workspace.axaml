@@ -32,6 +32,18 @@
         <Setter Property="Background" Value="{DynamicResource Input}" />
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
+    <Style Selector="Button.ack.receipt.marked">
+        <Setter Property="ContentTemplate">
+            <DataTemplate x:DataType="x:String">
+                <StackPanel Orientation="Horizontal" Spacing="2" IsHitTestVisible="False">
+                    <Path Name="ReceiptCheck" Width="14" Height="12" VerticalAlignment="Center"
+                          Data="M1 6 L4.5 9.5 L12 2" Stroke="{DynamicResource Muted}"
+                          StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+        </Setter>
+    </Style>
     <Style Selector="Button.icon.pin">
         <Setter Property="Foreground" Value="{DynamicResource Mint}" />
     </Style>

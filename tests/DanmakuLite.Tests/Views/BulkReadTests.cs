@@ -137,7 +137,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         view.Tabs[FeedGroup.Entrance].IsChecked = true;
         Layout(view);
         Assert.Equal(2, view.Feed.Items.Count);
-        Assert.Equal("✓ 已读", Assert.Single(ReadButtons(view)).Content);
+        Assert.NotNull(Assert.Single(ReadButtons(view)).ContentTemplate);
     });
 
     [Fact]

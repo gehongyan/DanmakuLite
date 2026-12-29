@@ -164,6 +164,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
                 }
             });
             _read.Classes.Add("ack");
+            _read.Classes.Add("receipt");
             _read.Width = 54;
             _read.Height = 34;
             _read.Padding = new Thickness(0);
@@ -186,7 +187,6 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             if (Manual && _marked != marked)
             {
                 _marked = marked;
-                _read.Content = marked ? "✓ 已读" : "已读";
                 _read.Classes.Set("marked", marked);
                 AutomationProperties.SetName(_read, marked ? "标为未读" : "标为已读");
                 ToolTip.SetTip(_read, marked ? "点击标为未读" : "标记为已读");

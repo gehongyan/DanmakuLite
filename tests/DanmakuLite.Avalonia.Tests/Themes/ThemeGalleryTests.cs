@@ -68,7 +68,8 @@ public sealed class ThemeGalleryTests(UiHost ui)
         }
         if (row < 6)
         {
-            Button read = Ui.Button(row == 4 ? "已读" : "✓ 已读", () => { }, "ack");
+            Button read = Ui.Button("已读", () => { }, "ack");
+            read.Classes.Add("receipt");
             read.Classes.Set("marked", row == 5);
             read.Width = 54;
             read.Height = 34;

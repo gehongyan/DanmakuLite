@@ -250,7 +250,9 @@ public sealed class ReadModeTests(WpfTestHost host)
         Layout(view);
         Assert.True(Assert.Single(view.Feed.Items.Cast<ChatLine>()).IsMarkedRead);
         Button undo = MarkRead(view);
-        Assert.Equal("✓ 已读", undo.Content);
+        Assert.Equal("已读", undo.Content);
+        Assert.NotNull(undo.ContentTemplate);
+        Assert.Single(Elements<System.Windows.Shapes.Path>(undo), icon => icon.Name == "ReceiptCheck");
         Assert.Equal(Visibility.Hidden, undo.Visibility);
         Assert.Equal(1d, undo.Opacity);
         ContentPresenter body = Assert.Single(Elements<ContentPresenter>(view.Feed), item =>
@@ -266,6 +268,7 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, stripe.Visibility);
         Assert.Same(row.FindResource("Gold"), stripe.Background);
         Assert.Equal(Visibility.Visible, undo.Visibility);
+        Assert.Null(undo.ContentTemplate);
         Assert.Equal(1d, body.Opacity);
         Assert.Equal(1, category.Unread);
         view.Tabs.All.IsChecked = true;
