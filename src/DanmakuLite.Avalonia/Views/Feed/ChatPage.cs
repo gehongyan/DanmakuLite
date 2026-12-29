@@ -18,6 +18,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private readonly CaptionStrip _captions;
     private readonly TextBlock _problem = Ui.Text("", null, true);
     private readonly Button _retry;
+    private readonly Button _expand;
     private readonly TextBlock _arrival = Ui.Text("", "mint");
     private readonly Grid _status;
     private LiveMessage? _lastEntry;
@@ -39,6 +40,10 @@ internal sealed class ChatPage : UserControl, IRoomChat
         _statistics = new StatisticsStrip(Workspace, _tools);
         _captions = new CaptionStrip(speech, Workspace, toggleCaptions, desktop);
         Composer = new ChatComposer(context, Feed.Model);
+        _expand = Ui.Button("展开发送框", () => ExpandComposer?.Invoke(), "link");
+        _expand.FontSize = 12;
+        _expand.Height = _expand.MinHeight = 24;
+        _expand.HorizontalAlignment = HorizontalAlignment.Center;
         _retry = Ui.Button("重新连接", () => Retry?.Invoke(), "link");
         _problem.MaxLines = 2;
         _status = Ui.Row("*,Auto", _problem, _retry);
@@ -50,13 +55,15 @@ internal sealed class ChatPage : UserControl, IRoomChat
             _desktop.MessageMenu(_lastEntry, Feed.Model.ShowNickname));
         Feed.EntranceChanged += ShowEntry;
         Workspace.Rebuilt += RefreshTools;
+        Panel editor = new() { Children = { _expand, Composer } };
         Content = Ui.Rows("Auto,Auto,*,Auto,Auto,Auto,Auto",
-            _status, _statistics, Workspace, _arrival, _captions, _credit, Composer);
+            _status, _statistics, Workspace, _arrival, _captions, _credit, editor);
         _clock.Tick += (_, _) => Tick();
         Configure(false, false);
     }
 
     internal event Action? Retry;
+    internal event Action? ExpandComposer;
     internal ChatWorkspace Workspace { get; }
     internal FeedController Feed { get; }
     internal ChatComposer Composer { get; }
@@ -90,6 +97,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
         Workspace.Configure(compact || strip);
         Workspace.IsVisible = !strip;
         Composer.IsVisible = _context.Settings.ShowComposer || strip;
+        Composer.Configure(compact, strip);
+        _expand.IsVisible = !Composer.IsVisible;
         _status.IsVisible = !string.IsNullOrEmpty(_problem.Text) && !strip;
         RefreshTools();
         ShowEntry(_lastEntry);

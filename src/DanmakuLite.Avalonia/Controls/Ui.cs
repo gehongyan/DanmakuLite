@@ -40,6 +40,25 @@ internal static class Ui
         HorizontalAlignment = HorizontalAlignment.Center
     };
 
+    internal static Grid TranslationMark()
+    {
+        Grid mark = new() { Width = 18, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(mark, "译文");
+        mark.Children.Add(Letter("文", HorizontalAlignment.Left, VerticalAlignment.Top));
+        mark.Children.Add(Letter("A", HorizontalAlignment.Right, VerticalAlignment.Bottom));
+        return mark;
+
+        static TextBlock Letter(string value, HorizontalAlignment horizontal, VerticalAlignment vertical) => new()
+        {
+            Text = value,
+            FontSize = 10,
+            FontWeight = FontWeight.SemiBold,
+            Classes = { "mint" },
+            HorizontalAlignment = horizontal,
+            VerticalAlignment = vertical
+        };
+    }
+
     internal static Button Button(string label, Action click, string? style = null)
     {
         Button button = new() { Content = label };

@@ -5,7 +5,7 @@ namespace DanmakuLite.Desktop.Controls;
 /// <summary>共用一条底色的单选按钮组，支持按方向键切换。</summary>
 internal sealed class SegmentPicker : Border
 {
-    private readonly UniformGrid _grid;
+    private readonly Panel _grid;
     private readonly Action<int> _changed;
     private readonly Button[] _options;
     private int _selected;
@@ -16,14 +16,16 @@ internal sealed class SegmentPicker : Border
         CornerRadiusProperty.OverrideDefaultValue<SegmentPicker>(new CornerRadius(8));
     }
 
-    internal SegmentPicker(string[] labels, int selected, Action<int> changed, double height = 25, double size = 13)
+    internal SegmentPicker(string[] labels, int selected, Action<int> changed, double height = 25, double size = 13,
+        string? columns = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(selected);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(selected, labels.Length);
         _selected = selected;
         _changed = changed;
         Bind(BackgroundProperty, this.GetResourceObservable("Input"));
-        _grid = new UniformGrid { Columns = labels.Length };
+        _grid = columns == null ? new UniformGrid { Columns = labels.Length }
+            : new Grid { ColumnDefinitions = new ColumnDefinitions(columns) };
         Child = _grid;
         _options = new Button[labels.Length];
         for (int i = 0; i < labels.Length; i++)
@@ -36,6 +38,10 @@ internal sealed class SegmentPicker : Border
             option.Classes.Set("active", i == selected);
             option.IsTabStop = i == selected;
             _options[i] = option;
+            if (_grid is Grid)
+            {
+                Grid.SetColumn(option, i);
+            }
             _grid.Children.Add(option);
         }
     }
@@ -45,7 +51,10 @@ internal sealed class SegmentPicker : Border
 
     internal void WrapBelow(double width, int columns)
     {
-        SizeChanged += (_, e) => _grid.Columns = e.NewSize.Width < width ? columns : _options.Length;
+        if (_grid is UniformGrid uniform)
+        {
+            SizeChanged += (_, e) => uniform.Columns = e.NewSize.Width < width ? columns : _options.Length;
+        }
     }
 
     internal void SetSelection(int index)
@@ -86,7 +95,7 @@ internal sealed class SegmentPicker : Border
             do
             {
                 next = (next + offset + _options.Length) % _options.Length;
-                if (_options[next].IsEffectivelyEnabled)
+                if (_options[next].IsEffectivelyEnabled && _options[next].IsVisible)
                 {
                     _options[next].Focus(NavigationMethod.Directional);
                     Select(next);

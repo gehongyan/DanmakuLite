@@ -56,6 +56,12 @@
     <Style Selector="Border.field:focus-within">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
     </Style>
+    <Style Selector="Border.field.warning">
+        <Setter Property="BorderBrush" Value="{DynamicResource Gold}" />
+    </Style>
+    <Style Selector="TextBlock.subtle.warning">
+        <Setter Property="Foreground" Value="{DynamicResource Gold}" />
+    </Style>
     <Style Selector="Button.icon">
         <Setter Property="Width" Value="30" />
         <Setter Property="Height" Value="30" />
@@ -130,6 +136,18 @@
         <Setter Property="Background" Value="{DynamicResource Mint}" />
         <Setter Property="Foreground" Value="{DynamicResource OnMint}" />
     </Style>
+    <Style Selector="Button.primary.warning">
+        <Setter Property="Background" Value="{DynamicResource Gold}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnGold}" />
+    </Style>
+    <Style Selector="Button.primary.exceeded">
+        <Setter Property="Background" Value="{DynamicResource PendingPanel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Gold}" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+    <Style Selector="Button.primary.exceeded:disabled /template/ Border#Body">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="Button.primary:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
                      Button.pill:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
                      Button.soft:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
@@ -199,6 +217,17 @@
     </Style>
     <Style Selector="Grid.drop-target">
         <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+    </Style>
+    <Style Selector="FlyoutPresenter.emoji">
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource Surface}" />
+    </Style>
+    <Style Selector="Button.emote">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Height" Value="44" />
     </Style>
     <Style Selector="MenuFlyoutPresenter MenuItem">
         <Setter Property="Template">

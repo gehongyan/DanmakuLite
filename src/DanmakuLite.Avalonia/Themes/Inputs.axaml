@@ -58,6 +58,12 @@
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="CornerRadius" Value="0" />
         </Style>
+        <Style Selector="^.draft /template/ TextBlock#Placeholder">
+            <Setter Property="Margin" Value="1,0,0,0" />
+        </Style>
+        <Style Selector="^.draft /template/ ScrollViewer#PART_ScrollViewer">
+            <Setter Property="Margin" Value="4,0,4,1" />
+        </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="SliderButton" TargetType="RepeatButton">

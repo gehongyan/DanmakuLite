@@ -1,5 +1,5 @@
+using Avalonia.Automation;
 using Avalonia.Controls.Presenters;
-using Avalonia.VisualTree;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.ViewModels.Messages;
 
@@ -10,30 +10,29 @@ internal sealed class ChatComposer : UserControl
     private readonly ChatViewModel _model;
     private readonly RoomDrafts _drafts = new();
     private readonly EmojiPicker _picker;
-    private readonly TextBox _input = new() { PlaceholderText = "发条弹幕…", MaxLines = 1 };
+    private readonly TextBox _input = new() { Classes = { "bare", "draft" }, MaxLines = 1 };
     private readonly Button _emoji;
     private readonly Button _send;
     private readonly Button _translate;
     private readonly Button _login;
     private readonly Grid _controls;
-    private readonly TextBlock _result = Ui.Text("", null, true);
-    private readonly Button _adopt;
-    private readonly Border _preview;
+    private readonly DraftCounter _counter;
+    private readonly DraftPreview _preview = new();
     private readonly DispatcherTimer _success = new() { Interval = TimeSpan.FromMilliseconds(1100) };
     private Func<string, CancellationToken, Task<string>>? _translator;
-    private CancellationTokenSource? _request;
+    private TextPresenter? _presenter;
     private bool _google;
-    private readonly TranslationCredit _attribution = new();
     private bool _enterDown;
 
     internal event Action<LiveEmoticon?>? Send;
     internal event Action? Login;
     internal event Action? Expired;
+    internal event Action? LimitRequested;
     internal TextBox Input => _input;
 
     static ChatComposer()
     {
-        MarginProperty.OverrideDefaultValue<ChatComposer>(new Thickness(9, 5, 8, 8));
+        MarginProperty.OverrideDefaultValue<ChatComposer>(new Thickness(13, 8, 14, 12));
     }
 
     internal ChatComposer(ClientContext context, ChatViewModel model)
@@ -42,26 +41,51 @@ internal sealed class ChatComposer : UserControl
         _picker = new EmojiPicker(context);
         _picker.Selected += item => Send?.Invoke(item);
         _picker.Expired += () => Expired?.Invoke();
-        _emoji = Ui.Icon("\uE76E", "发送直播表情", Emoji);
+        _emoji = Ui.Icon("\uE899", "直播间表情 · 点击表情直接发送", Emoji);
         _emoji.Focusable = false;
-        _translate = Ui.Icon("\uE8C1", "翻译草稿", () => _ = TranslateAsync());
-        _translate.IsVisible = false;
-        _send = Ui.Icon("\uE724", "发送弹幕", SendDraft);
-        _send.Classes.Add("link");
+        _translate = Ui.Button("", Translate, "link");
+        _translate.Content = Ui.TranslationMark();
+        _translate.Width = 26;
+        _translate.Height = 30;
+        _translate.Padding = default;
+        _translate.Focusable = false;
+        Ui.Hint(_translate, "将草稿提交给已选翻译服务，预览后可采用译文");
+        _preview.Adopted += Adopt;
+        _preview.Closed += Refresh;
+
+        _send = Ui.Button("", SendDraft, "primary");
+        _send.Width = 42;
+        _send.Margin = new Thickness(8, 0, 0, 0);
+        _send.Padding = default;
         _send.Focusable = false;
-        _login = Ui.Button("扫码登录后发送弹幕", () => Login?.Invoke(), "link");
-        _login.HorizontalAlignment = HorizontalAlignment.Stretch;
-        _adopt = Ui.Button("采用译文", Adopt, "link");
-        _result.MaxLines = 4;
-        _attribution.HorizontalAlignment = HorizontalAlignment.Left;
-        Button dismiss = Ui.Icon("\uE711", "取消", CancelTranslation);
-        _preview = Ui.Card(Ui.Stack(3, _result, Ui.Row("*,Auto,Auto", _attribution, _adopt, dismiss)));
-        _preview.IsVisible = false;
-        _preview.Padding = new Thickness(9, 4);
-        _preview.Margin = new Thickness(0, 0, 0, 5);
-        _controls = Ui.Row("*,Auto,Auto,Auto", _input, _translate, _emoji, _send);
-        _controls.ColumnSpacing = 2;
-        Content = Ui.Stack(0, _preview, new Panel { Children = { _controls, _login } });
+        _send.VerticalAlignment = VerticalAlignment.Center;
+        Border field = new() { Classes = { "field" } };
+        _counter = new DraftCounter(_input, field, _send);
+        field.Child = Ui.Row("*,Auto,Auto,Auto", _input, _counter.Label, _translate, _emoji);
+        _controls = Ui.Row("*,Auto", field, _send);
+        _controls.SizeChanged += (_, e) => _counter.Arrange(e.NewSize.Width);
+        _login = Ui.Button("", () => Login?.Invoke(), "link");
+        _login.Content = Ui.Inline(5, Ui.Glyph("\uED14", 14), Ui.Text("扫码登录后发弹幕"));
+        _login.HorizontalAlignment = HorizontalAlignment.Left;
+        _login.VerticalAlignment = VerticalAlignment.Center;
+        _login.Height = 32;
+        _login.Margin = new Thickness(3, 0, 0, 0);
+        _login.Padding = new Thickness(4, 0);
+        _login.FontSize = 12;
+        Ui.Hint(_login, "使用哔哩哔哩客户端扫码登录");
+        Content = new Panel { VerticalAlignment = VerticalAlignment.Center, Children = { _controls, _login } };
+
+        AutomationProperties.SetName(_input, "弹幕内容");
+        _input.PlaceholderText = model.Placeholder;
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ChatViewModel.Placeholder))
+            {
+                _input.PlaceholderText = model.Placeholder;
+            }
+        };
+        _input.TemplateApplied += (_, args) =>
+            ObserveComposition(args.NameScope.Find<TextPresenter>("PART_TextPresenter"));
         _input.KeyDown += KeyPressed;
         _input.KeyUp += (_, e) =>
         {
@@ -70,15 +94,13 @@ internal sealed class ChatComposer : UserControl
                 _enterDown = false;
             }
         };
+        _input.GotFocus += (_, _) => RequestLimit();
         _input.LostFocus += (_, _) => _enterDown = false;
         _input.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
             {
-                _model.Draft = _input.Text ?? "";
-                _drafts.DiscardPending();
-                CancelTranslation();
-                Refresh();
+                UpdateDraft();
             }
         };
         _success.Tick += (_, _) => ResetConfirmation();
@@ -86,48 +108,119 @@ internal sealed class ChatComposer : UserControl
         SetLoggedIn(false);
     }
 
-    private void Emoji() => _ = _picker.OpenAsync(_emoji);
+    private void ObserveComposition(TextPresenter? presenter)
+    {
+        if (_presenter != null)
+        {
+            _presenter.PropertyChanged -= PreeditChanged;
+        }
+        _presenter = presenter;
+        if (_presenter != null)
+        {
+            _presenter.PropertyChanged += PreeditChanged;
+        }
+    }
+
+    private void PreeditChanged(object? sender, AvaloniaPropertyChangedEventArgs args)
+    {
+        if (args.Property == TextPresenter.PreeditTextProperty && _presenter?.PreeditText is { Length: > 0 })
+        {
+            _drafts.DiscardPending();
+        }
+    }
+
+    private void UpdateDraft()
+    {
+        _model.Draft = _input.Text ?? "";
+        _drafts.DiscardPending();
+        _preview.Close();
+        bool starting = !_counter.HasText;
+        _counter.UpdateText(_model.Draft);
+        if (starting && _counter.HasText)
+        {
+            RequestLimit();
+        }
+        Refresh();
+    }
+
+    private void RequestLimit()
+    {
+        if (_input.IsVisible && _drafts.RoomId > 0)
+        {
+            LimitRequested?.Invoke();
+        }
+    }
+
+    internal void SetLengthLimit(int? limit)
+    {
+        _counter.SetLimit(limit);
+        Refresh();
+    }
+
+    internal void Configure(bool compact, bool mini)
+    {
+        if (mini || compact)
+        {
+            // 迷你模式的左侧拖动手柄已占 21 个像素。
+            Margin = mini ? new Thickness(0, 8, 8, 8) : new Thickness(9, 4, 10, 8);
+        }
+        else
+        {
+            ClearValue(MarginProperty);
+        }
+        _emoji.IsVisible = !mini;
+        if (mini || !IsVisible)
+        {
+            HideOverlays();
+        }
+    }
+
+    private void Emoji() => _ = _picker.OpenAsync(_controls);
 
     internal void Attach(long room, long anchor)
     {
+        HideOverlays();
+        _counter.SetLimit(null);
         _picker.Reset(room);
         _model.Sending = false;
         _input.Text = _model.Draft = _drafts.Open(room, anchor, _model.Draft);
         _input.CaretIndex = _model.Draft.Length;
-        ResetConfirmation();
         Refresh();
     }
 
     internal void SetLoggedIn(bool connected)
     {
-        _controls.IsVisible = connected;
+        _controls.IsEnabled = connected;
+        _input.IsVisible = connected;
         _login.IsVisible = !connected;
         if (!connected)
         {
+            _counter.SetLimit(null);
             _picker.Reset(_drafts.RoomId);
-            CancelTranslation();
+            _preview.Close();
         }
+        _counter.Render();
+        Refresh();
     }
 
     internal void SetTranslation(Func<string, CancellationToken, Task<string>>? translator, bool google)
     {
-        CancelTranslation();
+        _preview.Close();
         _translator = translator;
         _google = google;
-        _translate.IsVisible = translator != null;
         Refresh();
     }
 
     internal void HideOverlays()
     {
         _picker.Close();
-        CancelTranslation();
+        _preview.Close();
         ResetConfirmation();
     }
 
     internal void Compose()
     {
-        if (_controls.IsVisible && IsEffectivelyVisible)
+        if (_input.IsVisible && IsEffectivelyVisible)
         {
             _input.Focus();
         }
@@ -135,9 +228,9 @@ internal sealed class ChatComposer : UserControl
 
     private void KeyPressed(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && _preview.IsVisible)
+        if (e.Key == Key.Escape && _preview.IsOpen)
         {
-            CancelTranslation();
+            _preview.Close();
             e.Handled = true;
         }
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
@@ -146,7 +239,7 @@ internal sealed class ChatComposer : UserControl
         }
 
         // 交给输入法完成候选词选择。发送后始终保留同一个编辑器和焦点。
-        if (_input.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault()?.PreeditText is { Length: > 0 })
+        if (_presenter?.PreeditText is { Length: > 0 })
         {
             return;
         }
@@ -160,9 +253,13 @@ internal sealed class ChatComposer : UserControl
 
     private void SendDraft()
     {
-        if (!_model.Sending && _controls.IsVisible)
+        if (!_model.Sending && _input.IsVisible && !_preview.IsOpen && !_counter.Exceeded)
         {
-            Send?.Invoke(null);
+            _picker.Close();
+            if (_counter.HasText)
+            {
+                Send?.Invoke(null);
+            }
             Compose();
         }
     }
@@ -171,7 +268,7 @@ internal sealed class ChatComposer : UserControl
     {
         _model.Sending = true;
         ResetConfirmation();
-        CancelTranslation();
+        _preview.Close();
         if (!emoticon)
         {
             string draft = _model.Draft;
@@ -194,86 +291,43 @@ internal sealed class ChatComposer : UserControl
 
     internal void Confirm()
     {
-        _send.Content = Ui.Glyph("\uE73E");
+        _counter.ShowConfirmation(true);
         _success.Stop();
         _success.Start();
     }
 
     private void ResetConfirmation()
     {
-        if (_success.IsEnabled)
-        {
-            _success.Stop();
-            _send.Content = Ui.Glyph("\uE724");
-        }
+        _success.Stop();
+        _counter.ShowConfirmation(false);
     }
 
     private void Refresh()
     {
-        _send.IsEnabled = !_model.Sending && !string.IsNullOrWhiteSpace(_model.Draft);
-        _emoji.IsEnabled = !_model.Sending;
-        _translate.IsEnabled = _send.IsEnabled && _request == null;
+        bool ready = _input.IsVisible && !_model.Sending && !_preview.IsOpen;
+        _send.IsEnabled = ready && !_counter.Exceeded;
+        _emoji.IsEnabled = ready;
+        _translate.IsVisible = _input.IsVisible && _translator != null;
+        _translate.IsEnabled = ready && _translator != null && _counter.HasText;
     }
 
-    private async Task TranslateAsync()
+    private void Translate()
     {
-        if (_translator == null || _request != null || string.IsNullOrWhiteSpace(_model.Draft))
+        if (_translator != null && _translate.IsEnabled)
         {
-            return;
-        }
-
-        using CancellationTokenSource request = _request = new CancellationTokenSource();
-        _preview.IsVisible = true;
-        _attribution.Show(false);
-        _result.Text = _google ? "正在通过 Google 翻译…" : "正在翻译…";
-        _adopt.IsEnabled = false;
-        Refresh();
-        try
-        {
-            string text = await _translator(_model.Draft.Trim(), request.Token);
-            if (_request == request)
-            {
-                _attribution.Show(_google);
-                _result.Text = text.Trim().ReplaceLineEndings(" ");
-                _adopt.IsEnabled = !string.IsNullOrWhiteSpace(_result.Text);
-            }
-        }
-        catch (Exception error)
-        {
-            if (_request == request)
-            {
-                _result.Text = error is InvalidOperationException ? error.Message : "翻译失败，请检查翻译设置";
-            }
-        }
-        finally
-        {
-            if (_request == request)
-            {
-                _request = null;
-                Refresh();
-            }
+            _picker.Close();
+            _ = _preview.ShowAsync(_controls, _model.Draft, _translator, _google);
+            Refresh();
         }
     }
 
-    private void Adopt()
+    private void Adopt(string original, string translated)
     {
-        if (_adopt.IsEnabled && _preview.IsVisible && !_model.Sending)
+        if (_input.IsVisible && !_model.Sending && _input.Text == original)
         {
-            string? translated = _result.Text;
-            CancelTranslation();
             _input.Text = translated;
-            _input.CaretIndex = translated?.Length ?? 0;
+            _input.CaretIndex = translated.Length;
             Compose();
         }
-    }
-
-    private void CancelTranslation()
-    {
-        CancellationTokenSource? pending = _request;
-        _request = null;
-        pending?.Cancel();
-        _preview.IsVisible = false;
-        _result.Text = "";
-        Refresh();
     }
 }

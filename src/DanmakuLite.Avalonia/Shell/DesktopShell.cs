@@ -25,9 +25,11 @@ internal sealed class DesktopShell : IRoomHost
         Lifetime = Context.Lifetime;
         Desktop = new DesktopActions(window, Toast, Context.Demo);
         Picker = new RoomPicker(Context);
-        _connection = Context.CreateRoom(this, ShowPresence);
         Captions = new CaptionManager(window, Context, () => Session, Toast);
         Timeline = new ChatPage(window, Context, Desktop, Speech, Captions.Toggle, Toast);
+        DanmakuLimitMonitor limits = Context.CreateLimits(Timeline.Composer.SetLengthLimit);
+        Timeline.Composer.LimitRequested += limits.Request;
+        _connection = Context.CreateRoom(this, ShowPresence, limits);
         Translations = new TranslationManager(Context, Timeline, Speech);
         Commands = new WindowCommands(this);
         Header = new WindowHeader(this);
@@ -40,6 +42,7 @@ internal sealed class DesktopShell : IRoomHost
         Timeline.Composer.Send += emote => _ = _connection.SendAsync(emote);
         Timeline.Composer.Login += OpenLogin;
         Timeline.Composer.Expired += SessionExpired;
+        Timeline.ExpandComposer += () => Commands.Invoke(ToolbarAction.Composer, Header);
         Timeline.Workspace.LayoutSaved += ScheduleSave;
         Timeline.Workspace.SettingsEdited += () =>
         {
