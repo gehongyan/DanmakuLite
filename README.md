@@ -125,6 +125,8 @@
 
 上方的安装包和自动更新适用于 WPF 客户端。仓库另有 [Avalonia 客户端](src/DanmakuLite.Avalonia)，
 目前面向 Windows x64，使用 .NET 10 运行时。已有 .NET 10 桌面运行时即可直接运行。
+预览版使用[自定义控件主题](src/DanmakuLite.Avalonia/Themes)，按钮、开关和面板沿用 WPF 的交互样式。
+文字和表情由 Avalonia 原生排版绘制，开启「高对比文字」后会在字形后方加上描边。
 
 安装 .NET 10 SDK 后，可在仓库根目录从源码启动或生成本地预览包。
 

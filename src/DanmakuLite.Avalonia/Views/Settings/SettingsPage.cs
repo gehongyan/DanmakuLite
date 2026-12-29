@@ -158,7 +158,8 @@ internal sealed class SettingsPage : UserControl
         ChatLayout layout = Settings.ChatLayout;
         int split = Math.Max(layout.Columns, 2);
         SegmentPicker choices = new(["单栏", "分栏"], layout.Columns == 1 ? 0 : 1,
-            index => Select(index == 0 ? 1 : split), 28) { Width = 140 };
+            index => Select(index == 0 ? 1 : split), 28)
+        { Width = 140 };
         Control[] options = layout.Workspace == null
             ? [Ui.Menu("两栏", () => Select(2)), Ui.Menu("三栏", () => Select(3))]
             : [Ui.Menu("恢复自动分栏", () => _ = RestoreColumnsAsync())];

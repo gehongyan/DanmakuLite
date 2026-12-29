@@ -1,9 +1,9 @@
 using Avalonia.Interactivity;
-using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Platform;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Services.Persistence;
 using DanmakuLite.Themes;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace DanmakuLite.Desktop;
 

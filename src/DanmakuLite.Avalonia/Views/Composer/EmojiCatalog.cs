@@ -35,7 +35,8 @@ internal sealed class EmojiCatalog : UserControl
         _images = images;
         _refresh = Ui.Icon("\uE72C", "重新加载表情", () => Reload?.Invoke());
         _categories = new SegmentPicker(["通用", "房间专属", "充电", "装扮收藏集"], 0, _ => ChangeCategory(),
-            size: 12, columns: "*,1.6*,Auto,2*") { Margin = new Thickness(0, 0, 5, 0) };
+            size: 12, columns: "*,1.6*,Auto,2*")
+        { Margin = new Thickness(0, 0, 5, 0) };
         _categories[2].Width = 36;
         Grid header = Ui.Row("*,Auto", _categories, _refresh);
         header.Margin = new Thickness(0, 0, 0, 4);

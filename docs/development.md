@@ -45,9 +45,25 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 - WPF 保留虚拟列表与消息模板，文字使用 [ChatBody](../src/DanmakuLite/Controls/Chat/ChatBody.cs) 绘制。
 - Avalonia 的 [FeedPanel](../src/DanmakuLite.Avalonia/Controls/Virtualization/FeedPanel.cs) 按可见范围复用消息行。
   [MessageRow](../src/DanmakuLite.Avalonia/Views/Feed/MessageRow.cs) 自绘正文和徽章，已读和置顶按钮保留原生控件。
+  每栏最多另存 24 个已清空数据的隐藏容器，以便复用已应用的控件模板。正在操作的行不参加复用。
   最近离开屏幕的排版最多保留 64 份，包含图片、译文和长文本的行不进入该缓存。
 - `./scripts/preview-avalonia.ps1 -OutputRoot artifacts/preview` 生成预览目录和压缩包。相同提交再次打包需换输出目录。
   预览脚本不使用签名密钥，也不进入 WPF 的安装和自动更新流程。性能回放见[渲染实验](../experiments/Rendering)。
+
+### Avalonia 控件与文字
+
+[应用入口](../src/DanmakuLite.Avalonia/App.axaml) 合并项目内的控件主题，客户端不依赖 `Avalonia.Themes.Fluent`。
+基础控件的模板和交互状态按用途放在 [Themes](../src/DanmakuLite.Avalonia/Themes)。
+新增控件时同时检查静态、悬停、按下、焦点和禁用状态，以及深浅配色切换。
+业务颜色通过动态资源引用 [Palette](../src/DanmakuLite.Avalonia/Themes/Palette.cs) 发布的画刷。
+
+允许样式覆盖的固定默认值在静态构造函数中用 `OverrideDefaultValue<T>()` 声明。
+运行时尺寸和需要通知原生窗口的属性按实例设置。例如无边框窗口显式设置 `WindowDecorations.None`，
+退出迷你模式和设置页时用 `ClearValue` 恢复普通窗口的最小尺寸。
+
+两端对齐组件尺寸、间距和交互状态。字形、字距和表情回退保留 Avalonia 的原生效果。
+[高对比描边](../src/DanmakuLite.Avalonia/Themes/TextOutline.cs) 复用排版后的字形，按当前屏幕缩放绘制一物理像素的边缘。
+关闭后直接绘制原文。相关测试会在同一次运行中将普通文字与原生 `TextBlock` 的输出逐像素比较。
 
 ## 模块入口
 

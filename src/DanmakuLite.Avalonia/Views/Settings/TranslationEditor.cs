@@ -79,7 +79,8 @@ internal sealed class TranslationEditor
         StackPanel header = Ui.Inline(8, Ui.Logo(24), heading);
         header.Margin = new Thickness(0, 0, 0, 8);
         SegmentPicker mode = new(Enum.GetValues<TranslationMode>().Select(Name).ToArray(), (int)_mode,
-            index => Select((TranslationMode)index), 24, 12) { Margin = new Thickness(0, 5, 0, 10) };
+            index => Select((TranslationMode)index), 24, 12)
+        { Margin = new Thickness(0, 5, 0, 10) };
         ToolTip.SetTip(mode[(int)TranslationMode.Google], "Google Cloud Translation Basic v2");
         ToolTip.SetTip(mode[(int)TranslationMode.Baidu], "百度通用翻译");
         _fields.Children.AddRange([header, Ui.Text(Purpose(), "subtle", true), mode, Ui.Text("原文语言"),

@@ -32,7 +32,8 @@ internal sealed class CaptionPreferences
         {
             _language.SetSelection(0);
             Change(index == 0 ? SpeechLanguage.LightweightChinese : SpeechLanguage.Auto);
-        }) { Width = 168 };
+        })
+        { Width = 168 };
         _manual = Ui.Button("手动安装", () => _ = shell.Captions.ManualAsync(shell.Desktop), "link");
         _choose = Ui.Button("选择文件", () => _ = shell.Captions.ChooseAsync(), "link");
         _detect = Ui.Button("自动检测", shell.Captions.Detect, "link");
