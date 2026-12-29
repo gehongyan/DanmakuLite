@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
@@ -25,6 +26,7 @@ internal partial class ChatComposer
         InitializeComponent();
         _counter = new DraftCounter(this);
         DataContextChanged += BindDraft;
+        EmojiPopup.CustomPopupPlacementCallback = PlacePicker;
         EmojiPanel.Selected += SelectEmoticon;
         // 输入法开始组词时，TextChanged 可能还没触发。此后不能用上条发送失败的草稿覆盖输入。
         TextCompositionManager.AddPreviewTextInputStartHandler(Input, (_, _) => _drafts.DiscardPending());
@@ -41,6 +43,18 @@ internal partial class ChatComposer
             }
             UpdateComposerActions();
         };
+    }
+
+    private CustomPopupPlacement[] PlacePicker(Size panel, Size button, Point offset)
+    {
+        // WPF 的自定义弹窗回调使用屏幕像素，间隙随按钮所在屏幕缩放。
+        double gap = 4 * VisualTreeHelper.GetDpi(EmojiButton).DpiScaleY;
+        double x = button.Width - panel.Width;
+        return
+        [
+            new(new Point(x, -panel.Height - gap), PopupPrimaryAxis.Horizontal),
+            new(new Point(x, button.Height + gap), PopupPrimaryAxis.Horizontal)
+        ];
     }
 
     private void EditorSizeChanged(object sender, SizeChangedEventArgs e) => _counter.Arrange(e.NewSize.Width);
@@ -89,11 +103,19 @@ internal partial class ChatComposer
 
     internal void SetInputOnly(bool inputOnly)
     {
-        _inputOnly = inputOnly;
-        EmojiButton.Visibility = inputOnly ? Visibility.Collapsed : Visibility.Visible;
-        if (inputOnly)
+        if (_inputOnly != inputOnly)
         {
+            _inputOnly = inputOnly;
             ClosePicker();
+            if (inputOnly)
+            {
+                EmojiButton.Width = 26;
+            }
+            else
+            {
+                EmojiButton.ClearValue(WidthProperty);
+            }
+            UpdateComposerActions();
         }
     }
 
@@ -161,6 +183,7 @@ internal partial class ChatComposer
     {
         bool canAct = _loggedIn && !Model.Sending && DraftPreview.Visibility != Visibility.Visible;
         EmojiButton.IsEnabled = canAct;
+        EmojiButton.Visibility = _inputOnly && !_loggedIn ? Visibility.Collapsed : Visibility.Visible;
         Send.IsEnabled = canAct && !_counter.Exceeded;
         TranslateDraft.Visibility = _loggedIn && _translateDraft != null ? Visibility.Visible : Visibility.Collapsed;
         TranslateDraft.IsEnabled = canAct && _translateDraft != null && !string.IsNullOrWhiteSpace(Input.Text);
@@ -391,8 +414,7 @@ internal partial class ChatComposer
 
     private async void EmojiClick(object sender, RoutedEventArgs e)
     {
-        if (_inputOnly
-            || !_loggedIn
+        if (!_loggedIn
             || Model.Sending
             || _drafts.RoomId == 0
             || DraftPreview.Visibility == Visibility.Visible)

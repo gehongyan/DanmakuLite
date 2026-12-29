@@ -18,7 +18,7 @@ internal sealed class EmojiPicker
     {
         _context = context;
         _catalog = new EmojiCatalog(context.Images);
-        _flyout = new ComposerFlyout(_catalog) { FlyoutPresenterClasses = { "emoji" } };
+        _flyout = new ComposerFlyout(_catalog);
         _catalog.Selected += item =>
         {
             Close();

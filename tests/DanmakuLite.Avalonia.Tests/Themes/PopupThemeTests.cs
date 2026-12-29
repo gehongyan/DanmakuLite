@@ -11,35 +11,70 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class PopupThemeTests(UiHost ui)
 {
+    [Fact]
+    public Task MiniComposerKeepsTheSmileyAndDraftWithoutResizingForThePopup() => ui.RunAsync(async () =>
+    {
+        using ClientContext context = new(true, 1024, 800, play: false);
+        ChatComposer composer = new(context, new ChatViewModel());
+        using ThemeHost host = new(composer, 238, 52);
+        composer.Attach(10, 20);
+        composer.Configure(false, true);
+        composer.SetLoggedIn(true);
+        composer.Input.Text = "临时草稿";
+        composer.SetLengthLimit(40);
+        host.Window.UpdateLayout();
+        Button smiley = Assert.Single(composer.GetVisualDescendants().OfType<Button>(),
+            x => ToolTip.GetTip(x) is "直播间表情 · 点击表情直接发送");
+        Assert.True(smiley.IsEffectivelyVisible && smiley.IsEffectivelyEnabled);
+        Assert.True(composer.Input.Bounds.Width >= 100);
+        composer.SetTranslation((text, _) => Task.FromResult(text), google: false);
+        host.Window.UpdateLayout();
+        Assert.True(composer.Input.Bounds.Width >= 94);
+        Assert.Equal(26, smiley.Bounds.Width);
+        UiHost.Render(host.Window, "mini-smiley");
+        Point at = host.Hover(smiley);
+        host.Window.MouseDown(at, MouseButton.Left);
+        host.Window.MouseUp(at, MouseButton.Left);
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        Assert.Equal(new Size(238, 52), host.Window.ClientSize);
+        Assert.Single(host.Window.GetVisualDescendants().OfType<EmojiCatalog>());
+        composer.Configure(false, false);
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        Assert.Empty(host.Window.GetVisualDescendants().OfType<EmojiCatalog>());
+        Assert.Equal("临时草稿", composer.Input.Text);
+    });
+
     [Theory]
     [InlineData(240)]
     [InlineData(336)]
     [InlineData(790)]
-    public Task EmojiFlyoutAlignsToTheLeftOfTheEditor(int width) => ui.RunAsync(async () =>
+    public Task EmojiFlyoutAlignsToTheRightOfTheSmiley(int width) => ui.RunAsync(async () =>
     {
-        Border editor = new()
+        Button smiley = new()
         {
-            Height = 36,
-            Margin = new Thickness(13, 0, 14, 12),
+            Height = 30,
+            Width = 30,
+            Margin = new Thickness(0, 0, 62, 12),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom
         };
-        using ThemeHost host = new(editor, width, 460);
+        using ThemeHost host = new(smiley, width, 460);
         host.Window.Position = new PixelPoint(120, 180);
         using ClientContext context = new(true, 1024, 800, play: false);
         EmojiCatalog catalog = new(context.Images);
-        ComposerFlyout flyout = new(catalog) { FlyoutPresenterClasses = { "emoji" } };
+        ComposerFlyout flyout = new(catalog);
         try
         {
-            flyout.ShowAt(editor);
+            flyout.ShowAt(smiley);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             var panel = Assert.IsType<FlyoutPresenter>(catalog.FindAncestorOfType<FlyoutPresenter>());
             // Headless 没有原生弹窗，覆盖层最多占满客户区。Win32 允许面板宽于窗口。
             bool confined = TopLevel.GetTopLevel(panel) == host.Window && width < 268;
             Assert.Equal(confined ? width : 268, panel.Bounds.Width);
-            PixelPoint origin = editor.PointToScreen(default);
-            PixelPoint bottomLeft = panel.PointToScreen(new Point(0, panel.Bounds.Height));
-            Assert.Equal(confined ? host.Window.PointToScreen(default).X : origin.X, bottomLeft.X);
-            Assert.Equal(origin.Y - 4, bottomLeft.Y);
+            PixelPoint anchor = smiley.PointToScreen(new Point(smiley.Bounds.Width, 0));
+            PixelPoint bottomRight = panel.PointToScreen(new Point(panel.Bounds.Width, panel.Bounds.Height));
+            Assert.Equal(confined ? host.Window.PointToScreen(new Point(width, 0)).X : anchor.X, bottomRight.X);
+            Assert.Equal(anchor.Y - 4, bottomRight.Y);
         }
         finally
         {

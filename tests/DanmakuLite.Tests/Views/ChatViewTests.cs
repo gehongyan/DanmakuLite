@@ -818,12 +818,22 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Collapsed, view.Messages.Visibility);
         Assert.Equal(Visibility.Collapsed, view.Alert.Visibility);
         Assert.Equal(Visibility.Collapsed, view.Composer.EmojiPanel.Visibility);
-        Assert.Equal(Visibility.Collapsed, view.Composer.EmojiButton.Visibility);
+        Assert.Equal(Visibility.Visible, view.Composer.EmojiButton.Visibility);
         Assert.Equal(new Thickness(21, 8, 8, 8), view.Composer.Margin);
         Assert.Equal(36, view.Composer.ActualHeight);
-        Assert.True(view.Composer.Input.ActualWidth > 140);
+        Assert.True(view.Composer.Input.ActualWidth >= 100);
         Assert.Equal(42, view.Composer.Send.ActualWidth);
         Assert.False(view.CloseComposer());
+        Click(view.Composer.EmojiButton);
+        Assert.Equal(Visibility.Visible, view.Composer.EmojiPanel.Visibility);
+        Assert.Same(view.Composer.EmojiButton, view.Composer.EmojiPopup.PlacementTarget);
+        var arrange = view.Composer.EmojiPopup.CustomPopupPlacementCallback;
+        var positions = arrange(new Size(268, 270), new Size(30, 30), default);
+        Assert.Equal(-238, positions[0].Point.X);
+        Assert.Equal(-238, positions[1].Point.X);
+        Assert.True(positions[0].Point.Y < -270);
+        Assert.True(positions[1].Point.Y > 30);
+        Assert.True(view.CloseComposer());
 
         List<string> drafts = new();
         view.SendRequested += _ => drafts.Add(view.Draft);

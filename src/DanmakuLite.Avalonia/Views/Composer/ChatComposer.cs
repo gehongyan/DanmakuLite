@@ -22,6 +22,7 @@ internal sealed class ChatComposer : UserControl
     private Func<string, CancellationToken, Task<string>>? _translator;
     private TextPresenter? _presenter;
     private bool _google;
+    private bool _mini;
     private bool _enterDown;
 
     internal event Action<LiveEmoticon?>? Send;
@@ -168,14 +169,23 @@ internal sealed class ChatComposer : UserControl
         {
             ClearValue(MarginProperty);
         }
-        _emoji.IsVisible = !mini;
-        if (mini || !IsVisible)
+        if (mini != _mini || !IsVisible)
         {
             HideOverlays();
         }
+        _mini = mini;
+        if (mini)
+        {
+            _emoji.Width = 26;
+        }
+        else
+        {
+            _emoji.ClearValue(WidthProperty);
+        }
+        Refresh();
     }
 
-    private void Emoji() => _ = _picker.OpenAsync(_controls);
+    private void Emoji() => _ = _picker.OpenAsync(_emoji);
 
     internal void Attach(long room, long anchor)
     {
@@ -307,6 +317,7 @@ internal sealed class ChatComposer : UserControl
         bool ready = _input.IsVisible && !_model.Sending && !_preview.IsOpen;
         _send.IsEnabled = ready && !_counter.Exceeded;
         _emoji.IsEnabled = ready;
+        _emoji.IsVisible = !_mini || _input.IsVisible;
         _translate.IsVisible = _input.IsVisible && _translator != null;
         _translate.IsEnabled = ready && _translator != null && _counter.HasText;
     }

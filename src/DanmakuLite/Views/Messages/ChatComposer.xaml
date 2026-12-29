@@ -129,8 +129,8 @@
                 </StackPanel>
             </Button>
         </Grid>
-        <Popup x:Name="EmojiPopup" PlacementTarget="{Binding ElementName=Editor}" Placement="Top"
-               AllowsTransparency="True" StaysOpen="False" VerticalOffset="-4" Closed="PickerClosed">
+        <Popup x:Name="EmojiPopup" PlacementTarget="{Binding ElementName=EmojiButton}" Placement="Custom"
+               AllowsTransparency="True" StaysOpen="False" Closed="PickerClosed">
             <views:EmoticonPicker x:Name="EmojiPanel" Visibility="Collapsed" effects:Motion.Reveal="Fade"
                                   PreviewKeyDown="PickerKeyDown"/>
         </Popup>
