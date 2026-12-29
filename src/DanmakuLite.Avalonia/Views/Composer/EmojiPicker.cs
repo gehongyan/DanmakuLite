@@ -1,4 +1,3 @@
-using Avalonia.Controls.Primitives;
 using DanmakuLite.Desktop.Shell;
 
 namespace DanmakuLite.Desktop.Views.Composer;
@@ -19,13 +18,7 @@ internal sealed class EmojiPicker
     {
         _context = context;
         _catalog = new EmojiCatalog(context.Images);
-        _flyout = new Flyout
-        {
-            Content = _catalog,
-            Placement = PlacementMode.Top,
-            VerticalOffset = -4,
-            FlyoutPresenterClasses = { "emoji" }
-        };
+        _flyout = new ComposerFlyout(_catalog) { FlyoutPresenterClasses = { "emoji" } };
         _catalog.Selected += item =>
         {
             Close();

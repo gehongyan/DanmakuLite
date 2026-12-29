@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using DanmakuLite.Desktop.Controls;
 using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Desktop.Views.Composer;
 using static DanmakuLite.Desktop.Tests.Themes.ThemeHost;
 
 namespace DanmakuLite.Desktop.Tests.Themes;
@@ -10,6 +11,42 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class PopupThemeTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(240)]
+    [InlineData(336)]
+    [InlineData(790)]
+    public Task EmojiFlyoutAlignsToTheLeftOfTheEditor(int width) => ui.RunAsync(async () =>
+    {
+        Border editor = new()
+        {
+            Height = 36,
+            Margin = new Thickness(13, 0, 14, 12),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom
+        };
+        using ThemeHost host = new(editor, width, 460);
+        host.Window.Position = new PixelPoint(120, 180);
+        using ClientContext context = new(true, 1024, 800, play: false);
+        EmojiCatalog catalog = new(context.Images);
+        ComposerFlyout flyout = new(catalog) { FlyoutPresenterClasses = { "emoji" } };
+        try
+        {
+            flyout.ShowAt(editor);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var panel = Assert.IsType<FlyoutPresenter>(catalog.FindAncestorOfType<FlyoutPresenter>());
+            // Headless 没有原生弹窗，覆盖层最多占满客户区。Win32 允许面板宽于窗口。
+            bool confined = TopLevel.GetTopLevel(panel) == host.Window && width < 268;
+            Assert.Equal(confined ? width : 268, panel.Bounds.Width);
+            PixelPoint origin = editor.PointToScreen(default);
+            PixelPoint bottomLeft = panel.PointToScreen(new Point(0, panel.Bounds.Height));
+            Assert.Equal(confined ? host.Window.PointToScreen(default).X : origin.X, bottomLeft.X);
+            Assert.Equal(origin.Y - 4, bottomLeft.Y);
+        }
+        finally
+        {
+            flyout.Hide();
+        }
+    });
+
     [Fact]
     public Task TrayMenuCentersNativeIconAndLabelAcrossPointerStates() => ui.Run(() =>
     {

@@ -1,5 +1,4 @@
 using Avalonia.Automation;
-using Avalonia.Controls.Primitives;
 
 namespace DanmakuLite.Desktop.Views.Composer;
 
@@ -43,7 +42,7 @@ internal sealed class DraftPreview : UserControl
         dismiss.Margin = new Thickness(0, 0, 4, 0);
         Content = Ui.Rows("Auto,Auto,Auto,Auto,Auto", Ui.Row("Auto,*", heading, hint), original, Ui.Rule(),
             result, Ui.Row("*,Auto,Auto", _credit, dismiss, _adopt));
-        _popup = new Flyout { Content = this, Placement = PlacementMode.Top, VerticalOffset = -4 };
+        _popup = new ComposerFlyout(this);
         _popup.Closed += (_, _) =>
         {
             Cancel();
