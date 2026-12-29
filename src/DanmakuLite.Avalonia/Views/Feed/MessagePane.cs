@@ -120,8 +120,17 @@ internal sealed class MessagePane : UserControl
         }
     }
 
-    internal void Refresh(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread, bool live)
+    internal void Refresh(HashSet<string>? recalled, Action<ChatLine>? translate, bool onlyUnread, bool live,
+        bool animate = false)
     {
+        ChatLine? previous = animate ? Feed.FollowingTail : null;
+        // 滚回底部时仍可完成最后一步滚轮位移。有积压消息则直接追到最新。
+        bool keepWheel = _panel.IsWheelScrolling && Feed.Items.Count > 0 && Feed.Snapshot.Count > 0
+            && ReferenceEquals(Feed.Items[^1], Feed.Snapshot[^1]);
+        if (previous == null && !Paused && !keepWheel)
+        {
+            _panel.StopScrolling();
+        }
         bool follow = Feed.Synchronize(recalled, translate, onlyUnread);
         if (!ReferenceEquals(_list.ItemsSource, Feed.Items))
         {
@@ -129,6 +138,10 @@ internal sealed class MessagePane : UserControl
         }
         if (follow && !Paused)
         {
+            if (previous != null && !keepWheel)
+            {
+                _panel.PrepareAppend(previous, FeedController.IntervalMs);
+            }
             _panel.Follow();
         }
 

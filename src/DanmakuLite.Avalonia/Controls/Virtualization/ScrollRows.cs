@@ -23,12 +23,13 @@ internal sealed class ScrollRows(FeedViewport<Control> view)
         return bottom;
     }
 
-    internal double Reserve(double distance, double viewportHeight)
+    internal double Reserve(double distance, double viewportHeight, FeedRow<Control>? previous)
     {
         if (distance > 0)
         {
             _top = view.Top;
-            _first = _end = view.First;
+            // 一批消息超过一屏时，直接把上一屏末行接到新视口上沿。中间跳过的行无需生成。
+            _first = _end = previous is { Index: >= 0 } ? Math.Min(previous.Index + 1, view.First) : view.First;
             while (_top + distance > 0 && _first > 0 && view[_first - 1].Container != null)
             {
                 _top -= view[--_first].Height;

@@ -62,7 +62,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     private ItemContainerGenerator Generator => ItemContainerGenerator
         ?? throw new InvalidOperationException("消息面板尚未关联列表。");
 
-    internal bool IsWheelScrolling => _motion?.Active == true;
+    internal bool IsWheelScrolling => _motion?.IsWheelScrolling == true;
 
     internal bool IsVisibleItem(object item)
     {
@@ -90,6 +90,33 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     }
 
     internal void StopScrolling() => _motion?.Stop();
+
+    internal void PrepareAppend(object previous, int intervalMs)
+    {
+        if (!IsEffectivelyVisible || !Motion.Enabled(this) || _lastExtent.Height <= Viewport.Height
+            || _lastExtent.Height - _lastOffset - Viewport.Height >= 1 || Items.Count < 2
+            || ReferenceEquals(Items[^1], previous))
+        {
+            StopScrolling();
+            return;
+        }
+
+        // 多批消息可能合并到一次布局，保留最早一次捕获的画面位置。
+        if (_motion is { Pending: true, IsWheelScrolling: false })
+        {
+            return;
+        }
+        foreach ((Control control, FeedRow<Control> row) in _active)
+        {
+            if (ReferenceEquals(control.DataContext, previous))
+            {
+                _motion ??= new FeedScroll(this, _view);
+                _motion.PrepareAppend(row, intervalMs);
+                return;
+            }
+        }
+        StopScrolling();
+    }
 
     internal void Follow()
     {

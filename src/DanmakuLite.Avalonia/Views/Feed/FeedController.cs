@@ -6,6 +6,8 @@ namespace DanmakuLite.Desktop.Views.Feed;
 
 internal sealed class FeedController
 {
+    internal const int IntervalMs = 80;
+
     private readonly FeedProjection _projection = new();
     private readonly IncomingChatTranslation _incoming = new();
     private readonly HashSet<ChatLine> _queued = [];
@@ -16,7 +18,7 @@ internal sealed class FeedController
     private bool _split;
     private bool _live;
     private bool _displaying;
-    private bool _translateNext;
+    private bool _incremental;
     private LiveMessage? _recent;
 
     internal FeedController(ClientContext context, DesktopActions desktop, Action<string> toast)
@@ -50,7 +52,7 @@ internal sealed class FeedController
         {
             pane.Feed.Clear();
         }
-        _translateNext = false;
+        _incremental = false;
         Refresh();
         Rows.Layouts.Clear();
     }
@@ -129,7 +131,7 @@ internal sealed class FeedController
 
     internal void Invalidate()
     {
-        _translateNext = false;
+        _incremental = false;
         _projection.Invalidate();
         Refresh();
     }
@@ -148,13 +150,14 @@ internal sealed class FeedController
         }
 
         HashSet<string>? recalled = Paused ? Timeline.ReadRecalledIds() : null;
-        Action<ChatLine>? translate = _translateNext && _incoming.Enabled && _displaying ? QueueOnce : null;
+        bool incremental = _incremental && _displaying;
+        Action<ChatLine>? translate = incremental && _incoming.Enabled ? QueueOnce : null;
         foreach (MessagePane pane in _panes)
         {
-            pane.Refresh(recalled, translate, OnlyUnread, _live);
+            pane.Refresh(recalled, translate, OnlyUnread, _live, animate: incremental);
         }
         _queued.Clear();
-        _translateNext = true;
+        _incremental = true;
         Updated?.Invoke();
     }
 

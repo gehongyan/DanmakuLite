@@ -12,9 +12,14 @@ internal sealed class FeedScroll
     private readonly TranslateTransform _offset = new();
     private readonly Action<TimeSpan> _tick;
     private FeedRow<Control>? _anchor;
+    private FeedRow<Control>? _previous;
     private double _bottom;
     private double _distance;
     private long _started;
+    private long _busy;
+    private long _lastAppend;
+    private bool _continuous;
+    private int _intervalMs;
     private ScrollTransition _transition;
     private TopLevel? _scheduled;
 
@@ -29,11 +34,12 @@ internal sealed class FeedScroll
     internal double Offset => _offset.Y;
     internal bool Pending => _anchor != null;
     internal bool Active => Pending || Offset != 0;
+    internal bool IsWheelScrolling => _previous == null && Active;
     internal bool Retains(int index) => _rows.Contains(index);
 
     internal void PrepareWheel()
     {
-        if (Pending)
+        if (Pending && IsWheelScrolling)
         {
             return;
         }
@@ -44,12 +50,36 @@ internal sealed class FeedScroll
             FeedRow<Control> row = _view[i];
             if (row.Container is { } control && control.Bounds.Top <= middle && control.Bounds.Bottom > middle)
             {
-                _anchor = row;
-                _bottom = control.Bounds.Bottom + Offset;
-                _started = Stopwatch.GetTimestamp();
+                _previous = null;
+                _continuous = false;
+                Capture(row, control, Stopwatch.GetTimestamp());
                 return;
             }
         }
+    }
+
+    internal void PrepareAppend(FeedRow<Control> row, int intervalMs)
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (row.Container is not { } control
+            || _busy != 0 && Stopwatch.GetElapsedTime(_busy, now) < ScrollTransition.Cooldown)
+        {
+            Stop();
+            return;
+        }
+        _continuous = Offset > 0 || _view.Count - row.Index > 3
+            || _lastAppend != 0 && Stopwatch.GetElapsedTime(_lastAppend, now) < ScrollTransition.ContinuousInterval;
+        _intervalMs = intervalMs;
+        _previous = row;
+        _lastAppend = now;
+        Capture(row, control, now);
+    }
+
+    private void Capture(FeedRow<Control> row, Control control, long now)
+    {
+        _anchor = row;
+        _bottom = control.Bounds.Bottom + Offset;
+        _started = now;
     }
 
     internal void Measure()
@@ -61,14 +91,15 @@ internal sealed class FeedScroll
                 Stop();
                 return;
             }
-            double maximum = ScrollTransition.MaximumDistance(_panel.Viewport.Height, wheel: true);
+            double maximum = ScrollTransition.MaximumDistance(_panel.Viewport.Height, IsWheelScrolling);
             double delta = _bottom - _rows.BottomOf(anchor.Index);
-            _distance = _rows.Reserve(Math.Clamp(delta, -maximum, maximum), _panel.Viewport.Height);
+            double distance = Math.Clamp(delta, IsWheelScrolling ? -maximum : 0, maximum);
+            _distance = _rows.Reserve(distance, _panel.Viewport.Height, _previous);
         }
         else if (Offset != 0)
         {
             // 翻译到达或行高变化可能缩小可用范围，重排后只收窄，不反向跳动。
-            double available = _rows.Reserve(Offset, _panel.Viewport.Height);
+            double available = _rows.Reserve(Offset, _panel.Viewport.Height, _previous);
             if (Math.Abs(available) < Math.Abs(Offset))
             {
                 _offset.Y = available;
@@ -85,14 +116,19 @@ internal sealed class FeedScroll
         }
         _anchor = null;
         TimeSpan layout = Stopwatch.GetElapsedTime(_started);
-        if (Math.Abs(_distance) < 1 || layout > ScrollTransition.LayoutBudget
-            || TopLevel.GetTopLevel(_panel) is not { } root)
+        if (layout > ScrollTransition.LayoutBudget)
+        {
+            _busy = Stopwatch.GetTimestamp();
+            Stop();
+            return;
+        }
+        if (Math.Abs(_distance) < 1 || TopLevel.GetTopLevel(_panel) is not { } root)
         {
             Stop();
             return;
         }
 
-        _transition = new ScrollTransition(_distance, root.RenderScaling, false, 0, layout);
+        _transition = new ScrollTransition(_distance, root.RenderScaling, _continuous, _intervalMs, layout);
         _started = Stopwatch.GetTimestamp();
         _offset.Y = _transition.Start;
         _panel.ClipToBounds = false;
@@ -130,6 +166,7 @@ internal sealed class FeedScroll
     internal void Stop()
     {
         _anchor = null;
+        _previous = null;
         if (_panel.RenderTransform == _offset)
         {
             _offset.Y = 0;

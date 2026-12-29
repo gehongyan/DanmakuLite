@@ -14,7 +14,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private readonly ClientContext _context;
     private readonly Window _owner;
     private readonly SpeechController _speech;
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(80) };
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(FeedController.IntervalMs) };
     private readonly RoomTools _tools;
     private readonly StatisticsStrip _statistics;
     private readonly CaptionStrip _captions;
