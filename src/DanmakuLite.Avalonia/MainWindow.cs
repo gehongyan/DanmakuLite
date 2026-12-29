@@ -107,7 +107,7 @@ internal sealed class MainWindow : Window
             _notice.Stop();
             _toast.IsVisible = false;
         };
-        AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, WindowPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
         PointerExited += (_, _) => ShowEdge(null);
         PointerReleased += (_, _) => _grip.Classes.Remove("sizing");
@@ -356,9 +356,10 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private void ResizePressed(object? sender, PointerPressedEventArgs e)
+    private void WindowPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.Pointer.IsPrimary ||
+            e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
         {
             return;
         }
@@ -374,6 +375,14 @@ internal sealed class MainWindow : Window
             {
                 _grip.Classes.Remove("sizing");
             }
+            return;
+        }
+
+        // Avalonia 鼠标按下时会隐式捕获命中控件，在列表项处理按下前将移动交给系统。
+        if (e.ClickCount == 1 && WindowDrag.CanStart(this, e.Source as Visual, e.Pointer.Type))
+        {
+            e.Handled = true;
+            BeginMoveDrag(e);
         }
     }
 

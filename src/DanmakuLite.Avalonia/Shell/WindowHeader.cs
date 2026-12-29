@@ -79,13 +79,6 @@ internal sealed class WindowHeader : UserControl
         _header.Bind(Border.BorderBrushProperty, _header.GetResourceObservable("Line"));
         Content = _header;
         Ui.AttachMenu(this, () => Menu(this));
-        PointerPressed += (_, args) =>
-        {
-            if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                _shell.Window.BeginMoveDrag(args);
-            }
-        };
         SizeChanged += (_, _) => Fit();
         foreach (ToolbarItem item in shell.Settings.DefaultToolbar)
         {
