@@ -91,6 +91,7 @@ internal sealed class WindowHeader : UserControl
         {
             Button button = Ui.Icon(WindowCommands.Icon(item.Action), item.Label, () => Invoke(item.Action));
             button.Focusable = false;
+            ToolTip.SetShowOnDisabled(button, true);
             _icons.Add(item.Action, button);
         }
     }

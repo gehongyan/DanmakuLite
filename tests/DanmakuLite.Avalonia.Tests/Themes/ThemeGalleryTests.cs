@@ -8,6 +8,77 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class ThemeGalleryTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task MessageAndToolbarActionsKeepTheRightFillThroughPress(bool light) => ui.Run(() =>
+    {
+        UniformGrid matrix = new() { Rows = 7, Columns = 3 };
+        for (int row = 0; row < matrix.Rows; row++)
+        {
+            for (int state = 0; state < matrix.Columns; state++)
+            {
+                Button button = ActionButton(row);
+                button.VerticalAlignment = VerticalAlignment.Center;
+                button.HorizontalAlignment = HorizontalAlignment.Center;
+                matrix.Children.Add(button);
+            }
+        }
+        using ThemeHost host = new(matrix, 630, 294, light);
+        for (int i = 0; i < matrix.Children.Count; i++)
+        {
+            int row = i / 3;
+            int state = i % 3;
+            Control button = matrix.Children[i];
+            Border body = ThemeHost.Part<Border>(button, "Body");
+            var original = ThemeHost.ColorOf(body.Background);
+            IPseudoClasses states = button.Classes;
+            states.Set(":pointerover", state > 0);
+            states.Set(":pressed", state == 2 && button.IsEnabled);
+            bool filled = row is 1 or 3 or 4 or 5;
+            double opacity = state switch
+            {
+                1 when filled => .88,
+                2 when button.IsEnabled => .8,
+                _ => 1
+            };
+            Assert.Equal(opacity, body.Opacity);
+            var fill = state > 0 && !filled && button.IsEnabled ? Palette.Current.AccentPanel.Color : original;
+            Assert.Equal(fill, ThemeHost.ColorOf(body.Background));
+        }
+        UiHost.Render(host.Window, light ? "actions-light" : "actions");
+    });
+
+    private static Button ActionButton(int row)
+    {
+        if (row < 4)
+        {
+            Button icon = Ui.Icon(row == 0 ? "\uE713" : "\uE718", "操作", () => { });
+            icon.Classes.Set("active", row == 1);
+            if (row >= 2)
+            {
+                icon.Classes.Add("pin");
+                icon.Classes.Set("pinned", row == 3);
+                icon.Width = 24;
+                icon.Height = 26;
+                icon.MinHeight = 0;
+                icon.Content = Ui.Glyph("\uE718", 12);
+            }
+            return icon;
+        }
+        if (row < 6)
+        {
+            Button read = Ui.Button(row == 4 ? "已读" : "✓ 已读", () => { }, "ack");
+            read.Classes.Set("marked", row == 5);
+            read.Width = 54;
+            read.Height = 34;
+            return read;
+        }
+        Button clear = Ui.Button("一键已读", () => { }, "read-action");
+        clear.IsEnabled = false;
+        return clear;
+    }
+
     // 同一帧并排检查常态、指针悬停和按下。真实输入与释放行为见 ButtonThemeTests。
     [Theory]
     [InlineData(false)]
