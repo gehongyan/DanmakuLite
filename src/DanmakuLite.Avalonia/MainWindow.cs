@@ -125,8 +125,9 @@ internal sealed class MainWindow : Window
             _notice.Stop();
             _toast.IsVisible = false;
         };
-        AddHandler(PointerPressedEvent, WindowPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
+        // 只在窗口内容内接管拖动。菜单外的第一次按下要先交给框架的弹层关闭逻辑。
+        _frame.AddHandler(PointerPressedEvent, WindowPressed, RoutingStrategies.Tunnel);
+        _frame.AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
         PointerExited += (_, _) => ShowEdge(null);
         PointerReleased += (_, _) => _grip.Classes.Remove("sizing");
         SizeChanged += (_, e) =>
@@ -416,7 +417,7 @@ internal sealed class MainWindow : Window
         }
 
         // Avalonia 鼠标按下时会隐式捕获命中控件，在列表项处理按下前将移动交给系统。
-        if (e.ClickCount == 1 && WindowDrag.CanStart(this, e.Source as Visual, e.Pointer.Type))
+        if (e.ClickCount == 1 && WindowDrag.CanStart(_frame, e.Source as Visual, e.Pointer.Type))
         {
             e.Handled = true;
             BeginMoveDrag(e);

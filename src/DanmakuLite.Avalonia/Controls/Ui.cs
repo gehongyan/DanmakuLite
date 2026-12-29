@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace DanmakuLite.Desktop.Controls;
@@ -184,9 +185,31 @@ internal static class Ui
         if (below)
         {
             menu.Placement = PlacementMode.BottomEdgeAlignedRight;
+            if (anchor is Button button && TopLevel.GetTopLevel(button) is { } root)
+            {
+                CloseOnRepeat(root, button, menu);
+            }
         }
         menu.Open(anchor);
         return menu;
+    }
+
+    private static void CloseOnRepeat(TopLevel root, Button button, ContextMenu menu)
+    {
+        // 在菜单转交这次按下前处理原按钮，避免松开时重新打开。菜单本身的操作仍交给框架。
+        root.AddHandler(InputElement.PointerPressedEvent, Pressed, RoutingStrategies.Tunnel);
+        menu.Closed += (_, _) => root.RemoveHandler(InputElement.PointerPressedEvent, Pressed);
+
+        void Pressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (e.Source is Visual source && !menu.IsVisualAncestorOf(source)
+                && e.GetCurrentPoint(button).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed
+                && new Rect(button.Bounds.Size).Contains(e.GetPosition(button)))
+            {
+                e.Handled = true;
+                menu.Close();
+            }
+        }
     }
 
     internal static void AttachMenu(Control owner, Func<IEnumerable<Control>> build)

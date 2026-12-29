@@ -90,6 +90,7 @@
                         </Grid>
                     </Border>
                     <Popup Name="PART_Popup" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True"
+                           OverlayDismissEventPassThrough="True"
                            IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                            PlacementTarget="{Binding #Picker}" WindowManagerAddShadowHint="False">
                         <Border Width="{Binding #Picker.Bounds.Width}" MaxHeight="{TemplateBinding MaxDropDownHeight}"

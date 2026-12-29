@@ -8,6 +8,7 @@ internal sealed class ComposerFlyout : Flyout
     static ComposerFlyout()
     {
         PlacementProperty.OverrideDefaultValue<ComposerFlyout>(PlacementMode.Custom);
+        OverlayDismissEventPassThroughProperty.OverrideDefaultValue<ComposerFlyout>(true);
         PlacementConstraintAdjustmentProperty.OverrideDefaultValue<ComposerFlyout>(
             PopupPositionerConstraintAdjustment.FlipY | PopupPositionerConstraintAdjustment.SlideX
             | PopupPositionerConstraintAdjustment.SlideY);

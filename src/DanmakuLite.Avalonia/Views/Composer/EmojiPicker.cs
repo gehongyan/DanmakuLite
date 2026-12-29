@@ -56,6 +56,8 @@ internal sealed class EmojiPicker
             Close();
             return Task.CompletedTask;
         }
+        // 再点笑脸由按钮自己关闭，避免在按下时关闭、松开时又打开。
+        _flyout.OverlayInputPassThroughElement = source;
         _flyout.ShowAt(source);
         Motion.FadeIn(_catalog);
         return _loaded ? Task.CompletedTask : LoadAsync();

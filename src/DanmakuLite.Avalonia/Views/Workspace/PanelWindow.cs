@@ -53,8 +53,8 @@ internal sealed class PanelWindow : Window
         _foreground = new ForegroundContrast(foreground);
         _backdrop = new Border { Child = _foreground, CornerRadius = new CornerRadius(12), ClipToBounds = true };
         Content = _backdrop;
-        AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
+        _backdrop.AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
+        _backdrop.AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
         PointerExited += (_, _) => _backdrop.ClearValue(CursorProperty);
         PixelPoint start = PixelPoint.FromPoint(new Point(pane.Left, pane.Top), owner.RenderScaling);
         if (owner.Screens.ScreenFromPoint(start) is { } screen)
