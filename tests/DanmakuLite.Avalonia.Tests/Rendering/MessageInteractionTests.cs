@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Views.Feed;
 using DanmakuLite.Models.Layout;
 
@@ -8,6 +9,44 @@ namespace DanmakuLite.Desktop.Tests.Rendering;
 [Collection(nameof(UiCollection))]
 public sealed class MessageInteractionTests(UiHost ui)
 {
+    [Fact]
+    public Task UndoCancelsTheReadSlideBeforeTheNextFrame() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            Motion.Configure(window, AnimationMode.Always);
+            window.UpdateLayout();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.UpdateLayout();
+            MessageRow row = window.Shell.Timeline.Feed.Panes
+                .SelectMany(pane => pane.Messages.GetRealizedContainers())
+                .OfType<MessageRow>()
+                .First(item => item.DataContext is ChatLine { CanMarkRead: true, IsMarkedRead: false });
+            ChatLine line = Assert.IsType<ChatLine>(row.DataContext);
+            Button button = row.GetVisualDescendants().OfType<Button>()
+                .Single(item => AutomationProperties.GetName(item) == "标为已读");
+
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(line.IsMarkedRead);
+            Assert.Equal(7, row.BodyLeft);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(line.IsMarkedRead);
+            Assert.Equal(7, row.BodyLeft);
+            Motion.Configure(window, AnimationMode.Off);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(0, row.BodyLeft);
+            using var frame = window.CaptureRenderedFrame();
+            Assert.Equal(0, row.BodyLeft);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public Task RecycledButtonsReadAndPinOnlyTheirCurrentMessage() => ui.RunAsync(async () =>
     {
@@ -22,12 +61,18 @@ public sealed class MessageInteractionTests(UiHost ui)
             ChatLine first = Assert.IsType<ChatLine>(row.DataContext);
             int unread = feed.TotalUnread;
             Button read = Find(row, "标为已读");
+            Assert.Equal(7, row.BodyLeft);
+            Size size = row.Bounds.Size;
+            Rect action = read.Bounds;
             Click(read);
             await Flush();
             Assert.True(first.IsMarkedRead);
             Assert.Equal(unread - 1, feed.TotalUnread);
             Assert.False(first.IsPinned);
             Button receipt = Find(row, "标为未读");
+            Assert.Equal(0, row.BodyLeft);
+            Assert.Equal(size, row.Bounds.Size);
+            Assert.Equal(action, receipt.Bounds);
             Assert.Equal("已读", receipt.Content);
             Assert.Single(receipt.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(),
                 icon => icon.Name == "ReceiptCheck");
@@ -58,6 +103,7 @@ public sealed class MessageInteractionTests(UiHost ui)
             Assert.NotSame(first, next);
             Assert.False(next.IsMarkedRead);
             Assert.False(next.IsPinned);
+            Assert.Equal(7, after.BodyLeft);
             Assert.Null(Find(after, "标为已读").ContentTemplate);
             Click(Find(after, "标为已读"));
             await Flush();

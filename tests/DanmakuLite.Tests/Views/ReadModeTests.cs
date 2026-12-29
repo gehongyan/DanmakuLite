@@ -260,12 +260,18 @@ public sealed class ReadModeTests(WpfTestHost host)
         Border row = Assert.Single(Elements<Border>(view.Feed), item => item.Name == "Row");
         Border stripe = Assert.Single(Elements<Border>(row), item => item.Name == "PendingBar");
         Assert.Equal(Visibility.Hidden, stripe.Visibility);
+        Assert.Equal(0, body.TranslatePoint(default, row).X);
+        Size previousSize = row.RenderSize;
+        Point previousButton = undo.TranslatePoint(default, row);
         Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(row.Background).Color);
         Assert.Equal(1d, body.Opacity);
         Click(undo);
         Layout(view);
         Assert.Same(row.FindResource("PendingPanel"), row.Background);
         Assert.Equal(Visibility.Visible, stripe.Visibility);
+        Assert.Equal(7, body.TranslatePoint(default, row).X);
+        Assert.Equal(previousSize, row.RenderSize);
+        Assert.Equal(previousButton, undo.TranslatePoint(default, row));
         Assert.Same(row.FindResource("Gold"), stripe.Background);
         Assert.Equal(Visibility.Visible, undo.Visibility);
         Assert.Null(undo.ContentTemplate);

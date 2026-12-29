@@ -8,12 +8,49 @@ using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Tests.Views;
 using DanmakuLite.Views;
+using DanmakuLite.Views.Messages;
 
 namespace DanmakuLite.Tests.Effects;
 
 [Collection(nameof(WpfCollection))]
 public sealed class MotionTests(WpfTestHost host)
 {
+    [Fact]
+    public Task UndoAndDisablingMotionImmediatelyFinishTheReadSlide() => host.RunAsync(() =>
+    {
+        ReadBody body = new() { Content = "已读行" };
+        Window window = new()
+        {
+            Width = 220,
+            Height = 80,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -18000,
+            Top = -18000,
+            Content = body
+        };
+        try
+        {
+            Motion.SetMode(window, AnimationMode.Always);
+            window.Show();
+            TranslateTransform offset = Assert.IsType<TranslateTransform>(body.RenderTransform);
+            body.IsRead = true;
+            Assert.True(offset.HasAnimatedProperties);
+            body.IsRead = false;
+            Assert.Equal(0, offset.X);
+            Assert.False(offset.HasAnimatedProperties);
+            body.IsRead = true;
+            Motion.SetMode(window, AnimationMode.Off);
+            Assert.False(offset.HasAnimatedProperties);
+            Assert.Equal(-7, offset.X);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public Task TheWindowPolicyControlsAllTransitionsAndCancelsActiveEffects() => host.RunAsync(() =>
     {

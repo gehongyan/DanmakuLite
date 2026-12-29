@@ -216,8 +216,8 @@
                             Width="54" Height="34" Margin="4,3,3,3" Padding="0" VerticalAlignment="Center"
                             Content="已读" FontSize="13" FontWeight="SemiBold" ToolTip="标记为已读"
                             Foreground="{DynamicResource OnMint}" Background="{DynamicResource Mint}"/>
-                    <ContentPresenter x:Name="MessageBody" Content="{Binding}" VerticalAlignment="Center"
-                                      ContentTemplate="{StaticResource Interaction}"/>
+                    <messages:ReadBody x:Name="MessageBody" Content="{Binding}" VerticalAlignment="Center"
+                                       ContentTemplate="{StaticResource Interaction}"/>
                 </DockPanel>
             </Border>
             <DataTemplate.Triggers>
@@ -236,6 +236,7 @@
                 <DataTrigger Binding="{Binding IsMarkedRead}" Value="True">
                     <Setter TargetName="Row" Property="Background" Value="Transparent"/>
                     <Setter TargetName="PendingBar" Property="Visibility" Value="Hidden"/>
+                    <Setter TargetName="MessageBody" Property="IsRead" Value="True"/>
                     <Setter TargetName="MarkRead" Property="ContentTemplate" Value="{StaticResource ReadReceipt}"/>
                     <Setter TargetName="MarkRead" Property="AutomationProperties.Name" Value="标为未读"/>
                     <Setter TargetName="MarkRead" Property="ToolTip" Value="点击标为未读"/>

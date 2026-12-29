@@ -146,7 +146,7 @@ internal static class Motion
     public static void SetReveal(DependencyObject element, RevealKind value) =>
         element.SetValue(RevealProperty, value);
 
-    private static DoubleAnimation CreateAnimation(double from, int milliseconds)
+    internal static DoubleAnimation CreateAnimation(double from, int milliseconds)
     {
         DoubleAnimation animation = new()
         {

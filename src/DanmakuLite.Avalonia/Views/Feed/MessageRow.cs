@@ -11,12 +11,15 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
     private const double ReadWidth = 61;
     private const double ReadHeight = 40;
     private const double PinWidth = 24;
+    private const double PendingInset = 7;
     private readonly RowHost _host;
     private ChatLine? _line;
     private MessageDocument? _document;
     private Button? _read;
     private Button? _pin;
     private double _bodyHeight;
+    private double _readShift;
+    private int _readRevision;
     private bool _attached;
     private bool _below;
     private bool _hover;
@@ -79,6 +82,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
 
     private bool Pins => _host.Font.Display.ShowMessagePins;
     private bool Manual => _line?.CanMarkRead == true;
+    internal double BodyLeft => Manual && _line?.IsMarkedRead == false ? PendingInset : _readShift;
     private double ActionsWidth => (Manual ? ReadWidth : 0) + (Pins ? PinWidth : 0);
 
     private void Hover(bool value)
@@ -111,6 +115,8 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             _document = null;
         }
         _menuOpen = false;
+        _readRevision++;
+        _readShift = 0;
         _line = line;
         if (_line == null)
         {
@@ -144,8 +150,26 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             Renew();
             return;
         }
+        if (e.PropertyName == nameof(ChatLine.IsMarkedRead))
+        {
+            AlignReadBody();
+        }
         ShowActions();
         InvalidateVisual();
+    }
+
+    private void AlignReadBody()
+    {
+        int revision = ++_readRevision;
+        _readShift = 0;
+        if (Manual && _line?.IsMarkedRead == true && Motion.Enabled(this))
+        {
+            Motion.Run(this, 110, progress =>
+            {
+                _readShift = PendingInset * (1 - progress);
+                InvalidateVisual();
+            }, () => revision == _readRevision);
+        }
     }
 
     private void ShowActions()
@@ -236,7 +260,8 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             ?? new MessageDocument(_line, _host.Font, _host.Images, InvalidateVisual);
         double width = availableSize.Width;
         _below = Manual && width - ActionsWidth < 112;
-        double body = Math.Max(1, width - (Manual ? 7 : 0) - (_below ? 0 : ActionsWidth));
+        // 竖线收起时只平移绘制起点，保留排版宽度和右侧按钮的位置。
+        double body = Math.Max(1, width - (Manual ? PendingInset : 0) - (_below ? 0 : ActionsWidth));
         _bodyHeight = _document.Measure(body);
         _read?.Measure(availableSize);
         _pin?.Measure(availableSize);
@@ -280,7 +305,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
             context.DrawRectangle(colors.Gold, null, new Rect(0, 5, 3, Math.Max(0, Bounds.Height - 10)), 1.5, 1.5);
         }
         double top = (Bounds.Height - _bodyHeight - (_below ? ReadHeight : 0)) / 2;
-        Point origin = new(Manual ? 7 : 0, Math.Round(top));
+        Point origin = new(BodyLeft, Math.Round(top));
         _document.Draw(context, origin, GetValue(ForegroundContrast.OutlineProperty));
     }
 }
