@@ -22,6 +22,7 @@ internal sealed class ShortcutStrip : Canvas
     internal double RestingWidth => _layout.RestingWidth;
     internal double ExpandedWidth => _layout.ExpandedWidth;
     internal double VisibleWidth => Expanded ? ExpandedWidth - (_reveal?.Rect.X ?? 0) : RestingWidth;
+    internal event Action? ButtonsChanged;
     internal event Action? RevealChanged;
 
     internal ShortcutStrip(Button more)
@@ -72,7 +73,8 @@ internal sealed class ShortcutStrip : Canvas
         Children.Clear();
         Children.AddRange([_more, .. _hover, .. _visible, _hint]);
         _layout = default;
-        InvalidateMeasure();
+        // Canvas 的期望尺寸始终为零，按钮变化时要让标题栏重新分配可用宽度。
+        ButtonsChanged?.Invoke();
     }
 
     internal void Fit(double width, double free)

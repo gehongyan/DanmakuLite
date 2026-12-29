@@ -16,6 +16,7 @@ internal sealed class HeaderSurface : Panel
         _details = details;
         _actions = actions;
         Children.AddRange([title, details, actions]);
+        actions.ButtonsChanged += InvalidateMeasure;
         actions.RevealChanged += UpdateFade;
     }
 

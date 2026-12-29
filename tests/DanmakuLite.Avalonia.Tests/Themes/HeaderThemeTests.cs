@@ -12,6 +12,40 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 public sealed class HeaderThemeTests(UiHost ui)
 {
     [Fact]
+    public Task SwitchingModesWithLiveCaptionsRepositionsShortcutsWithoutResizing() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Shell.Captions.Toggle();
+            await Flush(window);
+            ShortcutStrip strip = window.Shell.Header.Strip;
+            for (int i = 0; i < 2; i++)
+            {
+                window.Shell.ChangeMode();
+                await Flush(window);
+                Button[] visible = strip.Children.OfType<Button>()
+                    .Where(button => button.IsEffectivelyVisible)
+                    .OrderBy(button => button.Bounds.Left)
+                    .ToArray();
+                Assert.True(visible.Length > 1);
+                Assert.Equal(strip.Bounds.Width, strip.ExpandedWidth);
+                Assert.Equal(strip.Bounds.Width, visible[^1].Bounds.Right);
+                for (int index = 1; index < visible.Length; index++)
+                {
+                    Assert.Equal(visible[index - 1].Bounds.Right, visible[index].Bounds.Left);
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task GripCoversTheWholeCornerAndMiniModeResizesOnlyHorizontally() => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);
