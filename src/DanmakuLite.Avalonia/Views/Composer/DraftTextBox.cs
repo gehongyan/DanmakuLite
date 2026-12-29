@@ -2,6 +2,9 @@ namespace DanmakuLite.Desktop.Views.Composer;
 
 internal sealed class DraftTextBox : TextBox
 {
+    // 挂在编辑器本身，打开菜单切走焦点时由 TextBox 保留当前选区。
+    internal DraftTextBox() => ContextMenu = DraftEditMenu.Create(this);
+
     protected override Type StyleKeyOverride => typeof(TextBox);
 
     protected override void OnKeyDown(KeyEventArgs e)

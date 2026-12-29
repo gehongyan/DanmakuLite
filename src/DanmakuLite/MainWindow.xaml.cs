@@ -642,6 +642,7 @@ public partial class MainWindow
         ThemePalette.Apply(_roomMenu, light, colors);
         ThemePalette.Apply(_stripMenu, light, colors);
         ThemePalette.Apply(HeaderActions.Menu, light, colors);
+        ThemePalette.Apply(Chat.Composer.EditMenu, light, colors);
         Settings.SetLightTheme(light);
         bool content = _page is Screen.Rooms or Screen.Chat;
         // 设置与登录保留独立衬底，确保全透明状态下能看清开关和扫码提示。

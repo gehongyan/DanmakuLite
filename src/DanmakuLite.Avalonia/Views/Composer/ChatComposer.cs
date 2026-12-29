@@ -205,6 +205,7 @@ internal sealed class ChatComposer : UserControl
         _login.IsVisible = !connected;
         if (!connected)
         {
+            _input.ContextMenu?.Close();
             _counter.SetLimit(null);
             _picker.Reset(_drafts.RoomId);
             _preview.Close();
@@ -223,6 +224,7 @@ internal sealed class ChatComposer : UserControl
 
     internal void HideOverlays()
     {
+        _input.ContextMenu?.Close();
         _picker.Close();
         _preview.Close();
         ResetConfirmation();

@@ -19,11 +19,14 @@ internal partial class ChatComposer
     internal event Action<LiveEmoticon?>? SendRequested;
     internal event Action? LimitRequested;
     internal event Action? LoginRequested;
+    internal DraftEditMenu EditMenu { get; }
     internal bool CanCompose => _loggedIn && !Input.IsKeyboardFocused;
 
     public ChatComposer()
     {
         InitializeComponent();
+        EditMenu = new DraftEditMenu(Input);
+        Input.ContextMenu = EditMenu;
         _counter = new DraftCounter(this);
         DataContextChanged += BindDraft;
         EmojiPopup.CustomPopupPlacementCallback = PlacePicker;
@@ -323,7 +326,8 @@ internal partial class ChatComposer
 
     internal bool CloseComposer()
     {
-        if (EmojiPanel.Visibility != Visibility.Visible && DraftPreview.Visibility != Visibility.Visible)
+        if (!EditMenu.IsOpen && EmojiPanel.Visibility != Visibility.Visible
+            && DraftPreview.Visibility != Visibility.Visible)
         {
             return false;
         }
@@ -334,6 +338,7 @@ internal partial class ChatComposer
 
     internal void ClosePicker()
     {
+        EditMenu.IsOpen = false;
         CloseDraftPreview();
         if (EmojiPanel.Visibility != Visibility.Visible)
         {
