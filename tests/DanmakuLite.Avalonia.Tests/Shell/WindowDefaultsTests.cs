@@ -156,8 +156,10 @@ public sealed class WindowDefaultsTests(UiHost ui)
             Assert.False(panel.ShowInTaskbar);
             Assert.True(owner.Window.ShowActivated);
             Assert.True(owner.Window.ShowInTaskbar);
-            Assert.Equal(244, panel.MinWidth);
-            Assert.Equal(132, panel.MinHeight);
+            Assert.Equal(260, panel.MinWidth);
+            Assert.Equal(120, panel.MinHeight);
+            Assert.Equal(WindowDecorations.None, panel.WindowDecorations);
+            Assert.Single(panel.GetVisualDescendants().OfType<Button>(), button => button.Content as string == "收回");
             Assert.Equal(new Size(pane.Width, pane.Height), panel.ClientSize);
             Assert.Equal(WindowTransparencyLevel.Transparent, Assert.Single(panel.TransparencyLevelHint));
             Assert.Equal(Colors.Transparent, ThemeHost.ColorOf(panel.Background));

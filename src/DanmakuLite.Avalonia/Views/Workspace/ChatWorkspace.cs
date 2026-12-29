@@ -42,7 +42,7 @@ internal sealed class ChatWorkspace : UserControl
         _tools = tools;
         _toast = toast;
         _menus = new WorkspaceMenus(this, owner, settings, feed, toast);
-        _gesture = new DockGesture(Drop);
+        _gesture = new DockGesture(owner, PreviewDrop, Drop);
         Content = _content;
         _feed.Updated += () => _tabs?.Update(feed, _choice);
         SizeChanged += (_, _) => QueueLayout();
@@ -260,31 +260,19 @@ internal sealed class ChatWorkspace : UserControl
         _surfaces.Add((groups, floating));
         GroupStrip strip = new(_settings.ChatLayout, groups, false,
             group => _menus.Show(stripAnchor: _owner, group), _menus.For, CanEdit ? _gesture : null);
-        Control head = strip;
-        if (CanEdit)
-        {
-            TextBlock grip = Ui.Glyph("\uE76F", 12);
-            grip.Width = 16;
-            grip.Cursor = new Cursor(StandardCursorType.SizeAll);
-            ToolTip.SetTip(grip, "拖动整个面板");
-            _gesture.Attach(grip, groups);
-            head = Ui.Row("Auto,*", grip, strip);
-        }
-
         Control body;
         if (EventGroup.IsTool(groups))
         {
-            head.Margin = new Thickness(8, 5);
-            body = Ui.Rows("Auto,*", head, _tools.Create(groups));
+            body = Ui.Rows("Auto,*", strip, _tools.Create(groups));
         }
         else
         {
-            body = CreateMessages(groups, head);
+            body = CreateMessages(groups, strip);
         }
         return _gesture.Surface(groups, body, floating);
     }
 
-    private MessagePane CreateMessages(FeedGroup groups, Control? heading)
+    private MessagePane CreateMessages(FeedGroup groups, GroupStrip? heading)
     {
         MessagePane pane = new(groups, heading, (_manual & groups) != 0, _feed.Rows,
             _feed.Invalidate, _feed.MarkRead);
@@ -389,6 +377,22 @@ internal sealed class ChatWorkspace : UserControl
             return;
         }
         SaveIfFits(next);
+    }
+
+    private string? PreviewDrop(FeedGroup source, FeedGroup target, DockPosition position)
+    {
+        if (!CanEdit || _current == null || source == target)
+        {
+            return null;
+        }
+
+        WorkspaceLayout next = _current.Dock(source, target, position);
+        if (next == _current || !next.Root.HasAny(_available))
+        {
+            return null;
+        }
+        return !Viewport.Fits(next) ? "空间不足，请拉大窗口"
+            : position == DockPosition.Center ? "合并到此处" : "拆分到此处";
     }
 
     private void Drop(FeedGroup source, FeedGroup target, DockPosition position, PixelPoint point)

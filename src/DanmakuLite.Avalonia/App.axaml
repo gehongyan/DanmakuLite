@@ -30,5 +30,6 @@
     </Application.Resources>
     <Application.Styles>
         <StyleInclude Source="Themes/Controls.axaml" />
+        <StyleInclude Source="Themes/Workspace.axaml" />
     </Application.Styles>
 </Application>

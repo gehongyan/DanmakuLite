@@ -1,0 +1,45 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Button.message-tab">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.message-tab.chosen">
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.message-tab:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+    </Style>
+    <Style Selector="Button.panel-handle">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0,1,3,1" />
+        <Setter Property="Padding" Value="5,3" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="SizeAll" />
+    </Style>
+    <Style Selector="Button.panel-handle:pointerover">
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.message-tab:pressed, Button.panel-handle:pressed, Button.panel-handle.dragging">
+        <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.message-tab:pressed /template/ Border#Body,
+                     Button.panel-handle:pressed /template/ Border#Body">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.panel-handle.dragging">
+        <Setter Property="ToolTip.IsEnabled" Value="False" />
+    </Style>
+</Styles>

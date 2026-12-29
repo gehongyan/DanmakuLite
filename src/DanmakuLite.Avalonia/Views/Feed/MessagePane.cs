@@ -1,7 +1,9 @@
+using Avalonia.Automation;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Controls.Virtualization;
+using DanmakuLite.Desktop.Views.Workspace;
 using DanmakuLite.ViewModels.Messages;
 
 namespace DanmakuLite.Desktop.Views.Feed;
@@ -15,7 +17,8 @@ internal sealed class MessagePane : UserControl
     private readonly Button _resume;
     private readonly Action _pauseChanged;
     private readonly bool _manual;
-    private readonly Button _count;
+    private readonly Border _count;
+    private readonly TextBlock _pending = Ui.Text("");
     private readonly Button _read;
     private ChatLine[] _pins = [];
     private int _lastCount = -1;
@@ -27,7 +30,7 @@ internal sealed class MessagePane : UserControl
     internal FeedPanel Viewport => _panel;
     internal bool Paused => Feed.Paused;
 
-    internal MessagePane(FeedGroup groups, Control? heading, bool manual, RowHost rows,
+    internal MessagePane(FeedGroup groups, GroupStrip? heading, bool manual, RowHost rows,
         Action pauseChanged, Action<FeedGroup> mark)
     {
         _pauseChanged = pauseChanged;
@@ -53,18 +56,39 @@ internal sealed class MessagePane : UserControl
             Margin = new Thickness(6, 2)
         };
         _empty.HorizontalAlignment = HorizontalAlignment.Center;
+        _empty.FontSize = 13;
         _empty.IsHitTestVisible = false;
-        _resume = Ui.Button("↓ 回到最新", () => SetPaused(false), "primary");
+        _resume = Ui.Button("↓ 回到最新", () => SetPaused(false), "link");
+        _resume.Bind(BackgroundProperty, _resume.GetResourceObservable("Panel"));
+        _resume.FontSize = 12;
+        _resume.Padding = new Thickness(12, 2);
         _resume.HorizontalAlignment = HorizontalAlignment.Center;
         _resume.VerticalAlignment = VerticalAlignment.Bottom;
         _resume.Margin = new Thickness(0, 0, 0, 6);
         _resume.IsVisible = false;
-        _read = Ui.Button("一键已读", () => mark(Groups), "link");
+        _read = Ui.Button("一键已读", () => mark(Groups), "read-action");
         _read.FontSize = 12;
-        _read.Padding = new Thickness(5, 2);
-        _count = Ui.Button("", () => mark(Groups), "pill");
+        _read.Padding = new Thickness(3, 0);
+        _read.MinWidth = 58;
+        _read.Focusable = false;
+        ToolTip.SetShowOnDisabled(_read, true);
+        Ui.Hint(_read, "将此面板全部标为已读");
+        _pending.FontSize = 13;
+        _pending.FontWeight = FontWeight.SemiBold;
+        _pending.Bind(TextBlock.ForegroundProperty, _pending.GetResourceObservable("OnGold"));
+        _count = new Border
+        {
+            Child = _pending,
+            Margin = new Thickness(2, 0, 3, 0),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(7, 1),
+            CornerRadius = new CornerRadius(12),
+            MinHeight = 23,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _count.Bind(Border.BackgroundProperty, _count.GetResourceObservable("Gold"));
+        _count.Bind(Border.BorderBrushProperty, _count.GetResourceObservable("Line"));
         _count.IsVisible = _read.IsVisible = false;
-        Ui.Hint(_count, "将此面板全部标为已读");
         Panel stream = new() { Children = { _list, _empty, _resume } };
         if (heading == null)
         {
@@ -72,10 +96,8 @@ internal sealed class MessagePane : UserControl
         }
         else
         {
-            Grid head = Ui.Row("*,Auto,Auto", heading, _count, _read);
-            head.ColumnSpacing = 4;
-            head.Margin = new Thickness(7, 2, 5, 3);
-            Content = Ui.Rows("Auto,Auto,*", head, _pinned, stream);
+            heading.AddActions(Ui.Inline(0, _count, _read));
+            Content = Ui.Rows("Auto,Auto,*", heading, _pinned, stream);
         }
     }
 
@@ -116,9 +138,16 @@ internal sealed class MessagePane : UserControl
         if (_lastCount != Feed.UnreadCount)
         {
             _lastCount = Feed.UnreadCount;
-            _read.IsVisible = _manual && _lastCount > 0;
+            bool reveal = _lastCount > 0 && !_count.IsVisible;
+            _read.IsVisible = _manual || _lastCount > 0;
+            _read.IsEnabled = _lastCount > 0;
             _count.IsVisible = _lastCount > 0;
-            _count.Content = _manual ? $"待处理 {_lastCount}" : $"未读 {_lastCount}";
+            _pending.Text = _lastCount == 0 ? "" : $"待处理 {_lastCount}";
+            AutomationProperties.SetItemStatus(_read, _pending.Text);
+            if (reveal)
+            {
+                Motion.FadeIn(_count);
+            }
         }
         if (Paused)
         {

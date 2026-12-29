@@ -1,3 +1,6 @@
+using Avalonia.Interactivity;
+using DanmakuLite.Desktop.Shell;
+
 namespace DanmakuLite.Desktop.Views.Workspace;
 
 internal sealed class PanelWindow : Window
@@ -14,8 +17,8 @@ internal sealed class PanelWindow : Window
     {
         ShowActivatedProperty.OverrideDefaultValue<PanelWindow>(false);
         ShowInTaskbarProperty.OverrideDefaultValue<PanelWindow>(false);
-        MinWidthProperty.OverrideDefaultValue<PanelWindow>(244);
-        MinHeightProperty.OverrideDefaultValue<PanelWindow>(132);
+        MinWidthProperty.OverrideDefaultValue<PanelWindow>(260);
+        MinHeightProperty.OverrideDefaultValue<PanelWindow>(120);
         TransparencyLevelHintProperty.OverrideDefaultValue<PanelWindow>([WindowTransparencyLevel.Transparent]);
     }
 
@@ -26,11 +29,27 @@ internal sealed class PanelWindow : Window
         Icon = owner.Icon;
         Width = pane.Width;
         Height = pane.Height;
-        // 背景透明度由 _backdrop 控制，窗口本身不能使用主题的 Surface。
+        // 原生窗口装饰需要属性变更通知。背景透明度单独由 _backdrop 控制。
+        WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
         Palette.SetTextRendering(this);
-        _backdrop = new Border { Child = surface };
+        TextBlock title = Ui.Text(name);
+        title.Margin = new Thickness(4, 0, 0, 0);
+        title.FontWeight = FontWeight.SemiBold;
+        Border drag = new() { Child = title, Background = Brushes.Transparent };
+        drag.PointerPressed += MovePressed;
+        Button dock = Ui.Button("收回", Close);
+        dock.MinWidth = 48;
+        Ui.Hint(dock, "关闭浮窗并停靠回主窗口");
+        Grid header = Ui.Row("*,Auto", drag, dock);
+        header.Margin = new Thickness(0, 0, 0, 3);
+        Grid foreground = Ui.Rows("Auto,*", header, surface);
+        foreground.Margin = new Thickness(8, 5, 8, 8);
+        _backdrop = new Border { Child = foreground, CornerRadius = new CornerRadius(12), ClipToBounds = true };
         Content = _backdrop;
+        AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
+        PointerExited += (_, _) => _backdrop.ClearValue(CursorProperty);
         PixelPoint start = PixelPoint.FromPoint(new Point(pane.Left, pane.Top), owner.RenderScaling);
         if (owner.Screens.ScreenFromPoint(start) is { } screen)
         {
@@ -53,10 +72,41 @@ internal sealed class PanelWindow : Window
     internal void Apply(AppSettings settings)
     {
         Topmost = settings.OnTop;
+        Motion.Configure(this, settings.AnimationMode);
         _backdrop.Background = Palette.Fade(Palette.Current.Surface, (int)Math.Round(settings.Opacity * 2.55));
         if (_backdrop.Child != null)
         {
             _backdrop.Child.Opacity = settings.ForegroundOpacity / 100d;
+        }
+    }
+
+    private void MovePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.Handled && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            e.Handled = true;
+            BeginMoveDrag(e);
+        }
+    }
+
+    private WindowEdge? ResizeEdge(PointerEventArgs e) => CanResize && WindowState == WindowState.Normal
+        ? WindowGrip.Edge(e.GetPosition(this), Bounds.Size) : null;
+
+    private void ResizeHover(object? sender, PointerEventArgs e)
+    {
+        Cursor? cursor = WindowGrip.CursorFor(ResizeEdge(e));
+        if (!ReferenceEquals(cursor, _backdrop.Cursor))
+        {
+            _backdrop.Cursor = cursor;
+        }
+    }
+
+    private void ResizePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && ResizeEdge(e) is { } edge)
+        {
+            e.Handled = true;
+            BeginResizeDrag(edge, e);
         }
     }
 
