@@ -15,25 +15,33 @@ internal sealed class GroupTab : Button
     protected override Type StyleKeyOverride => typeof(Button);
     internal FeedGroup Group { get; }
 
+    internal static Button CreateGrip(FeedGroup groups)
+    {
+        Button grip = new();
+        ConfigureHandle(grip, new PaneHandle(groups));
+        return grip;
+    }
+
+    private static void ConfigureHandle(Button button, PaneHandle info)
+    {
+        button.Classes.Add("panel-handle");
+        button.Content = info.Label;
+        button.Focusable = false;
+        AutomationProperties.SetName(button, info.Name);
+        ToolTip.SetTip(button, info.Tip);
+    }
+
     internal GroupTab(FeedGroup group, string name, bool single, Action<FeedGroup> select)
     {
         Group = group;
-        AutomationProperties.SetName(this, name);
         Click += (_, _) => select(group);
         if (!single)
         {
-            Classes.Add("panel-handle");
-            Content = name;
-            Focusable = false;
-            string title = name == "⠿" ? "整栏" : name;
-            AutomationProperties.SetName(this, $"拖动{title}");
-            string tip = EventGroup.IsTool(group)
-                ? $"拖动{title}到边缘拆分，窗外浮动 · 点击管理面板"
-                : $"拖动{title}到中央合并，边缘拆分，窗外浮动" + (name == "⠿" ? "" : " · 点击管理订阅");
-            ToolTip.SetTip(this, tip);
+            ConfigureHandle(this, new PaneHandle(group, name));
             return;
         }
 
+        AutomationProperties.SetName(this, name);
         Classes.Add("message-tab");
         _label = Ui.Text(name);
         _underline = new Border

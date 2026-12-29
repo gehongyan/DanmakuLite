@@ -40,14 +40,10 @@ internal partial class PaneSurface
         AutomationProperties.SetName(MarkPaneRead, $"{Title}面板一键已读");
         Body.Children.Add(content);
         MarkPaneRead.Visibility = Visibility.Collapsed;
-        if (!System.Numerics.BitOperations.IsPow2((uint)Groups))
-        {
-            AddHandle(Groups, "⠿", "整栏");
-        }
-
+        AddHandle(Groups);
         foreach ((FeedGroup group, string? label) in labels)
         {
-            AddHandle(group, label, label);
+            AddHandle(group, label);
         }
     }
 
@@ -72,22 +68,22 @@ internal partial class PaneSurface
         AutomationProperties.SetItemStatus(MarkPaneRead, Pending.Text);
     }
 
-    private void AddHandle(FeedGroup group, string label, string name)
+    private void AddHandle(FeedGroup group, string? category = null)
     {
+        PaneHandle info = new(group, category);
         Thumb handle = new()
         {
-            DataContext = label,
+            DataContext = info.Label,
             Focusable = false,
-            ToolTip = (group & FeedGroup.Tools) != 0 ? $"拖动{name}到边缘拆分，窗外浮动 · 点击管理面板"
-                : $"拖动{name}到中央合并，边缘拆分，窗外浮动" + (label == "⠿" ? "" : " · 点击管理订阅")
+            ToolTip = info.Tip
         };
-        if (System.Numerics.BitOperations.IsPow2((uint)group))
+        if (category != null)
         {
             ContextMenu menu = new();
             handle.ContextMenu = menu;
             handle.ContextMenuOpening += (_, _) => MenuRequested?.Invoke(group, menu);
         }
-        AutomationProperties.SetName(handle, $"拖动{name}");
+        AutomationProperties.SetName(handle, info.Name);
         handle.DragDelta += (_, _) => Drag?.Invoke(group, false);
         handle.DragCompleted += (_, e) =>
         {

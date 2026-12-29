@@ -42,7 +42,7 @@ internal sealed class ChatWorkspace : UserControl
         _tools = tools;
         _toast = toast;
         _menus = new WorkspaceMenus(this, owner, settings, feed, toast);
-        _gesture = new DockGesture(owner, PreviewDrop, Drop);
+        _gesture = new DockGesture(owner, () => CanEdit, PreviewDrop, Drop);
         Content = _content;
         _feed.Updated += () => _tabs?.Update(feed, _choice);
         SizeChanged += (_, _) => QueueLayout();
@@ -260,7 +260,7 @@ internal sealed class ChatWorkspace : UserControl
     {
         _surfaces.Add((groups, floating));
         GroupStrip strip = new(_settings.ChatLayout, groups, false,
-            group => _menus.Show(stripAnchor: _owner, group), _menus.For, CanEdit ? _gesture : null);
+            group => _menus.Show(stripAnchor: _owner, group), _menus.For, _gesture);
         Control body;
         if (EventGroup.IsTool(groups))
         {

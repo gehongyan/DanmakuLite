@@ -33,9 +33,9 @@ internal sealed class GroupStrip : UserControl
         {
             _handles = new WrapPanel { Margin = new Thickness(10, 2, 5, 0) };
             Content = content = _handles;
-            if (drag != null && !System.Numerics.BitOperations.IsPow2((uint)groups))
+            if (drag != null)
             {
-                GroupTab grip = new(groups, "⠿", false, _ => { });
+                Button grip = GroupTab.CreateGrip(groups);
                 content.Children.Add(grip);
                 drag.Attach(grip, groups);
             }

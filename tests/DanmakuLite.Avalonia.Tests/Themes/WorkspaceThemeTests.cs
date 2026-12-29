@@ -74,8 +74,8 @@ public sealed class WorkspaceThemeTests(UiHost ui)
             MessagePane chat = panes.Single(p => p.Groups == FeedGroup.Chat);
             MessagePane others = panes.Single(p => p.Groups.HasFlag(FeedGroup.SuperChat));
             Assert.False(ActionIn(chat).IsVisible);
-            var handles = others.GetVisualDescendants().OfType<GroupTab>().ToArray();
-            Assert.Equal("⠿", handles[0].Content);
+            Button grip = GroupGrip(others);
+            Assert.True(GroupGrip(chat).IsEffectivelyVisible);
             Assert.Single(chat.GetVisualDescendants().OfType<GroupTab>());
             Button read = ActionIn(others);
             Assert.True(read.IsEffectivelyEnabled);
@@ -85,7 +85,7 @@ public sealed class WorkspaceThemeTests(UiHost ui)
             Assert.Equal(Palette.Current.Gold.Color, ColorOf(badge.Background));
             Assert.Same(badge.Parent, read.Parent);
             Assert.True(read.TranslatePoint(default, others)!.Value.Y >
-                handles[0].TranslatePoint(default, others)!.Value.Y);
+                grip.TranslatePoint(default, others)!.Value.Y);
             UiHost.Render(window, "workspace-wrap");
             Point point = Center(read, window);
             window.MouseMove(point);
@@ -106,8 +106,39 @@ public sealed class WorkspaceThemeTests(UiHost ui)
         }
     });
 
+    private static Button GroupGrip(Control pane) => Assert.Single(pane.GetVisualDescendants().OfType<Button>(),
+        button => button.Content as string == "⠿");
+
     [Fact]
-    public Task HandleDragPreviewsDockingAndEscapeCancelsTheGesture() => ui.RunAsync(async () =>
+    public Task FallbackShowsTheGripAndExplainsWhyDraggingIsUnavailable() => ui.Run(() =>
+    {
+        Panel root = new();
+        using ThemeHost host = new(root, 340, 150);
+        bool committed = false;
+        DockGesture gesture = new(host.Window, () => false, (_, _, _) => null, (_, _, _, _) => committed = true);
+        GroupStrip strip = new(new ChatLayout(), FeedGroup.Captions, false, _ => { }, _ => [], gesture);
+        root.Children.Add(gesture.Surface(FeedGroup.Captions, strip, false));
+        host.Window.UpdateLayout();
+        Button grip = GroupGrip(root);
+        Assert.DoesNotContain("点击", Assert.IsType<string>(ToolTip.GetTip(grip)));
+        Assert.Null(grip.ContextMenu);
+        Point start = host.Hover(grip);
+        Point outside = new(380, 170);
+        host.Window.MouseDown(start, MouseButton.Left);
+        host.Window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+        host.Window.UpdateLayout();
+        DropHint hint = Assert.Single(root.GetVisualDescendants().OfType<DropHint>());
+        Assert.True(hint.IsVisible);
+        Assert.Contains(hint.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "拉大窗口恢复原布局后可拖放");
+        host.Window.MouseUp(outside, MouseButton.Left);
+        Assert.False(hint.IsVisible);
+        Assert.False(committed);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task HandleDragPreviewsDockingAndEscapeCancelsTheGesture(bool wholePane) => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);
         try
@@ -117,11 +148,15 @@ public sealed class WorkspaceThemeTests(UiHost ui)
             await Flush(window);
             ChatWorkspace workspace = window.Shell.Timeline.Workspace;
             WorkspaceLayout? saved = workspace.Current;
-            GroupTab handle = workspace.GetVisualDescendants().OfType<GroupTab>()
+            MessagePane chat = workspace.GetVisualDescendants().OfType<MessagePane>()
+                .Single(item => item.Groups == FeedGroup.Chat);
+            Button handle = wholePane ? GroupGrip(chat) : workspace.GetVisualDescendants().OfType<GroupTab>()
                 .Single(item => item.Group == FeedGroup.SuperChat);
             Point source = Center(handle, window);
-            Point target = Center(workspace.GetVisualDescendants().OfType<MessagePane>()
-                .Single(item => item.Groups == FeedGroup.Chat), window);
+            MessagePane other = workspace.GetVisualDescendants().OfType<MessagePane>()
+                .Single(item => item != chat);
+            Point target = Center(wholePane ? other : chat, window);
+            FeedGroup merged = FeedGroup.Chat | (wholePane ? other.Groups : FeedGroup.SuperChat);
             Assert.Equal(Palette.Current.Input.Color, ColorOf(handle.Background));
             window.MouseMove(source);
             Assert.Equal(Palette.Current.AccentPanel.Color, ColorOf(handle.Background));
@@ -132,7 +167,7 @@ public sealed class WorkspaceThemeTests(UiHost ui)
             Assert.Contains("dragging", handle.Classes);
             DropHint hint = Assert.Single(workspace.GetVisualDescendants().OfType<DropHint>(), h => h.IsVisible);
             Assert.Contains(hint.GetVisualDescendants().OfType<TextBlock>(), item => item.Text == "合并到此处");
-            UiHost.Render(window, "workspace-drop");
+            UiHost.Render(window, wholePane ? "workspace-drop-grip" : "workspace-drop");
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             window.MouseUp(target, MouseButton.Left);
@@ -149,7 +184,7 @@ public sealed class WorkspaceThemeTests(UiHost ui)
             await Flush(window);
             Assert.NotEqual(saved, workspace.Current);
             Assert.Contains(workspace.GetVisualDescendants().OfType<MessagePane>(),
-                pane => pane.Groups == (FeedGroup.Chat | FeedGroup.SuperChat));
+                pane => pane.Groups == merged);
         }
         finally
         {

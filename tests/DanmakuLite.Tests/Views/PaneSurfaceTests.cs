@@ -16,6 +16,28 @@ public sealed class PaneSurfaceTests(WpfTestHost host)
         new(groups, new ChatViewModel(), new ChatView().PaneHost.Templates, () => { });
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public Task SingleCategoryHasSeparateGroupGripAndCategoryMenu(bool floating, bool tool) => host.RunAsync(() =>
+    {
+        FeedGroup group = tool ? FeedGroup.Captions : FeedGroup.Chat;
+        PaneSurface surface = new(group, new Border(), floating);
+        Thumb[] handles = surface.Handles.Children.OfType<Thumb>().ToArray();
+        Assert.Equal(2, handles.Length);
+        Assert.Equal("⠿", handles[0].DataContext);
+        Assert.Null(handles[0].ContextMenu);
+        Assert.DoesNotContain("点击", Assert.IsType<string>(handles[0].ToolTip));
+        Assert.NotNull(handles[1].ContextMenu);
+        Assert.Contains("点击", Assert.IsType<string>(handles[1].ToolTip));
+        List<FeedGroup> dragged = [];
+        surface.Drag += (id, _) => dragged.Add(id);
+        handles[0].RaiseEvent(new DragDeltaEventArgs(12, 0) { RoutedEvent = Thumb.DragDeltaEvent });
+        Assert.Equal(group, Assert.Single(dragged));
+    });
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task PendingBadgeAlwaysUsesTheThemeHighlight(bool light) => host.RunAsync(() =>

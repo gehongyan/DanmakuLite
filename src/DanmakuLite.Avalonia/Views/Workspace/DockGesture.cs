@@ -6,6 +6,7 @@ namespace DanmakuLite.Desktop.Views.Workspace;
 // 拖放跨越不同 DPI 的主窗和浮窗时，先取屏幕像素，再用每个候选窗口的缩放换算落点。
 internal sealed class DockGesture(
     Window owner,
+    Func<bool> canEdit,
     Func<FeedGroup, FeedGroup, DockPosition, string?> preview,
     Action<FeedGroup, FeedGroup, DockPosition, PixelPoint> commit)
 {
@@ -118,6 +119,11 @@ internal sealed class DockGesture(
 
     private void HitTest(PixelPoint point)
     {
+        if (!canEdit())
+        {
+            ShowAtSource("拉大窗口恢复原布局后可拖放", false);
+            return;
+        }
         // 浮窗可能覆盖主窗。优先查找浮窗中的目标，避免把拖动误投到它后面的面板。
         if (TryHit(point, floating: true) || TryHit(point, floating: false))
         {
@@ -129,7 +135,12 @@ internal sealed class DockGesture(
             HideHint();
             return;
         }
-        if (_highlight != null && _target == FeedGroup.None)
+        ShowAtSource("松开以浮动", true);
+    }
+
+    private void ShowAtSource(string label, bool valid)
+    {
+        if (_highlight != null && _target == FeedGroup.None && _valid == valid)
         {
             return;
         }
@@ -138,8 +149,8 @@ internal sealed class DockGesture(
         _highlight = _targets.FirstOrDefault(item => (item.Groups & _source) == _source).Hint;
         if (_highlight?.Parent is Panel panel)
         {
-            _highlight.Show(DockPosition.Center, panel.Bounds.Size, "松开以浮动");
-            _valid = true;
+            _highlight.Show(DockPosition.Center, panel.Bounds.Size, label);
+            _valid = valid;
         }
     }
 
