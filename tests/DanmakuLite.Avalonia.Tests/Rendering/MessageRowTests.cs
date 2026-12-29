@@ -23,7 +23,8 @@ public sealed class MessageRowTests(UiHost ui)
         model.ApplyDisplay(new AppSettings { FontSize = size, ShowTime = false }, compact);
         RowHost rows = new(images, new DesktopActions(host.Window, _ => { }), model, _ => { }, _ => { });
         LiveMessage gift = new(MessageKind.Gift, "星光", "盛典门票", DateTimeOffset.UnixEpoch,
-            Count: 1, Price: 0.1m) { Medal = new FanMedal("听歌", 11), GiftIconUrl = "offline:gift" };
+            Count: 1, Price: 0.1m)
+        { Medal = new FanMedal("听歌", 11), GiftIconUrl = "offline:gift" };
         MessageRow row = new(rows) { DataContext = new ChatLine(new TimelineEntry(1, gift), SampleRoom.First) };
         host.Window.Content = new StackPanel { Children = { row } };
         UiHost.Render(host.Window, $"gift-{size}-{compact}");

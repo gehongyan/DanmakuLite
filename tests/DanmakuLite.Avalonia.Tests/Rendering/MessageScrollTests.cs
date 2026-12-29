@@ -178,7 +178,8 @@ public sealed class MessageScrollTests(UiHost ui)
                 ? $"第 {i} 条，今天的下一首歌曲是什么？还想再多听一会儿，等着看大家一起唱的那一段。"
                 : $"第 {i} 条";
             feed.Timeline.Accept(new LiveMessage(MessageKind.Chat, "听众", text,
-                DateTimeOffset.UnixEpoch, $"test-{i}") { Event = LiveEventKind.Chat });
+                DateTimeOffset.UnixEpoch, $"test-{i}")
+            { Event = LiveEventKind.Chat });
         }
         feed.Tick();
         window.UpdateLayout();

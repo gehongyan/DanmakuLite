@@ -525,7 +525,8 @@ public class ChatViewTests(WpfTestHost host)
         ChatView view = CreateView(timeline);
         view.Configure(new AppSettings { FontSize = size, ShowTime = false }, compact);
         timeline.Accept(new LiveMessage(MessageKind.Gift, "星光", "盛典门票", DateTimeOffset.UnixEpoch,
-            Count: 1, Price: 0.1m) { Medal = new FanMedal("听歌", 11), GiftIconUrl = "offline:gift" });
+            Count: 1, Price: 0.1m)
+        { Medal = new FanMedal("听歌", 11), GiftIconUrl = "offline:gift" });
         view.Refresh();
         view.Measure(new Size(440, 320));
         view.Arrange(new Rect(0, 0, 440, 320));
