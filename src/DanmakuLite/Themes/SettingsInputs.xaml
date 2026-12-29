@@ -51,6 +51,7 @@
         </Setter>
     </Style>
     <Style TargetType="Slider">
+        <Setter Property="ClipToBounds" Value="False"/>
         <Setter Property="IsSnapToTickEnabled" Value="True"/>
         <Setter Property="IsMoveToPointEnabled" Value="True"/>
         <Setter Property="Margin" Value="12,0,0,0"/>
@@ -74,7 +75,7 @@
                                 </RepeatButton>
                             </Track.DecreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb x:Name="Handle" Width="15" Height="15" Cursor="Hand">
+                                <Thumb x:Name="Handle" Width="15" Height="15" Cursor="Hand" ClipToBounds="False">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
                                             <Grid Background="Transparent">

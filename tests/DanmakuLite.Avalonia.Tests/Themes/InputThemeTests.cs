@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
@@ -77,6 +78,32 @@ public sealed class InputThemeTests(UiHost ui)
         slider.IsEnabled = false;
         Assert.Equal(p.Line.Color, ColorOf(rail.Background));
         Assert.Equal(0.45, slider.Opacity);
+    });
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public Task HoveredSliderDrawsTheEntireCircleEvenAtTheEnds(int value) => ui.Run(() =>
+    {
+        Slider slider = new() { Minimum = 0, Maximum = 100, Value = value };
+        Border root = new() { Child = slider, Padding = new Thickness(6), Background = Avalonia.Media.Brushes.Black };
+        using ThemeHost host = new(root, 240, 40);
+        Thumb handle = Part<Thumb>(slider, "Handle");
+        Point center = host.Hover(handle);
+        UiHost.Render(host.Window, $"slider-hover-{value}");
+        using var frame = host.Window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        using var buffer = frame.Lock();
+        int x = (int)center.X;
+        int y = (int)center.Y;
+        int Green(int dx, int dy) =>
+            Marshal.ReadByte(buffer.Address, (y + dy) * buffer.RowBytes + (x + dx) * 4 + 1);
+
+        // 直径从 15 放大到 17.7。检查上下边缘、外侧端点和不在圆内的角。
+        Assert.True(Green(0, -8) > 150 && Green(0, 8) > 150);
+        Assert.True(Green(value == 0 ? -8 : 8, 0) > 150);
+        Assert.True(Green(7, 7) < 64);
     });
 
     [Fact]
