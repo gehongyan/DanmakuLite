@@ -3,11 +3,17 @@ using System.Text;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Authentication;
 using static DanmakuLite.Bilibili.Api.ApiFields;
+using static DanmakuLite.Bilibili.Api.RoomUserInfo;
 
 namespace DanmakuLite.Bilibili.Api;
 
 // 每次进房绑定当时的账号快照。切换账号后，旧心跳不会跟随新账号继续上报。
-internal sealed class RoomPresence(BilibiliTransport transport, AccountApi account, long roomId, long userId)
+internal sealed class RoomPresence(
+    BilibiliTransport transport,
+    AccountApi account,
+    long roomId,
+    long userId,
+    IProgress<int?>? limit)
 {
     private const string RoomApi = BilibiliTransport.LiveApi + "/xlive/web-room/v1/index/";
     internal const string HeartbeatPath = "/xlive/rdata-interface/v1/heartbeat/webHeartBeat";
@@ -59,21 +65,10 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
     {
         RequireLogin(ct);
         // 网页先初始化当前用户在房间内的身份。这一步也可能触发进场，不能放进心跳循环。
-        string userQuery = signer.Sign(
-            ("room_id", _room), ("from", "0"), ("not_mock_enter_effect", "1"), ("web_location", "0.0"));
-        JsonElement user = await transport.RequestAsync(_session, RoomApi + "getInfoByUser?" + userQuery, ct, _referer)
+        int? units = await ReadLimitAsync(transport, account, _session, roomId, userId, ct, signer)
             .ConfigureAwait(false);
         string csrf = RequireLogin(ct);
-        JsonElement info = Field(AcceptedData(user), "info");
-        if (Number(info, "uid") is not { } current)
-        {
-            throw BilibiliException.InvalidResponse();
-        }
-
-        if (current != userId)
-        {
-            throw BilibiliException.FromCode(-101);
-        }
+        limit?.Report(units);
 
         // 初始化可能更新 Cookie。使用最新的令牌，房号按网页请求的数字类型发送。
         string entryQuery = signer.Sign(("csrf", csrf));
@@ -116,16 +111,5 @@ internal sealed class RoomPresence(BilibiliTransport transport, AccountApi accou
                 progress.Report($"房间 {_room} 心跳未确认，{seconds} 秒后重试");
             }
         }
-    }
-
-    private static JsonElement AcceptedData(JsonElement reply)
-    {
-        JsonElement data = Field(reply, "data");
-        if (Text(data, "v_voucher").Length > 0)
-        {
-            throw BilibiliException.FromCode(-352);
-        }
-
-        return data;
     }
 }

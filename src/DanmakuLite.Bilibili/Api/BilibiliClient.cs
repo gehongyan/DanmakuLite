@@ -82,6 +82,14 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
         IReadOnlyCollection<LiveEventKind> missing, CancellationToken ct) =>
         RoomStatisticsApi.FetchAsync(_transport, roomId, missing, ct);
 
+    /// <summary>读取当前账号在指定房间的文字弹幕长度上限，不上报观看状态。</summary>
+    /// <param name="roomId">直播间的正式房号。</param>
+    /// <param name="userId">实际发送弹幕的账号编号。</param>
+    /// <param name="ct">用于取消本次查询的令牌。</param>
+    /// <returns>按平台规则计算的长度单位上限，服务端未提供有效值时为空。</returns>
+    public Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken ct) =>
+        RoomUserInfo.ReadLimitAsync(_transport, _account, _account.Current, roomId, userId, ct);
+
     /// <summary>以当前账号向指定直播间上报观看状态。</summary>
     /// <param name="roomId">直播间编号。</param>
     /// <param name="userId">发起请求时的登录用户编号。</param>
@@ -91,13 +99,29 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
     public Task MaintainPresenceAsync(long roomId, long userId, IProgress<string> progress, CancellationToken ct) =>
         MaintainPresenceAsync(roomId, userId, progress, Task.Delay, ct);
 
+    /// <summary>上报观看状态，并复用进房响应取得文字弹幕上限。</summary>
+    /// <param name="roomId">直播间的正式房号。</param>
+    /// <param name="userId">登录用户编号。</param>
+    /// <param name="progress">上报结果和连接状态。</param>
+    /// <param name="limit">进房初始化返回的发言上限。</param>
+    /// <param name="ct">用于取消本次操作的令牌。</param>
+    /// <returns>持续运行至取消或上报结束的任务。</returns>
+    public Task MaintainPresenceAsync(
+        long roomId,
+        long userId,
+        IProgress<string> progress,
+        IProgress<int?> limit,
+        CancellationToken ct) =>
+        MaintainPresenceAsync(roomId, userId, progress, Task.Delay, ct, limit);
+
     internal Task MaintainPresenceAsync(
         long roomId,
         long userId,
         IProgress<string> progress,
         Func<TimeSpan, CancellationToken, Task> delay,
-        CancellationToken ct) =>
-        new RoomPresence(_transport, _account, roomId, userId).RunAsync(progress, delay, ct);
+        CancellationToken ct,
+        IProgress<int?>? limit = null) =>
+        new RoomPresence(_transport, _account, roomId, userId, limit).RunAsync(progress, delay, ct);
 
     /// <inheritdoc/>
     public async Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct)

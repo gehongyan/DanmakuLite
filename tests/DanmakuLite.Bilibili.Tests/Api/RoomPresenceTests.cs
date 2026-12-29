@@ -43,6 +43,33 @@ public sealed class RoomPresenceTests
     }
 
     [Fact]
+    public async Task EntrySharesTheLimitWithoutAnAdditionalRequest()
+    {
+        ApiHandler handler = new();
+        handler.Queue(Navigation);
+        handler.Queue("""{"code":0,"data":{"info":{"uid":789},"property":{"danmu":{"length":80}}}}""");
+        handler.Queue(EntryAccepted);
+        using BilibiliClient client = handler.SignedIn();
+        using CancellationTokenSource stop = new();
+        TaskCompletionSource<int?> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Progress<int?> limit = new(value => result.SetResult(value));
+        Progress<string> status = new(_ => entered.TrySetResult());
+        Task presence = client.MaintainPresenceAsync(RoomId, 789, status, limit, stop.Token);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(80, await result.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Equal(3, handler.RequestCount);
+        }
+        finally
+        {
+            stop.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => presence);
+        }
+    }
+
+    [Fact]
     public async Task EntryReusesDanmakuSignerAndReadsLatestCsrfAfterUserInfo()
     {
         ApiHandler handler = new();
