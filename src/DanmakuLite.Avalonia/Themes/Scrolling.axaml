@@ -78,7 +78,9 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" Background="{TemplateBinding Background}">
-                    <ScrollContentPresenter Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}"
+                    <!-- 行间距和两侧留白也属于视口，滚轮不能穿过去落在窗口底板上。 -->
+                    <ScrollContentPresenter Name="PART_ContentPresenter" Background="Transparent"
+                                            Padding="{TemplateBinding Padding}"
                                             Content="{TemplateBinding Content}"
                                             ContentTemplate="{TemplateBinding ContentTemplate}"
                                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
