@@ -261,6 +261,8 @@ public sealed class SettingsInteractionTests(UiHost ui)
             Assert.True(shell.Speech.Listening);
             var strip = Assert.Single(window.GetVisualDescendants().OfType<CaptionStrip>());
             Assert.True(strip.IsEffectivelyVisible);
+            Assert.Equal(0, strip.Bounds.Top);
+            Assert.Equal(window.ClientSize.Width - 2, strip.Bounds.Width);
             Assert.True(window.ClientSize.Height > collapsed);
             Assert.True(shell.Timeline.Composer.IsEffectivelyVisible);
             UiHost.Render(window, "mini-captions");

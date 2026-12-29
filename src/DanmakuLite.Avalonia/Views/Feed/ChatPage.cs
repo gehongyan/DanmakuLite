@@ -28,7 +28,11 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private bool _compact;
     private bool _strip;
     private bool _visible;
-    private readonly TranslationCredit _credit = new() { Margin = new Thickness(6, 2) };
+    private readonly TranslationCredit _credit = new()
+    {
+        Margin = new Thickness(0, 0, 9, 0),
+        Padding = new Thickness(2, 0)
+    };
     private bool _googleIncoming;
 
     internal ChatPage(Window owner, ClientContext context, DesktopActions desktop, SpeechController speech,
@@ -78,8 +82,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
         Panel editor = new() { Children = { _expand, Composer } };
         DockPanel.SetDock(_arrival, Dock.Bottom);
         DockPanel messages = new() { Children = { _arrival, Workspace } };
-        Content = Ui.Rows("Auto,Auto,Auto,Auto,*,Auto,Auto,Auto",
-            Workspace.TabHost, _clearUnread, _statistics, _status, messages, _captions, _credit, editor);
+        Content = Ui.Rows("Auto,Auto,Auto,Auto,Auto,Auto,*,Auto",
+            _captions, _credit, Workspace.TabHost, _clearUnread, _statistics, _status, messages, editor);
         SizeChanged += (_, e) =>
         {
             _statistics.Resize(e.NewSize.Height);

@@ -161,8 +161,8 @@ internal sealed class ChatComposer : UserControl
     {
         if (mini || compact)
         {
-            // 迷你模式的左侧拖动手柄已占 21 个像素。
-            Margin = mini ? new Thickness(0, 8, 8, 8) : new Thickness(9, 4, 10, 8);
+            // 只有发送框避让左下角的手柄，顶部字幕仍铺满窗口。
+            Margin = mini ? new Thickness(21, 8, 8, 8) : new Thickness(9, 4, 10, 8);
         }
         else
         {

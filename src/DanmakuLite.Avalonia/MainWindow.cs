@@ -80,7 +80,7 @@ internal sealed class MainWindow : Window
         Shell.Timeline.CaptionMinimumChanged += height =>
             _placement.SetCaptionMinimum(Shell.Page == Screen.Chat && !Shell.Mini ? height : 0);
         _miniBar = CreateMiniHandle();
-        Grid pages = Ui.Row("Auto,*", _miniBar, _page);
+        Panel pages = new() { Children = { _page, _miniBar } };
         _main = new ForegroundContrast(Ui.Rows("Auto,*", Shell.Header, pages));
         _message.MaxLines = 4;
         _message.FontSize = 12;
@@ -132,6 +132,7 @@ internal sealed class MainWindow : Window
         Border drag = Ui.Grip("移动窗口，右键打开直播间操作菜单，双击还原窗口", StandardCursorType.SizeAll);
         drag.Width = 16;
         drag.Height = 52;
+        drag.HorizontalAlignment = HorizontalAlignment.Left;
         drag.CornerRadius = new CornerRadius(7);
         drag.Margin = new Thickness(5, 0, 0, 0);
         drag.VerticalAlignment = VerticalAlignment.Bottom;

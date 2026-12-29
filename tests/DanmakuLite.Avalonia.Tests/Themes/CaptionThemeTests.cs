@@ -15,6 +15,44 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 public sealed class CaptionThemeTests(UiHost ui)
 {
     [Fact]
+    public Task LiveStripStartsBelowTheHeaderBeforeStatisticsAndTabs() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Shell.Captions.Toggle();
+            await Flush(window);
+            ChatPage page = window.Shell.Timeline;
+            CaptionStrip strip = Assert.Single(page.GetVisualDescendants().OfType<CaptionStrip>());
+            StatisticsStrip stats = Assert.Single(page.GetVisualDescendants().OfType<StatisticsStrip>());
+            Assert.True(strip.IsEffectivelyVisible);
+            Assert.Equal(0, strip.Bounds.Top);
+            Assert.True(stats.IsEffectivelyVisible);
+            Assert.Equal(strip.Bounds.Bottom, stats.Bounds.Top);
+            UiHost.Render(window, "caption-top-split");
+
+            window.Shell.ChangeMode();
+            await Flush(window);
+            Border tabs = page.Workspace.TabHost;
+            Assert.True(tabs.Bounds.Height > 0);
+            Assert.Equal(0, strip.Bounds.Top);
+            Assert.Equal(strip.Bounds.Bottom, tabs.Bounds.Top);
+            UiHost.Render(window, "caption-top-single");
+
+            window.Shell.Captions.Toggle();
+            await Flush(window);
+            Assert.False(strip.IsVisible);
+            Assert.Equal(0, tabs.Bounds.Top);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task StripReviewsWholeStepsAndExpandsWithoutADuplicateToolbar() => ui.RunAsync(async () =>
     {
         using ClientContext context = new(true, 1024, 800, play: false);
@@ -163,11 +201,13 @@ public sealed class CaptionThemeTests(UiHost ui)
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 await Flush(window);
                 Assert.Equal(i % 2 == 0, strip.Expanded);
+                Assert.Equal(0, strip.Bounds.Top);
                 Assert.Equal(i % 2 == 0, window.ClientSize.Height > 300);
                 Assert.Equal(216, window.Context.Settings.Height);
                 Assert.True(window.Shell.Timeline.Composer.Bounds.Height > 30);
                 if (i == 0)
                 {
+                    UiHost.Render(window, "caption-top-expanded");
                     window.Shell.Navigate(Screen.Settings);
                     await Flush(window);
                     Assert.Equal(298, window.MinHeight);
