@@ -13,15 +13,12 @@ internal sealed class ShortcutStrip : Canvas
     private Button[] _hover = [];
     private bool _configured;
     private bool _menuOpen;
-    private int _generation;
-    private RectangleGeometry? _reveal;
     private ShortcutLayout _layout;
 
     internal bool HasActions => _visible.Length + _hover.Length > 0;
     internal bool Expanded { get; private set; }
     internal double RestingWidth => _layout.RestingWidth;
     internal double ExpandedWidth => _layout.ExpandedWidth;
-    internal double VisibleWidth => Expanded ? ExpandedWidth - (_reveal?.Rect.X ?? 0) : RestingWidth;
     internal event Action? ButtonsChanged;
     internal event Action? RevealChanged;
 
@@ -127,6 +124,23 @@ internal sealed class ShortcutStrip : Canvas
         }
     }
 
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (finalSize != Bounds.Size)
+        {
+            StopReveal();
+        }
+        double top = (finalSize.Height - 30) / 2;
+        foreach (Control child in Children)
+        {
+            if (child.IsVisible)
+            {
+                child.Arrange(new Rect(GetLeft(child), top, child.DesiredSize.Width, 30));
+            }
+        }
+        return finalSize;
+    }
+
     internal void MenuOpened(ContextMenu menu)
     {
         _menuOpen = true;
@@ -154,33 +168,40 @@ internal sealed class ShortcutStrip : Canvas
         }
         Expanded = true;
         Place();
-        if (!Motion.Enabled(this))
+        double distance = Bounds.Width - RestingWidth;
+        if (!Motion.Enabled(this) || distance <= 0 || Bounds.Height <= 0)
         {
             RevealChanged?.Invoke();
             return;
         }
-        int generation = ++_generation;
-        _reveal = new RectangleGeometry();
-        Clip = _reveal;
+        // 按钮裁剪与标题渐隐使用同一条移动边界，逐帧只更新一次位移。
+        TranslateTransform movement = new(distance, 0);
+        RectangleGeometry reveal = new(new Rect(Bounds.Size)) { Transform = movement };
+        Clip = reveal;
+        RevealChanged?.Invoke();
         Motion.Run(this, 120, progress =>
         {
+            movement.X = distance * (1 - progress);
             if (progress >= 1)
             {
-                StopReveal();
+                Clip = null;
+                RevealChanged?.Invoke();
             }
-            else if (_reveal != null)
+            else
             {
-                double x = (ExpandedWidth - RestingWidth) * (1 - progress);
-                _reveal.Rect = new Rect(x, 0, ExpandedWidth - x, 30);
+                // Avalonia 合成器缓存 Clip 的平台几何，变换同一对象时要显式同步。
+                InvalidateVisual();
             }
-            RevealChanged?.Invoke();
-        }, () => generation == _generation);
+        }, () => ReferenceEquals(Clip, reveal));
     }
 
     private void StopReveal()
     {
-        _generation++;
-        Clip = _reveal = null;
+        if (Clip?.Transform is TranslateTransform movement)
+        {
+            movement.X = 0;
+            Clip = null;
+        }
     }
 
     internal bool Collapse()

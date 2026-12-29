@@ -6,6 +6,7 @@ internal sealed class HeaderSurface : Panel
 {
     private const double Gap = 10;
     private const double FadeWidth = 28;
+    private const double MinimumVisibleWidth = 42;
     private readonly Control _title;
     private readonly Border _details;
     private readonly ShortcutStrip _actions;
@@ -44,24 +45,26 @@ internal sealed class HeaderSurface : Panel
         double details = Math.Max(0, finalSize.Width - width - gap - _actions.RestingWidth);
         _title.Arrange(new Rect(0, 0, width, finalSize.Height));
         _details.Arrange(new Rect(width, 0, details, finalSize.Height));
-        _actions.Arrange(new Rect(finalSize.Width - _actions.ExpandedWidth, (finalSize.Height - 30) / 2,
-            _actions.ExpandedWidth, 30));
+        double actionWidth = _actions.ExpandedWidth;
+        _actions.Arrange(new Rect(finalSize.Width - actionWidth, 0, actionWidth, finalSize.Height));
         UpdateFade();
         return finalSize;
     }
 
     private void UpdateFade()
     {
-        double edge = _actions.Expanded ? _actions.Bounds.Right - _actions.VisibleWidth : double.PositiveInfinity;
-        if (edge < 42)
+        // 只在终点判断能否保留头像，动画途中不能突然切掉剩下的半张头像。
+        double edge = _actions.Expanded ? _actions.Bounds.Left : double.PositiveInfinity;
+        if (edge < MinimumVisibleWidth)
         {
             edge = 0;
         }
-        Fade(_title, edge);
-        Fade(_details, edge - _details.Bounds.X);
+        ITransform? movement = _actions.Clip?.Transform;
+        Fade(_title, edge, movement);
+        Fade(_details, edge - _details.Bounds.X, movement);
     }
 
-    private static void Fade(Control element, double edge)
+    private static void Fade(Control element, double edge, ITransform? movement)
     {
         if (!element.IsVisible || edge >= element.Bounds.Width)
         {
@@ -81,6 +84,7 @@ internal sealed class HeaderSurface : Panel
         }
         mask.StartPoint = new RelativePoint(edge - FadeWidth, 0, RelativeUnit.Absolute);
         mask.EndPoint = new RelativePoint(edge, 0, RelativeUnit.Absolute);
+        mask.Transform = movement;
         element.IsHitTestVisible = edge > 0;
     }
 }
