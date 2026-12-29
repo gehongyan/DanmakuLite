@@ -30,6 +30,9 @@ internal sealed record ToolbarItem(ToolbarAction Action, ToolbarVisibility Visib
         _ => throw new ArgumentOutOfRangeException(nameof(Action))
     };
 
+    internal static string MarkReadLabel(int unread) =>
+        unread > 0 ? $"全部已读 · {unread} 条未读" : "全部已读 · 所有分类和浮窗";
+
     internal static ToolbarItem[] Defaults(string source)
     {
         // 收纳的按钮也占据相同的排序位置，重新显示时不会跳到队尾。

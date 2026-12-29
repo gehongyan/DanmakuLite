@@ -42,6 +42,7 @@ public partial class ChatView : IRoomChat
     internal bool CanFilterUnread => Subscriptions.CanFilterUnread;
     internal bool OnlyUnread => Subscriptions.OnlyUnread;
     internal bool CanMarkCurrentRead { get; private set; }
+    internal int TotalUnread { get; private set; }
     internal bool HasReadAction { get; private set; }
     internal event Action? ReadActionChanged;
 
@@ -624,9 +625,11 @@ public partial class ChatView : IRoomChat
 
         bool pending = Workspace.Panes.Any(pane => pane.UnreadCount > 0);
         bool action = pending || (Subscriptions.Manual & (_feed.Filter ?? FeedGroup.Messages)) != 0;
-        if (CanMarkCurrentRead != pending || HasReadAction != action)
+        // 当前标签没有变化时，其他分类和浮窗也可能收到或处理消息。
+        if (CanMarkCurrentRead != pending || HasReadAction != action || TotalUnread != _feed.TotalUnread)
         {
             CanMarkCurrentRead = pending;
+            TotalUnread = _feed.TotalUnread;
             HasReadAction = action;
             ReadActionChanged?.Invoke();
         }

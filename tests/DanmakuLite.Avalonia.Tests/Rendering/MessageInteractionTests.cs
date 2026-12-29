@@ -65,10 +65,20 @@ public sealed class MessageInteractionTests(UiHost ui)
             await Flush();
             Assert.All(feed.Panes.SelectMany(pane => pane.Feed.Items),
                 line => Assert.True(line.CanMarkRead && !line.IsMarkedRead));
-            window.Shell.Commands.Invoke(ToolbarAction.MarkRead, window.Shell.Header);
+            Button all = Assert.Single(window.Shell.Header.Strip.Children.OfType<Button>(),
+                button => ToolTip.GetTip(button) as string == $"全部已读 · {feed.TotalUnread} 条未读");
+            Assert.True(all.IsEnabled);
+            Click(all);
             await Flush();
             Assert.Equal(0, feed.TotalUnread);
+            Assert.False(all.IsEnabled);
+            Assert.False(window.Shell.Commands.Enabled(ToolbarAction.MarkRead));
             Assert.All(feed.Panes, pane => Assert.Empty(pane.Feed.Items));
+            feed.Timeline.Accept(new LiveMessage(MessageKind.Gift, "观众", "小礼物", DateTimeOffset.UtcNow));
+            feed.Tick();
+            await Flush();
+            Assert.True(all.IsEnabled);
+            Assert.Equal("全部已读 · 1 条未读", ToolTip.GetTip(all));
         }
         finally
         {

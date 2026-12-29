@@ -10,22 +10,13 @@ internal sealed class WindowCommands(DesktopShell shell)
     private FeedGroup Selection => shell.Timeline.Workspace.Choice;
     private FeedGroup Scope => Selection == FeedGroup.None ? FeedGroup.Messages : Selection;
 
-    internal bool Available(ToolbarAction action) => action switch
-    {
-        ToolbarAction.Mini or ToolbarAction.Pause => InRoom,
-        ToolbarAction.OnlyUnread => Feed.Subscriptions.CanFilterUnread,
-        ToolbarAction.MarkRead => InRoom && Feed.Subscriptions.CanFilterUnread,
-        ToolbarAction.MarkCurrentRead => InRoom && !shell.Timeline.Workspace.Split
-            && (Feed.Subscriptions.Manual & Scope) != 0,
-        _ => true
-    };
-
     internal bool Enabled(ToolbarAction action) => action switch
     {
-        ToolbarAction.AddPanel => InRoom,
-        ToolbarAction.MarkCurrentRead => Available(action) && Feed.Unread(Selection) > 0,
-        ToolbarAction.MarkRead => Available(action) && Feed.TotalUnread > 0,
-        _ => Available(action)
+        ToolbarAction.Mini or ToolbarAction.Pause or ToolbarAction.AddPanel => InRoom,
+        ToolbarAction.OnlyUnread => Feed.Subscriptions.CanFilterUnread,
+        ToolbarAction.MarkRead => InRoom && Feed.TotalUnread > 0,
+        ToolbarAction.MarkCurrentRead => InRoom && !shell.Timeline.Workspace.Split && Feed.Unread(Selection) > 0,
+        _ => true
     };
 
     internal bool Active(ToolbarAction action) => action switch
@@ -46,8 +37,8 @@ internal sealed class WindowCommands(DesktopShell shell)
         ToolbarAction.Composer => Settings.ShowComposer ? "收起发送框" : "展开发送框",
         ToolbarAction.Pause => Feed.Paused ? "继续滚动" : "暂停滚动",
         ToolbarAction.OnlyUnread => Feed.OnlyUnread ? "退出仅看未读" : "仅看未读",
-        ToolbarAction.MarkRead => Feed.TotalUnread > 0
-            ? $"全部已读 · {Feed.TotalUnread} 条未读" : "全部已读 · 所有分类和浮窗",
+        ToolbarAction.MarkCurrentRead => "当前标签全部已读",
+        ToolbarAction.MarkRead => ToolbarItem.MarkReadLabel(Feed.TotalUnread),
         ToolbarAction.AddPanel => shell.Timeline.Workspace.Split ? "添加面板" : "添加标签",
         ToolbarAction.Presets => $"切换到{Settings.AlternatePreset}模式",
         ToolbarAction.Hide => "隐藏到托盘",

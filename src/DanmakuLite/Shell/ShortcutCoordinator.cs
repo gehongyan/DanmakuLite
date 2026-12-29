@@ -18,6 +18,7 @@ internal sealed class ShortcutCoordinator
     private ChatView Chat => _window.Chat;
     private bool HasRoom => _window.Session != null;
     private bool CanMarkCurrent => HasRoom && !Chat.Workspace.IsSplit && Chat.CanMarkCurrentRead;
+    private bool CanMarkAll => HasRoom && Chat.TotalUnread > 0;
 
     internal ShortcutCoordinator(
         MainWindow window,
@@ -52,8 +53,11 @@ internal sealed class ShortcutCoordinator
     private void UpdatePause() =>
         SetAction(ToolbarAction.Pause, Chat.Paused ? "继续滚动" : "暂停滚动", Chat.Paused, HasRoom);
 
-    private void UpdateRead() =>
+    private void UpdateRead()
+    {
         SetAction(ToolbarAction.MarkCurrentRead, "当前标签全部已读", enabled: CanMarkCurrent);
+        SetAction(ToolbarAction.MarkRead, ToolbarItem.MarkReadLabel(Chat.TotalUnread), enabled: CanMarkAll);
+    }
 
     private void SetAction(ToolbarAction action, string label, bool active = false, bool enabled = true) =>
         Bar.UpdateAction(action, enabled, label, active);
@@ -67,7 +71,6 @@ internal sealed class ShortcutCoordinator
         SetAction(ToolbarAction.Composer, _settings.ShowComposer ? "收起发送框" : "展开发送框", _settings.ShowComposer);
         UpdatePause();
         SetAction(ToolbarAction.OnlyUnread, filtering ? "退出仅看未读" : "仅看未读", filtering, canFilter);
-        SetAction(ToolbarAction.MarkRead, "全部已读 · 所有分类和浮窗", enabled: HasRoom && canFilter);
         UpdateRead();
         SetAction(ToolbarAction.AddPanel, Chat.Workspace.IsSplit ? "添加面板" : "添加标签", enabled: HasRoom);
         SetAction(ToolbarAction.Presets, $"切换到{_settings.AlternatePreset}模式");
@@ -104,7 +107,7 @@ internal sealed class ShortcutCoordinator
             case ToolbarAction.OnlyUnread:
                 Chat.ToggleUnreadFilter();
                 break;
-            case ToolbarAction.MarkRead when HasRoom && _settings.CanFilterUnread:
+            case ToolbarAction.MarkRead when CanMarkAll:
                 Chat.MarkAllRead();
                 break;
             case ToolbarAction.MarkCurrentRead when CanMarkCurrent:

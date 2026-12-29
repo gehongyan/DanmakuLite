@@ -1,8 +1,11 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
+using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Persistence;
 using DanmakuLite.Services.Rooms;
 using DanmakuLite.Tests.Services;
@@ -37,6 +40,33 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
             folder.Delete(recursive: true);
         }
     });
+
+    [Fact]
+    public Task MarkAllReadTracksOtherTabsEvenWhenTheCurrentTabStaysEmpty() =>
+        WithWindowAsync(new TestRoomStream(First), async window =>
+        {
+            MenuItem Command(ToolbarAction action) => window.HeaderActions.Menu.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Tag, action));
+
+            MenuItem all = Command(ToolbarAction.MarkRead);
+            MenuItem current = Command(ToolbarAction.MarkCurrentRead);
+            Assert.False(all.IsEnabled);
+            await window.RoomConnection.SelectAsync(First.RoomId);
+            Command(ToolbarAction.Presets).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.Chat.Tabs[FeedGroup.Chat].IsChecked = true;
+            Assert.False(all.IsEnabled);
+            Assert.False(current.IsEnabled);
+            RoomSession session = Assert.IsType<RoomSession>(window.Session);
+            session.Timeline.Accept(new LiveMessage(MessageKind.Gift, "观众", "小礼物", DateTimeOffset.UtcNow));
+            window.Chat.Refresh();
+            Assert.True(all.IsEnabled);
+            Assert.Equal("全部已读 · 1 条未读", all.Header);
+            Assert.False(current.IsEnabled);
+            all.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.False(all.IsEnabled);
+            Assert.False(current.IsEnabled);
+            Assert.Equal(0, window.Chat.Tabs.All.Unread);
+        });
 
     [Fact]
     public Task RoomHeaderGrowsForTheFullAnchorNameAndShrinksWhenSpaceReturns()
