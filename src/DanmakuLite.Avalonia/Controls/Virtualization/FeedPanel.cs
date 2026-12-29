@@ -39,8 +39,11 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     public bool IsLogicalScrollEnabled => true;
     public Size Viewport { get; private set; }
     public Size Extent => new(Viewport.Width, Math.Max(Viewport.Height, _view.Extent));
-    public Size ScrollSize => new(0, 48);
+    public Size ScrollSize => new(0, WheelDistance(Motion.WheelLines, Viewport.Height));
     public Size PageScrollSize => Viewport;
+
+    // WPF 的像素滚动每行移动 16 DIP。Windows 的 WHEEL_PAGESCROLL 按有符号整数读取时为 -1。
+    internal static double WheelDistance(int lines, double viewportHeight) => lines > 0 ? lines * 16d : viewportHeight;
 
     public Vector Offset
     {

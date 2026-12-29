@@ -21,10 +21,18 @@ internal sealed class Motion : AvaloniaObject
     public static double GetScale(Control control) => control.GetValue(ScaleProperty);
     internal static bool Enabled(Visual visual) => visual.GetValue(EnabledProperty);
 
+    // 主窗口收到系统设置变更后更新一次，所有分栏和独立窗口共用，滚动期间无需调用 Win32。
+    internal static int WheelLines { get; private set; } = 3;
+
     internal static void Configure(Window window, AnimationMode mode)
     {
-        bool enabled = mode == AnimationMode.Always || mode == AnimationMode.Automatic
-            && window.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } && SystemMotion.Allowed;
+        bool native = window.TryGetPlatformHandle() is { HandleDescriptor: "HWND" };
+        if (native)
+        {
+            WheelLines = SystemMotion.WheelLines;
+        }
+        bool enabled = mode == AnimationMode.Always
+            || mode == AnimationMode.Automatic && native && SystemMotion.Allowed;
         window.SetValue(EnabledProperty, enabled);
     }
 

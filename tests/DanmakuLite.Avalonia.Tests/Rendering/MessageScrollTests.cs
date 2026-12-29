@@ -7,6 +7,15 @@ namespace DanmakuLite.Desktop.Tests.Rendering;
 [Collection(nameof(UiCollection))]
 public sealed class MessageScrollTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(1, 16)]
+    [InlineData(3, 48)]
+    [InlineData(6, 96)]
+    [InlineData(-1, 365)]
+    [InlineData(0, 365)]
+    public void WindowsWheelSettingsUseTheSameStepAsTheWpfList(int lines, double expected) =>
+        Assert.Equal(expected, FeedPanel.WheelDistance(lines, 365));
+
     [Fact]
     public Task LiveAppendContinuesFromTheVisiblePositionAndPauseNeverReplaysTheBacklog() => ui.RunAsync(async () =>
     {
