@@ -1,5 +1,23 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Border.rank-position">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+    </Style>
+    <Style Selector="Border.rank-position.leader">
+        <Setter Property="Background" Value="{DynamicResource Gold}" />
+    </Style>
+    <Style Selector="TextBlock.rank-number">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.rank-number.leader">
+        <Setter Property="Foreground" Value="{DynamicResource OnGold}" />
+    </Style>
+    <Style Selector="TextBlock.rank-role">
+        <Setter Property="Foreground" Value="{DynamicResource Gold}" />
+    </Style>
+    <Style Selector="TextBlock.rank-role.captain">
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
     <Style Selector="Button.ack">
         <Setter Property="Background" Value="{DynamicResource Mint}" />
         <Setter Property="Foreground" Value="{DynamicResource OnMint}" />

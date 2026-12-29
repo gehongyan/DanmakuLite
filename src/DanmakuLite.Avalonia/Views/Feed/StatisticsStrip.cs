@@ -1,3 +1,5 @@
+using Avalonia.Automation;
+using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Views.Tools;
 using DanmakuLite.Desktop.Views.Workspace;
 
@@ -5,8 +7,10 @@ namespace DanmakuLite.Desktop.Views.Feed;
 
 internal sealed class StatisticsStrip : UserControl
 {
-    private readonly StackPanel _items = Ui.Inline(8);
-    private readonly List<(LiveEventKind Kind, string Text)> _details = [];
+    private const int RowHeight = 18;
+    private const int ReservedHeight = 35 + 56 + 30 + 42 + 36 + 8;
+    private readonly WrapPanel _items = new() { Background = Brushes.Transparent };
+    private readonly ScrollViewer _scroll;
     private readonly Dictionary<LiveEventKind, TextBlock> _labels = [];
     private readonly ChatWorkspace _workspace;
     private readonly RoomTools _tools;
@@ -14,32 +18,45 @@ internal sealed class StatisticsStrip : UserControl
 
     static StatisticsStrip()
     {
-        MarginProperty.OverrideDefaultValue<StatisticsStrip>(new Thickness(10, 0, 8, 2));
-        MinHeightProperty.OverrideDefaultValue<StatisticsStrip>(22);
+        PaddingProperty.OverrideDefaultValue<StatisticsStrip>(new Thickness(12, 4));
+        MinHeightProperty.OverrideDefaultValue<StatisticsStrip>(RowHeight + 8);
     }
 
     internal StatisticsStrip(ChatWorkspace workspace, RoomTools tools)
     {
         _workspace = workspace;
         _tools = tools;
-        Content = new OverflowStrip(_items, "全部直播间统计", Menu);
+        _scroll = Ui.Scroll(_items);
+        _scroll.Focusable = false;
+        _scroll.AddHandler(PointerWheelChangedEvent, ScrollRow, RoutingStrategies.Tunnel);
+        Bind(BackgroundProperty, this.GetResourceObservable("AccentPanel"));
+        Content = _scroll;
+        Resize(0);
         IsVisible = false;
-        Ui.AttachMenu(this, () => workspace.Menu(FeedGroup.Rank));
     }
 
-    private IEnumerable<Control> Menu()
+    internal void Resize(double available)
     {
-        foreach ((LiveEventKind kind, string text) in _details)
+        // 仅取外层分给弹幕页的高度，行数不参与窗口最小尺寸的计算。
+        double rows = Math.Clamp(Math.Floor((available - ReservedHeight) / RowHeight), 1, 3);
+        _scroll.MaxHeight = rows * RowHeight;
+    }
+
+    private void ScrollRow(object? sender, PointerWheelEventArgs e)
+    {
+        if (_scroll.Extent.Height > _scroll.Viewport.Height && e.Delta.Y != 0)
         {
-            yield return new MenuItem { Header = text, IsEnabled = false };
-            if (kind == LiveEventKind.Rank)
-            {
-                foreach (Control command in _workspace.Menu(FeedGroup.Rank))
-                {
-                    yield return command;
-                }
-            }
+            _scroll.Offset = new Vector(0, _scroll.Offset.Y - Math.Sign(e.Delta.Y) * RowHeight);
+            e.Handled = true;
         }
+    }
+
+    internal void Reset()
+    {
+        Invalidate();
+        _items.Children.Clear();
+        _scroll.Offset = default;
+        IsVisible = false;
     }
 
     internal void Invalidate() => _revision = -1;
@@ -59,38 +76,44 @@ internal sealed class StatisticsStrip : UserControl
         {
             _tools.UpdateRank(feed.Timeline, stats.ContainsKey(LiveEventKind.Rank));
         }
-        _details.Clear();
-        foreach ((LiveEventKind kind, string text) in stats.OrderBy(item => item.Key))
-        {
-            if (kind != LiveEventKind.Rank || feed.Model.ShowNickname && !separate)
-            {
-                _details.Add((kind, $"{LiveEventOptions.Label(kind)} {text}"));
-            }
-        }
 
-        for (int i = 0; i < _details.Count; i++)
+        int index = 0;
+        foreach ((LiveEventKind kind, string value) in stats.OrderBy(item => item.Key))
         {
-            (LiveEventKind kind, string text) = _details[i];
+            bool rank = kind == LiveEventKind.Rank;
+            if (rank && (!feed.Model.ShowNickname || separate))
+            {
+                continue;
+            }
             if (!_labels.TryGetValue(kind, out TextBlock? label))
             {
-                _labels[kind] = label = Ui.Text("", "subtle");
-                label.Classes.Set("mint", kind == LiveEventKind.Rank);
+                _labels[kind] = label = Ui.Text("", "subtle", wrap: rank);
+                label.Margin = new Thickness(0, 0, 12, 0);
+                label.MinHeight = RowHeight;
+                if (rank)
+                {
+                    Ui.AttachMenu(label, () => _workspace.Menu(FeedGroup.Rank));
+                }
             }
-            if (i >= _items.Children.Count || _items.Children[i] != label)
+            if (_items.Children.Count <= index || _items.Children[index] != label)
             {
                 _items.Children.Remove(label);
-                _items.Children.Insert(i, label);
+                _items.Children.Insert(index, label);
             }
+            string text = $"{LiveEventOptions.Label(kind)} {value}";
             if (label.Text != text)
             {
                 label.Text = text;
                 ToolTip.SetTip(label, text);
             }
+            index++;
         }
-        while (_items.Children.Count > _details.Count)
+        while (_items.Children.Count > index)
         {
             _items.Children.RemoveAt(_items.Children.Count - 1);
         }
-        IsVisible = _details.Count != 0;
+        IsVisible = index != 0;
+        string fields = string.Join("  ·  ", _items.Children.Cast<TextBlock>().Select(label => label.Text));
+        AutomationProperties.SetName(this, IsVisible ? $"直播间统计，{fields}" : "直播间统计");
     }
 }

@@ -15,11 +15,12 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private readonly RoomTools _tools;
     private readonly StatisticsStrip _statistics;
     private readonly CaptionStrip _captions;
-    private readonly TextBlock _problem = Ui.Text("", null, true);
+    private readonly TextBlock _problem = Ui.Text("");
+    private readonly Button _clearUnread;
     private readonly Button _retry;
     private readonly Button _expand;
     private readonly ArrivalStrip _arrival;
-    private readonly Grid _status;
+    private readonly Border _status;
     private LiveMessage? _lastEntry;
     private bool _compact;
     private bool _strip;
@@ -42,25 +43,36 @@ internal sealed class ChatPage : UserControl, IRoomChat
         _expand.FontSize = 12;
         _expand.Height = _expand.MinHeight = 24;
         _expand.HorizontalAlignment = HorizontalAlignment.Center;
-        _retry = Ui.Button("重新连接", () => Retry?.Invoke(), "link");
-        _problem.MaxLines = 2;
-        _status = Ui.Row("*,Auto", _problem, _retry);
-        _status.IsVisible = false;
-        _status.Margin = new Thickness(10, 3, 6, 3);
+        _clearUnread = Ui.Button("仅看未读 · 退出筛选", () => ExitUnreadFilter?.Invoke(), "link");
+        _clearUnread.MinHeight = 0;
+        _clearUnread.Height = 24;
+        _clearUnread.FontSize = 12;
+        _retry = Ui.Button("重试", () => Retry?.Invoke(), "link");
+        _problem.FontSize = 12;
+        _problem.Bind(TextBlock.ForegroundProperty, _problem.GetResourceObservable("Gold"));
+        _status = new Border
+        {
+            Child = Ui.Row("*,Auto", _problem, _retry),
+            IsVisible = false,
+            Padding = new Thickness(10, 1, 6, 1)
+        };
+        _status.Bind(Border.BackgroundProperty, _status.GetResourceObservable("GoldPanel"));
         _arrival = new ArrivalStrip(desktop, Feed.Model);
         Feed.EntranceChanged += ShowEntry;
         Workspace.Rebuilt += RefreshTools;
         Panel editor = new() { Children = { _expand, Composer } };
         DockPanel.SetDock(_arrival, Dock.Bottom);
         DockPanel messages = new() { Children = { _arrival, Workspace } };
-        Content = Ui.Rows("Auto,Auto,*,Auto,Auto,Auto",
-            _status, _statistics, messages, _captions, _credit, editor);
+        Content = Ui.Rows("Auto,Auto,Auto,Auto,*,Auto,Auto,Auto",
+            Workspace.TabHost, _clearUnread, _statistics, _status, messages, _captions, _credit, editor);
+        SizeChanged += (_, e) => _statistics.Resize(e.NewSize.Height);
         _clock.Tick += (_, _) => Tick();
         Configure(false, false);
     }
 
     internal event Action? Retry;
     internal event Action? ExpandComposer;
+    internal event Action? ExitUnreadFilter;
     internal ChatWorkspace Workspace { get; }
     internal FeedController Feed { get; }
     internal ChatComposer Composer { get; }
@@ -69,7 +81,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
 
     public void Attach(long room, MessageTimeline timeline, long anchorId = 0)
     {
-        _statistics.Invalidate();
+        _statistics.Reset();
         Composer.Attach(room, anchorId);
         _tools.Attach(room, anchorId);
         Feed.Attach(timeline, anchorId);
@@ -82,6 +94,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
         Composer.SetLoggedIn(loggedIn);
         Feed.SetLive(live);
         _problem.Text = problem;
+        ToolTip.SetTip(_problem, problem);
         _retry.IsVisible = retry;
         _status.IsVisible = !string.IsNullOrEmpty(problem) && !_strip;
     }
@@ -93,6 +106,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
         Feed.Configure(compact);
         Workspace.Configure(compact || strip);
         Workspace.IsVisible = !strip;
+        _clearUnread.IsVisible = compact && !strip && Feed.OnlyUnread;
         Composer.IsVisible = _context.Settings.ShowComposer || strip;
         Composer.Configure(compact, strip);
         _expand.IsVisible = !Composer.IsVisible;
@@ -121,7 +135,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private void Tick()
     {
         Feed.Tick();
-        if (!_compact)
+        if (!_strip)
         {
             _statistics.Update(Feed);
         }
@@ -131,7 +145,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     {
         _statistics.Invalidate();
         _statistics.IsVisible = false;
-        if (_visible && !_compact && !_strip)
+        if (_visible && !_strip)
         {
             _statistics.Update(Feed);
         }

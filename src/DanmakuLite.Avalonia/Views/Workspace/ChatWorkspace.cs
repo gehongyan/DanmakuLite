@@ -48,6 +48,7 @@ internal sealed class ChatWorkspace : UserControl
         SizeChanged += (_, _) => QueueLayout();
     }
 
+    internal Border TabHost { get; } = new();
     internal bool Split => _mode is not (null or WorkspaceMode.Single);
     internal FeedGroup Choice => Split ? FeedGroup.None : _choice;
     internal FeedGroup Tools => (Split ? _available : _choice) & FeedGroup.Tools;
@@ -176,6 +177,7 @@ internal sealed class ChatWorkspace : UserControl
             {
                 IsVisible = !_compact && _available != FeedGroup.None
             };
+            TabHost.Child = _tabs;
             _single = CreateMessages(_available & FeedGroup.Messages, null);
             ShowSingle();
         }
@@ -210,12 +212,11 @@ internal sealed class ChatWorkspace : UserControl
         Control content = isTool ? _tools.Create(_choice) : _single;
         if (_content.Children.Count == 0)
         {
-            _content.Children.Add(Ui.Rows("Auto,*", _tabs, content));
+            _content.Children.Add(content);
         }
-        else if (_content.Children[0] is Grid grid && !ReferenceEquals(grid.Children[1], content))
+        else if (!ReferenceEquals(_content.Children[0], content))
         {
-            Grid.SetRow(content, 1);
-            grid.Children[1] = content;
+            _content.Children[0] = content;
         }
 
         if (!isTool)
@@ -482,6 +483,7 @@ internal sealed class ChatWorkspace : UserControl
         _surfaces.Clear();
         _panes.Clear();
         _single = null;
+        TabHost.Child = null;
         _tabs = null;
         _current = null;
         foreach (PanelWindow window in _windows)

@@ -119,6 +119,9 @@
         <Setter Property="Padding" Value="8,1" />
         <Setter Property="MinHeight" Value="22" />
     </Style>
+    <Style Selector="Border.segment-picker">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+    </Style>
     <Style Selector="Button.segment">
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Height" Value="25" />

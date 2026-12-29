@@ -23,7 +23,7 @@ internal sealed class SegmentPicker : Border
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(selected, labels.Length);
         _selected = selected;
         _changed = changed;
-        Bind(BackgroundProperty, this.GetResourceObservable("Input"));
+        Classes.Add("segment-picker");
         _grid = columns == null ? new UniformGrid { Columns = labels.Length }
             : new Grid { ColumnDefinitions = new ColumnDefinitions(columns) };
         Child = _grid;
