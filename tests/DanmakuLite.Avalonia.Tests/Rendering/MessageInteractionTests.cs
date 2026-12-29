@@ -10,7 +10,7 @@ namespace DanmakuLite.Desktop.Tests.Rendering;
 public sealed class MessageInteractionTests(UiHost ui)
 {
     [Fact]
-    public Task UndoCancelsTheReadSlideBeforeTheNextFrame() => ui.RunAsync(async () =>
+    public Task UndoSlidesBackFromTheCurrentPositionAndHonorsDisabledMotion() => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);
         try
@@ -38,8 +38,15 @@ public sealed class MessageInteractionTests(UiHost ui)
             Motion.Configure(window, AnimationMode.Off);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(0, row.BodyLeft);
-            using var frame = window.CaptureRenderedFrame();
+            Motion.Configure(window, AnimationMode.Always);
+            Rect bounds = row.Bounds;
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(line.IsMarkedRead);
             Assert.Equal(0, row.BodyLeft);
+            await Task.Delay(150);
+            using var frame = window.CaptureRenderedFrame();
+            Assert.Equal(7, row.BodyLeft);
+            Assert.Equal(bounds, row.Bounds);
         }
         finally
         {

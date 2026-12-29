@@ -18,7 +18,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
     private Button? _read;
     private Button? _pin;
     private double _bodyHeight;
-    private double _readShift;
+    private double? _animatedLeft;
     private int _readRevision;
     private bool _attached;
     private bool _below;
@@ -88,7 +88,9 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
 
     private bool Pins => _host.Font.Display.ShowMessagePins;
     private bool Manual => _line?.CanMarkRead == true;
-    internal double BodyLeft => Manual && _line?.IsMarkedRead == false ? PendingInset : _readShift;
+    internal double BodyLeft => _line is { CanMarkRead: true } line
+        ? _animatedLeft ?? (line.IsMarkedRead ? 0 : PendingInset)
+        : 0;
     internal Point BodyOrigin => new(BodyLeft,
         Math.Round((Bounds.Height - _bodyHeight - (_below ? ReadHeight : 0)) / 2));
     private double ActionsWidth => (Manual ? ReadWidth : 0) + (Pins ? PinWidth : 0);
@@ -142,7 +144,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
         }
         _menuOpen = false;
         _readRevision++;
-        _readShift = 0;
+        _animatedLeft = null;
         _line = line;
         if (_line == null)
         {
@@ -188,15 +190,19 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
     private void AlignReadBody()
     {
         int revision = ++_readRevision;
-        _readShift = 0;
-        if (Manual && _line?.IsMarkedRead == true && Motion.Enabled(this))
+        double start = _animatedLeft ?? (_marked == true ? 0 : PendingInset);
+        _animatedLeft = null;
+        double target = BodyLeft;
+        if (!Manual || start == target || !Motion.Enabled(this))
         {
-            Motion.Run(this, 110, progress =>
-            {
-                _readShift = PendingInset * (1 - progress);
-                InvalidateVisual();
-            }, () => revision == _readRevision);
+            return;
         }
+        // 只在过渡中覆盖排版起点，复用或连续切换时让旧帧失效。
+        Motion.Run(this, 110, progress =>
+        {
+            _animatedLeft = progress < 1 ? start + (target - start) * progress : null;
+            InvalidateVisual();
+        }, () => revision == _readRevision);
     }
 
     private void ShowActions()

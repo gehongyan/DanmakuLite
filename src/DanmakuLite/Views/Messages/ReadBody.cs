@@ -7,7 +7,8 @@ namespace DanmakuLite.Views.Messages;
 internal sealed class ReadBody : ContentPresenter
 {
     private const double PendingInset = 7;
-    private static readonly DoubleAnimation Slide = Motion.CreateAnimation(0, 110);
+    private static readonly DoubleAnimation SlideLeft = Motion.CreateAnimation(0, 110);
+    private static readonly DoubleAnimation SlideRight = Motion.CreateAnimation(-PendingInset, 110);
     private readonly TranslateTransform _offset = new();
 
     public static readonly DependencyProperty IsReadProperty = DependencyProperty.Register(
@@ -38,11 +39,20 @@ internal sealed class ReadBody : ContentPresenter
 
     private void Align()
     {
+        // 连点撤销时从屏幕上的实际位置折返，避免先跳到上一次动画的终点。
+        double start = _offset.X;
+        double target = IsRead ? -PendingInset : 0;
         StopSlide();
-        _offset.X = IsRead ? -PendingInset : 0;
-        if (IsRead && IsVisible && IsLoaded && Motion.IsEnabledFor(this))
+        _offset.X = target;
+        if (start != target && IsVisible && IsLoaded && Motion.IsEnabledFor(this))
         {
-            _offset.BeginAnimation(TranslateTransform.XProperty, Slide);
+            DoubleAnimation slide = start switch
+            {
+                0 => SlideLeft,
+                -PendingInset => SlideRight,
+                _ => Motion.CreateAnimation(start, 110)
+            };
+            _offset.BeginAnimation(TranslateTransform.XProperty, slide);
         }
     }
 

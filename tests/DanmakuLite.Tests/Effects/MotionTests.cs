@@ -16,7 +16,7 @@ namespace DanmakuLite.Tests.Effects;
 public sealed class MotionTests(WpfTestHost host)
 {
     [Fact]
-    public Task UndoAndDisablingMotionImmediatelyFinishTheReadSlide() => host.RunAsync(() =>
+    public Task ReadSlideReversesFromItsCurrentPositionAndStopsWhenDisabled() => host.RunTaskAsync(async () =>
     {
         ReadBody body = new() { Content = "已读行" };
         Window window = new()
@@ -35,15 +35,31 @@ public sealed class MotionTests(WpfTestHost host)
             Motion.SetMode(window, AnimationMode.Always);
             window.Show();
             TranslateTransform offset = Assert.IsType<TranslateTransform>(body.RenderTransform);
+            List<double> positions = [];
+            offset.Changed += (_, _) => positions.Add(offset.X);
             body.IsRead = true;
             Assert.True(offset.HasAnimatedProperties);
+            await Task.Delay(220);
+            Assert.Contains(positions, x => x is > -7 and < 0);
+            Assert.Equal(-7, offset.X);
+            positions.Clear();
             body.IsRead = false;
+            Assert.True(offset.HasAnimatedProperties);
+            await Task.Delay(220);
+            Assert.Contains(positions, x => x is > -7 and < 0);
             Assert.Equal(0, offset.X);
-            Assert.False(offset.HasAnimatedProperties);
             body.IsRead = true;
             Motion.SetMode(window, AnimationMode.Off);
             Assert.False(offset.HasAnimatedProperties);
             Assert.Equal(-7, offset.X);
+            Motion.SetMode(window, AnimationMode.Always);
+            body.IsRead = false;
+            Assert.True(offset.HasAnimatedProperties);
+            body.IsRead = true;
+            body.IsRead = false;
+            Motion.SetMode(window, AnimationMode.Off);
+            Assert.False(offset.HasAnimatedProperties);
+            Assert.Equal(0, offset.X);
         }
         finally
         {
