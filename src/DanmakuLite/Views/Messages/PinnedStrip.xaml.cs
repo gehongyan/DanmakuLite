@@ -5,8 +5,9 @@ namespace DanmakuLite.Views.Messages;
 
 internal partial class PinnedStrip
 {
-    private const int RowHeight = 40;
+    private const int MinimumRowHeight = 40;
     private readonly List<ChatLine> _lines = [];
+    private readonly Dictionary<ChatLine, double> _heights = [];
     private bool _expanded;
 
     public static readonly DependencyProperty OptionsProperty = DependencyProperty.Register(
@@ -27,7 +28,7 @@ internal partial class PinnedStrip
     {
         if (height > 0)
         {
-            PinnedScroll.MaxHeight = Math.Clamp(Math.Floor(height * .4) - 30, RowHeight, 180);
+            PinnedScroll.MaxHeight = Math.Clamp(Math.Floor(height * .4) - 30, MinimumRowHeight, 180);
         }
     }
 
@@ -66,8 +67,22 @@ internal partial class PinnedStrip
         }
 
         double offset = PinnedScroll.VerticalOffset;
-        int top = (int)(offset / RowHeight);
+        RememberHeights();
+        int top = RowAt(offset);
         ChatLine? anchor = _expanded && offset > 0 && top < _lines.Count ? _lines[top] : null;
+        bool newPreview = !ReferenceEquals(_lines.FirstOrDefault(), lines.FirstOrDefault());
+        double withinRow = offset - HeightOf(0, top);
+        if (modelChanged)
+        {
+            _heights.Clear();
+        }
+        else
+        {
+            foreach (ChatLine removed in _heights.Keys.Where(line => !lines.Contains(line)).ToArray())
+            {
+                _heights.Remove(removed);
+            }
+        }
         _lines.Clear();
         _lines.AddRange(lines);
         if (_lines.Count < 2)
@@ -77,13 +92,21 @@ internal partial class PinnedStrip
 
         CountLabel.Text = $"已置顶 {_lines.Count} 条";
         Visibility = _lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (!_expanded && newPreview && offset > 0)
+        {
+            PinnedScroll.ScrollToTop();
+        }
         if (anchor != null && _expanded)
         {
             int next = _lines.IndexOf(anchor);
-            if (next >= 0 && next != top)
+            if (next >= 0)
             {
-                offset += (next - top) * RowHeight;
-                PinnedScroll.ScrollToVerticalOffset(offset);
+                double target = HeightOf(0, next) + withinRow;
+                if (target != offset)
+                {
+                    offset = target;
+                    PinnedScroll.ScrollToVerticalOffset(offset);
+                }
             }
         }
         RefreshRows(offset, modelChanged);
@@ -103,20 +126,91 @@ internal partial class PinnedStrip
 
     private void PinnedScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        if (e.ViewportWidthChange != 0)
+        {
+            ReflowRows(refreshText: false);
+            return;
+        }
+        RememberHeights();
         if (_expanded && (e.VerticalChange != 0 || e.ViewportHeightChange != 0))
         {
             RefreshRows(e.VerticalOffset, scrolling: true);
         }
     }
 
+    // 换行数变化时按首条可见记录重新定位，避免旧的像素偏移落到另一条消息上。
+    private void ReflowRows(bool refreshText)
+    {
+        double offset = PinnedScroll.VerticalOffset;
+        int top = _expanded ? RowAt(offset) : 0;
+        double progress = top < _lines.Count ? (offset - HeightOf(0, top)) / RowHeight(top) : 0;
+        _heights.Clear();
+        if (!refreshText)
+        {
+            RememberHeights();
+        }
+
+        double target = top < _lines.Count ? HeightOf(0, top) + progress * RowHeight(top) : 0;
+        if (target != offset)
+        {
+            PinnedScroll.ScrollToVerticalOffset(target);
+        }
+        RefreshRows(target, refreshText);
+    }
+
+    // 只测量可见区域附近的行。滚出视口后保留已知高度，未见过的行按最小高度占位。
+    private void RememberHeights()
+    {
+        foreach (HeaderedContentControl row in PinnedRows.Children)
+        {
+            if (row.DataContext is ChatLine line && row.IsArrangeValid)
+            {
+                if (row.ActualHeight > MinimumRowHeight)
+                {
+                    _heights[line] = row.ActualHeight;
+                }
+                else
+                {
+                    _heights.Remove(line);
+                }
+            }
+        }
+    }
+
+    private double RowHeight(int index) => _heights.GetValueOrDefault(_lines[index], MinimumRowHeight);
+
+    private double HeightOf(int first, int end)
+    {
+        double height = 0;
+        for (int i = first; i < end; i++)
+        {
+            height += RowHeight(i);
+        }
+        return height;
+    }
+
+    private int RowAt(double offset)
+    {
+        double bottom = 0;
+        for (int i = 0; i < _lines.Count; i++)
+        {
+            bottom += RowHeight(i);
+            if (offset < bottom)
+            {
+                return i;
+            }
+        }
+        return _lines.Count;
+    }
+
     private void RefreshRows(double offset, bool refreshText = false, bool scrolling = false)
     {
-        // 固定行高，上下留出未渲染行的高度。多保留两行以覆盖首尾的半行，滚动时复用控件。
+        // 多保留两行以覆盖首尾的半行，滚动时复用控件。
         int total = _expanded ? _lines.Count : Math.Min(1, _lines.Count);
         double height = PinnedScroll.ViewportHeight > 0 ? PinnedScroll.ViewportHeight : PinnedScroll.MaxHeight;
-        int count = Math.Min(total, (int)Math.Ceiling(height / RowHeight) + 2);
-        int first = Math.Clamp((int)(offset / RowHeight) - 1, 0, total - count);
-        Thickness margin = new(0, first * RowHeight, 0, (total - first - count) * RowHeight);
+        int count = Math.Min(total, (int)Math.Ceiling(height / MinimumRowHeight) + 2);
+        int first = _expanded ? Math.Clamp(RowAt(offset) - 1, 0, total - count) : 0;
+        Thickness margin = new(0, HeightOf(0, first), 0, HeightOf(first + count, total));
         if (scrolling && margin == PinnedRows.Margin && count == PinnedRows.Children.Count)
         {
             return;
@@ -141,7 +235,7 @@ internal partial class PinnedStrip
             ChatLine line = _lines[first + i];
             if (i == PinnedRows.Children.Count)
             {
-                PinnedRows.Children.Add(new HeaderedContentControl { Height = RowHeight });
+                PinnedRows.Children.Add(new HeaderedContentControl { MinHeight = MinimumRowHeight });
             }
 
             HeaderedContentControl row = (HeaderedContentControl)PinnedRows.Children[i];
@@ -173,12 +267,11 @@ internal partial class PinnedStrip
             or nameof(ChatViewModel.ShowGiftIcon)
             or nameof(ChatViewModel.ShowGiftCount)
             or nameof(ChatViewModel.ShowGiftPrice)
-            or
-            nameof(ChatViewModel.ShowBlindBox)
+            or nameof(ChatViewModel.ShowBlindBox)
             or nameof(ChatViewModel.ShowSuperChatLabel)
             or nameof(ChatViewModel.ShowSuperChatPrice))
         {
-            RefreshRows(PinnedScroll.VerticalOffset, refreshText: true);
+            ReflowRows(refreshText: true);
         }
     }
 

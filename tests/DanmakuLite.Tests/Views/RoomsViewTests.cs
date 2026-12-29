@@ -51,6 +51,24 @@ public sealed class RoomsViewTests(WpfTestHost host)
     }
 
     [Fact]
+    public Task FollowingCardsWrapTheFullNameWithoutCoveringTheRoomDescription() => host.RunAsync(() =>
+    {
+        const string name = "WaveThroughTheLongNightAndAcrossTheSea";
+        ScriptedRoomDirectory client = new();
+        Room room = new(101, 9, name, "模拟直播间", true, null);
+        client.QueuePending().SetResult(new RoomPage([room], false));
+        RoomsView view = Open(client, new Account(1, "甲", null));
+        Layout(view);
+
+        TextBlock label = Assert.Single(Elements<TextBlock>(view.Matches), block => block.Text == name);
+        Assert.Equal(TextTrimming.None, label.TextTrimming);
+        Assert.Equal(TextWrapping.Wrap, label.TextWrapping);
+        Assert.True(label.ActualHeight > label.FontSize * 2);
+        TextBlock details = Elements<TextBlock>(view.Matches).Single(block => block.Text.Contains(room.Title));
+        Assert.True(label.TranslatePoint(new Point(0, label.ActualHeight), details).Y <= 0);
+    });
+
+    [Fact]
     public Task UpdateAppearsAboveSearchAndOnlyStartsOnClick() => host.RunAsync(() =>
     {
         RoomsView view = Open(new ScriptedRoomDirectory());

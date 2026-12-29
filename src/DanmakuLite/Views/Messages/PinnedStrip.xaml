@@ -51,7 +51,7 @@
                                             AutomationProperties.Name="{Binding Text}"/>
                                         <TextBlock x:Name="Heading"
                                             FontSize="11" FontWeight="SemiBold"
-                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="Wrap"
                                             Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
                                             Foreground="{DynamicResource Mint}"/>
                                     </DockPanel>
@@ -62,6 +62,11 @@
                             </DockPanel>
                         </messages:MessageRow>
                         <ControlTemplate.Triggers>
+                            <!-- 天选、红包、PK 等通知的正文中也可能含有昵称。 -->
+                            <DataTrigger Binding="{Binding Kind}" Value="Interaction">
+                                <Setter TargetName="Preview" Property="TextTrimming" Value="None"/>
+                                <Setter TargetName="Preview" Property="TextWrapping" Value="Wrap"/>
+                            </DataTrigger>
                             <Trigger Property="Header" Value="">
                                 <Setter TargetName="HeaderRow" Property="Visibility" Value="Collapsed"/>
                             </Trigger>

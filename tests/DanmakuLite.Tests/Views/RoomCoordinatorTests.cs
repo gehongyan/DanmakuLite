@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Models;
@@ -36,6 +37,30 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
             folder.Delete(recursive: true);
         }
     });
+
+    [Fact]
+    public Task RoomHeaderGrowsForTheFullAnchorNameAndShrinksWhenSpaceReturns()
+    {
+        Room wide = First with { Name = "春日里的小船听风一直航行AcrossTheSea0123456789" };
+        return WithWindowAsync(new TestRoomStream(wide), async window =>
+        {
+            await window.RoomConnection.SelectAsync(wide.RoomId);
+            foreach (int width in new[] { 240, 840, 336 })
+            {
+                window.Header.Measure(new Size(width, double.PositiveInfinity));
+                window.Header.Arrange(new Rect(0, 0, width, window.Header.DesiredSize.Height));
+                window.Header.UpdateLayout();
+                Assert.Equal(wide.Name, window.RoomName.Text);
+                Assert.Equal(TextTrimming.None, window.RoomName.TextTrimming);
+                Assert.Equal(TextWrapping.Wrap, window.RoomName.TextWrapping);
+                Assert.Equal(width < 840, window.RoomName.ActualHeight > window.RoomName.FontSize * 2);
+                Point bottom = window.RoomName.TranslatePoint(new Point(window.RoomName.ActualWidth,
+                    window.RoomName.ActualHeight), window.Header);
+                Assert.InRange(bottom.Y, 1, window.Header.ActualHeight + 1);
+                Assert.InRange(bottom.X, 1, width - window.HeaderActions.RestingWidth);
+            }
+        });
+    }
 
     [Fact]
     public Task LateLookupCannotReplaceANewerSelectionOrRedirectTheWindow()

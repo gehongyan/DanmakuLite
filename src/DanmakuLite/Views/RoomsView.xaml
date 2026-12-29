@@ -170,7 +170,7 @@
                                         Foreground="{DynamicResource Ink}"
                                         Text="{Binding Room.Name}"
                                         FontWeight="SemiBold" FontSize="14"
-                                        TextTrimming="CharacterEllipsis"/>
+                                        TextWrapping="Wrap"/>
                                     <TextBlock
                                         Foreground="{DynamicResource Muted}"
                                         Text="{Binding Description}"

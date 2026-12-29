@@ -13,6 +13,7 @@ using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
 using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
@@ -511,6 +512,33 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Contains("小夏", Runs());
         Assert.Contains("小秋", view.StatisticsText.Text);
         Assert.Equal(Visibility.Visible, view.StatisticsBar.Visibility);
+    });
+
+    [Fact]
+    public Task NarrowGiftCardWrapsTheSenderAboveTheCountAndPrice() => host.RunAsync(() =>
+    {
+        const string name = "今晚也在港口听歌CloudsOverTheQuietHarbor";
+        AppSettings settings = new() { FontSize = 17, ShowMessagePins = true, ShowTime = true };
+        settings.SetReadMode(LiveEventKind.Gift, ReadMode.Manual);
+        MessageTimeline timeline = new();
+        ChatView view = CreateView(timeline);
+        view.Configure(settings, compact: true);
+        timeline.Accept(new LiveMessage(MessageKind.Gift, name, "花束", DateTimeOffset.UnixEpoch,
+            Count: 12, Price: 19.8m));
+        view.Refresh();
+        view.Measure(new Size(240, 480));
+        view.Arrange(new Rect(0, 0, 240, 480));
+        view.UpdateLayout();
+
+        TextBlock[] fields = Texts(view.Feed).ToArray();
+        MessageText message = Assert.Single(fields.OfType<MessageText>());
+        Run sender = Assert.Single(message.Inlines.OfType<Run>(), run => run.Text == name);
+        Assert.Equal(message.FontSize, sender.FontSize);
+        Rect last = sender.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+        Assert.InRange(last.X, 0, message.ActualWidth + 1);
+        Assert.InRange(last.Bottom, 2 * sender.FontSize, message.ActualHeight + 1);
+        TextBlock price = Assert.Single(fields, field => field.Text == "¥ 19.8");
+        Assert.True(message.TranslatePoint(last.BottomRight, price).Y <= 1);
     });
 
     [Fact]

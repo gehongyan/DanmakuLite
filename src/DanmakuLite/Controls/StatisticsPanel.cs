@@ -8,8 +8,6 @@ internal sealed class StatisticsPanel : WrapPanel
     internal string Text { get; private set; } = "";
     internal ContextMenu RankMenu { get; } = new();
 
-    public StatisticsPanel() => ItemHeight = RowHeight;
-
     internal void SetFields((LiveEventKind Kind, string Text)[] fields)
     {
         // 每项独占一个文本块，让标签和数值一起换行。高频计数变化时复用现有控件。
@@ -26,7 +24,7 @@ internal sealed class StatisticsPanel : WrapPanel
                 {
                     Margin = new Thickness(0, 0, 12, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    TextWrapping = TextWrapping.NoWrap,
+                    MinHeight = RowHeight,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
             }
@@ -36,7 +34,10 @@ internal sealed class StatisticsPanel : WrapPanel
             ContextMenu? menu = kind == LiveEventKind.Rank ? RankMenu : null;
             if (cell.ContextMenu != menu)
             {
+                // 开关变化时同一控件可能从数字切换为榜首昵称。
                 cell.ContextMenu = menu;
+                cell.TextWrapping = menu == null ? TextWrapping.NoWrap : TextWrapping.Wrap;
+                cell.TextTrimming = menu == null ? TextTrimming.CharacterEllipsis : TextTrimming.None;
             }
 
             if (cell.Text == text)

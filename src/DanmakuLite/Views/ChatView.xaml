@@ -262,7 +262,6 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <messages:MessageTabs x:Name="Tabs"/>
         <StackPanel Grid.Row="1">
@@ -303,39 +302,49 @@
                 </DockPanel>
             </Border>
         </StackPanel>
-        <Grid x:Name="Messages" Grid.Row="2" ClipToBounds="True">
-            <workspace:ResizeViewport x:Name="MessageViewport">
-                <workspace:MessagePaneHost x:Name="PaneHost" Templates="{StaticResource ChatTemplates}"/>
-            </workspace:ResizeViewport>
-            <TextBlock x:Name="EmptyHint"
-                Text="等待新消息"
-                Foreground="{DynamicResource Muted}"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                IsHitTestVisible="False"/>
-            <Button x:Name="Jump"
-                Visibility="Collapsed"
-                Click="ResumeClick"
-                VerticalAlignment="Bottom"
-                Margin="0,0,0,6"
-                Background="{DynamicResource Panel}"
-                Foreground="{DynamicResource Mint}"
-                FontSize="12"
-                Padding="12,2"
-                HorizontalAlignment="Center"/>
-        </Grid>
-        <Button x:Name="ExpandComposer" Grid.Row="4" Style="{StaticResource Link}" FontSize="12" Height="24"
+        <DockPanel Grid.Row="2">
+            <messages:EntranceViewport x:Name="EntryScroll" DockPanel.Dock="Bottom" Focusable="False"
+                HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                Visibility="{Binding Visibility, ElementName=EntryBar}">
+                <messages:MessageRow x:Name="EntryBar" Margin="13,2,14,0" Visibility="Collapsed"
+                                     TextElement.FontSize="{Binding TextSize, Source={StaticResource ChatOptions}}"
+                                     HorizontalAlignment="Left">
+                    <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
+                          Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
+                    <TextBlock x:Name="EntryText" TextWrapping="Wrap" VerticalAlignment="Center">
+                        <InlineUIContainer BaselineAlignment="Center">
+                            <StackPanel x:Name="EntryBadges" Orientation="Horizontal"/>
+                        </InlineUIContainer>
+                        <Run x:Name="EntryName" Foreground="{DynamicResource Mint}" FontWeight="SemiBold"/>
+                        <InlineUIContainer BaselineAlignment="Center">
+                            <TextBlock x:Name="EntryAction" Foreground="{DynamicResource Muted}" Margin="5,0,0,0"/>
+                        </InlineUIContainer>
+                    </TextBlock>
+                </messages:MessageRow>
+            </messages:EntranceViewport>
+            <Grid x:Name="Messages" ClipToBounds="True">
+                <workspace:ResizeViewport x:Name="MessageViewport">
+                    <workspace:MessagePaneHost x:Name="PaneHost" Templates="{StaticResource ChatTemplates}"/>
+                </workspace:ResizeViewport>
+                <TextBlock x:Name="EmptyHint"
+                    Text="等待新消息"
+                    Foreground="{DynamicResource Muted}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsHitTestVisible="False"/>
+                <Button x:Name="Jump"
+                    Visibility="Collapsed"
+                    Click="ResumeClick"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,6"
+                    Background="{DynamicResource Panel}"
+                    Foreground="{DynamicResource Mint}"
+                    FontSize="12"
+                    Padding="12,2"
+                    HorizontalAlignment="Center"/>
+            </Grid>
+        </DockPanel>
+        <Button x:Name="ExpandComposer" Grid.Row="3" Style="{StaticResource Link}" FontSize="12" Height="24"
                 Content="展开发送框" Visibility="Collapsed" Click="ToggleComposerClick"/>
-        <messages:MessageRow x:Name="EntryBar" Grid.Row="3" Margin="13,2,14,0" Visibility="Collapsed"
-                             TextElement.FontSize="{Binding TextSize, Source={StaticResource ChatOptions}}"
-                             HorizontalAlignment="Left">
-            <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
-                  Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
-            <StackPanel x:Name="EntryBadges" Orientation="Horizontal" VerticalAlignment="Center"/>
-            <TextBlock x:Name="EntryAction" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="5,0,0,0"
-                       Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
-            <TextBlock x:Name="EntryName" Foreground="{DynamicResource Mint}" FontWeight="SemiBold"
-                       VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-        </messages:MessageRow>
-        <messages:ChatComposer x:Name="Composer" Grid.Row="4" Margin="13,8,14,12"/>
+        <messages:ChatComposer x:Name="Composer" Grid.Row="3" Margin="13,8,14,12"/>
     </Grid>
 </UserControl>

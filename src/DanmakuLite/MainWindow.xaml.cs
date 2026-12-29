@@ -579,7 +579,7 @@ public partial class MainWindow
         RoomButton.Visibility = Grip.Visibility = VisibleWhen(chat && !_inputOnly);
         RoomStatus.Visibility = VisibleWhen(chat && !_compact);
         _shortcuts.Refresh();
-        Header.Height = _compact ? 38 : chat ? 55 : 49;
+        Header.MinHeight = _compact ? 38 : chat ? 55 : 49;
         Header.BorderThickness = new Thickness(0, 0, 0, chat && !_compact ? 0 : 1);
         Avatar.Height = Avatar.Width = _compact ? 23 : 34;
         RoomName.FontSize = _compact ? 13 : 15;

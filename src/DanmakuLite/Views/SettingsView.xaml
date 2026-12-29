@@ -30,7 +30,7 @@
                             Style="{StaticResource Link}"
                             Click="AccountClick"/>
                         <StackPanel>
-                            <TextBlock x:Name="DisplayName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="DisplayName" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock Text="哔哩哔哩" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
                         </StackPanel>
                     </DockPanel>

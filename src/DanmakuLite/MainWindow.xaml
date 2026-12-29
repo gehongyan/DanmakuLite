@@ -36,7 +36,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
-            <Border x:Name="Header" Height="49" Background="Transparent"
+            <Border x:Name="Header" MinHeight="49" Background="Transparent"
                     Padding="9,2,8,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                 <toolbar:HeaderPanel>
                     <DockPanel LastChildFill="False">
@@ -93,7 +93,6 @@
                         <Button x:Name="RoomButton"
                             HorizontalAlignment="Left"
                             Padding="3,0" Margin="0,0,6,0"
-                            MaxWidth="184"
                             Visibility="Collapsed"
                             Click="RoomsClick"
                             HorizontalContentAlignment="Left"
@@ -110,7 +109,7 @@
                                         Margin="4,0,0,0"/>
                                     <TextBlock x:Name="RoomName"
                                         FontWeight="SemiBold" FontSize="15"
-                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap"
                                         Foreground="{DynamicResource Ink}"/>
                                 </DockPanel>
                                 <DockPanel x:Name="RoomStatus" Margin="0,1,0,0">

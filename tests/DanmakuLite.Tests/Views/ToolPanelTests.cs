@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
@@ -63,6 +64,47 @@ public sealed class ToolPanelTests(WpfTestHost host)
         timeline.Accept(new LiveMessage(MessageKind.Statistic, "", entries.FirstOrDefault()?.Name ?? "暂无",
             DateTimeOffset.UnixEpoch)
         { Event = LiveEventKind.Rank, Ranking = entries });
+
+    [Theory]
+    [InlineData(RoomRankKind.Audience)]
+    [InlineData(RoomRankKind.GuardWeekly)]
+    public Task NarrowRankingWrapsNamesWithoutOverlappingTheScore(RoomRankKind kind) => host.RunAsync(() =>
+    {
+        RankListViewModel list = new(kind);
+        RankEntry member = new(12, "向着大海的月亮AcrossTheSea1234567890") { GuardLevel = 3, Score = 123456789 };
+        list.SetSummary([member], true);
+        RankPane panel = new(list);
+        foreach (int width in new[] { 198, 610, 268 })
+        {
+            panel.Measure(new Size(width, 360));
+            panel.Arrange(new Rect(0, 0, width, 360));
+            panel.UpdateLayout();
+            var item = Assert.IsType<ListBoxItem>(panel.Rows.ItemContainerGenerator.ContainerFromIndex(0));
+            TextBlock[] cells = Descendants(item).OfType<TextBlock>().ToArray();
+            TextBlock label = Assert.Single(cells, block => block.Text == member.Name);
+            TextBlock score = Assert.Single(cells, block => block.Name == "Value");
+            Assert.Equal(TextWrapping.Wrap, label.TextWrapping);
+            Assert.Equal(TextTrimming.None, label.TextTrimming);
+            Assert.Equal(width < 610, label.ActualHeight > 2 * label.FontSize);
+            Point edge = label.TranslatePoint(new Point(label.ActualWidth, label.ActualHeight), score);
+            Assert.True(edge.X <= 0 || edge.Y <= 0);
+            Assert.InRange(label.TranslatePoint(new Point(label.ActualWidth, 0), panel).X, 1, width);
+        }
+        panel.Detach();
+    });
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (DependencyObject nested in Descendants(child))
+            {
+                yield return nested;
+            }
+        }
+    }
 
     [Theory]
     [InlineData(336, false)]

@@ -56,12 +56,14 @@ public sealed class StatisticsViewTests(WpfTestHost host)
         Assert.Equal(Kinds.Length, cells.Length);
         Assert.All(cells, cell =>
         {
-            Assert.Equal(TextWrapping.NoWrap, cell.TextWrapping);
-            Assert.Equal(TextTrimming.CharacterEllipsis, cell.TextTrimming);
+            bool rank = cell.Text == $"高能榜 {LongName}";
+            Assert.Equal(rank ? TextWrapping.Wrap : TextWrapping.NoWrap, cell.TextWrapping);
+            Assert.Equal(rank ? TextTrimming.None : TextTrimming.CharacterEllipsis, cell.TextTrimming);
             Assert.Equal(cell.Text, cell.ToolTip);
             Assert.True(cell.TranslatePoint(new Point(cell.ActualWidth, 0), scroll).X <= scroll.ViewportWidth + 1);
         });
-        Assert.Contains(cells, cell => cell.Text == $"高能榜 {LongName}");
+        TextBlock leader = Assert.Single(cells, cell => cell.Text == $"高能榜 {LongName}");
+        Assert.True(leader.ActualHeight > StatisticsPanel.RowHeight * 2);
         scroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120)
         { RoutedEvent = Mouse.PreviewMouseWheelEvent });
         view.UpdateLayout();

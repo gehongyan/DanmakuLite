@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Interop;
 using DanmakuLite.Models;
@@ -15,6 +16,20 @@ namespace DanmakuLite.Tests.Views;
 [Collection(nameof(WpfCollection))]
 public sealed class SettingsLayoutTests(WpfTestHost host)
 {
+    [Fact]
+    public Task ProfileWrapsTheWholeNameAlongsideTheAccountButton() => host.RunAsync(() =>
+    {
+        const string name = "乘风航行一直到下一个黎明AcrossTheSea123456789";
+        SettingsView view = Open();
+        view.Open(new AppSettings(), new Account(1, name, null), true);
+        Layout(view, 740, 900);
+        Assert.Equal(name, view.DisplayName.Text);
+        Assert.Equal(TextTrimming.None, view.DisplayName.TextTrimming);
+        Assert.True(view.DisplayName.ActualHeight > view.DisplayName.FontSize * 2);
+        Point right = view.DisplayName.TranslatePoint(new Point(view.DisplayName.ActualWidth, 0), view.AccountAction);
+        Assert.True(right.X <= 1);
+    });
+
     private static SettingsView Open()
     {
         SettingsView view = new()

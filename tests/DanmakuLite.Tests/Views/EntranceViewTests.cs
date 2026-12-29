@@ -8,6 +8,7 @@ using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Captions;
@@ -130,6 +131,50 @@ public sealed class EntranceViewTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task ManualGuardEntranceWrapsTheWholeNameBetweenBadgesAndReadActions() => host.RunAsync(() =>
+    {
+        AppSettings settings = new() { ShowMessagePins = true, ShowWealthLevel = true, FontSize = 15 };
+        settings.SetEventVisible(LiveEventKind.Enter, true);
+        settings.SetEventVisible(LiveEventKind.GuardEntry, true);
+        settings.SetReadMode(LiveEventKind.GuardEntry, ReadMode.Manual);
+        MessageTimeline timeline = new(timeProvider: new ManualClock());
+        ChatView view = CreateView(timeline, settings);
+        const string name = "穿过夜空的远方旅行者ListeningToTheOcean123456789";
+        LiveMessage guard = Entrance("穿过夜空的...", LiveEventKind.GuardEntry) with
+        {
+            GuardLevel = 3,
+            WealthLevel = 39,
+            Medal = new FanMedal("晚风", 41, 3),
+            UserId = 7
+        };
+        timeline.Accept(guard);
+        view.Refresh();
+        SelectEntrances(view);
+        Assert.Equal(guard.Nickname, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Nickname);
+        timeline.Accept(Entrance(name) with { UserId = 7 });
+        view.Refresh();
+        Assert.Equal(name, Assert.Single(view.Feed.Items.Cast<ChatLine>()).Nickname);
+        foreach (int width in new[] { 476, 240, 920 })
+        {
+            Layout(view, width);
+            MessageText block = Assert.Single(Elements<MessageText>(view.Feed));
+            Run sender = block.Inlines.OfType<Run>().First();
+            Assert.Equal(name, sender.Text);
+            Assert.Equal(settings.FontSize, sender.FontSize);
+            Assert.Equal(TextTrimming.None, block.TextTrimming);
+            Assert.Equal(TextWrapping.Wrap, block.TextWrapping);
+            Rect last = sender.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+            Assert.InRange(last.Bottom, 1, block.ActualHeight + 1);
+            Assert.InRange(last.X, 0, block.ActualWidth + 1);
+            Assert.Equal(width < 920, last.Y > sender.FontSize);
+            Button read = Elements<Button>(view.Feed).Single(button => button.Name == "MarkRead");
+            Assert.True(block.TranslatePoint(new Point(block.ActualWidth, 0), read).X <= 0);
+            Assert.True(view.Workspace.Actions.PrepareFor(sender));
+            view.Workspace.Actions.Dismiss();
+        }
+    });
+
+    [Fact]
     public Task EntranceBarAndSeparateRowsKeepSenderBadgesPrivateForAnonymousUsers() => host.RunAsync(() =>
     {
         MessageTimeline timeline = new();
@@ -150,7 +195,9 @@ public sealed class EntranceViewTests(WpfTestHost host)
         view.Configure(settings, compact: true);
         Layout(view, 240);
         Assert.Equal("进场", view.EntryAction.Text);
-        Assert.True(view.EntryName.ActualWidth >= 2 * view.EntryName.FontSize);
+        Rect first = view.EntryName.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+        Rect end = view.EntryName.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+        Assert.True(end.X - first.X >= 2 * view.EntryName.FontSize - 1);
         view.Configure(settings, compact: false);
         Assert.Equal("进入了直播间", view.EntryAction.Text);
         timeline.Accept(sender with { UserId = 19, WealthLevel = 12 });
@@ -242,7 +289,40 @@ public sealed class EntranceViewTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task LatestEntranceReplacesTheSingleLineAndRespectsNicknameAndRoomChanges() => host.RunAsync(() =>
+    public Task VeryTallEntranceLeavesTheComposerReachableInTheSmallestWindow() => host.RunAsync(() =>
+    {
+        AppSettings settings = new() { FontSize = 19, ShowWealthLevel = true };
+        settings.SetEventVisible(LiveEventKind.GuardEntry, true);
+        settings.SetReadMode(LiveEventKind.GuardEntry, ReadMode.Silent);
+        MessageTimeline timeline = new();
+        ChatView view = CreateView(timeline, settings);
+        view.Configure(settings, compact: true);
+        CaptionLayout layout = new(false, true, false, false, view.ExtraRowsHeight);
+        double height = layout.MinimumHeight(false) - 2 - 38;
+        string name = new('月', 48);
+        timeline.Accept(Entrance(name, LiveEventKind.GuardEntry) with { WealthLevel = 15, GuardLevel = 3 });
+        view.Refresh();
+        view.Measure(new Size(238, height));
+        view.Arrange(new Rect(0, 0, 238, height));
+        view.UpdateLayout();
+        Assert.Equal(name, view.EntryName.Text);
+        Assert.InRange(view.Composer.TranslatePoint(new Point(0, view.Composer.ActualHeight), view).Y, 1, height);
+        Assert.InRange(view.Feed.ActualHeight, 22, height);
+        Assert.InRange(view.EntryScroll.ScrollableHeight, 1, view.EntryText.ActualHeight);
+        view.EntryScroll.ScrollToBottom();
+        view.UpdateLayout();
+        Rect end = view.EntryName.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+        Point edge = view.EntryText.TranslatePoint(end.BottomRight, view.EntryScroll);
+        Assert.InRange(edge.Y, 0, view.EntryScroll.ViewportHeight + 1);
+        timeline.Accept(Entrance("短昵称", LiveEventKind.GuardEntry, 1) with { GuardLevel = 3 });
+        view.Refresh();
+        view.UpdateLayout();
+        Assert.Equal(0, view.EntryScroll.VerticalOffset);
+        Assert.Equal(0, view.EntryScroll.ScrollableHeight);
+    });
+
+    [Fact]
+    public Task LatestEntranceWrapsAndRespectsNicknameAndRoomChanges() => host.RunAsync(() =>
     {
         AppSettings settings = new()
         { FontSize = 19 };
@@ -260,8 +340,13 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Layout(view, 238);
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
         Assert.Equal(name, view.EntryName.Text);
-        Assert.Equal(TextWrapping.NoWrap, view.EntryName.TextWrapping);
-        Assert.Equal(TextTrimming.CharacterEllipsis, view.EntryName.TextTrimming);
+        Assert.Equal(TextWrapping.Wrap, view.EntryText.TextWrapping);
+        Assert.Equal(TextTrimming.None, view.EntryText.TextTrimming);
+        Assert.Equal(view.EntryText.FontSize, view.EntryName.FontSize);
+        Rect last = view.EntryName.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+        Assert.True(last.Top > view.EntryName.FontSize);
+        Assert.InRange(last.Bottom, 1, view.EntryText.ActualHeight + 1);
+        Assert.InRange(last.X, 0, view.EntryText.ActualWidth + 1);
         Assert.Contains("进入", view.EntryAction.Text);
         Assert.True(view.EntryAction.ActualWidth > 0);
         Assert.True(view.EntryAction.TranslatePoint(new Point(view.EntryAction.ActualWidth, 0), view)
@@ -269,13 +354,13 @@ public sealed class EntranceViewTests(WpfTestHost host)
         settings.ShowNickname = false;
         view.Configure(settings, compact: true);
         Layout(view, 238);
-        Assert.True(view.EntryName.Visibility == Visibility.Collapsed || view.EntryName.Text.Length == 0);
+        Assert.Empty(view.EntryName.Text);
         Assert.Equal(Visibility.Visible, view.EntryBar.Visibility);
         Assert.Equal("有观众进入了直播间", view.EntryAction.Text);
         Assert.True(view.EntryAction.ActualWidth > 0);
         settings.ShowNickname = true;
         view.Configure(settings, compact: true);
-        Assert.Equal(Visibility.Visible, view.EntryName.Visibility);
+        Assert.Equal(Visibility.Visible, view.EntryText.Visibility);
         Assert.Equal(name, view.EntryName.Text);
         view.Configure(settings, compact: true, inputOnly: true);
         Assert.Equal(Visibility.Collapsed, view.EntryBar.Visibility);

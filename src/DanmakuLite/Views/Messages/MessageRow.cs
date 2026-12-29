@@ -2,7 +2,7 @@ using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Views.Messages;
 
-// 普通消息、置顶副本和单行进场提示各自拥有命中区域，不把悬停状态写进共享的消息。
+// 普通消息、置顶副本和进场提示各自拥有命中区域，不把悬停状态写进共享的消息。
 internal sealed class MessageRow : DockPanel
 {
     internal LiveMessage? Message => DataContext switch

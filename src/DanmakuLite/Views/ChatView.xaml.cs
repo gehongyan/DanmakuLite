@@ -547,6 +547,10 @@ public partial class ChatView : IRoomChat
         if (!ReferenceEquals(EntryBar.DataContext, latest))
         {
             EntryBar.DataContext = latest;
+            if (EntryScroll.VerticalOffset > 0)
+            {
+                EntryScroll.ScrollToTop();
+            }
         }
 
         if (latest == null)
@@ -564,7 +568,7 @@ public partial class ChatView : IRoomChat
         bool anchor = ChatLine.IsFromAnchor(latest, _feed.AnchorId);
         int wealth = Model.ShowWealthLevel && !latest.IsAnonymous ? latest.WealthLevel : 0;
         bool unnamed = name.Length == 0 && !anchor;
-        // 紧凑窗口优先保留昵称，避免两枚标记和完整进场文案把名字挤成省略号。
+        // 紧凑窗口缩短动作提示，昵称与标记共用整行宽度，自然换行。
         string action = latest.Event == LiveEventKind.GuardEntry
             ? unnamed ? "有大航海成员进场" : "大航海进场"
             : _compact && (anchor || wealth > 0)
@@ -597,7 +601,7 @@ public partial class ChatView : IRoomChat
 
     internal void Refresh(bool live = false)
     {
-        // 单行提示按收到时间过期，即使消息列表没有更新也要检查。
+        // 进场提示按收到时间过期，即使消息列表没有更新也要检查。
         LiveMessage? preview = RefreshEntrance();
         if (_inputOnly)
         {

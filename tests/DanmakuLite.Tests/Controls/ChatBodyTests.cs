@@ -48,6 +48,22 @@ public sealed class ChatBodyTests(WpfTestHost host)
     }
 
     [Fact]
+    public Task DrawnNicknameWrapsAtTheOriginalSizeAndSurvivesRecycling() => host.RunAsync(() =>
+    {
+        const string nickname = "CloudsOverTheEndlessSummerSky1234567890";
+        ChatBody body = Create(Line(Chat with { Nickname = nickname }));
+        Render(body, 158);
+        Assert.Equal(nickname + "\u00a0\u00a0" + Chat.Text, body.DrawnText);
+        double tall = body.ActualHeight;
+        Render(body, 740);
+        Assert.True(body.ActualHeight < tall);
+        body.DataContext = Line(Chat with { Nickname = "夏" });
+        Render(body, 158);
+        Assert.Equal("夏\u00a0\u00a0" + Chat.Text, body.DrawnText);
+        Assert.True(body.ActualHeight < tall);
+    });
+
+    [Fact]
     public Task RecyclingKeepsTheSamePixelsAsANewRow() => host.RunAsync(() =>
     {
         ChatBody reused = Create(Line(Chat));
