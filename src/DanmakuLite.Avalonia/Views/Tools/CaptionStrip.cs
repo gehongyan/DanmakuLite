@@ -27,6 +27,7 @@ internal sealed class CaptionStrip : UserControl
     };
     private readonly DesktopActions _desktop;
     private readonly ChatWorkspace _workspace;
+    private bool _mini;
     private double _wheel;
 
     internal TranslationRoute Route { get; set; } = new();
@@ -111,10 +112,11 @@ internal sealed class CaptionStrip : UserControl
     internal void Update(CaptionLayout layout, Size window, bool badge, bool alert)
     {
         IsVisible = layout.Visible;
-        if (!IsVisible || !_speech.Listening)
+        if (!IsVisible || !_speech.Listening || layout.Strip != _mini)
         {
             SetExpanded(false);
             _wheel = 0;
+            _mini = layout.Strip;
         }
         if (!IsVisible)
         {

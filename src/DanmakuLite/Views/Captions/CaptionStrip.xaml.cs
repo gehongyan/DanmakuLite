@@ -95,6 +95,8 @@ internal partial class CaptionStrip
             return;
         }
 
+        // 迷你模式的字幕紧贴 16 像素圆角外框，前景层已向内留出 1 像素。
+        CaptionBackground.CornerRadius = layout.Strip ? new CornerRadius(15, 15, 0, 0) : default;
         CaptionText.Visibility = VisibleWhen(!Expanded);
         if (Expanded)
         {

@@ -4,7 +4,7 @@
     xmlns:views="clr-namespace:DanmakuLite.Views"
     xmlns:controls="clr-namespace:DanmakuLite.Controls"
     Focusable="False">
-    <Border Background="{DynamicResource AccentPanel}" Padding="11,2,5,2"
+    <Border x:Name="CaptionBackground" Background="{DynamicResource AccentPanel}" Padding="11,2,5,2"
             PreviewMouseWheel="CaptionWheel">
         <StackPanel>
             <DockPanel>

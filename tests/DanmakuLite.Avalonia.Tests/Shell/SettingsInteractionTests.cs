@@ -267,6 +267,7 @@ public sealed class SettingsInteractionTests(UiHost ui)
             Assert.True(shell.Timeline.Composer.IsEffectivelyVisible);
             UiHost.Render(window, "mini-captions");
             double singleLine = window.ClientSize.Height;
+            Assert.Equal(80, singleLine);
             for (int i = 0; i < 4; i++)
             {
                 Button expand = strip.GetVisualDescendants().OfType<Button>()
@@ -274,7 +275,21 @@ public sealed class SettingsInteractionTests(UiHost ui)
                 expand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Flush(window);
                 Assert.Equal(i % 2 == 0, window.ClientSize.Height > singleLine);
+                Assert.Equal(i % 2 == 0 ? 224 : 80, window.ClientSize.Height);
+                Assert.Equal(i % 2 == 0 ? 170 : 26, strip.Bounds.Height);
+                if (i == 0)
+                {
+                    UiHost.Render(window, "mini-captions-history");
+                }
             }
+            strip.ToggleHistory();
+            await Flush(window);
+            shell.Back();
+            await Flush(window);
+            Assert.False(strip.Expanded);
+            shell.Show(Screen.Chat, true);
+            await Flush(window);
+            Assert.Equal(80, window.ClientSize.Height);
             shell.Captions.Toggle();
             await Flush(window);
             Assert.Equal(collapsed, window.ClientSize.Height);

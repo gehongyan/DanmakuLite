@@ -43,6 +43,7 @@ public sealed class CaptionStripTests(WpfTestHost host)
                     bar.UpdateLayout();
                     Assert.Equal(layout.SingleLine ? 18 : 36, bar.CaptionText.ActualHeight);
                     Assert.Equal(layout.SingleLine ? 26 : 40, bar.ActualHeight);
+                    Assert.Equal(mini ? new CornerRadius(15, 15, 0, 0) : default, bar.CaptionBackground.CornerRadius);
                     Assert.EndsWith("明天见。", bar.CaptionText.Text);
                     if (translate)
                     {

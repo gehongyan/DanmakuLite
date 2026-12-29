@@ -18,6 +18,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private readonly RoomTools _tools;
     private readonly StatisticsStrip _statistics;
     private readonly CaptionStrip _captions;
+    private readonly Panel _editor;
     private readonly TextBlock _problem = Ui.Text("");
     private readonly Button _clearUnread;
     private readonly Button _retry;
@@ -79,11 +80,11 @@ internal sealed class ChatPage : UserControl, IRoomChat
         _arrival = new ArrivalStrip(desktop, Feed.Model);
         Feed.EntranceChanged += ShowEntry;
         Workspace.Rebuilt += RefreshTools;
-        Panel editor = new() { Children = { _expand, Composer } };
+        _editor = new Panel { Children = { _expand, Composer } };
         DockPanel.SetDock(_arrival, Dock.Bottom);
         DockPanel messages = new() { Children = { _arrival, Workspace } };
         Content = Ui.Rows("Auto,Auto,Auto,Auto,Auto,Auto,*,Auto",
-            _captions, _credit, Workspace.TabHost, _clearUnread, _statistics, _status, messages, editor);
+            _captions, _credit, Workspace.TabHost, _clearUnread, _statistics, _status, messages, _editor);
         SizeChanged += (_, e) =>
         {
             _statistics.Resize(e.NewSize.Height);
@@ -214,6 +215,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
             !separate && _speech.StreamError, extra);
         _captions.Update(layout, _owner.ClientSize, _googleIncoming, _status.IsVisible);
         _credit.Show(!_strip && _googleIncoming || _captions.GoogleCredit);
+        // 迷你模式的单行字幕和翻译标识共享输入区留白，避免输入框随翻译结果跳动。
+        _editor.Margin = _strip && _credit.IsVisible && !_captions.Expanded ? new Thickness(0, -6, 0, -6) : default;
         CaptionMinimumChanged?.Invoke(!_strip && layout.Visible ? layout.MinimumHeight(_captions.Expanded) : 0);
     }
 
