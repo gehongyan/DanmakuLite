@@ -27,7 +27,6 @@ internal sealed record DisplayPreset
     public bool ShowSuperChatPrice { get; set; } = true;
 
     public bool OnlyUnread { get; set; }
-    public bool CaptainEntriesOnly { get; set; }
     public bool KeepImportantUnread { get; set; }
     public Dictionary<LiveEventKind, ReadMode> EventReadModes { get; set; } = [];
     public Dictionary<string, bool> EventVisibility { get; set; } = [];

@@ -30,32 +30,30 @@ public sealed class EventSettingsViewTests(WpfTestHost host)
     }
 
     [Fact]
-    public Task OnlyCaptainsIsAnOptionalFilterUnderGuardEntriesAndResetsWithSubscriptions() => host.RunAsync(() =>
+    public Task OneGuardEntrySwitchIncludesAllThreeRanksAndResetsIndependently() => host.RunAsync(() =>
     {
         AppSettings settings = new();
         SettingsView view = new();
         view.Open(settings, null, true);
         EventSettingsView events = view.EventsPanel;
         EventSettingRow guard = EventRows(events).Single(row => row.Kind == LiveEventKind.GuardEntry);
-        Assert.Equal(Visibility.Collapsed, events.CaptainOnly.Visibility);
+        Assert.False(guard.VisibilityToggle.IsChecked);
         Toggle(guard.VisibilityToggle);
-        Assert.Equal(Visibility.Visible, events.CaptainOnly.Visibility);
-        Assert.False(events.CaptainOnly.IsChecked);
-        Toggle(events.CaptainOnly);
-        Assert.True(settings.CaptainEntriesOnly);
+        Assert.True(settings.IsEventVisible(LiveEventKind.GuardEntry));
+        Assert.Contains("舰长、提督和总督", Assert.IsType<string>(guard.VisibilityToggle.ToolTip));
+        Assert.Single(guard.Row.Children.OfType<CheckBox>());
         Assert.False(settings.IsEventVisible(LiveEventKind.EntryEffect));
         Assert.False(settings.IsEventVisible(LiveEventKind.Enter));
         Select(view.PresetPanel.Streamer);
-        Assert.False(settings.CaptainEntriesOnly);
-        Toggle(events.CaptainOnly);
-        Assert.True(events.ResetEvents.IsEnabled);
+        Assert.True(guard.VisibilityToggle.IsChecked);
+        Toggle(guard.VisibilityToggle);
+        Assert.False(settings.IsEventVisible(LiveEventKind.GuardEntry));
         events.ResetEvents.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.False(settings.CaptainEntriesOnly);
+        Assert.True(guard.VisibilityToggle.IsChecked);
         Select(view.PresetPanel.Viewer);
-        Assert.True(events.CaptainOnly.IsChecked);
+        Assert.True(guard.VisibilityToggle.IsChecked);
         view.PresetPanel.Reset.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert.False(settings.CaptainEntriesOnly);
-        Assert.Equal(Visibility.Collapsed, events.CaptainOnly.Visibility);
+        Assert.False(guard.VisibilityToggle.IsChecked);
     });
 
     [Fact]

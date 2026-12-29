@@ -41,7 +41,7 @@ internal sealed class EventPreferences
         int stats = Statistics.Count(Settings.IsEventVisible);
         _events.Summary = $"已开启 {Events.Count(Settings.IsEventVisible)} / {Events.Length} 项";
         _statistics.Summary = stats == 0 ? "关闭" : $"已开启 {stats} / {Statistics.Length} 项";
-        _reset.IsEnabled = Settings.EventVisibility.Count > 0 || Settings.CaptainEntriesOnly;
+        _reset.IsEnabled = Settings.EventVisibility.Count > 0;
     }
 
     private Control BuildEvents()
@@ -121,10 +121,6 @@ internal sealed class EventPreferences
                 if (value == null)
                 {
                     Settings.SetReadMode(kind, null);
-                    if (kind == LiveEventKind.GuardEntry)
-                    {
-                        Settings.CaptainEntriesOnly = false;
-                    }
                 }
             }
             Rebuild();

@@ -90,7 +90,6 @@ internal sealed class AppSettings
     public bool ShowSuperChatPrice { get => _active.ShowSuperChatPrice; set => _active.ShowSuperChatPrice = value; }
 
     public bool OnlyUnread { get => _active.OnlyUnread; set => _active.OnlyUnread = value; }
-    public bool CaptainEntriesOnly { get => _active.CaptainEntriesOnly; set => _active.CaptainEntriesOnly = value; }
     [JsonIgnore]
     public bool CanFilterUnread
     {
@@ -165,11 +164,7 @@ internal sealed class AppSettings
         }
     }
 
-    public void ResetEventVisibility()
-    {
-        EventVisibility.Clear();
-        CaptainEntriesOnly = false;
-    }
+    public void ResetEventVisibility() => EventVisibility.Clear();
 
     public ReadMode GetReadMode(LiveEventKind kind) =>
         EventReadModes.TryGetValue(kind, out ReadMode selected) && LiveEventOptions.HasReadMode(kind)

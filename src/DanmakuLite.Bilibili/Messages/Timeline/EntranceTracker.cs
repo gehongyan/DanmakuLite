@@ -9,7 +9,7 @@ internal sealed class EntranceTracker(TimeProvider clock)
     private readonly Dictionary<long, PendingEntrance?> _users = [];
     private readonly Queue<long> _order = new();
     private readonly Dictionary<LiveEventKind, (LiveMessage Message, long Received, long Sequence)> _recent = [];
-    private (bool Enter, bool Effect, bool Guard, bool CaptainOnly) _enabled = (true, true, true, false);
+    private (bool Enter, bool Effect, bool Guard) _enabled = (true, true, true);
     private bool _pair = true;
     private LiveEventKind? _latest;
 
@@ -38,14 +38,10 @@ internal sealed class EntranceTracker(TimeProvider clock)
         return selected == null ? null : Recent(lifetime, selected);
     }
 
-    public bool IncludesGuard(LiveMessage message) => !_enabled.CaptainOnly || message.GuardLevel == 3;
-
-    public void SetVisibleEvents(HashSet<LiveEventKind> visible, bool captainOnly)
+    public void SetVisibleEvents(HashSet<LiveEventKind> visible)
     {
-        bool guard = visible.Contains(LiveEventKind.GuardEntry);
-        (bool, bool, bool guard, bool) current =
-            (visible.Contains(LiveEventKind.Enter), visible.Contains(LiveEventKind.EntryEffect),
-            guard, guard && captainOnly);
+        var current = (visible.Contains(LiveEventKind.Enter), visible.Contains(LiveEventKind.EntryEffect),
+            visible.Contains(LiveEventKind.GuardEntry));
         if (current == _enabled)
         {
             return;
@@ -62,10 +58,7 @@ internal sealed class EntranceTracker(TimeProvider clock)
             _recent.Remove(LiveEventKind.EntryEffect);
         }
 
-        if (!_enabled.Guard
-            || _recent.TryGetValue(
-                LiveEventKind.GuardEntry,
-                out (LiveMessage Message, long Received, long Sequence) tip) && !IncludesGuard(tip.Message))
+        if (!_enabled.Guard)
         {
             _recent.Remove(LiveEventKind.GuardEntry);
         }

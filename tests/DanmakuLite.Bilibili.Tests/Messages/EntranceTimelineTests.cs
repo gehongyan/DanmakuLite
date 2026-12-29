@@ -137,7 +137,7 @@ public sealed class EntranceTimelineTests
     }
 
     [Fact]
-    public void CaptainFilterHidesEarlierOtherRanksAndTheirPinsWithoutLosingStateOrReplayingTips()
+    public void GuardEntrySwitchCoversAllRanksAndPreservesPinsWithoutReplayingTips()
     {
         MessageTimeline history = new(2, new MessageClock());
         LiveMessage governor = Arrival(1, 0, LiveEventKind.GuardEntry) with { GuardLevel = 1 };
@@ -155,13 +155,13 @@ public sealed class EntranceTimelineTests
         Assert.Equal([governor, captain, admiral], history.ReadWithPins().Select(row => row.Message));
         Assert.Equal(admiral, history.RecentEntrance(Lifetime));
 
-        history.SetVisibleEvents([LiveEventKind.GuardEntry], captainOnly: true);
-        Assert.Same(second, Assert.Single(history.Read()));
-        Assert.Same(second, Assert.Single(history.ReadPinned()));
-        Assert.Same(second, Assert.Single(history.ReadWithPins()));
+        history.SetVisibleEvents([LiveEventKind.Enter, LiveEventKind.EntryEffect]);
+        Assert.Empty(history.Read());
+        Assert.Empty(history.ReadPinned());
+        Assert.Empty(history.ReadWithPins());
         List<TimelineEntry> snapshot = new();
         history.CopyVisibleTo(snapshot, includePins: true);
-        Assert.Same(second, Assert.Single(snapshot));
+        Assert.Empty(snapshot);
         Assert.Null(history.RecentEntrance(Lifetime));
         Assert.Null(history.RecentEntrance(Lifetime, LiveEventKind.GuardEntry));
         Assert.Null(history.RecentEntrance(Lifetime, false, false, true));
@@ -174,7 +174,7 @@ public sealed class EntranceTimelineTests
     }
 
     [Fact]
-    public void CaptainOnlyFiltersNewGuardArrivalsBeforePairingAndLeavesOtherSubscriptionsAlone()
+    public void EachGuardRankTakesPrecedenceOverOtherEntrancesWithoutHidingGuardChat()
     {
         MessageTimeline history = new(timeProvider: new MessageClock());
         LiveEventKind[] events =
@@ -184,28 +184,25 @@ public sealed class EntranceTimelineTests
             LiveEventKind.EntryEffect,
             LiveEventKind.GuardChat
         ];
-        history.SetVisibleEvents(events, captainOnly: true);
+        history.SetVisibleEvents(events);
         LiveMessage enter = Arrival(1);
         LiveMessage effect = Arrival(2, 2, LiveEventKind.EntryEffect);
         LiveMessage captain = Arrival(3, 4, LiveEventKind.GuardEntry) with { GuardLevel = 3 };
         LiveMessage chat = new(MessageKind.Chat, "甲", "你好", Start) { Event = LiveEventKind.GuardChat, GuardLevel = 1 };
-        history.Accept(Arrival(1, 0, LiveEventKind.GuardEntry) with { GuardLevel = 1 });
+        LiveMessage governor = Arrival(1, 0, LiveEventKind.GuardEntry) with { GuardLevel = 1 };
+        LiveMessage admiral = Arrival(2, 3, LiveEventKind.GuardEntry) with { GuardLevel = 2 };
+        history.Accept(governor);
         history.Accept(enter);
         history.Accept(effect);
-        history.Accept(Arrival(2, 3, LiveEventKind.GuardEntry) with { GuardLevel = 2 });
+        history.Accept(admiral);
         history.Accept(captain);
         history.Accept(chat);
-        long revision = history.Revision;
-        history.Accept(Arrival(4, 5, LiveEventKind.GuardEntry) with { Medal = new FanMedal("星", 12, 3) });
-        Assert.Equal(revision, history.Revision);
-        Assert.Equal([enter, effect, captain, chat], history.Read().Select(row => row.Message));
+        Assert.Equal([governor, admiral, captain, chat], history.Read().Select(row => row.Message));
         Assert.Equal(captain, history.RecentEntrance(Lifetime));
         Assert.Equal(captain, history.RecentEntrance(Lifetime, false, false, true));
-        Assert.Equal(effect, history.RecentEntrance(Lifetime, true, true, false));
-        history.SetVisibleEvents(events);
-        Assert.Equal([enter, effect, captain, chat], history.Read().Select(row => row.Message));
-        history.SetVisibleEvents(events, captainOnly: true);
-        Assert.Equal(captain, history.RecentEntrance(Lifetime, LiveEventKind.GuardEntry));
+        Assert.Null(history.RecentEntrance(Lifetime, true, true, false));
+        history.SetVisibleEvents([LiveEventKind.GuardChat]);
+        Assert.Equal(chat, Assert.Single(history.Read()).Message);
     }
 
     [Fact]

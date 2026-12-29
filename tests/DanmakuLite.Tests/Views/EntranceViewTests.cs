@@ -9,6 +9,7 @@ using DanmakuLite.Controls;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Persistence;
 using DanmakuLite.ViewModels;
 using DanmakuLite.Views;
 using DanmakuLite.Views.Captions;
@@ -67,25 +68,21 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Badges<MessageBadge>(message).Select(badge => Assert.IsType<TextBlock>(badge.Child).Text);
 
     [Fact]
-    public Task CaptainFilterAppliesToAttachedAndNewRoomsAndRefreshesTheList() => host.RunAsync(() =>
+    public Task ObsoleteRankFilterCannotHideAdmiralsOrGovernorsInAnyRoom() => host.RunAsync(() =>
     {
-        AppSettings settings = new();
-        settings.SetEventVisible(LiveEventKind.GuardEntry, true);
+        AppSettings settings = SettingsReader.Read(
+            """{"CaptainEntriesOnly":true,"EventVisibility":{"GuardEntry":true}}"""u8, 1920, 1080);
         MessageTimeline timeline = new();
         ChatView view = CreateView(timeline, settings);
         timeline.Accept(Entrance("甲", LiveEventKind.GuardEntry) with { GuardLevel = 2 });
         timeline.Accept(Entrance("乙", LiveEventKind.GuardEntry) with { GuardLevel = 3 });
         SelectEntrances(view);
-        Assert.Equal(2, view.Feed.Items.Count);
-        settings.CaptainEntriesOnly = true;
-        view.Configure(settings, false);
-        view.Refresh();
-        Assert.Equal("乙", Assert.Single(view.Feed.Items.Cast<ChatLine>()).Nickname);
+        Assert.Equal(["甲", "乙"], view.Feed.Items.Cast<ChatLine>().Select(row => row.Nickname));
         MessageTimeline next = new();
         view.Attach(102, next);
         next.Accept(Entrance("甲", LiveEventKind.GuardEntry) with { GuardLevel = 1 });
         next.Accept(Entrance("乙", LiveEventKind.GuardEntry) with { GuardLevel = 3 });
-        Assert.Equal("乙", Assert.Single(next.Read()).Message.Nickname);
+        Assert.Equal(["甲", "乙"], next.Read().Select(row => row.Message.Nickname));
     });
 
     [Fact]

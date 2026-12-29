@@ -8,15 +8,6 @@ public partial class EventSettingsView
 {
     private readonly Dictionary<LiveEventKind, CheckBox> _options = [];
     private readonly Dictionary<LiveEventKind, EventSettingRow> _rows = [];
-    internal CheckBox CaptainOnly { get; } = new()
-    {
-        Content = "仅舰长（不含提督和总督）",
-        FontSize = 12,
-        Margin = new Thickness(16, 0, 0, 3),
-        Height = 29,
-        Visibility = Visibility.Collapsed,
-        ToolTip = "只筛选大航海进场。要仅看舰长进场，请同时关闭普通进场和特殊进场。"
-    };
     private AppSettings? _settings;
 
     internal event Action? Changed;
@@ -34,13 +25,6 @@ public partial class EventSettingsView
                 if (section != null)
                 {
                     EventSettingRow row = new(kind, OptionHint(kind));
-                    if (kind == LiveEventKind.GuardEntry)
-                    {
-                        row.Row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                        Grid.SetRow(CaptainOnly, 2);
-                        Grid.SetColumnSpan(CaptainOnly, 2);
-                        row.Row.Children.Add(CaptainOnly);
-                    }
                     row.ModeSelected += SelectReadMode;
                     section.Children.Add(row);
                     _rows.Add(kind, row);
@@ -127,7 +111,6 @@ public partial class EventSettingsView
     internal void Open(AppSettings settings)
     {
         _settings = settings;
-        CaptainOnly.IsChecked = settings.CaptainEntriesOnly;
         foreach ((LiveEventKind kind, CheckBox? box) in _options)
         {
             box.IsChecked = settings.IsEventVisible(kind);
@@ -157,25 +140,13 @@ public partial class EventSettingsView
 
     private void OptionClick(object sender, RoutedEventArgs e)
     {
-        if (_settings == null || e.OriginalSource is not CheckBox box)
+        if (_settings == null || e.OriginalSource is not CheckBox { Tag: LiveEventKind kind } box)
         {
             return;
         }
 
-        if (box == CaptainOnly)
-        {
-            _settings.CaptainEntriesOnly = box.IsChecked == true;
-        }
-        else if (box.Tag is LiveEventKind kind)
-        {
-            _settings.SetEventVisible(kind, box.IsChecked == true);
-            box.ToolTip = OptionHint(kind);
-        }
-        else
-        {
-            return;
-        }
-
+        _settings.SetEventVisible(kind, box.IsChecked == true);
+        box.ToolTip = OptionHint(kind);
         UpdateSummary();
         Changed?.Invoke();
     }
@@ -198,9 +169,6 @@ public partial class EventSettingsView
         int events = _options.Values.Count(box => box.IsChecked == true) - stats;
         EventDisplayToggle.Tag = $"已开启 {events} / {_options.Count - StatisticsGrid.Children.Count} 项";
         StatisticsToggle.Tag = stats == 0 ? "关闭" : $"已开启 {stats} / {StatisticsGrid.Children.Count} 项";
-        CaptainOnly.Visibility = _options[LiveEventKind.GuardEntry].IsChecked == true
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        ResetEvents.IsEnabled = _settings?.EventVisibility.Count > 0 || _settings?.CaptainEntriesOnly == true;
+        ResetEvents.IsEnabled = _settings?.EventVisibility.Count > 0;
     }
 }

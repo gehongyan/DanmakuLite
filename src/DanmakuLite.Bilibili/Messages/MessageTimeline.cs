@@ -82,21 +82,19 @@ public sealed class MessageTimeline
 
     /// <summary>更新消息和统计可见范围，并同步进场配对规则。</summary>
     /// <param name="events">当前启用的事件。</param>
-    /// <param name="captainOnly">大航海进场是否仅展示舰长。</param>
-    public void SetVisibleEvents(IEnumerable<LiveEventKind> events, bool captainOnly = false)
+    public void SetVisibleEvents(IEnumerable<LiveEventKind> events)
     {
         lock (_gate)
         {
             _visible = events.ToHashSet();
-            _entrances.SetVisibleEvents(_visible, captainOnly);
+            _entrances.SetVisibleEvents(_visible);
             Changed();
             _statistics.SetVisible(_visible);
         }
     }
 
     private bool IsVisible(LiveMessage message) =>
-        _visible == null || message.Category is not { } kind
-        || _visible.Contains(kind) && (kind != LiveEventKind.GuardEntry || _entrances.IncludesGuard(message));
+        _visible == null || message.Category is not { } kind || _visible.Contains(kind);
 
     /// <summary>更新超出回看范围后仍要保留的未读事件类型。</summary>
     /// <param name="events">礼物、醒目留言及大航海购买和续费中需要保留的事件。</param>

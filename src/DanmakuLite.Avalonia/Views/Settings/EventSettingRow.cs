@@ -9,7 +9,6 @@ internal sealed class EventSettingRow : Grid
     private readonly LiveEventKind _kind;
     private readonly Action _changed;
     private readonly CheckBox _visible;
-    private readonly CheckBox? _captain;
     private readonly Grid _actions;
     private readonly SegmentPicker _mode;
     private readonly Button _restore;
@@ -21,7 +20,7 @@ internal sealed class EventSettingRow : Grid
         _changed = changed;
         string label = LiveEventOptions.Label(kind);
         ColumnDefinitions = new ColumnDefinitions("*,146");
-        RowDefinitions = new RowDefinitions("35,Auto,Auto");
+        RowDefinitions = new RowDefinitions("35,Auto");
         _visible = Fields.Toggle(label, settings.IsEventVisible(kind), Enable);
         _visible.Height = 35;
         _visible.FontSize = 12;
@@ -43,17 +42,7 @@ internal sealed class EventSettingRow : Grid
         Children.AddRange([_visible, _actions]);
         if (kind == LiveEventKind.GuardEntry)
         {
-            _captain = Fields.Toggle("只显示舰长进场", settings.CaptainEntriesOnly, value =>
-            {
-                _settings.CaptainEntriesOnly = value;
-                _changed();
-            });
-            _captain.Margin = new Thickness(15, 0, 0, 0);
-            _captain.FontSize = 12;
-            ToolTip.SetTip(_captain, "只筛选大航海进场。要仅看舰长进场，请同时关闭普通进场和特殊进场。");
-            SetRow(_captain, 2);
-            SetColumnSpan(_captain, 2);
-            Children.Add(_captain);
+            Ui.Hint(_visible, "大航海成员的特效进场，包括舰长、提督和总督。");
         }
         SetNarrow(false);
         SizeChanged += (_, e) =>
@@ -96,9 +85,5 @@ internal sealed class EventSettingRow : Grid
         _restore.IsVisible = _settings.EventReadModes.ContainsKey(_kind);
         string preset = Modes[(int)_settings.DefaultReadMode(_kind)];
         Ui.Hint(_restore, $"还原为{_settings.CurrentPreset}模式的「{preset}」");
-        if (_captain != null)
-        {
-            _captain.IsVisible = visible;
-        }
     }
 }

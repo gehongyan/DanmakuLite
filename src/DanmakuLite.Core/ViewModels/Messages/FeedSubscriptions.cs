@@ -19,7 +19,6 @@ internal sealed class FeedSubscriptions
     private readonly HashSet<LiveEventKind> _retained = [];
     private readonly Dictionary<LiveEventKind, ReadMode> _modes = [];
     private readonly Dictionary<LiveEventKind, FeedGroup> _routes = [];
-    private bool _captainOnly;
     private bool _showInteractions;
 
     internal FeedGroup Panels { get; private set; }
@@ -42,15 +41,14 @@ internal sealed class FeedSubscriptions
 
     internal void Attach(MessageTimeline timeline)
     {
-        timeline.SetVisibleEvents(_visible, _captainOnly);
+        timeline.SetVisibleEvents(_visible);
         timeline.SetRetainedEvents(_retained);
     }
 
     internal (bool Messages, bool Statistics) Apply(AppSettings settings, MessageTimeline timeline)
     {
-        bool visibilityChanged = _captainOnly != settings.CaptainEntriesOnly;
-        _captainOnly = settings.CaptainEntriesOnly;
-        bool messagesChanged = visibilityChanged || ShowPins != settings.ShowMessagePins;
+        bool visibilityChanged = false;
+        bool messagesChanged = ShowPins != settings.ShowMessagePins;
         ShowPins = settings.ShowMessagePins;
         Panels = Manual = FeedGroup.None;
         CanFilterUnread = HasStatistics = _showInteractions = false;
@@ -97,7 +95,7 @@ internal sealed class FeedSubscriptions
         }
         if (visibilityChanged)
         {
-            timeline.SetVisibleEvents(_visible, _captainOnly);
+            timeline.SetVisibleEvents(_visible);
         }
 
         return (messagesChanged, visibilityChanged);
