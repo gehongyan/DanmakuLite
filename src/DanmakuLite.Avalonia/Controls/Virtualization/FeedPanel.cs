@@ -21,6 +21,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     private Size _lastExtent;
     private double _lastOffset;
     private bool _publishing;
+    private FeedScroll? _motion;
 
     static FeedPanel()
     {
@@ -48,6 +49,10 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
         {
             if (!_publishing && value.Y != _view.Offset && !double.IsNaN(value.Y))
             {
+                if (_motion is { Pending: false })
+                {
+                    StopScrolling();
+                }
                 _view.ScrollTo(value.Y, Viewport.Height);
                 InvalidateMeasure();
             }
@@ -57,7 +62,34 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     private ItemContainerGenerator Generator => ItemContainerGenerator
         ?? throw new InvalidOperationException("消息面板尚未关联列表。");
 
-    internal IEnumerable<Control> GetVisibleItems() => _active.Keys;
+    internal bool IsWheelScrolling => _motion?.Active == true;
+
+    internal bool IsVisibleItem(object item)
+    {
+        double offset = _motion?.Offset ?? 0;
+        foreach (Control control in _active.Keys)
+        {
+            if (ReferenceEquals(control.DataContext, item))
+            {
+                return control.Bounds.Top + offset < Viewport.Height && control.Bounds.Bottom + offset > 0;
+            }
+        }
+        return false;
+    }
+
+    internal void PrepareWheel(double delta)
+    {
+        if (delta == 0 || !IsEffectivelyVisible || !Motion.Enabled(this)
+            || (delta > 0 ? Offset.Y <= 0 : Offset.Y + Viewport.Height >= Extent.Height))
+        {
+            return;
+        }
+        _motion ??= new FeedScroll(this, _view);
+        _motion.PrepareWheel();
+        InvalidateMeasure();
+    }
+
+    internal void StopScrolling() => _motion?.Stop();
 
     internal void Follow()
     {
@@ -67,6 +99,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
 
     protected override void OnItemsControlChanged(ItemsControl? oldValue)
     {
+        StopScrolling();
         _active.Clear();
         _pool.Clear();
         _spares = 0;
@@ -93,6 +126,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
         }
         else
         {
+            StopScrolling();
             foreach (FeedRow<Control> row in _active.Values)
             {
                 Recycle(row);
@@ -125,10 +159,15 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
         }
         Size previous = Viewport;
         Viewport = availableSize;
+        if (previous != Viewport || _motion is { Active: true } && !Motion.Enabled(this))
+        {
+            StopScrolling();
+        }
         _view.Layout(availableSize.Width, availableSize.Height, _measure);
+        _motion?.Measure();
         foreach (FeedRow<Control> row in _active.Values)
         {
-            if (row.Index < _view.First || row.Index >= _view.End)
+            if ((row.Index < _view.First || row.Index >= _view.End) && _motion?.Retains(row.Index) != true)
             {
                 Recycle(row);
             }
@@ -228,7 +267,14 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
             row.Container?.Arrange(new Rect(0, y, finalSize.Width, row.Height));
             y += row.Height;
         }
+        _motion?.Arrange(finalSize.Width);
         return finalSize;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        StopScrolling();
+        base.OnDetachedFromVisualTree(e);
     }
 
     protected override Control? ContainerFromIndex(int index) =>
@@ -270,6 +316,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
 
     protected override Control? ScrollIntoView(int index)
     {
+        StopScrolling();
         if ((uint)index >= (uint)_view.Count)
         {
             return null;

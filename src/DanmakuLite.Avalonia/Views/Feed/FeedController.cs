@@ -57,6 +57,7 @@ internal sealed class FeedController
 
     internal void Configure(bool compact)
     {
+        StopScrolling();
         Model.ApplyDisplay(_settings, compact);
         Subscriptions.Apply(_settings, Timeline);
         Rows.Apply();
@@ -71,6 +72,7 @@ internal sealed class FeedController
 
     internal void Show(MessagePane[] panes, bool split, FeedGroup? selected)
     {
+        StopScrolling();
         if (!split && _projection.Filter != selected)
         {
             // 单栏复用同一个列表。切换分类用一次重置，避免跨分类逐条删除和插入几百条历史。
@@ -97,6 +99,7 @@ internal sealed class FeedController
             _displaying = displaying;
             if (!displaying)
             {
+                StopScrolling();
                 _incoming.Cancel();
                 _projection.ClearTranslations();
             }
@@ -171,6 +174,7 @@ internal sealed class FeedController
 
     internal void TogglePause()
     {
+        StopScrolling();
         bool next = !Paused;
         foreach (MessagePane pane in _panes)
         {
@@ -194,8 +198,17 @@ internal sealed class FeedController
         Invalidate();
     }
 
+    private void StopScrolling()
+    {
+        foreach (MessagePane pane in _panes)
+        {
+            pane.Viewport.StopScrolling();
+        }
+    }
+
     internal void Close()
     {
+        StopScrolling();
         _incoming.Cancel();
         Rows.Layouts.Clear();
     }

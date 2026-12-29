@@ -96,7 +96,7 @@ internal sealed class MessagePane : UserControl
     }
 
     internal bool IsReading(ChatLine line) =>
-        IsEffectivelyVisible && _panel.GetVisibleItems().Any(control => ReferenceEquals(control.DataContext, line));
+        !Paused && IsEffectivelyVisible && _panel.IsVisibleItem(line);
 
     internal void SetPaused(bool value, bool notify = true)
     {
@@ -106,6 +106,10 @@ internal sealed class MessagePane : UserControl
         }
         Feed.Paused = value;
         _resume.IsVisible = value;
+        if (!_panel.IsWheelScrolling || !value && !AtEnd())
+        {
+            _panel.StopScrolling();
+        }
         if (!value)
         {
             _panel.Follow();
@@ -158,6 +162,11 @@ internal sealed class MessagePane : UserControl
 
     private void ScrollWheel(object? sender, PointerWheelEventArgs e)
     {
+        if (e.Delta.Y == 0 || e.KeyModifiers == KeyModifiers.Shift && e.Delta.X == 0)
+        {
+            return;
+        }
+        _panel.PrepareWheel(e.Delta.Y);
         if (e.Delta.Y > 0 && _panel.Extent.Height > _panel.Viewport.Height)
         {
             SetPaused(true);
@@ -172,6 +181,10 @@ internal sealed class MessagePane : UserControl
 
     private void KeyScroll(object? sender, KeyEventArgs e)
     {
+        if (e.Key is Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown)
+        {
+            _panel.StopScrolling();
+        }
         if (e.Key is Key.Up or Key.PageUp or Key.Home)
         {
             SetPaused(true);
