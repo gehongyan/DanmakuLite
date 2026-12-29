@@ -124,7 +124,7 @@ internal readonly struct RoomEventReader(
     private void RedPacket()
     {
         string? id = PositiveId(data, "lot_id");
-        string? sender = IsMystery(data) ? "神秘人" : Value(data, "sender_name", 64);
+        string? sender = IsMystery(data) ? "神秘人" : SenderName.Read(Text(data, "sender_name"));
         if (id == null && sender == null)
         {
             return;
@@ -204,7 +204,7 @@ internal readonly struct RoomEventReader(
         switch (command)
         {
             case "ROOM_BLOCK_MSG":
-                string? blocked = Value(data, "uname", 64) ?? Value(packet, "uname", 64);
+                string? blocked = SenderName.Read(Text(data, "uname")) ?? SenderName.Read(Text(packet, "uname"));
                 if (blocked == null && !(Number(data, "uid") > 0 || Number(packet, "uid") > 0))
                 {
                     return;
@@ -228,7 +228,7 @@ internal readonly struct RoomEventReader(
                 break;
             case "room_admin_entrance":
             case "ROOM_ADMIN_REVOKE":
-                string? admin = Value(packet, "uname", 64) ?? Value(data, "uname", 64);
+                string? admin = SenderName.Read(Text(packet, "uname")) ?? SenderName.Read(Text(data, "uname"));
                 if (command == "room_admin_entrance")
                 {
                     Emit(LiveEventKind.AdminAdd, admin == null ? "新增一名房管" : "被设为房管", admin);
@@ -253,7 +253,7 @@ internal readonly struct RoomEventReader(
         };
         string battle = stage switch
         {
-            "pre" => Join("PK 即将开始", Value(data, "uname", 64)),
+            "pre" => Join("PK 即将开始", SenderName.Read(Text(data, "uname"))),
             "start" => "PK 开始",
             _ => Join("PK 结束", Score(data))
         };
@@ -268,7 +268,9 @@ internal readonly struct RoomEventReader(
         string? id = null,
         string? withoutNames = null)
     {
-        if (Clean(text) is not { } body)
+        // 开奖、PK 文案拼接后可能额外包含最多三位参与者的昵称。
+        int limit = withoutNames == null ? 512 : 512 + 3 * SenderName.MaxLength;
+        if (Clean(text, limit) is not { } body)
         {
             return;
         }
@@ -294,7 +296,11 @@ internal readonly struct RoomEventReader(
             {
                 if (kind == LiveEventKind.Effect)
                 {
-                    name = Value(Field(user, "base"), "name", 64);
+                    name = SenderName.Read(Text(Field(user, "base"), "name"));
+                }
+                else if (name != null)
+                {
+                    name = SenderName.FromProfile(name, user, senderId, sender.IsAnonymous);
                 }
 
                 if (senderId > 0)

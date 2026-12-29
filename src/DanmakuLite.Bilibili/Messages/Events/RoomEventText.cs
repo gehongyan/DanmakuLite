@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
 namespace DanmakuLite.Bilibili.Messages.Events;
@@ -41,8 +42,8 @@ internal static class RoomEventText
             // 新旧红包名单都使用数组的第二项，天选名单则为对象。
             string? name = user.ValueKind == JsonValueKind.Array && user.GetArrayLength() >= 2
                 && user[1].ValueKind == JsonValueKind.String
-                    ? Clean(user[1].GetString(), 64)
-                    : Value(user, "uname", 64);
+                    ? SenderName.Read(user[1].GetString())
+                    : SenderName.Read(Text(user, "uname"));
             if (name != null)
             {
                 names.Add(name);

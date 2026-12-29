@@ -1,12 +1,12 @@
+using DanmakuLite.Bilibili.Messages.Senders;
+
 namespace DanmakuLite.Bilibili.Messages.Timeline;
 
 internal sealed class EntranceTracker(TimeProvider clock)
 {
     private const int UserLimit = 2_000;
     private static readonly TimeSpan PairWindow = TimeSpan.FromSeconds(2);
-    private readonly Dictionary<long, (LiveEventKind Kind, DateTimeOffset Sent, long Received, long Sequence)?> _users =
-    [
-        ];
+    private readonly Dictionary<long, PendingEntrance?> _users = [];
     private readonly Queue<long> _order = new();
     private readonly Dictionary<LiveEventKind, (LiveMessage Message, long Received, long Sequence)> _recent = [];
     private (bool Enter, bool Effect, bool Guard, bool CaptainOnly) _enabled = (true, true, true, false);
@@ -88,9 +88,18 @@ internal sealed class EntranceTracker(TimeProvider clock)
         _order.Clear();
     }
 
-    public bool Accept(TimelineEntry entry, out long replaced)
+    internal void CorrectRecentName(TimelineEntry entry)
     {
-        replaced = 0;
+        if (entry.Message.Event is { } kind && _recent.TryGetValue(kind, out var tip)
+            && tip.Sequence == entry.Sequence)
+        {
+            _recent[kind] = (entry.Message, tip.Received, tip.Sequence);
+        }
+    }
+
+    public bool Accept(TimelineEntry entry, out long paired)
+    {
+        paired = 0;
         LiveMessage message = entry.Message;
         if (message.Event is not { } kind)
         {
@@ -102,9 +111,7 @@ internal sealed class EntranceTracker(TimeProvider clock)
         if (_pair && uid > 0 && !message.IsAnonymous)
         {
             // 同次进场优先保留大航海通知，其余组合保留先到的一条。
-            if (_users.TryGetValue(
-                uid,
-                out (LiveEventKind Kind, DateTimeOffset Sent, long Received, long Sequence)? pending))
+            if (_users.TryGetValue(uid, out PendingEntrance? pending))
             {
                 if (pending is { } prior && prior.Kind != kind
                     && (prior.Sent - message.SentAt).Duration() <= PairWindow
@@ -114,12 +121,14 @@ internal sealed class EntranceTracker(TimeProvider clock)
                     _users[uid] = null;
                     if (kind != LiveEventKind.GuardEntry)
                     {
+                        // 保留原行，仅在原昵称可能需要补全时回查时间线。
+                        paired = prior.Abbreviated ? prior.Sequence : 0;
                         return false;
                     }
 
-                    replaced = prior.Sequence;
+                    paired = prior.Sequence;
                     if (_recent.TryGetValue(prior.Kind, out (LiveMessage Message, long Received, long Sequence) tip)
-                        && tip.Sequence == replaced)
+                        && tip.Sequence == paired)
                     {
                         _recent.Remove(prior.Kind);
                     }
@@ -134,9 +143,10 @@ internal sealed class EntranceTracker(TimeProvider clock)
 
                 _order.Enqueue(uid);
             }
-            if (replaced == 0)
+            if (paired == 0)
             {
-                _users[uid] = (kind, message.SentAt, received, entry.Sequence);
+                _users[uid] = new PendingEntrance(kind, message.SentAt, received, entry.Sequence,
+                    SenderName.IsAbbreviated(message.Nickname));
             }
         }
 

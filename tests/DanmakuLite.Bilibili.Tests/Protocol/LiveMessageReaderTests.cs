@@ -16,6 +16,9 @@ public sealed class LiveMessageReaderTests
 
     [Theory]
     [InlineData("用***", 7, false, "用***")]
+    [InlineData("显示...", 7, false, "显示名")]
+    [InlineData("显示...", 7, true, "显示...")]
+    [InlineData("显示…", 8, false, "显示…")]
     [InlineData("", 7, false, "显示名")]
     [InlineData("", 7, true, "")]
     [InlineData("", 8, false, "")]
@@ -35,6 +38,24 @@ public sealed class LiveMessageReaderTests
         Assert.Equal(new LiveMessage(MessageKind.Chat, expected, "[赞]", Now.AddSeconds(-2), "chat-345", UserId: 7)
         { IsAnonymous = mystery, Event = LiveEventKind.EmoticonChat },
             Assert.Single(Read(new { msg = packet })));
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(65)]
+    [InlineData(96)]
+    [InlineData(97)]
+    [InlineData(512)]
+    public void LongNamesSurviveChatGiftsAndInteractionFields(int length)
+    {
+        string name = new('海', length);
+        var data = new { uid = 7, uname = name, num = 1, giftName = "花", msg_type = 1 };
+        object[] chat = [Array.Empty<int>(), "晚安", new object[] { 7, name }];
+        Assert.Equal(name, Assert.Single(Read(new { cmd = "DANMU_MSG", info = chat })).Nickname);
+        foreach (string cmd in new[] { "ENTRY_EFFECT", "INTERACT_WORD", "SEND_GIFT", "ROOM_BLOCK_MSG" })
+        {
+            Assert.Equal(name, Assert.Single(Read(new { cmd, data })).Nickname);
+        }
     }
 
     [Theory]

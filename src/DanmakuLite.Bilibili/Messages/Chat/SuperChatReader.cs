@@ -19,9 +19,10 @@ internal static class SuperChatReader
         JsonElement sender = Field(data, "user_info");
         long senderId = Number(Field(data, "uid"));
         JsonElement user = Field(data, "uinfo");
-        SenderInfo identity = SenderInfo.Read(data, user, senderId);
+        SenderInfo identity = SenderInfo.IsHidden(sender) ? new(true, 0) : SenderInfo.Read(data, user, senderId);
         DateTimeOffset sent = SentAt(Number(Field(data, "start_time")), now);
-        string name = Name(Text(Field(sender, "uname")));
+        string display = SenderName.Read(Text(Field(sender, "uname"))) ?? "";
+        string name = SenderName.FromProfile(display, user, senderId, identity.IsAnonymous);
 
         return new(MessageKind.SuperChat, name, body, sent, $"sc-{id}", Price: price, UserId: senderId)
         {

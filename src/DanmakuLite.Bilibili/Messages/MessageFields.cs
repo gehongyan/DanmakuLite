@@ -6,9 +6,6 @@ namespace DanmakuLite.Bilibili.Messages;
 
 internal static class MessageFields
 {
-    internal static string Name(string? value) =>
-        value?.Trim() is { Length: > 0 and <= 96 } name ? name : "";
-
     internal static DateTimeOffset SentAt(long stamp, DateTimeOffset now)
     {
         if (stamp <= 0)

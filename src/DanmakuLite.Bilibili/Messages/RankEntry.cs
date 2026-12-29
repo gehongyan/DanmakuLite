@@ -18,7 +18,4 @@ public sealed record RankEntry(int Rank, string Name)
 
     /// <summary>陪伴榜的天数，其他榜单或未知时为空。</summary>
     public long? AccompanyDays { get; init; }
-
-    internal static string? DisplayName(string? name) =>
-        name?.Trim() is { Length: > 0 and <= 64 } label && !label.Any(char.IsControl) ? label : null;
 }

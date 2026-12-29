@@ -86,7 +86,7 @@ internal static class RoomStatisticReader
         }
 
         return Snapshot(users.EnumerateArray().Select(user =>
-            (Number(user, "rank") ?? 0, (string?)Text(user, "uname"), SenderInfo.IsHiddenRankUser(user),
+            (Number(user, "rank") ?? 0, (string?)SenderName.FromRank(user, "uname"), SenderInfo.IsHiddenRankUser(user),
                 Number(user, "score"))));
     }
 
@@ -108,7 +108,8 @@ internal static class RoomStatisticReader
             bool hidden = user.IsMystery || user.Profile?.Base?.IsMystery == true || user.Profile?.Anonymous != null;
             long? score = long.TryParse(user.Score, NumberStyles.None, CultureInfo.InvariantCulture, out long value)
                 ? value : null;
-            return ((long)user.Rank, user.Name, hidden, score);
+            string name = SenderName.FromProfile(user.Name ?? "", user.Profile, user.UserId, hidden);
+            return ((long)user.Rank, (string?)name, hidden, score);
         }));
     }
 
@@ -125,7 +126,7 @@ internal static class RoomStatisticReader
             }
 
             int index = (int)rank - 1;
-            string? label = hidden ? "神秘人" : RankEntry.DisplayName(name);
+            string? label = hidden ? "神秘人" : SenderName.Read(name);
             if (label != null && (hidden || entries[index] == null))
             {
                 entries[index] = new RankEntry((int)rank, label) { Score = score is >= 0 ? score : null };

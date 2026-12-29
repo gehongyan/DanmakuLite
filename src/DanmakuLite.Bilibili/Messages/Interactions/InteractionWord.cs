@@ -3,7 +3,7 @@ using ProtoBuf;
 
 namespace DanmakuLite.Bilibili.Messages.Interactions;
 
-// INTERACT_WORD_V2 的 data.pb。只读取消息中的显示名，不从嵌套个人信息恢复打码昵称。
+// INTERACT_WORD_V2 的 data.pb。展示名打码或匿名时不从个人资料补全。
 [ProtoContract]
 internal sealed class InteractionWord
 {

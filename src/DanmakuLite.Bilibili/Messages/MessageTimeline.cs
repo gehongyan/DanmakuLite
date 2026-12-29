@@ -1,4 +1,6 @@
+using DanmakuLite.Bilibili.Messages.Senders;
 using DanmakuLite.Bilibili.Messages.Timeline;
+
 namespace DanmakuLite.Bilibili.Messages;
 
 /// <summary>单个直播间的消息回看、已读与统计状态，由收包线程和界面共享。</summary>
@@ -496,7 +498,7 @@ public sealed class MessageTimeline
             TimelineKey = _timelineKey,
             IsMarkedRead = markedRead
         };
-        if (entry.IsEntrance && !AcceptEntrance(entry, ref pinOrder))
+        if (entry.IsEntrance && !AcceptEntrance(ref entry, ref pinOrder))
         {
             return;
         }
@@ -523,43 +525,79 @@ public sealed class MessageTimeline
         return message;
     }
 
-    private bool AcceptEntrance(TimelineEntry entry, ref long pinOrder)
+    private bool AcceptEntrance(ref TimelineEntry entry, ref long pinOrder)
     {
-        if (!_entrances.Accept(entry, out long replaced))
+        bool accept = _entrances.Accept(entry, out long paired);
+        if (paired == 0)
         {
-            return false;
-        }
-
-        if (replaced == 0)
-        {
-            return true;
+            return accept;
         }
 
         LinkedListNode<TimelineEntry>? node = _rows.Last;
-        while (node != null && node.Value.Sequence > replaced)
+        while (node != null && node.Value.Sequence > paired)
         {
             node = node.Previous;
         }
 
-        TimelineEntry? prior;
-        if (node != null && node.Value.Sequence == replaced)
+        if (node?.Value.Sequence != paired)
         {
-            prior = node.Value;
+            node = null;
+        }
+
+        TimelineEntry? prior = node?.Value ?? _pins.Find(paired);
+        if (prior == null)
+        {
+            return accept;
+        }
+
+        if (!accept)
+        {
+            // 特效先到，后续普通进场可能带有完整昵称。原地订正，不让旧提示跳回顶部或重新计时。
+            TimelineEntry corrected = CompleteEntranceName(prior, entry.Message.Nickname);
+            if (!ReferenceEquals(corrected, prior))
+            {
+                if (node != null)
+                {
+                    node.Value = corrected;
+                }
+                long order = prior.PinOrder;
+                Invalidate(prior);
+                if (order > 0)
+                {
+                    _pins.Restore(corrected, order);
+                }
+                Changed(order > 0);
+            }
+            return false;
+        }
+
+        entry = CompleteEntranceName(entry, prior.Message.Nickname);
+        if (node != null)
+        {
             _rows.Remove(node);
         }
-        else
-        {
-            prior = _pins.Find(replaced);
-        }
 
-        if (prior != null)
-        {
-            entry.IsMarkedRead = prior.IsMarkedRead;
-            pinOrder = prior.PinOrder;
-            Invalidate(prior);
-        }
-
+        entry.IsMarkedRead = prior.IsMarkedRead;
+        pinOrder = prior.PinOrder;
+        Invalidate(prior);
         return true;
+    }
+
+    private TimelineEntry CompleteEntranceName(TimelineEntry source, string candidate)
+    {
+        string name = SenderName.Complete(source.Message.Nickname, candidate);
+        if (name == source.Message.Nickname)
+        {
+            return source;
+        }
+
+        TimelineEntry result = new(source.Sequence, source.Message with { Nickname = name })
+        {
+            TimelineKey = _timelineKey,
+            IsMarkedRead = source.IsMarkedRead
+        };
+        _entrances.CorrectRecentName(result);
+        return result;
     }
 
     private void Append(TimelineEntry entry, bool hidden, long pinOrder, bool retain)

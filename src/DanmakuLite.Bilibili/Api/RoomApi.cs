@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using DanmakuLite.Bilibili.Authentication;
+using DanmakuLite.Bilibili.Messages.Senders;
 using static DanmakuLite.Bilibili.Api.ApiFields;
 
 namespace DanmakuLite.Bilibili.Api;
@@ -147,6 +148,10 @@ internal sealed class RoomApi(BilibiliTransport transport)
             if (string.IsNullOrWhiteSpace(name))
             {
                 name = Text(item, "nickname");
+            }
+            else if (SenderName.IsAbbreviated(name) && !SenderInfo.IsHidden(item))
+            {
+                name = SenderName.Complete(name, Text(item, "nickname"));
             }
 
             result.Add(new Room(roomId, uid, name, Text(item, "title"), live, Avatar(item)));

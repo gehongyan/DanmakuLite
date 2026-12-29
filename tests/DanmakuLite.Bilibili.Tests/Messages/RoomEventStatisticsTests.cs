@@ -71,6 +71,24 @@ public sealed class RoomEventStatisticsTests
     }
 
     [Fact]
+    public void RankingSummaryUsesOnlyAMatchingPublicLeaderName()
+    {
+        var row = new
+        {
+            uid = 7,
+            uname = "夏夜…",
+            rank = 1,
+            is_mystery = false,
+            uinfo = new { uid = 7, @base = new { name = "夏夜与繁星" } }
+        };
+        string First(object member) =>
+            Read("ONLINE_RANK_V2", new { online_list = new[] { member } })[LiveEventKind.Rank];
+        Assert.Equal("夏夜与繁星", First(row));
+        Assert.Equal("夏夜…", First(row with { uid = 8 }));
+        Assert.Equal("神秘人", First(row with { is_mystery = true }));
+    }
+
+    [Fact]
     public void RankingKeepsPublicPositionsAndNeverRestoresAnAnonymousName()
     {
         var data = new
@@ -81,7 +99,8 @@ public sealed class RoomEventStatisticsTests
                 new { rank = 2, uname = "不可见" }, new { rank = 2, is_mystery = 1 },
                 new { rank = "1", uname = "一" }, new { rank = 3, uname = "损坏\n昵称" },
                 new { rank = 4, uname = "不可见", anon = new { } }, new { rank = 4, uname = "不可见" },
-                new { rank = 6, uname = new string('字', 65) }, new { rank = long.MaxValue, uname = "越界" }
+                new { rank = 6, uname = new string('字', 65) }, new { rank = long.MaxValue, uname = "越界" },
+                new { rank = 7, uname = new string('字', 513) }
             }
         };
         List<LiveMessage> events = [];
@@ -92,7 +111,8 @@ public sealed class RoomEventStatisticsTests
         LiveMessage row = Assert.Single(events);
         Assert.Equal("一", row.Text);
         Assert.NotNull(row.Ranking);
-        Assert.Equal([new RankEntry(1, "一"), new(2, "神秘人"), new(4, "神秘人"), new(5, "五")], row.Ranking);
+        Assert.Equal([new RankEntry(1, "一"), new(2, "神秘人"), new(4, "神秘人"), new(5, "五"),
+            new(6, new string('字', 65))], row.Ranking);
     }
 
     [Fact]

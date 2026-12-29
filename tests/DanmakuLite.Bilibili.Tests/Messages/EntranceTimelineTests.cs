@@ -35,6 +35,52 @@ public sealed class EntranceTimelineTests
         Assert.Equal(next, history.RecentEntrance(Lifetime));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACompleteNameInEitherEntranceSurvivesPairingAndKeepsTheGuardActions(bool guardFirst)
+    {
+        MessageTimeline history = new(timeProvider: new MessageClock());
+        LiveMessage guard = Arrival(8, 10, LiveEventKind.GuardEntry) with { Nickname = "晨风与..." };
+        LiveMessage visitor = Arrival(8, 12) with { Nickname = "晨风与星辰相伴" };
+        history.Accept(guardFirst ? guard : visitor);
+        TimelineEntry prior = Assert.Single(history.Read());
+        history.SetRead(prior, true);
+        history.SetPinned(prior, true);
+        long order = prior.PinOrder;
+
+        history.Accept(guardFirst ? visitor : guard);
+
+        TimelineEntry entry = Assert.Single(history.Read());
+        Assert.Equal(guard with { Nickname = visitor.Nickname }, entry.Message);
+        Assert.Same(entry.Message, history.RecentEntrance(Lifetime));
+        Assert.Same(entry, Assert.Single(history.ReadPinned()));
+        Assert.Equal(order, entry.PinOrder);
+        Assert.True(entry.IsMarkedRead);
+    }
+
+    [Fact]
+    public void LateNameDoesNotReorderOrRestartAnEarlierEntrancePreview()
+    {
+        MessageClock clock = new();
+        MessageTimeline history = new(timeProvider: clock);
+        LiveMessage guard = Arrival(8, 0, LiveEventKind.GuardEntry) with { Nickname = "晚风…" };
+        LiveMessage other = Arrival(9, 1000);
+        history.Accept(guard);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        history.Accept(other);
+        history.Accept(Arrival(8, 1100) with { Nickname = "晚风拂过湖面" });
+
+        TimelineEntry[] rows = history.Read().ToArray();
+        Assert.Equal([1L, 2L], rows.Select(row => row.Sequence));
+        Assert.Equal(guard with { Nickname = "晚风拂过湖面" }, rows[0].Message);
+        Assert.Equal(other, history.RecentEntrance(Lifetime));
+        Assert.Same(rows[0].Message, history.RecentEntrance(Lifetime, LiveEventKind.GuardEntry));
+        clock.Advance(TimeSpan.FromSeconds(3));
+        Assert.Null(history.RecentEntrance(Lifetime, LiveEventKind.GuardEntry));
+        Assert.Equal(other, history.RecentEntrance(Lifetime));
+    }
+
     [Fact]
     public void PreviewChoosesLatestEligibleEntranceInReceiptOrderIncludingGuards()
     {

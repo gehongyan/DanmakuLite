@@ -35,7 +35,9 @@ internal static class GiftReader
         JsonElement payer = Field(data, "sender_uinfo");
         SenderInfo giftSender = SenderInfo.Read(data, payer, giftUid, Number(Field(data, "wealth_level")));
         FanMedal? badge = FanMedal.Read(Field(data, "medal_info"), payer, giftUid);
-        return CreateMessage(item, Text(Field(data, "uname")), giftUid, now, badge, box, giftSender);
+        string display = SenderName.Read(Text(Field(data, "uname"))) ?? "";
+        string name = SenderName.FromProfile(display, payer, giftUid, giftSender.IsAnonymous);
+        return CreateMessage(item, name, giftUid, now, badge, box, giftSender);
     }
 
     internal static void ReadBatch(JsonElement data, DateTimeOffset now, Action<LiveMessage> publish)
@@ -47,11 +49,13 @@ internal static class GiftReader
         }
 
         SenderInfo sender = SenderInfo.ReadProto(data, broadcast.Sender, broadcast.UserId);
+        string display = SenderName.Read(broadcast.Nickname) ?? "";
+        string name = SenderName.FromProfile(display, broadcast.Sender, broadcast.UserId, sender.IsAnonymous);
         FanMedal? medal = broadcast.Sender?.Medal?.Read() ?? broadcast.Medal?.Read();
         foreach (GiftItem item in broadcast.Gifts)
         {
             LiveMessage? message = CreateMessage(
-                item, broadcast.Nickname, broadcast.UserId, now, medal, broadcast.Box, sender);
+                item, name, broadcast.UserId, now, medal, broadcast.Box, sender);
             if (message != null)
             {
                 publish(message);
@@ -61,7 +65,7 @@ internal static class GiftReader
 
     private static LiveMessage? CreateMessage(
         GiftItem item,
-        string? nickname,
+        string nickname,
         long uid,
         DateTimeOffset now,
         FanMedal? medal,
@@ -81,7 +85,7 @@ internal static class GiftReader
         string? boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl)
             ? title
             : null;
-        return new(MessageKind.Gift, Name(nickname), label, SentAt(item.Timestamp, now), id,
+        return new(MessageKind.Gift, nickname, label, SentAt(item.Timestamp, now), id,
             (int)item.Count, price, uid)
         {
             IsAnonymous = sender.IsAnonymous,

@@ -104,6 +104,65 @@ public sealed class InteractionReaderTests
     }
 
     [Fact]
+    public void EntryEffectsUseTheFullPublicNameInsteadOfTheShortWelcomeCopy()
+    {
+        const string full = "远行的小船今天也在听歌";
+        var data = new
+        {
+            uid = 7,
+            copy_writing = "欢迎 <%远行的小船今...%> 进入直播间",
+            uinfo = new { uid = 7, @base = new { name = full }, guard = new { level = 3 } }
+        };
+        LiveMessage guard = Assert.Single(Read("ENTRY_EFFECT", data));
+        Assert.Equal(LiveEventKind.GuardEntry, guard.Event);
+        Assert.Equal(full, guard.Nickname);
+        Assert.Equal(guard, Assert.Single(Read("ENTRY_EFFECT_MUST_RECEIVE", data)));
+        Assert.Equal(full, Assert.Single(Read("ENTRY_EFFECT", new
+        {
+            data.uid,
+            data.copy_writing,
+            copy_writing_v2 = $"欢迎 <%{full}%>"
+        })).Nickname);
+    }
+
+    [Theory]
+    [InlineData("Listening…", 7, false, "ListeningToTheSea")]
+    [InlineData("Listening...", 7, false, "ListeningToTheSea")]
+    [InlineData("Listening...", 8, false, "Listening...")]
+    [InlineData("Listening...", 7, true, "Listening...")]
+    [InlineData("Listening***", 7, false, "Listening***")]
+    [InlineData("Listening", 7, false, "Listening")]
+    [InlineData("Another...", 7, false, "Another...")]
+    public void OnlyMatchingPublicNamesCanCompleteAnAbbreviation(
+        string display, int profileId, bool hidden, string expected)
+    {
+        var data = new
+        {
+            uid = 7,
+            uname = display,
+            uinfo = new { uid = profileId, @base = new { name = "ListeningToTheSea", is_mystery = hidden } }
+        };
+        Assert.Equal(expected, Assert.Single(Read("ENTRY_EFFECT", data)).Nickname);
+        Assert.Equal(expected, Assert.Single(Read("LIKE_INFO_V3_CLICK", data)).Nickname);
+    }
+
+    [Fact]
+    public void MarkupAndActionTextDoNotCountAgainstTheNameLimit()
+    {
+        string name = new('星', 512);
+        string notice = $"欢迎 <%{name}%> 进入直播间";
+        Assert.Equal(name, Assert.Single(Read("ENTRY_EFFECT", new { uid = 7, copy_writing = notice })).Nickname);
+        LiveMessage toast = Assert.Single(Read("USER_TOAST_MSG", new
+        {
+            uid = 7,
+            guard_level = 3,
+            toast_msg = $"<%{name}%> 续费了舰长"
+        }));
+        Assert.Equal(name, toast.Nickname);
+        Assert.Equal(LiveEventKind.GuardRenew, toast.Event);
+    }
+
+    [Fact]
     public void EntryEffectsSeparateTheDisplayedNameAndKeepMasking()
     {
         var data = new

@@ -16,6 +16,21 @@ public sealed class RoomEventReaderTests
     }
 
     [Fact]
+    public void ComposedNoticesPreserveEachLongPublicNameAndThePrivateSummary()
+    {
+        string[] names = [new('海', 220), new('风', 220), new('舟', 220)];
+        var data = new { id = 11, award_users = names.Select(uname => new { uname }) };
+        LiveMessage award = Assert.Single(Read("ANCHOR_LOT_AWARD", new { data }));
+        Assert.Equal($"天选开奖 · {string.Join("、", names)}中奖", award.Text);
+        Assert.Equal("天选开奖 · 3 人中奖", award.TextWithoutNames);
+        LiveMessage packet = Assert.Single(Read("POPULARITY_RED_POCKET_WINNER_LIST",
+            new { data = new { winner_info = new[] { new object[] { 7, names[0] } } } }));
+        Assert.Equal($"红包开奖 · {names[0]}中奖", packet.Text);
+        LiveMessage battle = Assert.Single(Read("PK_BATTLE_PRE", new { data = new { uname = names[0] } }));
+        Assert.Equal($"PK 即将开始 · {names[0]}", battle.Text);
+    }
+
+    [Fact]
     public void LotteryPhasesHaveDifferentKeysAndResultNamesAreBounded()
     {
         LiveMessage start = Assert.Single(Read("ANCHOR_LOT_START",

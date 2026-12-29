@@ -57,6 +57,22 @@ public sealed class RoomApiTests
     }
 
     [Fact]
+    public async Task FollowListPreservesTheFullPublicNicknameWhenTheOtherFieldIsShort()
+    {
+        ApiHandler handler = new();
+        handler.Queue("""
+            {"code":0,"data":{"list":[
+              {"uid":8,"uname":"远航...","nickname":"远航的纸飞机","room_id":501,"live_status":1},
+              {"uid":9,"uname":"夏***","nickname":"夏季的风","room_id":502,"live_status":1}
+            ]}}
+            """);
+        using BilibiliClient client = handler.SignedIn();
+        IReadOnlyList<Room> live = await client.GetLiveFollowingsAsync(default);
+        Assert.Equal(["远航的纸飞机", "夏***"], live.Select(room => room.Name));
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
     public async Task OnlineFollowingsSkipReplaysDuplicatesAndInvalidRoomNumbers()
     {
         ApiHandler handler = new();

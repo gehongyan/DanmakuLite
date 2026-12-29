@@ -69,8 +69,8 @@ internal static class RoomRankReader
             int rank = (int)number;
             JsonElement user = Field(entry, "uinfo");
             bool hidden = SenderInfo.IsHiddenRankUser(entry);
-            string? name = hidden ? "神秘人" : RankEntry.DisplayName(
-                audience ? Text(entry, "name") : Text(Field(user, "base"), "name"));
+            string? name = hidden ? "神秘人" : SenderName.Read(
+                audience ? SenderName.FromRank(entry, "name") : Text(Field(user, "base"), "name"));
             if (name == null || !hidden && rows.ContainsKey(rank))
             {
                 continue;

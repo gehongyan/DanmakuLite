@@ -75,6 +75,46 @@ public sealed class SenderInfoTests
     }
 
     [Fact]
+    public void GiftSuperChatAndRedPacketUseThePublicSenderNameWithoutUsingTheReceiver()
+    {
+        const string shortName = "远方的...";
+        const string full = "远方的灯火亮起来了";
+        var sender = new { uid = 7, @base = new { name = full } };
+        var data = new
+        {
+            uid = 7,
+            uname = shortName,
+            sender_uid = 7,
+            sender_name = shortName,
+            sender_uinfo = sender,
+            receiver_uinfo = new { uid = 8, @base = new { name = "远方的收礼人" } },
+            uinfo = sender,
+            user_info = new { uname = shortName, is_mystery = false },
+            is_mystery = false,
+            num = 1,
+            giftName = "礼物",
+            price = 30,
+            message = "加油",
+            id = 42
+        };
+        foreach (string cmd in new[] { "SEND_GIFT", "SUPER_CHAT_MESSAGE", "POPULARITY_RED_POCKET_START" })
+        {
+            Assert.Equal(full, Read(new { cmd, data }).Nickname);
+            LiveMessage masked = Read(new { cmd, data = data with { is_mystery = true } });
+            Assert.True(masked.IsAnonymous);
+            Assert.Equal(cmd == "POPULARITY_RED_POCKET_START" ? "神秘人" : shortName, masked.Nickname);
+        }
+
+        LiveMessage hidden = Read(new
+        {
+            cmd = "SUPER_CHAT_MESSAGE",
+            data = data with { user_info = data.user_info with { is_mystery = true } }
+        });
+        Assert.True(hidden.IsAnonymous);
+        Assert.Equal(shortName, hidden.Nickname);
+    }
+
+    [Fact]
     public void GiftAndGuardUseOnlyTheSenderAndLegacyGiftSupportsWealthLevel()
     {
         var sender = new { uid = 7, wealth = new { level = 24 } };
@@ -144,6 +184,37 @@ public sealed class SenderInfoTests
         Assert.Equal(LiveEventKind.EntryEffect, required.Event);
         var mismatch = data with { wealthy_info = new { uid = 8, level = 31 } };
         Assert.Equal(0, Read(new { cmd = "ENTRY_EFFECT", data = mismatch }).WealthLevel);
+    }
+
+    [Theory]
+    [InlineData("INTERACT_WORD_V2")]
+    [InlineData("SEND_GIFT_V2")]
+    [InlineData("ONLINE_RANK_V3")]
+    public void ProtobufShortNamesUseOnlyTheMatchingPublicProfile(string cmd)
+    {
+        // 展示名为 Sail...，用户资料中的 base.name 为 Sailing。
+        string ReadName(byte profileId, bool anonymous)
+        {
+            string profile = $"08{profileId:X2}12090A075361696C696E67" + (anonymous ? "4A00" : "");
+            string field = $"{profile.Length / 2:X2}{profile}";
+            string row = cmd switch
+            {
+                "INTERACT_WORD_V2" => "080712075361696C2E2E2E2801B201" + field,
+                "SEND_GIFT_V2" => "080712075361696C2E2E2E52071203E88AB118027A" + field,
+                _ => "080722075361696C2E2E2E280142" + field
+            };
+            if (cmd == "ONLINE_RANK_V3")
+            {
+                row = $"1A{row.Length / 2:X2}{row}";
+            }
+            string pb = Convert.ToBase64String(Convert.FromHexString(row));
+            LiveMessage message = Read(new { cmd, data = new { pb } });
+            return message.Kind == MessageKind.Statistic ? message.Text : message.Nickname;
+        }
+
+        Assert.Equal("Sailing", ReadName(7, false));
+        Assert.Equal("Sail...", ReadName(8, false));
+        Assert.Equal(cmd == "ONLINE_RANK_V3" ? "神秘人" : "Sail...", ReadName(7, true));
     }
 
     [Theory]

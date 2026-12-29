@@ -40,6 +40,24 @@ public sealed class RoomRankApiTests
         """;
 
     [Fact]
+    public async Task AudienceRankUsesTheMatchingPublicProfileForShortNames()
+    {
+        ApiHandler handler = new();
+        handler.Queue(Navigation);
+        handler.Queue("""
+            {"code":0,"data":{"count":3,"item":[
+              {"rank":1,"uid":11,"name":"晚风...","uinfo":{"uid":11,"base":{"name":"晚风拂过湖面"}}},
+              {"rank":2,"uid":12,"name":"晚风...","uinfo":{"uid":11,"base":{"name":"晚风拂过湖面"}}},
+              {"rank":3,"uid":13,"name":"晴天...","anon":{},"uinfo":{"uid":13,"base":{"name":"晴天与白云"}}}
+            ]}}
+            """);
+        using BilibiliClient client = handler.SignedIn();
+        RoomRankPage page = await client.GetRoomRankAsync(101, 202, RoomRankKind.Audience, 1, default);
+        Assert.Equal(["晚风拂过湖面", "晚风...", "神秘人"], page.Items.Select(row => row.Name));
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task AudienceShowsZeroesMasksAnonymousRowsAndKeepsCountIndependentOfThePublicList()
     {
         ApiHandler handler = new();

@@ -7,6 +7,8 @@ namespace DanmakuLite.Bilibili.Messages.Interactions;
 
 internal static class InteractionReader
 {
+    private const int MaxNoticeLength = 512 + SenderName.MaxLength;
+
     internal static void Read(string command, JsonElement packet, DateTimeOffset now, Action<LiveMessage> publish)
     {
         JsonElement data = Field(packet, "data");
@@ -49,7 +51,7 @@ internal static class InteractionReader
 
         JsonElement user = Field(data, "uinfo");
         long uid = word?.UserId ?? UserId(data, user);
-        string name = word != null ? Clean(word.Nickname) : Name(data, user);
+        string name = word != null ? SenderName.Read(word.Nickname) ?? "" : Name(data, user);
         if (uid < 0 || uid == 0 && name.Length == 0)
         {
             return null;
@@ -67,6 +69,10 @@ internal static class InteractionReader
         SenderInfo sender = word == null
             ? SenderInfo.Read(data, user, uid)
             : SenderInfo.ReadProto(data, word.Sender, uid);
+        if (word != null)
+        {
+            name = SenderName.FromProfile(name, word.Sender, uid, sender.IsAnonymous);
+        }
         return new(MessageKind.Interaction, name, text, SentAt(stamp, now), id, UserId: uid)
         {
             Event = kind,
@@ -90,7 +96,7 @@ internal static class InteractionReader
         JsonElement guard = Field(data, "guard_info");
         JsonElement pay = Field(data, "pay_info");
         long uid = UserId(data, sender);
-        string notice = Clean(Text(data, "toast_msg"), 512);
+        string notice = Clean(Text(data, "toast_msg"), MaxNoticeLength);
         string name = Name(data, sender, MarkedName(notice));
         if (uid < 0 || uid == 0 && name.Length == 0)
         {
@@ -150,9 +156,9 @@ internal static class InteractionReader
     {
         JsonElement user = Field(data, "uinfo");
         long uid = UserId(data, user);
-        string? display = command == "ENTRY_EFFECT" ? MarkedName(Text(data, "copy_writing"))
-            ?? MarkedName(Text(data, "copy_writing_v2")) : null;
-        string name = Name(data, user, display);
+        string name = command == "ENTRY_EFFECT"
+            ? Name(data, user, MarkedName(Text(data, "copy_writing")), MarkedName(Text(data, "copy_writing_v2")))
+            : Name(data, user);
         if (uid < 0 || uid == 0 && name.Length == 0)
         {
             return null;
@@ -218,17 +224,31 @@ internal static class InteractionReader
 
     private static long UserId(JsonElement data, JsonElement user) => Number(data, "uid") ?? Number(user, "uid") ?? 0;
 
-    private static string Name(JsonElement data, JsonElement user, string? display = null)
+    private static string Name(JsonElement data, JsonElement user, string? display = null, string? alternate = null)
     {
-        JsonElement profile = Field(user, "base");
-        string name = FirstLabel(Text(data, "uname"), Text(data, "username"), display);
-        if (name.Length > 0 || SenderInfo.IsHidden(data) || SenderInfo.IsHidden(user) || SenderInfo.IsHidden(profile)
-            || Number(data, "uid") is { } uid && uid != Number(user, "uid"))
+        string name = SenderName.Read(Text(data, "uname")) ?? SenderName.Read(Text(data, "username"))
+            ?? SenderName.Read(display) ?? SenderName.Read(alternate) ?? "";
+        if (name.Length > 0 && !SenderName.IsAbbreviated(name))
         {
             return name;
         }
 
-        return Clean(Text(profile, "name"));
+        JsonElement profile = Field(user, "base");
+        if (SenderInfo.IsHidden(data) || SenderInfo.IsHidden(user) || SenderInfo.IsHidden(profile))
+        {
+            return name;
+        }
+
+        if (name.Length == 0)
+        {
+            return Number(data, "uid") is { } id && id != Number(user, "uid")
+                ? "" : SenderName.Read(Text(profile, "name")) ?? "";
+        }
+
+        name = SenderName.FromProfile(name, user, UserId(data, user), anonymous: false);
+        name = SenderName.Complete(name, Text(data, "username"));
+        name = SenderName.Complete(name, display);
+        return SenderName.Complete(name, alternate);
     }
 
     private static string FirstLabel(string first, string second, string? fallback) =>
@@ -236,7 +256,7 @@ internal static class InteractionReader
 
     private static string? MarkedName(string text)
     {
-        if (text.Length > 512)
+        if (text.Length > MaxNoticeLength)
         {
             return null;
         }

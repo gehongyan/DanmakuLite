@@ -47,7 +47,8 @@ internal static class ChatMessageReader
         int guardLevel = identity.ReadGuardLevel(user, uid, Number(At(info, 7)));
         IReadOnlyList<ChatEmoticon>? emoticons = ChatEmoticon.Read(body, emote, details);
         bool emoticonOnly = standalone || ChatEmoticon.CoversBody(body, emoticons);
-        return new(MessageKind.Chat, Name(nickname), body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
+        string name = SenderName.FromProfile(SenderName.Read(nickname) ?? "", user, uid, identity.IsAnonymous);
+        return new(MessageKind.Chat, name, body, SentAt(Number(At(metadata, 4)), now), id, UserId: uid)
         {
             Event = mirrored ? LiveEventKind.Mirror : (guardLevel > 0, emoticonOnly) switch
             {
