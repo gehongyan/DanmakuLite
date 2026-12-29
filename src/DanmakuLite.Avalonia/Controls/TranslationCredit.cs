@@ -5,7 +5,8 @@ namespace DanmakuLite.Desktop.Controls;
 
 internal sealed class TranslationCredit : Border
 {
-    private static readonly Lazy<Bitmap> Logo = new(Load);
+    private static readonly Lazy<Bitmap> Logo = new(() => Load("GoogleTranslateShort"));
+    private static readonly Lazy<Bitmap> FullLogo = new(() => Load("GoogleTranslate"));
 
     static TranslationCredit()
     {
@@ -22,18 +23,23 @@ internal sealed class TranslationCredit : Border
         Ui.Hint(this, "Powered by Google Translate");
     }
 
-    internal void Show(bool visible)
+    internal void Show(bool visible, bool full = false)
     {
         if (visible)
         {
-            Child ??= new Image { Source = Logo.Value, Height = 12, Stretch = Stretch.Uniform };
+            Child ??= new Image
+            {
+                Source = full ? FullLogo.Value : Logo.Value,
+                Height = full ? 16 : 12,
+                Stretch = Stretch.Uniform
+            };
         }
         IsVisible = visible;
     }
 
-    private static Bitmap Load()
+    private static Bitmap Load(string name)
     {
-        const string path = "avares://DanmakuLite.Avalonia/Assets/GoogleTranslateShort.png";
+        string path = $"avares://DanmakuLite.Avalonia/Assets/{name}.png";
         using Stream stream = AssetLoader.Open(new Uri(path));
         return new Bitmap(stream);
     }

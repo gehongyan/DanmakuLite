@@ -1,62 +1,54 @@
-using Avalonia.Controls.Templates;
+using Avalonia.Automation;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Translation;
 
 namespace DanmakuLite.Desktop.Views.Tools;
 
 internal sealed class CaptionsPane : UserControl
 {
     private readonly SpeechController _speech;
-    private readonly ListBox _lines = new();
     private readonly Button _toggle;
-    private readonly TextBlock _hint = Ui.Text("", "subtle", true);
-    private readonly TextBlock _liveOnly = Ui.Text("", "mint", true);
+    private readonly TextBlock _status = Ui.Text("", "subtle");
+    private readonly TextBlock _idle = Ui.Text("", "subtle", true);
     private readonly Button _resume;
-    private readonly TranslationCredit _credit = new();
-    private readonly Func<bool>? _google;
-    private bool _follow = true;
-    private bool _scheduled;
+    private readonly CaptionHistory _history;
+    private readonly TranslationCredit _credit = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Padding = new Thickness(2, 1)
+    };
+    private readonly Func<TranslationMode> _mode;
 
     static CaptionsPane()
     {
-        PaddingProperty.OverrideDefaultValue<CaptionsPane>(new Thickness(9, 0, 6, 5));
+        PaddingProperty.OverrideDefaultValue<CaptionsPane>(new Thickness(10, 0, 6, 0));
+        ClipToBoundsProperty.OverrideDefaultValue<CaptionsPane>(true);
     }
 
-    internal CaptionsPane(SpeechController speech, Action toggle, DesktopActions desktop, Func<bool>? google = null)
+    internal CaptionsPane(SpeechController speech, Action toggle, DesktopActions desktop, Func<TranslationMode> mode)
     {
         _speech = speech;
-        _google = google;
-        _toggle = Ui.Button("", toggle, "link");
-        _resume = Ui.Button("最新", () =>
+        _mode = mode;
+        _history = new CaptionHistory(speech, desktop) { FontSize = 13 };
+        _history.ReviewChanged += () =>
         {
-            _follow = true;
-            Update();
-        }, "soft");
-        Grid bar = Ui.Row("*,Auto,Auto", _hint, _resume, _toggle);
-        _lines.ItemsSource = speech.CaptionLines;
-        _lines.ItemTemplate = new FuncDataTemplate<CaptionLine>((_, _) =>
-        {
-            TextBlock text = Ui.Text("", null, true);
-            TextBlock translation = Ui.Text("", "mint", true);
-            StackPanel pair = Ui.Stack(2, text, translation);
-            pair.Margin = new Thickness(1, 4);
-            pair.DataContextChanged += (_, _) =>
+            if (!_history.Reviewing)
             {
-                if (pair.DataContext is CaptionLine line)
-                {
-                    text.Text = line.Text;
-                    translation.Text = line.Translation;
-                    translation.IsVisible = !string.IsNullOrEmpty(line.Translation);
-                }
-            };
-            Ui.AttachMenu(pair, () =>
-            [
-                Ui.Menu("复制字幕", () => desktop.Copy(text.Text ?? ""), "\uE8C8")
-            ]);
-            return pair;
-        }, supportsRecycling: true);
-        _lines.AddHandler(ScrollViewer.ScrollChangedEvent, Scrolled);
-        Content = Ui.Rows("Auto,*,Auto,Auto", bar, _lines, _liveOnly, _credit);
+                _speech.ResumeCaptions();
+            }
+            Update();
+        };
+        _toggle = ActionButton("", toggle);
+        _resume = ActionButton("回到实时", _history.Resume);
+        AutomationProperties.SetName(_resume, "回到实时字幕");
+        _status.FontSize = 11;
+        _status.FontWeight = FontWeight.SemiBold;
+        _idle.TextAlignment = TextAlignment.Center;
+        _idle.Margin = new Thickness(3, 0, 7, 0);
+        _idle.TextTrimming = TextTrimming.CharacterEllipsis;
+        Grid bar = Ui.Row("*,Auto,Auto", new Panel { Children = { _status, _credit } }, _resume, _toggle);
+        Content = Ui.Rows("24,*", bar, new Panel { Children = { _idle, _history } });
         AttachedToVisualTree += (_, _) =>
         {
             _speech.Changed += Update;
@@ -65,35 +57,43 @@ internal sealed class CaptionsPane : UserControl
         DetachedFromVisualTree += (_, _) => _speech.Changed -= Update;
     }
 
-    private void Scrolled(object? sender, ScrollChangedEventArgs e)
+    private static Button ActionButton(string label, Action click)
     {
-        if (e.Source is ScrollViewer scroll && e.OffsetDelta.Y != 0 && e.ExtentDelta.Y == 0)
-        {
-            _follow = scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y < 1;
-            _resume.IsVisible = !_follow;
-        }
+        Button button = Ui.Button(label, click, "link");
+        button.Focusable = false;
+        button.MinHeight = 24;
+        button.FontSize = 12;
+        button.Padding = new Thickness(3, 0);
+        return button;
     }
 
     private void Update()
     {
-        _toggle.Content = _speech.Listening ? "停止字幕" : "开启字幕";
-        _hint.Text = _speech.Error ?? (_speech.Listening ? "实时字幕" : "字幕未开启");
-        _liveOnly.IsVisible = !string.IsNullOrEmpty(_speech.LiveOnlyTranslation);
-        _liveOnly.Text = _speech.LiveOnlyTranslation;
-        _credit.Show(_google?.Invoke() == true && (_liveOnly.IsVisible
-            || _speech.CaptionLines.Any(line => !string.IsNullOrEmpty(line.Translation))));
-        _resume.IsVisible = !_follow;
-        if (_follow && !_scheduled && _lines.ItemCount > 0)
+        _toggle.Content = _speech.Installing ? "字幕设置" : _speech.Listening ? "关闭字幕"
+            : _speech.Installed ? "开启字幕" : "安装字幕模型";
+        _idle.IsVisible = !_speech.Listening;
+        _history.IsVisible = _speech.Listening;
+        if (!_speech.Listening)
         {
-            _scheduled = true;
-            Dispatcher.UIThread.Post(() =>
-            {
-                _scheduled = false;
-                if (_follow && IsEffectivelyVisible && _lines.ItemCount > 0)
-                {
-                    _lines.ScrollIntoView(_lines.ItemCount - 1);
-                }
-            }, DispatcherPriority.Loaded);
+            _history.Reset();
+            _credit.Show(false);
+            _resume.IsVisible = false;
+            _status.IsVisible = true;
+            _status.Text = _speech.Installing ? $"正在安装 · {_speech.Percent}%"
+                : _speech.Error != null ? "字幕已停止" : "字幕未开启";
+            ToolTip.SetTip(_status, null);
+            _idle.Text = _speech.Error ?? (_speech.Installing ? "正在下载并安装字幕模型…"
+                : _speech.Installed ? "开启后在本机实时转写主播语音" : "安装本机语音模型后即可开启字幕");
+            ToolTip.SetTip(_idle, _speech.Error);
+            return;
         }
+
+        _history.Display();
+        TranslationMode mode = _mode();
+        _credit.Show(mode == TranslationMode.Google && _history.HasTranslations);
+        _status.IsVisible = !_credit.IsVisible;
+        _status.Text = _history.Title(mode);
+        ToolTip.SetTip(_status, _history.Hint(mode));
+        _resume.IsVisible = _history.Reviewing;
     }
 }

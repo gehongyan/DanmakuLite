@@ -268,7 +268,7 @@ public sealed class SettingsInteractionTests(UiHost ui)
             for (int i = 0; i < 4; i++)
             {
                 Button expand = strip.GetVisualDescendants().OfType<Button>()
-                    .Single(button => ToolTip.GetTip(button) is "展开字幕记录" or "收起字幕记录");
+                    .Single(button => ToolTip.GetTip(button) is "展开字幕列表" or "收起字幕列表");
                 expand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Flush(window);
                 Assert.Equal(i % 2 == 0, window.ClientSize.Height > singleLine);

@@ -5,6 +5,8 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
 {
     private bool _temporary;
     private bool _arranging;
+    private double _captionMinimum;
+    private IDisposable? _captionConstraint;
     private PixelPoint? _normalOrigin;
 
     internal void Initialize()
@@ -33,8 +35,10 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         }
 
         Point point = window.Position.ToPoint(window.RenderScaling);
+        double height = _captionMinimum > settings.Height && window.Height <= _captionMinimum
+            ? settings.Height : window.Height;
         if (settings.Left == point.X && settings.Top == point.Y
-            && settings.Width == window.Width && settings.Height == window.Height)
+            && settings.Width == window.Width && settings.Height == height)
         {
             return false;
         }
@@ -42,12 +46,44 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         settings.Left = point.X;
         settings.Top = point.Y;
         settings.Width = window.Width;
-        settings.Height = window.Height;
+        settings.Height = height;
         return true;
+    }
+
+    internal void SetCaptionMinimum(double minimum)
+    {
+        if (_temporary || _arranging || _captionMinimum == minimum)
+        {
+            return;
+        }
+
+        _arranging = true;
+        try
+        {
+            // 临时约束只在字幕显示期间生效。撤销时恢复样式，也不把自动增高写成用户的窗口高度。
+            _captionMinimum = minimum;
+            _captionConstraint?.Dispose();
+            _captionConstraint = minimum > window.MinHeight
+                ? window.SetValue(Window.MinHeightProperty, minimum, Avalonia.Data.BindingPriority.StyleTrigger)
+                : null;
+            double height = Math.Max(settings.Height, window.MinHeight);
+            if (window.Height != height)
+            {
+                window.Height = height;
+            }
+        }
+        finally
+        {
+            _arranging = false;
+        }
     }
 
     internal void Arrange(Screen page, bool mini)
     {
+        if (page != Screen.Chat || mini)
+        {
+            SetCaptionMinimum(0);
+        }
         bool temporary = mini || page is Screen.Settings or Screen.Login;
         if (!temporary && !_temporary)
         {

@@ -44,6 +44,7 @@ internal sealed class DesktopShell : IRoomHost
         Timeline.Composer.Expired += SessionExpired;
         Timeline.ExpandComposer += () => Commands.Invoke(ToolbarAction.Composer, Header);
         Timeline.ExitUnreadFilter += () => Commands.Invoke(ToolbarAction.OnlyUnread, Header);
+        Timeline.OpenCaptionSettings += () => Navigate(Screen.Settings);
         Timeline.Workspace.LayoutSaved += ScheduleSave;
         Timeline.Workspace.SettingsEdited += () =>
         {

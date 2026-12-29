@@ -77,6 +77,8 @@ internal sealed class MainWindow : Window
         Palette.SetTextRendering(this);
         ApplyTheme();
         Shell = new DesktopShell(this);
+        Shell.Timeline.CaptionMinimumChanged += height =>
+            _placement.SetCaptionMinimum(Shell.Page == Screen.Chat && !Shell.Mini ? height : 0);
         _miniBar = CreateMiniHandle();
         Grid pages = Ui.Row("Auto,*", _miniBar, _page);
         _main = Ui.Rows("Auto,*", Shell.Header, pages);

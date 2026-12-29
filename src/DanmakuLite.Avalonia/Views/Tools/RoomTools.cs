@@ -1,5 +1,6 @@
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Translation;
 using DanmakuLite.ViewModels.Rankings;
 
 namespace DanmakuLite.Desktop.Views.Tools;
@@ -11,7 +12,7 @@ internal sealed class RoomTools(ClientContext context, DesktopActions desktop, S
     private long _room;
     private long _anchor;
 
-    internal bool GoogleCaptions { get; set; }
+    internal TranslationMode CaptionMode { get; set; }
 
     internal void Attach(long room, long anchor)
     {
@@ -38,7 +39,7 @@ internal sealed class RoomTools(ClientContext context, DesktopActions desktop, S
     {
         FeedGroup.Rank => new RankPane(_audience, desktop),
         FeedGroup.GuardMembers => new RankPane(_members, desktop),
-        FeedGroup.Captions => new CaptionsPane(speech, toggle, desktop, () => GoogleCaptions),
+        FeedGroup.Captions => new CaptionsPane(speech, toggle, desktop, () => CaptionMode),
         _ => throw new ArgumentOutOfRangeException(nameof(group))
     };
 }

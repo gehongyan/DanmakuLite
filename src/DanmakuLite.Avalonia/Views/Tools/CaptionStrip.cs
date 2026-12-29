@@ -1,47 +1,98 @@
+using Avalonia.Automation;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Desktop.Views.Workspace;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Translation;
+using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite.Desktop.Views.Tools;
 
 internal sealed class CaptionStrip : UserControl
 {
     private readonly SpeechController _speech;
-    private readonly TextBlock _line = Ui.Text("", null, true);
-    private readonly TextBlock _translation = Ui.Text("", "mint", true);
-    private readonly Button _behind;
+    private readonly TextBlock _label = Ui.Text("字幕", "mint");
+    private readonly TextBlock _line = Ui.Text("", wrap: true);
+    private readonly TextBlock _details = Ui.Text("", wrap: true);
+    private readonly Grid _mark = Ui.TranslationMark();
+    private readonly Button _resume;
     private readonly Button _expand;
-    private readonly Grid _body;
-    private readonly StackPanel _current;
+    private readonly CaptionHistory _history;
+    private readonly TranslationCredit _credit = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Padding = new Thickness(2),
+        Margin = new Thickness(0, 4, 0, 0)
+    };
     private readonly DesktopActions _desktop;
     private readonly ChatWorkspace _workspace;
-    private readonly Action _toggle;
-    private CaptionsPane? _history;
-    internal bool ShowOriginal { get; set; }
+    private double _wheel;
 
-    internal CaptionStrip(SpeechController speech, ChatWorkspace workspace, Action toggle, DesktopActions desktop)
+    internal TranslationRoute Route { get; set; } = new();
+    internal bool Expanded => _history.IsVisible;
+    internal bool GoogleCredit => IsVisible && Route.Mode == TranslationMode.Google
+        && (Expanded ? _history.HasTranslations : _speech.Translation != null);
+    internal event Action? LayoutRequested;
+
+    static CaptionStrip()
+    {
+        PaddingProperty.OverrideDefaultValue<CaptionStrip>(new Thickness(11, 2, 5, 2));
+    }
+
+    internal CaptionStrip(SpeechController speech, ChatWorkspace workspace, DesktopActions desktop)
     {
         _speech = speech;
         _workspace = workspace;
-        _toggle = toggle;
         _desktop = desktop;
-        _line.MaxLines = 3;
-        _translation.MaxLines = 3;
-        _behind = Ui.Button("", speech.ResumeCaptions, "link");
-        _expand = Ui.Icon("\uE70E", "展开字幕记录", ToggleHistory);
-        _current = Ui.Stack(1, _line, _translation);
-        _current.VerticalAlignment = VerticalAlignment.Center;
-        _body = Ui.Row("*,Auto,Auto", _current, _behind, _expand);
-        Border strip = new() { Child = _body, Padding = new Thickness(12, 5, 6, 5) };
-        strip.Bind(Border.BackgroundProperty, strip.GetResourceObservable("Input"));
-        Content = strip;
-        IsVisible = false;
-        _line.PointerWheelChanged += (_, e) =>
+        _history = new CaptionHistory(speech, desktop) { IsVisible = false };
+        _history.ReviewChanged += () =>
         {
-            speech.ScrollCaptions(Math.Sign(e.Delta.Y));
-            e.Handled = true;
+            if (!_history.Reviewing)
+            {
+                _speech.ResumeCaptions();
+            }
+            DisplayHistory();
         };
+
+        _mark.Margin = new Thickness(0, 0, 5, 0);
+        _label.FontSize = 11;
+        _label.FontWeight = FontWeight.SemiBold;
+        _label.Margin = new Thickness(0, 0, 8, 0);
+        _line.TextTrimming = TextTrimming.CharacterEllipsis;
+        _line.LineHeight = 18;
+        _details.MaxWidth = 360;
+        ToolTip.SetTip(_line, new ToolTip
+        {
+            IsHitTestVisible = false,
+            Content = Ui.Stack(0, _details, _credit)
+        });
+        ToolTip.SetPlacement(_line, PlacementMode.Top);
+        _resume = Ui.Button("回到实时", Resume, "link");
+        AutomationProperties.SetName(_resume, "回到实时字幕");
+        _resume.Focusable = false;
+        _resume.FontWeight = FontWeight.SemiBold;
+        _resume.Padding = new Thickness(3, 0);
+        _resume.Margin = new Thickness(3, 0, 0, 0);
+        _resume.FontSize = 11;
+        _resume.Height = _resume.MinHeight = 22;
+        _expand = ActionButton("\uE70D", "展开字幕列表", ToggleHistory);
+        Button stop = ActionButton("\uE711", "关闭实时字幕", speech.Stop);
+        Grid bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", _mark, _label, _line, _resume, _expand, stop);
+        Content = Ui.Rows("Auto,Auto", bar, _history);
+        Bind(BackgroundProperty, this.GetResourceObservable("AccentPanel"));
         Ui.AttachMenu(this, Menu);
+        AddHandler(PointerWheelChangedEvent, Review, RoutingStrategies.Tunnel);
+    }
+
+    private static Button ActionButton(string symbol, string label, Action click)
+    {
+        Button button = Ui.Icon(symbol, label, click);
+        button.Content = Ui.Glyph(symbol, 11);
+        button.Width = 24;
+        button.Height = button.MinHeight = 22;
+        button.Focusable = false;
+        return button;
     }
 
     private IEnumerable<Control> Menu()
@@ -57,50 +108,133 @@ internal sealed class CaptionStrip : UserControl
         }
     }
 
-    internal void Update(double size, bool mini, bool compact)
+    internal void Update(CaptionLayout layout, Size window, bool badge, bool alert)
     {
-        bool separate = !mini && (_workspace.Tools & FeedGroup.Captions) != 0;
-        IsVisible = !separate && (_speech.Listening || !mini && _speech.StreamError);
+        IsVisible = layout.Visible;
+        if (!IsVisible || !_speech.Listening)
+        {
+            SetExpanded(false);
+            _wheel = 0;
+        }
         if (!IsVisible)
         {
-            if (_history != null)
-            {
-                ToggleHistory();
-            }
             return;
         }
-        bool single = mini || compact;
-        _line.MaxLines = _translation.MaxLines = single ? 1 : 3;
-        _line.TextTrimming = _translation.TextTrimming = TextTrimming.CharacterEllipsis;
-        _line.FontSize = size;
-        _line.Text = _speech.StreamError ? _speech.Error : _speech.TranslationOriginal;
-        _translation.Text = _speech.Translation;
-        _translation.IsVisible = !string.IsNullOrEmpty(_translation.Text);
-        _line.IsVisible = ShowOriginal && !single || !_translation.IsVisible;
+
         _expand.IsVisible = _speech.Listening;
-        if (!_speech.Listening && _history != null)
+        _line.IsVisible = !Expanded;
+        if (Expanded)
         {
-            ToggleHistory();
+            _history.Height = layout.ListHeight(window.Height, badge || GoogleCredit, alert);
+            _history.Display();
+            DisplayHistory();
         }
-        _behind.IsVisible = _speech.CaptionsBehind != 0;
-        _behind.Content = $"最新 +{_speech.CaptionsBehind}";
+        else
+        {
+            DisplayLine(layout, window.Width);
+        }
+    }
+
+    private void DisplayHistory()
+    {
+        _resume.IsVisible = _history.Reviewing;
+        _mark.IsVisible = false;
+        _label.IsVisible = true;
+        _label.Text = _history.Title(Route.Mode);
+        ToolTip.SetTip(_label, _history.Hint(Route.Mode));
+    }
+
+    private void DisplayLine(CaptionLayout layout, double width)
+    {
+        int behind = _speech.CaptionsBehind;
+        bool reviewing = behind > 0;
+        string text = _speech.Error ?? _speech.Caption;
+        string? translated = _speech.Translation;
+        string original = _speech.TranslationOriginal;
+        _resume.IsVisible = reviewing;
+        _mark.IsVisible = translated != null;
+        _label.IsVisible = !layout.Strip && (reviewing ? !layout.Compact : translated == null);
+        _label.Text = reviewing ? $"{behind} 句前" : "字幕";
+        ToolTip.SetTip(_label, "上滚回看字幕，下滚返回最新一句");
+        string pair = translated == null ? text : $"{translated}\n{original}";
+        if (_speech.TranslationError is { } message)
+        {
+            pair += $"\n{message}";
+        }
+        _details.Text = !_speech.Listening ? text : pair + "\n"
+            + (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
+        _credit.Show(GoogleCredit, full: true);
+        _line.Classes.Set("caption-error", _speech.Error != null);
+        _line.MaxHeight = layout.SingleLine ? 18 : 36;
+        if (translated == null)
+        {
+            _line.TextWrapping = layout.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
+            _line.Text = reviewing ? text.ReplaceLineEndings(" ") : layout.Fit(text, width - 24);
+        }
+        else
+        {
+            bool both = Route.ShowOriginal && !layout.SingleLine;
+            CaptionLayout line = layout with { Compact = both || layout.SingleLine };
+            _line.TextWrapping = line.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
+            _line.Text = line.Fit(translated, width - 44) + (both ? "\n" + line.Fit(original, width - 44) : "");
+        }
+    }
+
+    private void Review(object? sender, PointerWheelEventArgs e)
+    {
+        if (!_speech.Listening || Expanded || e.Delta.Y == 0)
+        {
+            return;
+        }
+        e.Handled = true;
+        if (Math.Sign(e.Delta.Y) != Math.Sign(_wheel))
+        {
+            _wheel = 0;
+        }
+        _wheel += e.Delta.Y;
+        int steps = (int)_wheel;
+        _wheel -= steps;
+        _speech.ScrollCaptions(steps);
+    }
+
+    private void Resume()
+    {
+        _wheel = 0;
+        if (Expanded)
+        {
+            _history.Resume();
+        }
+        _speech.ResumeCaptions();
     }
 
     private void ToggleHistory()
     {
-        if (_history == null)
+        if (!_speech.Listening)
         {
-            _history = new CaptionsPane(_speech, _toggle, _desktop) { Height = 128 };
-            _body.Children[0] = _history;
-            _expand.Content = Ui.Glyph("\uE70D");
-            Ui.Hint(_expand, "收起字幕记录");
+            return;
         }
-        else
+        _wheel = 0;
+        SetExpanded(!Expanded);
+        if (!Expanded)
         {
-            _history = null;
-            _body.Children[0] = _current;
-            _expand.Content = Ui.Glyph("\uE70E");
-            Ui.Hint(_expand, "展开字幕记录");
+            _speech.ResumeCaptions();
         }
+        LayoutRequested?.Invoke();
+    }
+
+    private void SetExpanded(bool value)
+    {
+        if (Expanded == value)
+        {
+            return;
+        }
+        _history.IsVisible = value;
+        if (!value)
+        {
+            _history.Reset();
+        }
+        _expand.Content = Ui.Glyph(value ? "\uE70E" : "\uE70D", 11);
+        _expand.Classes.Set("active", value);
+        Ui.Hint(_expand, value ? "收起字幕列表" : "展开字幕列表");
     }
 }

@@ -5,12 +5,15 @@ using DanmakuLite.Desktop.Views.Workspace;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Shell;
 using DanmakuLite.Translation;
+using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite.Desktop.Views.Feed;
 
 internal sealed class ChatPage : UserControl, IRoomChat
 {
     private readonly ClientContext _context;
+    private readonly Window _owner;
+    private readonly SpeechController _speech;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private readonly RoomTools _tools;
     private readonly StatisticsStrip _statistics;
@@ -27,17 +30,29 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private bool _visible;
     private readonly TranslationCredit _credit = new() { Margin = new Thickness(6, 2) };
     private bool _googleIncoming;
-    private bool _googleCaptions;
 
     internal ChatPage(Window owner, ClientContext context, DesktopActions desktop, SpeechController speech,
         Action toggleCaptions, Action<string> toast)
     {
         _context = context;
+        _owner = owner;
+        _speech = speech;
         Feed = new FeedController(context, desktop, toast);
-        _tools = new RoomTools(context, desktop, speech, toggleCaptions);
+        _tools = new RoomTools(context, desktop, speech, () =>
+        {
+            if (speech.Installing)
+            {
+                OpenCaptionSettings?.Invoke();
+            }
+            else
+            {
+                toggleCaptions();
+            }
+        });
         Workspace = new ChatWorkspace(owner, context.Settings, Feed, _tools, toast);
         _statistics = new StatisticsStrip(Workspace, _tools);
-        _captions = new CaptionStrip(speech, Workspace, toggleCaptions, desktop);
+        _captions = new CaptionStrip(speech, Workspace, desktop);
+        _captions.LayoutRequested += RefreshSpeech;
         Composer = new ChatComposer(context, Feed.Model);
         _expand = Ui.Button("展开发送框", () => ExpandComposer?.Invoke(), "link");
         _expand.FontSize = 12;
@@ -65,7 +80,14 @@ internal sealed class ChatPage : UserControl, IRoomChat
         DockPanel messages = new() { Children = { _arrival, Workspace } };
         Content = Ui.Rows("Auto,Auto,Auto,Auto,*,Auto,Auto,Auto",
             Workspace.TabHost, _clearUnread, _statistics, _status, messages, _captions, _credit, editor);
-        SizeChanged += (_, e) => _statistics.Resize(e.NewSize.Height);
+        SizeChanged += (_, e) =>
+        {
+            _statistics.Resize(e.NewSize.Height);
+            if (_captions.IsVisible)
+            {
+                RefreshSpeech();
+            }
+        };
         _clock.Tick += (_, _) => Tick();
         Configure(false, false);
     }
@@ -73,6 +95,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
     internal event Action? Retry;
     internal event Action? ExpandComposer;
     internal event Action? ExitUnreadFilter;
+    internal event Action? OpenCaptionSettings;
+    internal event Action<double>? CaptionMinimumChanged;
     internal ChatWorkspace Workspace { get; }
     internal FeedController Feed { get; }
     internal ChatComposer Composer { get; }
@@ -97,6 +121,10 @@ internal sealed class ChatPage : UserControl, IRoomChat
         ToolTip.SetTip(_problem, problem);
         _retry.IsVisible = retry;
         _status.IsVisible = !string.IsNullOrEmpty(problem) && !_strip;
+        if (_captions.Expanded)
+        {
+            RefreshSpeech();
+        }
     }
 
     internal void Configure(bool compact, bool strip)
@@ -155,15 +183,24 @@ internal sealed class ChatPage : UserControl, IRoomChat
     internal void ApplyTranslation(TranslationProfile profile)
     {
         _googleIncoming = profile.Incoming.Mode == TranslationMode.Google;
-        _tools.GoogleCaptions = _googleCaptions = profile.Captions.Mode == TranslationMode.Google;
-        _captions.ShowOriginal = profile.Captions.ShowOriginal;
+        _tools.CaptionMode = profile.Captions.Mode;
+        _captions.Route = profile.Captions;
         RefreshSpeech();
     }
 
     internal void RefreshSpeech()
     {
-        _captions.Update(Feed.Model.TextSize, _strip, _compact);
-        _credit.Show(!_strip && _googleIncoming || _googleCaptions && _captions.IsVisible);
+        bool separate = !_strip && (Workspace.Tools & FeedGroup.Captions) != 0;
+        var subscriptions = Feed.Subscriptions;
+        bool entrance = subscriptions.UsesPreview(LiveEventKind.Enter)
+            || subscriptions.UsesPreview(LiveEventKind.EntryEffect)
+            || subscriptions.UsesPreview(LiveEventKind.GuardEntry);
+        double extra = (subscriptions.HasStatistics ? 26 : 0) + (entrance ? 30 : 0);
+        CaptionLayout layout = new(_strip, _compact, !separate && _speech.Listening,
+            !separate && _speech.StreamError, extra);
+        _captions.Update(layout, _owner.ClientSize, _googleIncoming, _status.IsVisible);
+        _credit.Show(!_strip && _googleIncoming || _captions.GoogleCredit);
+        CaptionMinimumChanged?.Invoke(!_strip && layout.Visible ? layout.MinimumHeight(_captions.Expanded) : 0);
     }
 
     private void ShowEntry(LiveMessage? entry)
