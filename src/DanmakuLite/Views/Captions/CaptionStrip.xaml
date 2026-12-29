@@ -71,7 +71,11 @@
                     </TextBlock.ToolTip>
                 </TextBlock>
             </DockPanel>
-            <views:CaptionList x:Name="CaptionRows" Visibility="Collapsed"/>
+            <Grid>
+                <views:CaptionList x:Name="CaptionRows" Visibility="Collapsed"/>
+                <Thumb x:Name="HistoryGrip" Visibility="Collapsed" Style="{StaticResource CaptionGrip}"
+                       AutomationProperties.Name="调整字幕高度"/>
+            </Grid>
         </StackPanel>
     </Border>
 </UserControl>

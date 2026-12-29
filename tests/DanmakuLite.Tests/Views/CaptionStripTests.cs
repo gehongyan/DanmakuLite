@@ -84,6 +84,8 @@ public sealed class CaptionStripTests(WpfTestHost host)
             {
                 CaptionStrip bar = new();
                 CaptionLayout layout = new(mini, false, true, false);
+                double preferred = 0;
+                bar.HeightRequested += height => preferred = height;
                 TranslationRoute translation = new(TranslationMode.Baidu);
                 bar.Prepare(speech, true);
                 bar.Display(layout, translation, 336, 0);
@@ -99,11 +101,21 @@ public sealed class CaptionStripTests(WpfTestHost host)
                     bar.Arrange(new Rect(0, 0, 336, 230));
                     bar.UpdateLayout();
                     Assert.Equal(144, bar.CaptionRows.Height);
+                    Assert.Equal(mini ? Visibility.Collapsed : Visibility.Visible, bar.HistoryGrip.Visibility);
+                    if (!mini)
+                    {
+                        Assert.Equal(8, bar.HistoryGrip.ActualHeight);
+                        Assert.Equal(136, bar.CaptionRows.Rows.ActualHeight);
+                        DragDeltaEventArgs drag = new(0, 28) { RoutedEvent = Thumb.DragDeltaEvent };
+                        bar.HistoryGrip.RaiseEvent(drag);
+                        Assert.Equal(172, preferred);
+                    }
                     Assert.Equal("百度 · 回看仅原文", bar.CaptionLabel.Text);
                     Assert.Same(speech.CaptionLines, bar.CaptionRows.Rows.ItemsSource);
                     Assert.True(VirtualizingPanel.GetIsVirtualizing(bar.CaptionRows.Rows));
                     Click(bar.ExpandCaptions);
                     Assert.False(bar.Expanded);
+                    Assert.Equal(Visibility.Collapsed, bar.HistoryGrip.Visibility);
                     Assert.Null(bar.CaptionRows.Rows.ItemsSource);
                 }
 

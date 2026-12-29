@@ -21,6 +21,8 @@ internal sealed class AppSettings
     public double? Top { get; set; }
     public double Width { get; set; } = DefaultWidth;
     public double Height { get; set; } = DefaultHeight;
+    // 0 表示按窗口可用空间自动安排字幕历史。
+    public double CaptionHistoryHeight { get; set; }
     public bool OnTop { get; set; } = true;
     public int Opacity { get; set; } = 80;
     public int ForegroundOpacity { get; set; } = 100;

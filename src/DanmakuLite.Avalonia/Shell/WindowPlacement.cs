@@ -170,6 +170,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
     {
         settings.Width = AppSettings.DefaultWidth;
         settings.Height = AppSettings.DefaultHeight;
+        settings.CaptionHistoryHeight = 0;
         var screen = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
         PixelRect work = screen?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
         double scale = screen?.Scaling ?? 1;

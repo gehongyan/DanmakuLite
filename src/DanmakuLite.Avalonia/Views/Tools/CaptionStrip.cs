@@ -19,6 +19,7 @@ internal sealed class CaptionStrip : UserControl
     private readonly Button _resume;
     private readonly Button _expand;
     private readonly CaptionHistory _history;
+    private readonly Thumb _grip = new() { IsVisible = false };
     private readonly TranslationCredit _credit = new()
     {
         HorizontalAlignment = HorizontalAlignment.Left,
@@ -32,9 +33,11 @@ internal sealed class CaptionStrip : UserControl
 
     internal TranslationRoute Route { get; set; } = new();
     internal bool Expanded => _history.IsVisible;
+    internal double HistoryHeight => _history.Height;
     internal bool GoogleCredit => IsVisible && Route.Mode == TranslationMode.Google
         && (Expanded ? _history.HasTranslations : _speech.Translation != null);
     internal event Action? LayoutRequested;
+    internal event Action<double>? HeightRequested;
 
     static CaptionStrip()
     {
@@ -80,11 +83,48 @@ internal sealed class CaptionStrip : UserControl
         _expand = ActionButton("\uE70D", "展开字幕列表", ToggleHistory);
         Button stop = ActionButton("\uE711", "关闭实时字幕", speech.Stop);
         Grid bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", _mark, _label, _line, _resume, _expand, stop);
-        Content = Ui.Rows("Auto,Auto", bar, _history);
+        ConfigureGrip();
+        Content = Ui.Rows("Auto,Auto", bar, new Panel { Children = { _history, _grip } });
         Bind(BackgroundProperty, this.GetResourceObservable("AccentPanel"));
         Ui.AttachMenu(this, Menu);
         AddHandler(PointerWheelChangedEvent, Review, RoutingStrategies.Tunnel);
     }
+
+    private void ConfigureGrip()
+    {
+        _grip.Bind(ThemeProperty, _grip.GetResourceObservable("CaptionGrip"));
+        AutomationProperties.SetName(_grip, "调整字幕高度");
+        ToolTip.SetTip(_grip, CaptionLayout.ResizeHint);
+        _grip.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(_grip).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
+            {
+                e.Handled = true;
+            }
+            else if (e.ClickCount == 2)
+            {
+                e.Handled = true;
+                HeightRequested?.Invoke(0);
+            }
+        }, RoutingStrategies.Tunnel);
+        _grip.DragDelta += (_, e) => AdjustHeight(e.Vector.Y);
+        _grip.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Home)
+            {
+                e.Handled = true;
+                HeightRequested?.Invoke(0);
+            }
+            else if (e.Key is Key.Up or Key.Down)
+            {
+                e.Handled = true;
+                AdjustHeight(e.Key == Key.Up ? -4 : 4);
+            }
+        };
+    }
+
+    private void AdjustHeight(double delta) =>
+        HeightRequested?.Invoke(CaptionLayout.ResizeHistory(_history.Bounds.Height, delta));
 
     private static Button ActionButton(string symbol, string label, Action click)
     {
@@ -109,7 +149,7 @@ internal sealed class CaptionStrip : UserControl
         }
     }
 
-    internal void Update(CaptionLayout layout, Size window, bool badge, bool alert)
+    internal void Update(CaptionLayout layout, Size window, bool badge, bool alert, double preferredHeight = 0)
     {
         IsVisible = layout.Visible;
         if (!IsVisible || !_speech.Listening || layout.Strip != _mini)
@@ -127,7 +167,9 @@ internal sealed class CaptionStrip : UserControl
         _line.IsVisible = !Expanded;
         if (Expanded)
         {
-            _history.Height = layout.ListHeight(window.Height, badge || GoogleCredit, alert);
+            _grip.IsVisible = !layout.Strip;
+            _history.Padding = layout.Strip ? default : new Thickness(0, 0, 0, 8);
+            _history.Height = layout.ListHeight(window.Height, badge || GoogleCredit, alert, preferredHeight);
             _history.Display();
             DisplayHistory();
         }
@@ -224,6 +266,7 @@ internal sealed class CaptionStrip : UserControl
         _history.IsVisible = value;
         if (!value)
         {
+            _grip.IsVisible = false;
             _history.Reset();
         }
         _expand.Content = Ui.Glyph(value ? "\uE70E" : "\uE70D", 11);

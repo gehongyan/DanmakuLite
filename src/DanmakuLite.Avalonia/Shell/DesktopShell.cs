@@ -46,6 +46,7 @@ internal sealed class DesktopShell : IRoomHost
         Timeline.ExitUnreadFilter += () => Commands.Invoke(ToolbarAction.OnlyUnread, Header);
         Timeline.OpenCaptionSettings += () => Navigate(Screen.Settings);
         Timeline.Workspace.LayoutSaved += ScheduleSave;
+        Timeline.CaptionHeightChanged += ScheduleSave;
         Timeline.Workspace.SettingsEdited += () =>
         {
             ApplySettings();

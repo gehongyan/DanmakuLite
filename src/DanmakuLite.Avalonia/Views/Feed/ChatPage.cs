@@ -58,6 +58,16 @@ internal sealed class ChatPage : UserControl, IRoomChat
         _statistics = new StatisticsStrip(Workspace, _tools);
         _captions = new CaptionStrip(speech, Workspace, desktop);
         _captions.LayoutRequested += RefreshSpeech;
+        _captions.HeightRequested += height =>
+        {
+            _context.Settings.CaptionHistoryHeight = height;
+            RefreshSpeech();
+            if (height > 0)
+            {
+                _context.Settings.CaptionHistoryHeight = _captions.HistoryHeight;
+            }
+            CaptionHeightChanged?.Invoke();
+        };
         Composer = new ChatComposer(context, Feed.Model);
         _expand = Ui.Button("展开发送框", () => ExpandComposer?.Invoke(), "link");
         _expand.FontSize = 12;
@@ -102,6 +112,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     internal event Action? ExitUnreadFilter;
     internal event Action? OpenCaptionSettings;
     internal event Action<double>? CaptionMinimumChanged;
+    internal event Action? CaptionHeightChanged;
     internal ChatWorkspace Workspace { get; }
     internal FeedController Feed { get; }
     internal ChatComposer Composer { get; }
@@ -213,7 +224,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
         double extra = (subscriptions.HasStatistics ? 26 : 0) + (entrance ? 30 : 0);
         CaptionLayout layout = new(_strip, _compact, !separate && _speech.Listening,
             !separate && _speech.StreamError, extra);
-        _captions.Update(layout, _owner.ClientSize, _googleIncoming, _status.IsVisible);
+        _captions.Update(layout, _owner.ClientSize, _googleIncoming, _status.IsVisible,
+            _context.Settings.CaptionHistoryHeight);
         _credit.Show(!_strip && _googleIncoming || _captions.GoogleCredit);
         // 迷你模式的单行字幕和翻译标识共享输入区留白，避免输入框随翻译结果跳动。
         _editor.Margin = _strip && _credit.IsVisible && !_captions.Expanded ? new Thickness(0, -6, 0, -6) : default;

@@ -38,6 +38,7 @@ internal sealed class WindowSizing(Window window, AppSettings settings)
         _origin = null;
         settings.Width = SettingsWindowPlacement.Default.Width;
         settings.Height = SettingsWindowPlacement.Default.Height;
+        settings.CaptionHistoryHeight = 0;
     }
 
     internal void SizeForPage(Screen page, bool strip)

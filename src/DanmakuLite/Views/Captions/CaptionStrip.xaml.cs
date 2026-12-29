@@ -11,12 +11,39 @@ internal partial class CaptionStrip
 
     internal bool Expanded { get; private set; }
     internal event Action? LayoutRequested;
+    internal event Action<double>? HeightRequested;
 
     public CaptionStrip()
     {
         InitializeComponent();
         CaptionRows.ReviewChanged += CaptionReviewChanged;
+        HistoryGrip.ToolTip = CaptionLayout.ResizeHint;
+        HistoryGrip.DragDelta += (_, e) => AdjustHeight(e.VerticalChange);
+        HistoryGrip.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount == 2)
+            {
+                e.Handled = true;
+                HeightRequested?.Invoke(0);
+            }
+        };
+        HistoryGrip.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Home)
+            {
+                e.Handled = true;
+                HeightRequested?.Invoke(0);
+            }
+            else if (e.Key is Key.Up or Key.Down)
+            {
+                e.Handled = true;
+                AdjustHeight(e.Key == Key.Up ? -4 : 4);
+            }
+        };
     }
+
+    private void AdjustHeight(double delta) =>
+        HeightRequested?.Invoke(CaptionLayout.ResizeHistory(CaptionRows.ActualHeight, delta));
 
     // 缩小时先断开列表，再让宿主调整窗口高度。展开时按相反的顺序挂载。
     internal void Prepare(SpeechController speech, bool visible)
@@ -53,6 +80,7 @@ internal partial class CaptionStrip
     internal void Collapse()
     {
         Expanded = false;
+        HistoryGrip.Visibility = Visibility.Collapsed;
         _wheelDelta = 0;
         if (CaptionRows.Visibility != Visibility.Visible)
         {
@@ -100,6 +128,8 @@ internal partial class CaptionStrip
         CaptionText.Visibility = VisibleWhen(!Expanded);
         if (Expanded)
         {
+            HistoryGrip.Visibility = VisibleWhen(!layout.Strip);
+            CaptionRows.Padding = layout.Strip ? default : new Thickness(0, 0, 0, 8);
             DisplayHistory(_speech, route.Mode, listHeight);
         }
         else

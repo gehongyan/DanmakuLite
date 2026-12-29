@@ -40,6 +40,18 @@ public sealed class CaptionLayoutTests
     }
 
     [Fact]
+    public void HistoryCanExceedTheAutomaticLimitAndStillLeaveSpaceForChat()
+    {
+        CaptionLayout layout = new(false, false, true, false, 56);
+        Assert.Equal(240, layout.ListHeight(900, true, true));
+        Assert.Equal(432, layout.ListHeight(900, true, true, 432));
+        Assert.Equal(44, layout.ListHeight(364, true, true, 432));
+        Assert.Equal(44, layout.ListHeight(900, true, true, 1));
+        Assert.Equal(44, CaptionLayout.ResizeHistory(144, -300));
+        Assert.Equal(161, CaptionLayout.ResizeHistory(144, 16.8));
+    }
+
+    [Fact]
     public void StatisticsAndEntranceRowsDoNotConsumeTheFeedOrComposer()
     {
         CaptionLayout layout = new(false, false, true, false, 56);

@@ -187,6 +187,16 @@ public partial class MainWindow
             ScheduleSave();
         };
         Speech.Changed += UpdateSpeech;
+        Captions.HeightRequested += height =>
+        {
+            _settings.CaptionHistoryHeight = height;
+            UpdateSpeech();
+            if (height > 0)
+            {
+                _settings.CaptionHistoryHeight = Captions.CaptionRows.Height;
+            }
+            ScheduleSave();
+        };
         Captions.LayoutRequested += () =>
         {
             UpdateSpeech();
@@ -427,7 +437,8 @@ public partial class MainWindow
             ? layout.ListHeight(
                 Height,
                 GoogleBadge.Visibility == Visibility.Visible,
-                Chat.Alert.Visibility == Visibility.Visible)
+                Chat.Alert.Visibility == Visibility.Visible,
+                _settings.CaptionHistoryHeight)
             : 0;
         if (_inputOnly)
         {

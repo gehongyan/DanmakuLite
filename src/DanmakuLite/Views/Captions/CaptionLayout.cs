@@ -5,6 +5,9 @@ namespace DanmakuLite.Views.Captions;
 internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Listening, bool StreamError,
     double ExtraRowsHeight = 0)
 {
+    internal const double MinimumListHeight = 44;
+    internal const string ResizeHint = "上下拖动调整字幕高度 · 双击或 Home 恢复自动高度 · 方向键微调";
+
     public bool Visible => Listening || (!Strip && StreamError);
     public bool SingleLine => Strip || Compact;
     public double StripHeight => Listening ? 80 : 54;
@@ -14,7 +17,10 @@ internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Lis
         ? 308 + ExtraRowsHeight
         : Math.Max(160, 2 + 38 + 52 + 12 + 24 + (Visible ? 26 : 0) + ExtraRowsHeight);
 
-    public double ListHeight(double windowHeight, bool badge, bool alert)
+    internal static double ResizeHistory(double currentHeight, double delta) =>
+        Math.Max(MinimumListHeight, Math.Round(currentHeight + delta));
+
+    public double ListHeight(double windowHeight, bool badge, bool alert, double preferred = 0)
     {
         if (!Listening)
         {
@@ -39,7 +45,10 @@ internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Lis
             reserved += 42;
         }
 
-        return Math.Clamp(windowHeight - reserved, 0, Math.Min(240, Math.Floor(windowHeight * .38)));
+        double target = preferred > 0
+            ? Math.Max(MinimumListHeight, preferred)
+            : Math.Min(240, Math.Floor(windowHeight * .38));
+        return Math.Clamp(windowHeight - reserved, 0, target);
     }
 
     // 展开前最多两行。双语字幕各占一行，紧凑与迷你模式只留译文。

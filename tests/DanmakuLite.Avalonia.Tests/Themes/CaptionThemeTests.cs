@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Styling;
 using DanmakuLite.Desktop.Shell;
@@ -205,12 +206,16 @@ public sealed class CaptionThemeTests(UiHost ui)
             await Flush(window);
             Assert.True(strip.Expanded);
             ListBox history = Assert.Single(strip.GetVisualDescendants().OfType<ListBox>());
-            Assert.Equal(144, history.Bounds.Height);
+            Thumb grip = FindGrip(strip);
+            Assert.Equal(144, strip.HistoryHeight);
+            Assert.Equal(8, grip.Bounds.Height);
+            Assert.Equal(144, history.Bounds.Height + grip.Bounds.Height);
             Assert.Single(strip.GetVisualDescendants().OfType<Button>(),
                 button => AutomationProperties.GetName(button) == "关闭实时字幕");
             UiHost.Render(window, "captions-history");
             await Click("收起字幕列表");
             Assert.False(strip.Expanded);
+            Assert.False(grip.IsVisible);
             Assert.Null(history.ItemsSource);
             window.Height = 208;
             CaptionsPane pane = new(speech, speech.Stop, desktop, () => TranslationMode.Off);
@@ -388,6 +393,66 @@ public sealed class CaptionThemeTests(UiHost ui)
             Assert.Equal(216, window.Height);
         }
     });
+
+    [Fact]
+    public Task HistoryGripAcceptsDragAndKeysAndKeepsItsPreferenceWhenSpaceShrinks() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Height = 720;
+            await Flush(window);
+            window.Shell.Captions.Toggle();
+            await Flush(window);
+            CaptionStrip strip = Assert.Single(window.GetVisualDescendants().OfType<CaptionStrip>());
+            strip.ToggleHistory();
+            await Flush(window);
+            Thumb grip = FindGrip(strip);
+            Assert.True(grip.IsEffectivelyVisible);
+            Assert.Equal(240, strip.HistoryHeight);
+            Point start = grip.TranslatePoint(new Point(grip.Bounds.Width / 2, 4), window)!.Value;
+            Point end = start + new Vector(0, 48);
+            window.MouseMove(start);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(start + new Vector(0, 30), RawInputModifiers.LeftMouseButton);
+            await Flush(window);
+            Assert.Equal(270, strip.HistoryHeight);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            await Flush(window);
+            Assert.Equal(288, strip.HistoryHeight);
+            Assert.Equal(288, window.Context.Settings.CaptionHistoryHeight);
+            Assert.Equal(720, window.ClientSize.Height);
+            UiHost.Render(window, "caption-resized");
+            window.Height = 380;
+            await Flush(window);
+            Assert.InRange(strip.HistoryHeight, 44, 200);
+            Assert.Equal(288, window.Context.Settings.CaptionHistoryHeight);
+            Assert.True(window.Shell.Timeline.Composer.Bounds.Height > 30);
+            window.Height = 720;
+            await Flush(window);
+            Assert.Equal(288, strip.HistoryHeight);
+            Assert.True(grip.Focus());
+            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+            await Flush(window);
+            Assert.Equal(284, strip.HistoryHeight);
+            window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Home, RawInputModifiers.None);
+            await Flush(window);
+            Assert.Equal(240, strip.HistoryHeight);
+            Assert.Equal(0, window.Context.Settings.CaptionHistoryHeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static Thumb FindGrip(CaptionStrip strip) =>
+        Assert.Single(strip.GetVisualDescendants().OfType<Thumb>(), t => AutomationProperties.GetName(t) == "调整字幕高度");
 
     private static async Task Flush(Window window)
     {
