@@ -7,11 +7,13 @@ internal sealed class DesktopBridge : IDisposable
 {
     private readonly Window _window;
     private readonly HotKeyRegistration _hotKey;
+    private readonly TrayIcons _icons;
     private readonly TrayIcon _tray;
     private bool _disposed;
 
     internal DesktopBridge(Window window, nint handle, Action show, Action rooms, Action settings, Action exit)
     {
+        Application app = Application.Current ?? throw new InvalidOperationException("应用尚未初始化。");
         _window = window;
         _hotKey = new HotKeyRegistration(handle);
         NativeMenu menu = new();
@@ -24,11 +26,22 @@ internal sealed class DesktopBridge : IDisposable
         {
             Icon = window.Icon,
             ToolTipText = "浮幕 · 桌面弹幕姬",
-            Menu = menu
+            Menu = menu,
+            IsVisible = true
         };
         _tray.Clicked += (_, _) => Dispatch(show);
+        // 只有加入应用的 TrayIcons 后，Avalonia 才会创建原生图标。隐藏主窗不移除它。
+        if (TrayIcon.GetIcons(app) is { } icons)
+        {
+            _icons = icons;
+            _icons.Add(_tray);
+        }
+        else
+        {
+            _icons = [_tray];
+            TrayIcon.SetIcons(app, _icons);
+        }
         Win32Properties.AddWndProcHookCallback(window, WindowProc);
-        _tray.IsVisible = true;
     }
 
     internal event Action? HotKeyPressed;
@@ -73,6 +86,7 @@ internal sealed class DesktopBridge : IDisposable
         Win32Properties.RemoveWndProcHookCallback(_window, WindowProc);
         _hotKey.Dispose();
         _tray.IsVisible = false;
+        _icons.Remove(_tray);
         _tray.Dispose();
     }
 }
