@@ -1,9 +1,12 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DanmakuLite.Effects;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Views;
 using DanmakuLite.Views.Captions;
 
 namespace DanmakuLite.Tests.Views;
@@ -79,6 +82,104 @@ public sealed class CaptionMotionTests(WpfTestHost host)
             bar.Prepare(speech, true);
             bar.Display(layout, new(), 336, 0);
             window.UpdateLayout();
+        }
+    });
+
+    [Theory]
+    [InlineData(24)]
+    [InlineData(200)]
+    public Task HistoryAnimatesFollowWheelAndResume(int count) => host.RunTaskAsync(async () =>
+    {
+        Action<string, bool>? emit = null;
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, token) =>
+        {
+            emit = report;
+            return Task.Delay(Timeout.Infinite, token);
+        });
+        CaptionList history = new();
+        Window window = Open(history);
+        Task stream = speech.ListenAsync(1);
+        List<double> positions = [];
+        List<bool> reviews = [];
+        ScrollViewer? viewer = null;
+        history.Rows.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) =>
+        {
+            viewer = (ScrollViewer)e.OriginalSource;
+            positions.Add(viewer.VerticalOffset);
+        }));
+        history.ReviewChanged += () => reviews.Add(history.Reviewing);
+        try
+        {
+            Assert.NotNull(emit);
+            for (int i = 0; i < count; i++)
+            {
+                emit($"第 {i} 句", true);
+            }
+            await Display();
+            ScrollViewer scroll = Assert.IsType<ScrollViewer>(viewer);
+            double bottom = scroll.VerticalOffset;
+            Assert.True(bottom > 0);
+            Assert.Equal(scroll.ScrollableHeight, bottom, 1);
+
+            positions.Clear();
+            emit("新的一句", true);
+            await Display();
+            double after = scroll.VerticalOffset;
+            Assert.Equal(scroll.ScrollableHeight, after, 1);
+            Assert.Contains(positions, y => y > after - 25 && y < after);
+            Assert.Empty(reviews);
+            Assert.True(VirtualizingPanel.GetIsVirtualizing(history.Rows));
+
+            positions.Clear();
+            history.Rows.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 120)
+            {
+                RoutedEvent = Mouse.PreviewMouseWheelEvent
+            });
+            await Display();
+            double reviewed = scroll.VerticalOffset;
+            Assert.Contains(positions, y => y > reviewed && y < after);
+            Assert.True(history.Reviewing);
+            string anchor = MiddleLine();
+            emit("回看时的新句", true);
+            await Display();
+            Assert.True(history.Reviewing);
+            Assert.True(scroll.VerticalOffset <= reviewed + 1);
+            Assert.Equal(anchor, MiddleLine());
+
+            positions.Clear();
+            history.Resume();
+            await Display();
+            Assert.Contains(positions, y => y > reviewed && y < scroll.VerticalOffset);
+            Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset, 1);
+            Assert.Equal([true, false], reviews);
+            Motion.SetMode(window, AnimationMode.Off);
+            emit("无动画", true);
+            await Display();
+            Assert.Equal(scroll.ScrollableHeight, scroll.VerticalOffset, 1);
+            Assert.False(history.Reviewing);
+        }
+        finally
+        {
+            window.Close();
+            speech.Stop();
+            await stream;
+        }
+
+        string MiddleLine()
+        {
+            Point center = new(12, history.Rows.ActualHeight / 2);
+            var hit = Assert.IsAssignableFrom<DependencyObject>(history.Rows.InputHitTest(center));
+            var row = Assert.IsType<ListBoxItem>(ItemsControl.ContainerFromElement(history.Rows, hit));
+            return Assert.IsType<CaptionLine>(row.DataContext).Text;
+        }
+
+        async Task Display()
+        {
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            history.Display(speech);
+            window.UpdateLayout();
+            await Task.Delay(180);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         }
     });
 

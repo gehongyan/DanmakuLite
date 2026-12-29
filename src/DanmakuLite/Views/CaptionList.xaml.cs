@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using DanmakuLite.Effects;
+using DanmakuLite.Presentation.Virtualization;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Translation;
 
@@ -9,6 +11,11 @@ namespace DanmakuLite.Views;
 /// <summary>显示当前字幕和可滚动的识别历史。</summary>
 public partial class CaptionList
 {
+    private readonly CaptionScroll _motion = new();
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromMilliseconds(15)
+    };
     private ScrollViewer? _scroll;
     private bool _scrollPending;
 
@@ -20,6 +27,9 @@ public partial class CaptionList
     {
         InitializeComponent();
         Rows.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler(ScrollBarMoved), true);
+        Rows.PreviewKeyDown += (_, _) => StopMotion();
+        _timer.Tick += (_, _) => Step();
+        Unloaded += (_, _) => StopMotion();
     }
 
     internal string Title(TranslationMode mode) =>
@@ -49,8 +59,17 @@ public partial class CaptionList
         Rows.DataContext = speech.LiveOnlyTranslation is { } translation && lines.Count != 0
             ? lines[^1] with { Translation = translation } : null;
         Empty.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool evicted = _motion.Observe(lines.Count == 0 ? null : lines[0].Id, lines.Count, !Reviewing);
         if (!opening)
         {
+            if (evicted)
+            {
+                FollowLatest(animate: true);
+            }
+            else if (_motion.Restoring)
+            {
+                Dispatcher.InvokeAsync(RestoreReview, DispatcherPriority.Loaded);
+            }
             return;
         }
 
@@ -68,6 +87,8 @@ public partial class CaptionList
 
     internal void Reset()
     {
+        _timer.Stop();
+        _motion.Reset();
         Rows.ItemsSource = null;
         Rows.DataContext = null;
         Reviewing = false;
@@ -76,7 +97,7 @@ public partial class CaptionList
     internal void Resume()
     {
         Review(false);
-        FollowLatest();
+        FollowLatest(animate: true);
     }
 
     private void Review(bool reviewing)
@@ -92,7 +113,22 @@ public partial class CaptionList
 
     private void Wheel(object sender, MouseWheelEventArgs e)
     {
-        if (e.Delta > 0 && _scroll is { ScrollableHeight: > 0 })
+        if (e.Delta == 0 || _scroll is not { ScrollableHeight: > 0 } scroll)
+        {
+            return;
+        }
+        if (IsVisible && Motion.IsEnabledFor(this))
+        {
+            _motion.Wheel(scroll.VerticalOffset, scroll.ScrollableHeight, scroll.ViewportHeight,
+                VisualTreeHelper.GetDpi(this).DpiScaleY, (double)e.Delta / Mouse.MouseWheelDeltaForOneLine,
+                SystemParameters.WheelScrollLines);
+            Review(scroll.ScrollableHeight - _motion.Target > 1);
+            e.Handled = true;
+            Step();
+            return;
+        }
+        StopMotion();
+        if (e.Delta > 0)
         {
             Review(true);
         }
@@ -102,6 +138,7 @@ public partial class CaptionList
     {
         if (e.OriginalSource is ScrollBar { Orientation: Orientation.Vertical } bar)
         {
+            StopMotion();
             Review(e.NewValue < bar.Maximum - 1);
         }
     }
@@ -123,20 +160,40 @@ public partial class CaptionList
         {
             if (!Reviewing)
             {
-                FollowLatest();
+                FollowLatest(animate: e.ExtentHeightChange > 0 && e.ViewportHeightChange == 0);
             }
             else if (scroll.ScrollableHeight <= 0)
             {
                 Review(false);
             }
         }
-        else if (e.VerticalChange != 0)
+        else if (e.VerticalChange != 0 && !_motion.Active && !_motion.Restoring)
         {
             Review(scroll.ScrollableHeight - scroll.VerticalOffset > 1);
         }
+        if (Reviewing && !_motion.Active && !_motion.Restoring)
+        {
+            Point center = new(Rows.ActualWidth / 2, Rows.ActualHeight / 2);
+            if (Rows.InputHitTest(center) is DependencyObject hit
+                && ItemsControl.ContainerFromElement(Rows, hit) is ListBoxItem { DataContext: CaptionLine line } row
+                && line.Id is { } id)
+            {
+                _motion.Remember(id, row.TranslatePoint(default, Rows).Y);
+            }
+        }
     }
 
-    private void FollowLatest()
+    private void RestoreReview()
+    {
+        if (Reviewing && _motion.Restoring && _scroll != null)
+        {
+            double offset = _motion.Restore(_scroll.VerticalOffset,
+                index => Row(index)?.TranslatePoint(default, Rows).Y);
+            _scroll.ScrollToVerticalOffset(offset);
+        }
+    }
+
+    private void FollowLatest(bool animate = false)
     {
         if (_scrollPending || Rows.Items.Count == 0)
         {
@@ -158,8 +215,36 @@ public partial class CaptionList
             }
             else
             {
-                _scroll.ScrollToEnd();
+                double start = _motion.FollowStart(_scroll.VerticalOffset, _scroll.ScrollableHeight, RowHeight);
+                _motion.Move(start, _scroll.ScrollableHeight, _scroll.ViewportHeight,
+                    VisualTreeHelper.GetDpi(this).DpiScaleY, animate && IsVisible && Motion.IsEnabledFor(this));
+                Step();
             }
         }, DispatcherPriority.Loaded);
+    }
+
+    private ListBoxItem? Row(int index) => Rows.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem;
+
+    private double RowHeight(int index) => Row(index)?.ActualHeight ?? 0;
+
+    private void Step()
+    {
+        if (_scroll == null || Rows.ItemsSource == null)
+        {
+            StopMotion();
+            return;
+        }
+        double next = _motion.Next(IsVisible && Motion.IsEnabledFor(this));
+        if (next != _scroll.VerticalOffset)
+        {
+            _scroll.ScrollToVerticalOffset(next);
+        }
+        _timer.IsEnabled = _motion.Active;
+    }
+
+    private void StopMotion()
+    {
+        _timer.Stop();
+        _motion.Stop();
     }
 }
