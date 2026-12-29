@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows.Threading;
+using DanmakuLite.Presentation.Virtualization;
 
 namespace DanmakuLite.Controls;
 
@@ -14,9 +15,7 @@ internal sealed class MessageScrollOffset
         Interval = TimeSpan.FromMilliseconds(15)
     };
     private long _started;
-    private double _distance;
-    private double _scale;
-    private double _cruiseMs;
+    private ScrollTransition _transition;
 
     internal MessageScrollOffset(MessageStackPanel panel, Action completed)
     {
@@ -30,18 +29,17 @@ internal sealed class MessageScrollOffset
 
     internal void Start(double distance, bool continuous, TimeSpan layout)
     {
-        _scale = VisualTreeHelper.GetDpi(_panel).DpiScaleY;
-        _distance = Math.Round(LimitToRealizedRows(distance) * _scale);
-        if (_distance == 0)
+        double scale = VisualTreeHelper.GetDpi(_panel).DpiScaleY;
+        _transition = new ScrollTransition(LimitToRealizedRows(distance), scale,
+            continuous, MessageListBox.RefreshIntervalMs, layout);
+        if (_transition.Start == 0)
         {
             return;
         }
 
         _panel.RenderTransform = _transform;
-        // 排版耗时也占用了本轮刷新的时间。按剩余时间计算速度，避免连续满屏追加时越落越远。
-        _cruiseMs = continuous ? MessageListBox.RefreshIntervalMs - Math.Min(40, layout.TotalMilliseconds) : 0;
         _started = Stopwatch.GetTimestamp();
-        _transform.Y = _distance / _scale;
+        _transform.Y = _transition.Start;
         _timer.Start();
     }
 
@@ -55,7 +53,8 @@ internal sealed class MessageScrollOffset
         double available = LimitToRealizedRows(Value);
         if (Math.Abs(available) < Math.Abs(Value))
         {
-            _transform.Y = Math.Truncate(available * _scale) / _scale;
+            double scale = VisualTreeHelper.GetDpi(_panel).DpiScaleY;
+            _transform.Y = Math.Truncate(available * scale) / scale;
         }
     }
 
@@ -91,30 +90,18 @@ internal sealed class MessageScrollOffset
 
     private void Step(object? sender, EventArgs e)
     {
-        // 位移对齐到物理像素，避免文字在运动中落在半像素上。
         double elapsed = Stopwatch.GetElapsedTime(_started).TotalMilliseconds;
-        double remaining = Remaining(elapsed);
-        double pixels = Math.Round(Math.Abs(_distance) * remaining);
-        if (pixels < 1 || Value == 0)
+        double next = _transition.At(elapsed);
+        if (next == 0 || Value == 0)
         {
             Stop();
             return;
         }
 
-        _transform.Y = Math.CopySign(Math.Min(Math.Abs(Value), pixels / _scale), _distance);
-    }
-
-    private double Remaining(double elapsed)
-    {
-        if (_cruiseMs == 0)
+        if (Math.Abs(next) < Math.Abs(Value))
         {
-            double fraction = Math.Max(0, 1 - elapsed / 90);
-            return fraction * fraction;
+            _transform.Y = next;
         }
-        // 连续消息先匀速移动，只有下一批迟迟未到时才在末段减速停住。
-        const double deceleration = 40;
-        double left = Math.Max(0, _cruiseMs + deceleration / 2 - elapsed);
-        return left >= deceleration ? 1 - elapsed / _cruiseMs : left * left / (2 * deceleration * _cruiseMs);
     }
 
     internal void Stop()

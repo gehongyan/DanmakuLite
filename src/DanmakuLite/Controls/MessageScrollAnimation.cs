@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DanmakuLite.Presentation.Virtualization;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
@@ -6,9 +7,6 @@ namespace DanmakuLite.Controls;
 // WPF 一次完成真实滚动。以同一行排版前后的位置差衔接画面，滚轮和新消息共用一个位移。
 internal sealed class MessageScrollAnimation(MessageStackPanel panel)
 {
-    private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(300);
-    private static readonly TimeSpan LayoutBudget = TimeSpan.FromMilliseconds(72);
-    private static readonly TimeSpan ContinuousInterval = TimeSpan.FromMilliseconds(190);
     private MessageScrollOffset? _offset;
     private OutgoingMessageRows? _outgoing;
     private ListBoxItem? _anchor;
@@ -20,7 +18,7 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
     private bool _continuous;
     private bool _wheel;
 
-    private double MaximumDistance => _wheel ? Math.Min(144, panel.ViewportHeight / 3) : panel.ViewportHeight * 1.5;
+    private double MaximumDistance => ScrollTransition.MaximumDistance(panel.ViewportHeight, _wheel);
     internal bool IsWheelScrolling => _wheel && (_anchor != null || _offset?.IsRunning == true);
 
     internal void Prepare(ListBox list, ChatLine previous)
@@ -34,7 +32,7 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
         }
 
         long now = Stopwatch.GetTimestamp();
-        if ((_busy != 0 && Stopwatch.GetElapsedTime(_busy, now) < Cooldown)
+        if ((_busy != 0 && Stopwatch.GetElapsedTime(_busy, now) < ScrollTransition.Cooldown)
             || panel.ScrollOwner is not { ScrollableHeight: > 0 } scroll
             || scroll.ScrollableHeight - scroll.VerticalOffset >= 1
             || list.ItemContainerGenerator.ContainerFromItem(previous) is not ListBoxItem anchor
@@ -45,7 +43,7 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
         bool burst = count >= 3 && !ReferenceEquals(list.Items[count - 2], previous)
             && !ReferenceEquals(list.Items[count - 3], previous);
         _continuous = burst || offset > 0
-            || (_lastAppend != 0 && Stopwatch.GetElapsedTime(_lastAppend, now) < ContinuousInterval);
+            || (_lastAppend != 0 && Stopwatch.GetElapsedTime(_lastAppend, now) < ScrollTransition.ContinuousInterval);
         _lastAppend = now;
         Capture(anchor, previous, offset);
         if (burst)
@@ -130,7 +128,7 @@ internal sealed class MessageScrollAnimation(MessageStackPanel panel)
             return;
         }
         TimeSpan layout = Stopwatch.GetElapsedTime(_started);
-        if (layout > LayoutBudget)
+        if (layout > ScrollTransition.LayoutBudget)
         {
             _busy = Stopwatch.GetTimestamp();
             Cancel();
