@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using DanmakuLite.Desktop.Controls.Images;
 using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Desktop.Tests.Themes;
 using DanmakuLite.Desktop.Views.Feed;
 
 namespace DanmakuLite.Desktop.Tests.Rendering;
@@ -7,6 +9,45 @@ namespace DanmakuLite.Desktop.Tests.Rendering;
 [Collection(nameof(UiCollection))]
 public sealed class MessageRowTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(12, false)]
+    [InlineData(14, false)]
+    [InlineData(19, false)]
+    public Task GiftAmountIsCenteredWithTheSender(int size, bool compact) => ui.Run(() =>
+    {
+        const int width = 440;
+        using ThemeHost host = new(new Border(), width, 80);
+        using ImageCache images = new(true);
+        ChatViewModel model = new();
+        model.ApplyDisplay(new AppSettings { FontSize = size, ShowTime = false }, compact);
+        RowHost rows = new(images, new DesktopActions(host.Window, _ => { }), model, _ => { }, _ => { });
+        LiveMessage gift = new(MessageKind.Gift, "星光", "盛典门票", DateTimeOffset.UnixEpoch,
+            Count: 1, Price: 0.1m) { Medal = new FanMedal("听歌", 11), GiftIconUrl = "offline:gift" };
+        MessageRow row = new(rows) { DataContext = new ChatLine(new TimelineEntry(1, gift), SampleRoom.First) };
+        host.Window.Content = new StackPanel { Children = { row } };
+        UiHost.Render(host.Window, $"gift-{size}-{compact}");
+        using var frame = host.Window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        using var buffer = frame.Lock();
+        Assert.Equal(width, buffer.Size.Width);
+        Assert.True(buffer.RowBytes >= width * 4 && buffer.Size.Height >= row.Bounds.Height);
+        // 右侧数值用白色和薄荷色。取有亮色字形的像素行，允许字体上下留白带来的偏差。
+        List<int> ink = [];
+        byte[] pixels = new byte[112 * 4];
+        for (int y = 0; y < row.Bounds.Height; y++)
+        {
+            Marshal.Copy(buffer.Address + y * buffer.RowBytes + (width - 112) * 4, pixels, 0, pixels.Length);
+            if (Enumerable.Range(0, 112).Any(x => pixels[x * 4 + 1] > 160))
+            {
+                ink.Add(y);
+            }
+        }
+        Assert.NotEmpty(ink);
+        double center = (ink[0] + ink[^1] + 1) / 2d;
+        Assert.InRange(center - row.Bounds.Height / 2, -1.5, 1.5);
+    });
+
     [Theory]
     [InlineData(460, 14, false)]
     [InlineData(280, 14, false)]

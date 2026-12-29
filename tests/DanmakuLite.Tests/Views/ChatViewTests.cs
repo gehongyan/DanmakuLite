@@ -514,6 +514,32 @@ public class ChatViewTests(WpfTestHost host)
         Assert.Equal(Visibility.Visible, view.StatisticsBar.Visibility);
     });
 
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(12, false)]
+    [InlineData(14, false)]
+    [InlineData(19, false)]
+    public Task GiftValuesAreCenteredWithTheSender(int size, bool compact) => host.RunAsync(() =>
+    {
+        MessageTimeline timeline = new();
+        ChatView view = CreateView(timeline);
+        view.Configure(new AppSettings { FontSize = size, ShowTime = false }, compact);
+        timeline.Accept(new LiveMessage(MessageKind.Gift, "星光", "盛典门票", DateTimeOffset.UnixEpoch,
+            Count: 1, Price: 0.1m) { Medal = new FanMedal("听歌", 11), GiftIconUrl = "offline:gift" });
+        view.Refresh();
+        view.Measure(new Size(440, 320));
+        view.Arrange(new Rect(0, 0, 440, 320));
+        view.UpdateLayout();
+        TextBlock[] fields = Texts(view.Feed).ToArray();
+        MessageText message = Assert.Single(fields.OfType<MessageText>());
+        foreach (string value in new[] { "× 1", "¥ 0.1" })
+        {
+            TextBlock amount = Assert.Single(fields, field => field.Text == value);
+            Point center = amount.TranslatePoint(new Point(0, amount.ActualHeight / 2), message);
+            Assert.InRange(center.Y - message.ActualHeight / 2, -1, 1);
+        }
+    });
+
     [Fact]
     public Task NarrowGiftCardWrapsTheSenderAboveTheCountAndPrice() => host.RunAsync(() =>
     {

@@ -162,21 +162,27 @@ internal sealed class MessageDocument : IDisposable
         double priceWidth = _price == null ? 0 : _price.Width + Gap;
         double timeHeight = _time == null ? 0 : _time.Height + 3;
         _main.Measure(narrow ? inner : inner - timeWidth - priceWidth);
+        double priceHeight = _price?.Height ?? 0;
+        double row = narrow ? timeHeight + _main.Height + priceHeight
+            : Math.Max(timeHeight, Math.Max(_main.Height, priceHeight));
         _timestamp = new Point(left, top + 3);
-        _sender = narrow ? new Point(left, top + timeHeight) : new Point(left + timeWidth, top);
-        _amount = new Point(left + inner - (_price?.Width ?? 0), narrow ? _sender.Y + _main.Height : top);
-        double row = narrow ? timeHeight + _main.Height + (_price?.Height ?? 0)
-            : Math.Max(timeHeight, Math.Max(_main.Height, _price?.Height ?? 0));
+        _sender = narrow ? new Point(left, top + timeHeight)
+            : new Point(left + timeWidth, top + (row - _main.Height) / 2);
+        _amount = new Point(left + inner - (_price?.Width ?? 0),
+            narrow ? _sender.Y + _main.Height : top + (row - priceHeight) / 2);
 
         if (_body != null)
         {
             _unitPrice?.Measure(Math.Min(106, inner));
             double unitWidth = _unitPrice == null ? 0 : _unitPrice.Width + 7;
             _body.Measure(narrow ? inner : inner - unitWidth);
-            _detail = new Point(left, top + row + 3);
-            _unit = new Point(left + inner - (_unitPrice?.Width ?? 0), _detail.Y + (narrow ? _body.Height : 0));
-            row += 3 + (narrow ? _body.Height + (_unitPrice?.Height ?? 0)
-                : Math.Max(_body.Height, _unitPrice?.Height ?? 0));
+            double unitHeight = _unitPrice?.Height ?? 0;
+            double detailHeight = narrow ? _body.Height + unitHeight : Math.Max(_body.Height, unitHeight);
+            double detailTop = top + row + 3;
+            _detail = new Point(left, narrow ? detailTop : detailTop + (detailHeight - _body.Height) / 2);
+            _unit = new Point(left + inner - (_unitPrice?.Width ?? 0),
+                detailTop + (narrow ? _body.Height : (detailHeight - unitHeight) / 2));
+            row += 3 + detailHeight;
         }
         return row + 2 * top;
     }

@@ -9,12 +9,13 @@ internal sealed class EmoteRun : DrawableTextRun, IOutlinedRun, IDisposable
     private readonly TextLayout _fallback;
     private readonly double _side;
 
-    internal EmoteRun(ImageCache images, string url, string fallback, FeedTypography font, double side, Action paint)
+    internal EmoteRun(ImageCache images, string url, string fallback, FeedTypography font, double side,
+        Action paint, double? fallbackSize = null)
     {
         Properties = font.Body;
         _side = side;
         _image = images.Acquire(url, paint);
-        _fallback = new TextLayout(fallback, FeedTypography.Regular, font.Size - 2,
+        _fallback = new TextLayout(fallback, FeedTypography.Regular, fallbackSize ?? font.Size - 2,
             font.Colors.Muted, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: side, maxLines: 1);
     }
 
@@ -23,7 +24,8 @@ internal sealed class EmoteRun : DrawableTextRun, IOutlinedRun, IDisposable
     public override Size Size => new(_side + 3, _side);
     public override double Baseline => _side * 0.78;
 
-    private Point Centered(Point origin) => new(origin.X, origin.Y + (_side - _fallback.Height) / 2);
+    private Point Centered(Point origin) => new(origin.X + (_side - _fallback.Width) / 2,
+        origin.Y + (_side - _fallback.Height) / 2);
 
     public void DrawOutline(TextOutline outline, DrawingContext context, Point origin)
     {

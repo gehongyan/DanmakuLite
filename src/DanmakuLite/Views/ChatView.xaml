@@ -96,6 +96,7 @@
         </DataTemplate>
         <Style x:Key="GiftAmount" TargetType="TextBlock">
             <Setter Property="Margin" Value="7,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="MaxWidth" Value="106"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Style.Triggers>
@@ -115,7 +116,7 @@
                         <WrapPanel x:Name="GiftValues"
                             DockPanel.Dock="Right"
                             MaxWidth="112"
-                            VerticalAlignment="Top"
+                            VerticalAlignment="Center"
                             TextElement.FontWeight="SemiBold">
                             <TextBlock
                                 Margin="6,0,0,0"
@@ -131,7 +132,7 @@
                                 </TextBlock.ToolTip>
                             </TextBlock>
                         </WrapPanel>
-                        <controls:MessageText Style="{StaticResource Message}"/>
+                        <controls:MessageText Style="{StaticResource Message}" VerticalAlignment="Center"/>
                     </DockPanel>
                     <DockPanel x:Name="Box"
                         Margin="0,3,0,0"
@@ -142,7 +143,7 @@
                             Style="{StaticResource GiftAmount}"
                             Text="{Binding BoxPrice}"
                             ToolTip="盲盒单价"/>
-                        <TextBlock Text="{Binding BoxSource}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding BoxSource}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </StackPanel>
             </Border>
