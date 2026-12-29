@@ -209,7 +209,8 @@ internal sealed class DesktopShell : IRoomHost
         }
     }
 
-    private bool UseCompact => Page == Screen.Chat && !Mini && (Window.Width < 280 || Window.Height < 260);
+    // 展开字幕历史时窗口会临时增高，仍按用户的聊天窗口高度判断紧凑布局。
+    private bool UseCompact => Page == Screen.Chat && !Mini && (Window.Width < 280 || Settings.Height < 260);
 
     internal void Resized()
     {

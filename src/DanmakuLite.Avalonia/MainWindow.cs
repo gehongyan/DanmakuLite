@@ -404,7 +404,8 @@ internal sealed class MainWindow : Window
         {
             return;
         }
-        if (e.Key == Key.Escape && Shell.Header.Strip.Collapse())
+        if (e.Key == Key.Escape && (Shell.Header.Strip.Collapse()
+            || Shell.Page == Screen.Chat && Shell.Timeline.CollapseCaptionHistory()))
         {
             e.Handled = true;
         }

@@ -146,19 +146,9 @@ internal partial class CaptionStrip
             + (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
         CaptionText.Foreground = this.RequireResource<Brush>(speech.Error == null ? "Ink" : "Gold");
         CaptionText.MaxHeight = layout.SingleLine ? 18 : 36;
-        if (translated != null)
-        {
-            bool both = route.ShowOriginal && !layout.SingleLine;
-            CaptionLayout line = layout with { Compact = both || layout.SingleLine };
-            CaptionText.TextWrapping = line.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
-            CaptionText.Text = line.Fit(translated, width - 44)
-                + (both ? Environment.NewLine + line.Fit(original, width - 44) : "");
-        }
-        else
-        {
-            CaptionText.TextWrapping = layout.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
-            CaptionText.Text = reviewing ? text.ReplaceLineEndings(" ") : layout.Fit(text, width - 24);
-        }
+        var line = layout.FormatLine(text, translated, original, route.ShowOriginal, reviewing, width);
+        CaptionText.TextWrapping = line.Wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        CaptionText.Text = line.Text;
     }
 
     private void StopCaptions(object sender, RoutedEventArgs e) => _speech?.Stop();

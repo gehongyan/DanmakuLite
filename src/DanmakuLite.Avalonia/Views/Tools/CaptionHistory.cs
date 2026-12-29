@@ -131,7 +131,16 @@ internal sealed class CaptionHistory : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             _scheduled = false;
-            if (!Reviewing && IsEffectivelyVisible && _lines.ItemCount > 0)
+            if (Reviewing || !IsEffectivelyVisible || _lines.ItemCount == 0)
+            {
+                return;
+            }
+            // 多行或双语的一句可能比视口还高，实时跟随要露出句尾。
+            if (_scroll != null)
+            {
+                _scroll.ScrollToEnd();
+            }
+            else
             {
                 _lines.ScrollIntoView(_lines.ItemCount - 1);
             }

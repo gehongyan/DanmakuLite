@@ -13,6 +13,54 @@ public sealed class CaptionStripTests(WpfTestHost host)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task LongAndBilingualLinesUseTwoRowsOnlyInRegularChat(bool translate)
+    {
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, token) =>
+        {
+            report("今天的第二首歌要送给还在路上的你，愿你一路顺风，明天见。", true);
+            return Task.Delay(Timeout.Infinite, token);
+        });
+        if (translate)
+        {
+            speech.ConfigureTranslation((_, _) => Task.FromResult("晚安，明天见。"), keepHistory: true);
+        }
+        Task stream = Task.CompletedTask;
+        try
+        {
+            await host.RunAsync(() => { stream = speech.ListenAsync(1); });
+            await host.RunAsync(() =>
+            {
+                CaptionStrip bar = new();
+                TranslationRoute route = new(TranslationMode.Baidu, ShowOriginal: true);
+                bar.Prepare(speech, true);
+                foreach (var (mini, compact) in new[] { (false, false), (true, false), (false, true), (false, false) })
+                {
+                    CaptionLayout layout = new(mini, compact, true, false);
+                    bar.Display(layout, route, 336, 0);
+                    bar.UpdateLayout();
+                    bar.Measure(new Size(336, 80));
+                    bar.Arrange(new Rect(0, 0, 336, bar.DesiredSize.Height));
+                    bar.UpdateLayout();
+                    Assert.Equal(layout.SingleLine ? 18 : 36, bar.CaptionText.ActualHeight);
+                    Assert.Equal(layout.SingleLine ? 26 : 40, bar.ActualHeight);
+                    Assert.EndsWith("明天见。", bar.CaptionText.Text);
+                    if (translate)
+                    {
+                        Assert.StartsWith("晚安，明天见。", bar.CaptionText.Text);
+                    }
+                }
+            });
+        }
+        finally
+        {
+            await host.RunAsync(speech.Stop);
+            await stream;
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task ExpansionAttachesOnlyAfterSizingAndCollapseDetachesImmediately(bool mini)
     {
         SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, emit, token) =>

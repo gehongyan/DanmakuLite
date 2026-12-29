@@ -192,6 +192,16 @@ internal sealed class ChatPage : UserControl, IRoomChat
         RefreshSpeech();
     }
 
+    internal bool CollapseCaptionHistory()
+    {
+        if (!_captions.Expanded)
+        {
+            return false;
+        }
+        _captions.ToggleHistory();
+        return true;
+    }
+
     internal void RefreshSpeech()
     {
         bool separate = !_strip && (Workspace.Tools & FeedGroup.Captions) != 0;

@@ -42,6 +42,26 @@ internal readonly record struct CaptionLayout(bool Strip, bool Compact, bool Lis
         return Math.Clamp(windowHeight - reserved, 0, Math.Min(240, Math.Floor(windowHeight * .38)));
     }
 
+    // 展开前最多两行。双语字幕各占一行，紧凑与迷你模式只留译文。
+    internal (string Text, bool Wrap) FormatLine(string text, string? translation, string original,
+        bool showOriginal, bool reviewing, double windowWidth)
+    {
+        if (translation == null)
+        {
+            string caption = reviewing ? text.ReplaceLineEndings(" ") : Fit(text, windowWidth - 24);
+            return (caption, !SingleLine);
+        }
+
+        bool both = showOriginal && !SingleLine;
+        CaptionLayout line = this with { Compact = both || SingleLine };
+        string result = line.Fit(translation, windowWidth - 44);
+        if (both)
+        {
+            result += Environment.NewLine + line.Fit(original, windowWidth - 44);
+        }
+        return (result, !line.SingleLine);
+    }
+
     public string Fit(string text, double windowWidth)
     {
         // 留出关闭按钮和内边距，最小模式省去「字幕」标签。保留新词，避免截断组合字符。

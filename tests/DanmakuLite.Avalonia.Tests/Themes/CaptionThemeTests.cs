@@ -8,12 +8,121 @@ using DanmakuLite.Desktop.Views.Workspace;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Translation;
 using DanmakuLite.Views.Captions;
+using CaptionHistory = DanmakuLite.Desktop.Views.Tools.CaptionHistory;
 
 namespace DanmakuLite.Desktop.Tests.Themes;
 
 [Collection(nameof(UiCollection))]
 public sealed class CaptionThemeTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task LongAndBilingualLinesUseTwoRowsOnlyInRegularChat(bool translate) => ui.RunAsync(async () =>
+    {
+        using ClientContext context = new(true, 1024, 800, play: false);
+        using ThemeHost host = new(new Border(), 336, 40);
+        Window window = host.Window;
+        DesktopActions desktop = new(window, _ => { }, true);
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, token) =>
+        {
+            report("今天的第二首歌要送给还在路上的你，愿你一路顺风，明天见。", true);
+            return Task.Delay(Timeout.Infinite, token);
+        });
+        if (translate)
+        {
+            speech.ConfigureTranslation((_, _) => Task.FromResult("晚安，明天见。"), keepHistory: true);
+        }
+        FeedController feed = new(context, desktop, _ => { });
+        RoomTools tools = new(context, desktop, speech, () => { });
+        ChatWorkspace workspace = new(window, context.Settings, feed, tools, _ => { });
+        CaptionStrip strip = new(speech, workspace, desktop)
+        {
+            Route = new TranslationRoute(TranslationMode.Baidu, ShowOriginal: true),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top
+        };
+        window.Content = strip;
+        Task session = speech.ListenAsync(1);
+        try
+        {
+            await Flush(window);
+            foreach (var (mini, compact) in new[] { (false, false), (true, false), (false, true), (false, false) })
+            {
+                CaptionLayout layout = new(mini, compact, true, false);
+                strip.Update(layout, new Size(336, 448), false, false);
+                await Flush(window);
+                TextBlock line = Assert.Single(strip.GetVisualDescendants().OfType<TextBlock>(),
+                    block => block.IsEffectivelyVisible && block.LineHeight == 18);
+                UiHost.Render(window, $"caption-wrap-{translate}-{mini}-{compact}");
+                Assert.Equal(layout.SingleLine ? 1 : 2, line.TextLayout.TextLines.Count);
+                Assert.Equal(layout.SingleLine ? 18 : 36, line.Bounds.Height);
+                Assert.Equal(layout.SingleLine ? 26 : 40, strip.Bounds.Height);
+                Assert.EndsWith("明天见。", line.Text);
+                if (translate)
+                {
+                    Assert.StartsWith("晚安，明天见。", line.Text);
+                }
+            }
+        }
+        finally
+        {
+            speech.Stop();
+            await session;
+            workspace.Close();
+        }
+    });
+
+    [Fact]
+    public Task HistoryFollowsTheBottomOfATallCaptionAndRespectsReview() => ui.RunAsync(async () =>
+    {
+        using ThemeHost host = new(new Border(), 268, 110);
+        Window window = host.Window;
+        DesktopActions desktop = new(window, _ => { }, true);
+        Action<string, bool>? emit = null;
+        SpeechController speech = new(() => true, (_, _) => Task.CompletedTask, (_, report, token) =>
+        {
+            emit = report;
+            return Task.Delay(Timeout.Infinite, token);
+        });
+        CaptionHistory history = new(speech, desktop);
+        window.Content = history;
+        Task session = speech.ListenAsync(1);
+        try
+        {
+            Assert.NotNull(emit);
+            emit("开场。", true);
+            emit(string.Concat(Enumerable.Repeat("一首写给每个还在路上的朋友的歌，", 12)) + "晚安。", true);
+            await Flush(window);
+            history.Display();
+            await Flush(window);
+            await Flush(window);
+            ScrollViewer scroll = Assert.Single(history.GetVisualDescendants().OfType<ScrollViewer>());
+            UiHost.Render(window, "captions-tall");
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            Assert.InRange(scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y, 0, 1);
+            Assert.False(history.Reviewing);
+            window.MouseWheel(host.Hover(history), new Vector(0, 1));
+            await Flush(window);
+            Assert.True(history.Reviewing);
+            double offset = scroll.Offset.Y;
+            emit("接下来是点歌时间。", true);
+            await Flush(window);
+            history.Display();
+            await Flush(window);
+            Assert.Equal(offset, scroll.Offset.Y);
+            history.Resume();
+            await Flush(window);
+            await Flush(window);
+            Assert.InRange(scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y, 0, 1);
+            Assert.False(history.Reviewing);
+        }
+        finally
+        {
+            speech.Stop();
+            await session;
+        }
+    });
+
     [Fact]
     public Task LiveStripStartsBelowTheHeaderBeforeStatisticsAndTabs() => ui.RunAsync(async () =>
     {
@@ -180,8 +289,10 @@ public sealed class CaptionThemeTests(UiHost ui)
             .Select(t => t.Text);
     });
 
-    [Fact]
-    public Task ShortChatResizesForHistoryThenRestoresAfterSettingsAndMini() => ui.RunAsync(async () =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ShortChatResizesForHistoryThenRestoresAfterSettingsAndMini(bool viewer) => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);
         try
@@ -191,9 +302,15 @@ public sealed class CaptionThemeTests(UiHost ui)
             window.Width = 336;
             window.Height = 216;
             await Flush(window);
+            if (viewer)
+            {
+                window.Shell.ChangeMode();
+            }
             window.Shell.Captions.Toggle();
             await Flush(window);
             CaptionStrip strip = Assert.Single(window.GetVisualDescendants().OfType<CaptionStrip>());
+            Border tabs = window.Shell.Timeline.Workspace.TabHost;
+            Assert.Equal(0, tabs.Bounds.Height);
             for (int i = 0; i < 4; i++)
             {
                 Button button = Assert.Single(strip.GetVisualDescendants().OfType<Button>(),
@@ -204,10 +321,11 @@ public sealed class CaptionThemeTests(UiHost ui)
                 Assert.Equal(0, strip.Bounds.Top);
                 Assert.Equal(i % 2 == 0, window.ClientSize.Height > 300);
                 Assert.Equal(216, window.Context.Settings.Height);
+                Assert.Equal(0, tabs.Bounds.Height);
                 Assert.True(window.Shell.Timeline.Composer.Bounds.Height > 30);
                 if (i == 0)
                 {
-                    UiHost.Render(window, "caption-top-expanded");
+                    UiHost.Render(window, $"caption-top-expanded-{viewer}");
                     window.Shell.Navigate(Screen.Settings);
                     await Flush(window);
                     Assert.Equal(298, window.MinHeight);
@@ -219,7 +337,18 @@ public sealed class CaptionThemeTests(UiHost ui)
             window.Shell.Show(Screen.Chat, true);
             await Flush(window);
             Assert.Equal(54, window.MinHeight);
-            window.Shell.Back();
+            strip.ToggleHistory();
+            await Flush(window);
+            Assert.True(strip.Expanded);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await Flush(window);
+            Assert.False(strip.Expanded);
+            Assert.True(window.Shell.Mini);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await Flush(window);
+            Assert.False(window.Shell.Mini);
             window.Shell.Captions.Toggle();
             await Flush(window);
             Assert.Equal(216, window.ClientSize.Height);

@@ -166,18 +166,9 @@ internal sealed class CaptionStrip : UserControl
         _credit.Show(GoogleCredit, full: true);
         _line.Classes.Set("caption-error", _speech.Error != null);
         _line.MaxHeight = layout.SingleLine ? 18 : 36;
-        if (translated == null)
-        {
-            _line.TextWrapping = layout.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
-            _line.Text = reviewing ? text.ReplaceLineEndings(" ") : layout.Fit(text, width - 24);
-        }
-        else
-        {
-            bool both = Route.ShowOriginal && !layout.SingleLine;
-            CaptionLayout line = layout with { Compact = both || layout.SingleLine };
-            _line.TextWrapping = line.SingleLine ? TextWrapping.NoWrap : TextWrapping.Wrap;
-            _line.Text = line.Fit(translated, width - 44) + (both ? "\n" + line.Fit(original, width - 44) : "");
-        }
+        var line = layout.FormatLine(text, translated, original, Route.ShowOriginal, reviewing, width);
+        _line.TextWrapping = line.Wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        _line.Text = line.Text;
     }
 
     private void Review(object? sender, PointerWheelEventArgs e)
@@ -207,7 +198,7 @@ internal sealed class CaptionStrip : UserControl
         _speech.ResumeCaptions();
     }
 
-    private void ToggleHistory()
+    internal void ToggleHistory()
     {
         if (!_speech.Listening)
         {
