@@ -1,19 +1,21 @@
 namespace DanmakuLite.Desktop.Shell;
 
-// 保存的是普通聊天窗口的 DIP 尺寸。设置、扫码、迷你窗口的调整不写回普通布局。
+// 选房页和聊天页共用位置，只有普通聊天窗口可以写回偏好尺寸。
 internal sealed class WindowPlacement(Window window, AppSettings settings)
 {
+    private bool _chat;
     private bool _temporary;
     private bool _arranging;
     private double _captionMinimum;
     private IDisposable? _captionConstraint;
     private PixelPoint? _normalOrigin;
+    private Size _normalSize;
 
     internal void Initialize()
     {
         double scale = window.Screens.Primary?.Scaling ?? 1;
-        window.Width = settings.Width;
-        window.Height = settings.Height;
+        window.Width = AppSettings.DefaultWidth;
+        window.Height = AppSettings.DefaultHeight;
         window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (settings.Left is { } x && settings.Top is { } y)
         {
@@ -35,24 +37,25 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         }
 
         Point point = window.Position.ToPoint(window.RenderScaling);
-        double height = _captionMinimum > settings.Height && window.Height <= _captionMinimum
+        double width = _chat ? window.Width : settings.Width;
+        double height = !_chat || _captionMinimum > settings.Height && window.Height <= _captionMinimum
             ? settings.Height : window.Height;
         if (settings.Left == point.X && settings.Top == point.Y
-            && settings.Width == window.Width && settings.Height == height)
+            && settings.Width == width && settings.Height == height)
         {
             return false;
         }
 
         settings.Left = point.X;
         settings.Top = point.Y;
-        settings.Width = window.Width;
+        settings.Width = width;
         settings.Height = height;
         return true;
     }
 
     internal void SetCaptionMinimum(double minimum)
     {
-        if (_temporary || _arranging || _captionMinimum == minimum)
+        if (!_chat || _arranging || _captionMinimum == minimum)
         {
             return;
         }
@@ -80,12 +83,13 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
 
     internal void Arrange(Screen page, bool mini)
     {
-        if (page != Screen.Chat || mini)
+        bool chat = page == Screen.Chat && !mini;
+        if (!chat)
         {
             SetCaptionMinimum(0);
         }
         bool temporary = mini || page is Screen.Settings or Screen.Login;
-        if (!temporary && !_temporary)
+        if (!temporary && !_temporary && chat == _chat)
         {
             return;
         }
@@ -94,12 +98,14 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         {
             Record();
             _normalOrigin = window.Position;
+            _normalSize = new Size(window.Width, window.Height);
         }
 
         _arranging = true;
         try
         {
             _temporary = temporary;
+            _chat = chat;
             var display = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
             PixelRect work = display?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
             double scale = display?.Scaling ?? 1;
@@ -109,17 +115,17 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             window.ClearValue(Window.MinWidthProperty);
             window.ClearValue(Window.MinHeightProperty);
             window.SizeToContent = SizeToContent.Manual;
-            if (page == Screen.Settings)
+            if (page is Screen.Rooms or Screen.Login)
+            {
+                width = AppSettings.DefaultWidth;
+                height = AppSettings.DefaultHeight;
+            }
+            else if (page == Screen.Settings)
             {
                 width = Math.Max(826, width);
                 height = Math.Max(710, height);
                 window.MinWidth = 338;
                 window.MinHeight = 298;
-            }
-            else if (page == Screen.Login)
-            {
-                width = 348;
-                height = 410;
             }
             else if (mini)
             {
@@ -133,8 +139,8 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             {
                 width = Math.Min(width, work.Width / scale);
                 height = Math.Min(height, work.Height / scale);
-                int dx = (int)Math.Round((settings.Width - width) * scale / 2);
-                int dy = (int)Math.Round((settings.Height - height) * scale * (mini ? 1 : 0.5));
+                int dx = (int)Math.Round((_normalSize.Width - width) * scale / 2);
+                int dy = (int)Math.Round((_normalSize.Height - height) * scale * (mini ? 1 : 0.5));
                 origin = new PixelPoint(origin.X + dx, origin.Y + dy);
             }
             else
@@ -162,8 +168,8 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
 
     internal void Reset()
     {
-        settings.Width = 336;
-        settings.Height = 448;
+        settings.Width = AppSettings.DefaultWidth;
+        settings.Height = AppSettings.DefaultHeight;
         var screen = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
         PixelRect work = screen?.WorkingArea ?? new PixelRect(0, 0, 1440, 900);
         double scale = screen?.Scaling ?? 1;
@@ -175,6 +181,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         if (_temporary)
         {
             _normalOrigin = point;
+            _normalSize = new Size(settings.Width, settings.Height);
         }
         else
         {

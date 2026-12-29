@@ -8,6 +8,9 @@ namespace DanmakuLite.Models;
 
 internal sealed class AppSettings
 {
+    internal const double DefaultWidth = 336;
+    internal const double DefaultHeight = 448;
+
     private static readonly LiveEventKind[] EventKinds = Enum.GetValues<LiveEventKind>();
     private DisplayPreset _active = Create(Viewer);
 
@@ -16,8 +19,8 @@ internal sealed class AppSettings
     // 窗口外观和账号信息独立于模式。
     public double? Left { get; set; }
     public double? Top { get; set; }
-    public double Width { get; set; } = 336;
-    public double Height { get; set; } = 448;
+    public double Width { get; set; } = DefaultWidth;
+    public double Height { get; set; } = DefaultHeight;
     public bool OnTop { get; set; } = true;
     public int Opacity { get; set; } = 80;
     public int ForegroundOpacity { get; set; } = 100;

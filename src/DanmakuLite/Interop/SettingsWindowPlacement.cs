@@ -1,4 +1,5 @@
 using System.Windows.Interop;
+using DanmakuLite.Models;
 using static DanmakuLite.Interop.NativeMethods;
 using FormsScreen = System.Windows.Forms.Screen;
 using Rectangle = System.Drawing.Rectangle;
@@ -9,7 +10,7 @@ namespace DanmakuLite.Interop;
 internal sealed record SettingsWindowPlacement(Rectangle Origin, DpiScale Dpi, double? StripWidth)
 {
     internal static readonly Size Preferred = new(800, 820);
-    internal static readonly Size Default = new(336, 448);
+    internal static readonly Size Default = new(AppSettings.DefaultWidth, AppSettings.DefaultHeight);
 
     internal static SettingsWindowPlacement Capture(Window window, bool strip)
     {

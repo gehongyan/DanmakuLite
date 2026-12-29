@@ -242,6 +242,7 @@ public sealed class CaptionThemeTests(UiHost ui)
         });
         AppSettings settings = new() { Height = 216, Width = 316 };
         WindowPlacement placement = new(window, settings);
+        placement.Arrange(Screen.Chat, mini: false);
         window.UpdateLayout();
         Assert.Equal(193, window.MinHeight);
         for (int i = 0; i < 10; i++)
