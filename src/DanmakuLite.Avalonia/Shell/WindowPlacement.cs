@@ -191,7 +191,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
         }
     }
 
-    private static PixelPoint Constrain(PixelPoint point, PixelRect work, double width, double height, double scale)
+    internal static PixelPoint Constrain(PixelPoint point, PixelRect work, double width, double height, double scale)
     {
         int right = Math.Max(work.X, work.Right - (int)Math.Ceiling(width * scale));
         int bottom = Math.Max(work.Y, work.Bottom - (int)Math.Ceiling(height * scale));

@@ -160,6 +160,8 @@ public sealed class WindowDefaultsTests(UiHost ui)
             panel.Show(owner.Window);
             Assert.False(panel.ShowActivated);
             Assert.False(panel.ShowInTaskbar);
+            Assert.False(panel.CanMaximize);
+            Assert.False(panel.CanMinimize);
             Assert.True(owner.Window.ShowActivated);
             Assert.True(owner.Window.ShowInTaskbar);
             Assert.Equal(260, panel.MinWidth);
@@ -182,6 +184,8 @@ public sealed class WindowDefaultsTests(UiHost ui)
         MainWindow window = new(demo: true, play: false);
         Assert.Equal(240, window.MinWidth);
         Assert.Equal(160, window.MinHeight);
+        Assert.False(window.CanMaximize);
+        Assert.True(window.CanMinimize);
         window.Styles.Add(new Style(selector => selector.OfType<Window>())
         {
             Setters = { new Setter(Window.MinWidthProperty, 251d), new Setter(Window.MinHeightProperty, 170d) }

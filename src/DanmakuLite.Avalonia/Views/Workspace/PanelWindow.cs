@@ -8,6 +8,7 @@ internal sealed class PanelWindow : Window
     private readonly Border _backdrop;
     private readonly ForegroundContrast _foreground;
     private readonly FloatingPane _saved;
+    private readonly WindowWorkArea _workArea;
     private bool _retiring;
     private bool _ready;
 
@@ -18,6 +19,8 @@ internal sealed class PanelWindow : Window
     {
         ShowActivatedProperty.OverrideDefaultValue<PanelWindow>(false);
         ShowInTaskbarProperty.OverrideDefaultValue<PanelWindow>(false);
+        CanMaximizeProperty.OverrideDefaultValue<PanelWindow>(false);
+        CanMinimizeProperty.OverrideDefaultValue<PanelWindow>(false);
         MinWidthProperty.OverrideDefaultValue<PanelWindow>(260);
         MinHeightProperty.OverrideDefaultValue<PanelWindow>(120);
         TransparencyLevelHintProperty.OverrideDefaultValue<PanelWindow>([WindowTransparencyLevel.Transparent]);
@@ -26,6 +29,7 @@ internal sealed class PanelWindow : Window
     internal PanelWindow(Window owner, FloatingPane pane, Control surface, string name)
     {
         _saved = pane;
+        _workArea = new WindowWorkArea(this, UpdateBounds);
         Title = $"浮幕 · {name}";
         Icon = owner.Icon;
         Width = pane.Width;
@@ -59,8 +63,7 @@ internal sealed class PanelWindow : Window
             PixelRect area = screen.WorkingArea;
             Width = Math.Min(Width, area.Width / screen.Scaling);
             Height = Math.Min(Height, area.Height / screen.Scaling);
-            Position = new PixelPoint(Math.Clamp(start.X, area.X, Math.Max(area.X, area.Right - 160)),
-                Math.Clamp(start.Y, area.Y, Math.Max(area.Y, area.Bottom - 64)));
+            Position = WindowPlacement.Constrain(start, area, Width, Height, screen.Scaling);
         }
         else
         {
@@ -111,7 +114,8 @@ internal sealed class PanelWindow : Window
 
     private void UpdateBounds()
     {
-        if (!_ready || _retiring || !IsVisible || WindowState != WindowState.Normal || Bounds.Width < 1)
+        if (!_ready || _retiring || _workArea.Adjusting || !IsVisible || WindowState != WindowState.Normal
+            || Bounds.Width < 1)
         {
             return;
         }

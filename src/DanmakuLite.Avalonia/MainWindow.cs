@@ -38,6 +38,7 @@ internal sealed class MainWindow : Window
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(3.4) };
     private readonly WindowPlacement _placement;
+    private readonly WindowWorkArea _workArea;
     private readonly BackdropMonitor _backdrop;
     private readonly bool _native;
     private DesktopBridge? _desktop;
@@ -54,6 +55,7 @@ internal sealed class MainWindow : Window
     {
         MinWidthProperty.OverrideDefaultValue<MainWindow>(240);
         MinHeightProperty.OverrideDefaultValue<MainWindow>(160);
+        CanMaximizeProperty.OverrideDefaultValue<MainWindow>(false);
         TransparencyLevelHintProperty.OverrideDefaultValue<MainWindow>([WindowTransparencyLevel.Transparent]);
     }
 
@@ -72,13 +74,21 @@ internal sealed class MainWindow : Window
         Context = new ClientContext(demo, work.Width / scale, work.Height / scale, play, store);
         _placement = new WindowPlacement(this, Settings);
         _placement.Initialize();
+        _workArea = new WindowWorkArea(this);
         _backdrop = new BackdropMonitor(this, _frame);
         _backdrop.Changed += ThemeChanged;
         Palette.SetTextRendering(this);
         ApplyTheme();
         Shell = new DesktopShell(this);
         Shell.Timeline.CaptionMinimumChanged += height =>
+        {
+            double previous = Height;
             _placement.SetCaptionMinimum(Shell.Page == Screen.Chat && !Shell.Mini ? height : 0);
+            if (Height > previous)
+            {
+                _workArea.Check();
+            }
+        };
         _miniBar = CreateMiniHandle();
         Panel pages = new() { Children = { _page, _miniBar } };
         _main = new ForegroundContrast(Ui.Rows("Auto,*", Shell.Header, pages));
@@ -308,6 +318,7 @@ internal sealed class MainWindow : Window
         {
             WindowState = WindowState.Normal;
         }
+        _workArea.Check();
         Activate();
     }
 

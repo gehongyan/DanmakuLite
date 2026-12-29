@@ -157,37 +157,8 @@ internal sealed class FloatingFeedWindow : Window
         return 0;
     }
 
-    private static void KeepOnScreen(nint handle)
-    {
-        if (GetWindowRect(handle, out WindowRect rect) == 0)
-        {
-            return;
-        }
-
-        System.Drawing.Rectangle area = FormsScreen.FromHandle(handle).WorkingArea;
-        if (area.Width <= 0 || area.Height <= 0)
-        {
-            return;
-        }
-
-        System.Drawing.Rectangle target = rect.ConstrainTo(area);
-        if (target.Left == rect.Left
-            && target.Right == rect.Right
-            && target.Top == rect.Top
-            && target.Bottom == rect.Bottom)
-        {
-            return;
-        }
-
-        SetWindowPos(
-            handle,
-            0,
-            target.X,
-            target.Y,
-            target.Width,
-            target.Height,
-            SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
-    }
+    private static void KeepOnScreen(nint handle) =>
+        WindowRect.KeepOnScreen(handle, FormsScreen.FromHandle(handle).WorkingArea);
 
     private bool CanSaveBounds => !_dismissed && !_moving && IsVisible && WindowState == WindowState.Normal
         && Owner is { IsVisible: true, WindowState: not WindowState.Minimized };

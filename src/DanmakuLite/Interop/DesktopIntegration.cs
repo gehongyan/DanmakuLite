@@ -94,27 +94,7 @@ public sealed class DesktopIntegration : IDisposable
         }
 
         nint handle = _source.Handle;
-        if (GetWindowRect(handle, out WindowRect current) == 0)
-        {
-            return;
-        }
-
-        // 在物理像素坐标中计算工作区边界，避免跨屏时混用不同显示器的 DIP。
-        Rectangle area = Forms.Screen.FromHandle(handle).WorkingArea;
-        if (area.Width <= 0 || area.Height <= 0)
-        {
-            return;
-        }
-
-        Rectangle target = current.ConstrainTo(area);
-        if (target.Left == current.Left && target.Top == current.Top
-            && target.Right == current.Right && target.Bottom == current.Bottom)
-        {
-            return;
-        }
-
-        SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height,
-            SwpNoActivate | SwpNoZOrder | SwpNoOwnerZOrder);
+        WindowRect.KeepOnScreen(handle, Forms.Screen.FromHandle(handle).WorkingArea);
     }
 
     internal static void DisableMaximize(nint hwnd)
