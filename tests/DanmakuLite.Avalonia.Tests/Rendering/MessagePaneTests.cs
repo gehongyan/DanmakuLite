@@ -26,7 +26,7 @@ public sealed class MessagePaneTests(UiHost ui)
         projection.Attach(timeline, SampleRoom.First);
         RowHost host = new(images, new DesktopActions(window, _ => { }), model, projection.ToggleRead,
             line => projection.SetPin(line, !line.IsPinned));
-        MessagePane pane = new(FeedGroup.Messages, null, true, host, projection.Invalidate, projection.MarkRead);
+        MessagePane pane = new(FeedGroup.Messages, null, true, false, host, projection.Invalidate, projection.MarkRead);
         int prepared = 0;
         pane.Messages.ContainerPrepared += (_, _) => prepared++;
         window.Content = pane;

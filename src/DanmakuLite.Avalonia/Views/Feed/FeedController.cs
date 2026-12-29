@@ -31,6 +31,7 @@ internal sealed class FeedController
     internal RowHost Rows { get; }
     internal FeedSubscriptions Subscriptions => _projection.Subscriptions;
     internal MessageTimeline Timeline => _projection.Timeline;
+    internal long AnchorId => _projection.AnchorId;
     internal bool Paused => Array.Exists(_panes, static pane => pane.Paused);
     internal bool OnlyUnread => Subscriptions.OnlyUnread;
     internal FeedGroup? Selected => _projection.Filter;

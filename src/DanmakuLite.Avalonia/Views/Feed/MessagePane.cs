@@ -13,14 +13,13 @@ internal sealed class MessagePane : UserControl
     private readonly FeedPanel _panel = new();
     private readonly ListBox _list;
     private readonly TextBlock _empty = Ui.Text("等待新消息", "subtle");
-    private readonly ListBox _pinned;
+    private readonly PinnedStrip _pinned;
     private readonly Button _resume;
     private readonly Action _pauseChanged;
     private readonly bool _manual;
     private readonly Border _count;
     private readonly TextBlock _pending = Ui.Text("");
     private readonly Button _read;
-    private ChatLine[] _pins = [];
     private int _lastCount = -1;
     private bool _scrolling;
 
@@ -30,7 +29,7 @@ internal sealed class MessagePane : UserControl
     internal FeedPanel Viewport => _panel;
     internal bool Paused => Feed.Paused;
 
-    internal MessagePane(FeedGroup groups, GroupStrip? heading, bool manual, RowHost rows,
+    internal MessagePane(FeedGroup groups, GroupStrip? heading, bool manual, bool compact, RowHost rows,
         Action pauseChanged, Action<FeedGroup> mark)
     {
         _pauseChanged = pauseChanged;
@@ -41,20 +40,15 @@ internal sealed class MessagePane : UserControl
             ItemsSource = Feed.Items,
             ItemsPanel = new FuncTemplate<Panel?>(() => _panel),
             AutoScrollToSelectedItem = false,
-            Margin = new Thickness(4, 1, 4, 1)
+            Margin = compact ? new Thickness(8, 2, 5, 1) : new Thickness(12, 4, 8, 0)
         };
-        ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Hidden);
+        // 和 WPF 一样固定保留 5 像素，避免列表开始溢出时引起整列重新换行。
+        ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Visible);
         _list.AddHandler(PointerWheelChangedEvent, ScrollWheel, RoutingStrategies.Tunnel);
         _list.AddHandler(ScrollViewer.ScrollChangedEvent, Scrolled);
         _list.AddHandler(KeyDownEvent, KeyScroll, RoutingStrategies.Tunnel);
-        _pinned = new ListBox
-        {
-            IsVisible = false,
-            ItemTemplate = new FuncDataTemplate<ChatLine>((_, _) => new PinnedItem(rows), supportsRecycling: true),
-            AutoScrollToSelectedItem = false,
-            MaxHeight = 92,
-            Margin = new Thickness(6, 2)
-        };
+        _pinned = new PinnedStrip(rows);
+        SizeChanged += (_, e) => _pinned.Resize(e.NewSize.Height);
         _empty.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.FontSize = 13;
         _empty.IsHitTestVisible = false;
@@ -134,7 +128,7 @@ internal sealed class MessagePane : UserControl
             _panel.Follow();
         }
 
-        RefreshPins();
+        _pinned.Update(Feed.Pinned);
         if (_lastCount != Feed.UnreadCount)
         {
             _lastCount = Feed.UnreadCount;
@@ -154,28 +148,12 @@ internal sealed class MessagePane : UserControl
             int count = Feed.Snapshot.Count(Feed.IsWaiting);
             _resume.Content = count > 0 ? $"↓  {count} 条新消息" : "↓  回到最新";
         }
-        _empty.IsVisible = Feed.Items.Count == 0 && _pins.Length == 0;
+        _empty.IsVisible = Feed.Items.Count == 0 && !_pinned.IsVisible;
         if (_empty.IsVisible)
         {
             _empty.Text = Groups == FeedGroup.None ? "请在设置中开启直播事件" :
                 onlyUnread ? "暂无未读" : live ? "等待新消息" : "主播未开播";
         }
-    }
-
-    private void RefreshPins()
-    {
-        if (Feed.Pinned.Count == 0 && _pins.Length == 0)
-        {
-            return;
-        }
-        Feed.Pinned.Sort(static (a, b) => b.Entry.PinOrder.CompareTo(a.Entry.PinOrder));
-        if (_pins.SequenceEqual(Feed.Pinned))
-        {
-            return;
-        }
-        _pins = [.. Feed.Pinned];
-        _pinned.ItemsSource = _pins;
-        _pinned.IsVisible = _pins.Length > 0;
     }
 
     private void ScrollWheel(object? sender, PointerWheelEventArgs e)

@@ -11,7 +11,6 @@ namespace DanmakuLite.Desktop.Views.Feed;
 internal sealed class ChatPage : UserControl, IRoomChat
 {
     private readonly ClientContext _context;
-    private readonly DesktopActions _desktop;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private readonly RoomTools _tools;
     private readonly StatisticsStrip _statistics;
@@ -19,7 +18,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private readonly TextBlock _problem = Ui.Text("", null, true);
     private readonly Button _retry;
     private readonly Button _expand;
-    private readonly TextBlock _arrival = Ui.Text("", "mint");
+    private readonly ArrivalStrip _arrival;
     private readonly Grid _status;
     private LiveMessage? _lastEntry;
     private bool _compact;
@@ -33,7 +32,6 @@ internal sealed class ChatPage : UserControl, IRoomChat
         Action toggleCaptions, Action<string> toast)
     {
         _context = context;
-        _desktop = desktop;
         Feed = new FeedController(context, desktop, toast);
         _tools = new RoomTools(context, desktop, speech, toggleCaptions);
         Workspace = new ChatWorkspace(owner, context.Settings, Feed, _tools, toast);
@@ -49,15 +47,14 @@ internal sealed class ChatPage : UserControl, IRoomChat
         _status = Ui.Row("*,Auto", _problem, _retry);
         _status.IsVisible = false;
         _status.Margin = new Thickness(10, 3, 6, 3);
-        _arrival.Margin = new Thickness(12, 3);
-        _arrival.IsVisible = false;
-        Ui.AttachMenu(_arrival, () => _lastEntry == null ? [] :
-            _desktop.MessageMenu(_lastEntry, Feed.Model.ShowNickname));
+        _arrival = new ArrivalStrip(desktop, Feed.Model);
         Feed.EntranceChanged += ShowEntry;
         Workspace.Rebuilt += RefreshTools;
         Panel editor = new() { Children = { _expand, Composer } };
-        Content = Ui.Rows("Auto,Auto,*,Auto,Auto,Auto,Auto",
-            _status, _statistics, Workspace, _arrival, _captions, _credit, editor);
+        DockPanel.SetDock(_arrival, Dock.Bottom);
+        DockPanel messages = new() { Children = { _arrival, Workspace } };
+        Content = Ui.Rows("Auto,Auto,*,Auto,Auto,Auto",
+            _status, _statistics, messages, _captions, _credit, editor);
         _clock.Tick += (_, _) => Tick();
         Configure(false, false);
     }
@@ -158,16 +155,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
     private void ShowEntry(LiveMessage? entry)
     {
         _lastEntry = entry;
-        _arrival.IsVisible = entry != null && !_strip;
-        if (entry == null)
-        {
-            _arrival.Text = "";
-            return;
-        }
-        string name = Feed.Model.ShowNickname && entry.Nickname.Length > 0 ? entry.Nickname : "有观众";
-        string action = entry.Event == LiveEventKind.GuardEntry ? "大航海进场" : "进入了直播间";
-        _arrival.Text = $"{name}  {action}";
-        _arrival.FontSize = Math.Max(12, Feed.Model.TextSize - 1);
+        _arrival.Show(entry, Feed, _compact, _strip);
     }
 
     internal void ResetRankings() => _tools.Reset();

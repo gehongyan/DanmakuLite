@@ -7,7 +7,8 @@ namespace DanmakuLite.Desktop.Views.Feed;
 // 正文只有一个绘制面。需要交互的记录才创建标准按钮，保留键盘操作和辅助功能。
 internal sealed class MessageRow : ListBoxItem
 {
-    private const double ReadWidth = 51;
+    private const double ReadWidth = 61;
+    private const double ReadHeight = 40;
     private const double PinWidth = 24;
     private readonly RowHost _host;
     private ChatLine? _line;
@@ -18,6 +19,7 @@ internal sealed class MessageRow : ListBoxItem
     private bool _attached;
     private bool _below;
     private bool _hover;
+    private bool _menuOpen;
     private bool _keyboardRead;
     private bool? _marked;
     private bool? _pinned;
@@ -46,7 +48,27 @@ internal sealed class MessageRow : ListBoxItem
         };
         PointerEntered += (_, _) => Hover(true);
         PointerExited += (_, _) => Hover(false);
-        Ui.AttachMenu(this, () => _line == null ? [] : _host.Menu(_line));
+        ContextRequested += (_, e) =>
+        {
+            if (_line is not { } line)
+            {
+                return;
+            }
+            e.Handled = true;
+            if (Ui.OpenMenu(this, _host.Menu(line)) is { } menu)
+            {
+                _menuOpen = true;
+                InvalidateVisual();
+                menu.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(line, _line))
+                    {
+                        _menuOpen = false;
+                        InvalidateVisual();
+                    }
+                };
+            }
+        };
     }
 
     private bool Pins => _host.Font.Display.ShowMessagePins;
@@ -59,6 +81,7 @@ internal sealed class MessageRow : ListBoxItem
         {
             _hover = value;
             ShowActions();
+            InvalidateVisual();
         }
     }
 
@@ -81,6 +104,7 @@ internal sealed class MessageRow : ListBoxItem
             _host.Layouts.Return(_document);
             _document = null;
         }
+        _menuOpen = false;
         _line = line;
         if (_line != null)
         {
@@ -130,9 +154,9 @@ internal sealed class MessageRow : ListBoxItem
                     _host.Read(_line);
                 }
             });
-            _read.FontSize = 12;
-            _read.Width = 46;
-            _read.Height = 28;
+            _read.Classes.Add("ack");
+            _read.Width = 54;
+            _read.Height = 34;
             _read.Padding = new Thickness(0);
             _read.GotFocus += (_, e) => _keyboardRead = e.NavigationMethod is
                 NavigationMethod.Tab or NavigationMethod.Directional;
@@ -153,10 +177,10 @@ internal sealed class MessageRow : ListBoxItem
             if (Manual && _marked != marked)
             {
                 _marked = marked;
-                _read.Content = marked ? "未读" : "已读";
-                _read.Classes.Set("primary", !marked);
-                _read.Classes.Set("soft", marked);
-                Ui.Hint(_read, marked ? "标为未读" : "标为已读");
+                _read.Content = marked ? "✓ 已读" : "已读";
+                _read.Classes.Set("marked", marked);
+                AutomationProperties.SetName(_read, marked ? "标为未读" : "标为已读");
+                ToolTip.SetTip(_read, marked ? "点击标为未读" : "标记为已读");
             }
             _read.IsVisible = Manual && (!marked || _hover || _keyboardRead);
         }
@@ -171,7 +195,9 @@ internal sealed class MessageRow : ListBoxItem
                 }
             });
             _pin.Width = PinWidth;
-            _pin.Height = _pin.MinHeight = 24;
+            _pin.Content = Ui.Glyph("\uE718", 12);
+            _pin.Classes.Add("pin");
+            _pin.Height = _pin.MinHeight = 26;
             LogicalChildren.Add(_pin);
             VisualChildren.Add(_pin);
             // 悬停可能在该行完成布局后首次创建按钮，必须安排一轮测量来确定命中区域。
@@ -183,8 +209,9 @@ internal sealed class MessageRow : ListBoxItem
             if (showPin && _pinned != _line.IsPinned)
             {
                 _pinned = _line.IsPinned;
-                _pin.Classes.Set("active", _line.IsPinned);
-                Ui.Hint(_pin, _line.IsPinned ? "取消置顶" : "置顶消息");
+                _pin.Classes.Set("pinned", _line.IsPinned);
+                AutomationProperties.SetName(_pin, _line.IsPinned ? "取消置顶" : "置顶消息");
+                ToolTip.SetTip(_pin, _line.IsPinned ? "已置顶，点击取消" : "置顶这条消息");
             }
         }
     }
@@ -199,27 +226,27 @@ internal sealed class MessageRow : ListBoxItem
         _document ??= _host.Layouts.Take(_line)
             ?? new MessageDocument(_line, _host.Font, _host.Images, InvalidateVisual);
         double width = availableSize.Width;
-        _below = Manual && width - ActionsWidth < 166;
-        double body = Math.Max(1, width - 10 - (_below ? 0 : ActionsWidth));
+        _below = Manual && width - ActionsWidth < 112;
+        double body = Math.Max(1, width - (Manual ? 7 : 0) - (_below ? 0 : ActionsWidth));
         _bodyHeight = _document.Measure(body);
         _read?.Measure(availableSize);
         _pin?.Measure(availableSize);
-        double height = Math.Max(_bodyHeight, Manual || Pins ? 28 : 0) + (_below ? 31 : 0);
-        return new Size(width, height + (Manual ? 5 : 1));
+        double height = _below ? _bodyHeight + ReadHeight : Math.Max(_bodyHeight, Manual ? ReadHeight : 0);
+        return new Size(width, Math.Max(height + (Manual ? 2 : 0), Pins ? 26 : 0));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        double right = finalSize.Width - 3;
-        double center = _below ? finalSize.Height - 18 : finalSize.Height / 2;
+        double right = finalSize.Width;
+        double center = _below ? finalSize.Height - 1 - ReadHeight / 2 : finalSize.Height / 2;
         if (Pins)
         {
             right -= PinWidth;
-            _pin?.Arrange(new Rect(right, center - 12, PinWidth, 24));
+            _pin?.Arrange(new Rect(right, center - 13, PinWidth, 26));
         }
         if (Manual)
         {
-            _read?.Arrange(new Rect(right - 46, center - 14, 46, 28));
+            _read?.Arrange(new Rect(right - ReadWidth + 4, center - 17, 54, 34));
         }
         return finalSize;
     }
@@ -232,7 +259,12 @@ internal sealed class MessageRow : ListBoxItem
             return;
         }
         Palette colors = _host.Font.Colors;
-        Rect bounds = new(0, 1, Bounds.Width, Math.Max(0, Bounds.Height - 2));
+        if (_hover || _menuOpen)
+        {
+            context.DrawRectangle(colors.MessageHover, null, new Rect(Bounds.Size));
+        }
+        double width = Math.Max(0, Bounds.Width - (Pins && !_below ? PinWidth : 0));
+        Rect bounds = new(0, 1, width, Math.Max(0, Bounds.Height - 2));
         if (_host.HighContrast)
         {
             context.DrawRectangle(colors.Surface, null, bounds, 7, 7);
@@ -240,9 +272,9 @@ internal sealed class MessageRow : ListBoxItem
         if (Manual && !_line.IsMarkedRead)
         {
             context.DrawRectangle(colors.PendingPanel, null, bounds, 7, 7);
-            context.DrawRectangle(colors.Gold, null, new Rect(0, 2, 3, Math.Max(0, Bounds.Height - 4)), 2, 2);
+            context.DrawRectangle(colors.Gold, null, new Rect(0, 5, 3, Math.Max(0, Bounds.Height - 10)), 1.5, 1.5);
         }
-        double top = (Bounds.Height - _bodyHeight - (_below ? 31 : 0)) / 2;
-        _document.Draw(context, new Point(6, Math.Round(top)));
+        double top = (Bounds.Height - _bodyHeight - (_below ? ReadHeight : 0)) / 2;
+        _document.Draw(context, new Point(Manual ? 7 : 0, Math.Round(top)));
     }
 }

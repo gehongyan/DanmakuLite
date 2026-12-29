@@ -18,56 +18,69 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
     private readonly BadgeLabel? _role;
     private readonly BadgeLabel? _level;
     private readonly IBrush? _levelBrush;
-    private readonly double _iconWidth;
+    private readonly double _labelLeft;
+    private readonly double _leading;
+    private readonly double _trailing;
+    private readonly double _levelWidth;
+    private readonly bool _medal;
+    private static readonly IBrush MedalBase = new ImmutableSolidColorBrush(0xFF0E192F);
+    private static readonly IBrush LevelDefault = new ImmutableSolidColorBrush(0xFF416899);
+    private static readonly IBrush LevelShade = new ImmutableSolidColorBrush(0x38101833);
 
     internal BadgeRun(FeedTypography font, string label, double size, ISolidColorBrush text, IBrush fill,
-        IBrush? border = null)
+        IBrush? border = null, double trailing = 5)
     {
         Properties = FeedTypography.Style(FeedTypography.Strong, size, text);
         _label = font.Label(label, size, text);
         _fill = fill;
         _outline = border == null ? null : new Pen(border, 1);
-        _radius = 4;
-        _height = Math.Ceiling(Math.Max(_label.Height + 1, size + 6));
-        _width = Math.Ceiling(_label.Width) + 9;
+        _radius = label == "SC" ? 4 : 5;
+        _height = Math.Ceiling(_label.Height + 2);
+        _width = Math.Ceiling(_label.Width) + 10;
+        _labelLeft = 5;
+        _trailing = trailing;
     }
 
     internal BadgeRun(FanMedal medal, FeedTypography font, ImageCache images, Action repaint)
     {
         Properties = font.Body;
         Palette palette = font.Colors;
-        double size = Math.Max(10, font.Size - 2.5);
+        const double size = 11;
         Color? start = Read(medal.ColorStart);
         ISolidColorBrush text = ColorBrush(medal.ColorText) ?? (start != null ? Brushes.White : palette.MedalInk);
-        _label = font.Label(medal.Name, size, text, 92);
-        _height = Math.Ceiling(Math.Max(_label.Height + 1, size + 6));
-        _radius = _height / 2;
+        _label = font.Label(medal.Name, size, text, 66);
+        _medal = true;
+        _height = 18;
+        _radius = 9;
+        _trailing = 5;
         _fill = start is { } first ? Gradient(first, Read(medal.ColorEnd) ?? first) : palette.Medal;
-        if (ColorBrush(medal.ColorBorder) is { } border)
+        if (start is { } color)
         {
-            _outline = new Pen(border, 1);
+            _outline = new Pen(ColorBrush(medal.ColorBorder) ?? new ImmutableSolidColorBrush(color), 1);
         }
 
+        _labelLeft = 7;
         if (font.Display.ShowGuardIcon && medal.GuardLevel is >= 1 and <= 3)
         {
+            _leading = 4;
             _guard = images.Acquire(medal.GuardIcon, repaint);
-            string role = medal.GuardLevel switch { 1 => "总", 2 => "提", _ => "舰" };
-            _role = font.Label(role, size - 1, text);
-            _iconWidth = _height + 1;
+            string role = medal.GuardLevel switch { 1 => "总督", 2 => "提督", _ => "舰长" };
+            _role = font.Label(role, _guard == null ? size : 10, text);
+            _labelLeft = _guard == null ? 10 + _role.Width : 19;
         }
         if (font.Display.ShowMedalLevel)
         {
-            _level = font.Label($"{medal.Level}", size, text);
-            _levelBrush = ColorBrush(medal.ColorLevel) ?? new ImmutableSolidColorBrush(0x3DFFFFFF);
+            _level = font.Label($"{medal.Level}", size, Brushes.White);
+            _levelWidth = Math.Max(16, _level.Width + 8);
+            _levelBrush = start == null ? LevelDefault : ColorBrush(medal.ColorLevel) ?? LevelShade;
         }
-        _width = Math.Ceiling(_label.Width) + (_iconWidth > 0 ? _iconWidth + 2 : 7)
-            + (_level == null ? 7 : Math.Ceiling(_level.Width) + 13);
+        _width = Math.Ceiling(_labelLeft + _label.Width + (_level == null ? 7 : 6 + _levelWidth));
     }
 
     public override TextRunProperties Properties { get; }
     public override int Length => 1;
-    public override Size Size => new(_width + 5, _height + 2);
-    public override double Baseline => 1 + _height / 2 + _label.Baseline - _label.Height / 2;
+    public override Size Size => new(_leading + _width + _trailing, _height);
+    public override double Baseline => _height / 2 + _label.Baseline - _label.Height / 2;
 
     private static Color? Read(string? color) => MedalColor.Parse(color) is uint argb ? Color.FromUInt32(argb) : null;
 
@@ -82,7 +95,7 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
         }
         return new LinearGradientBrush
         {
-            StartPoint = RelativePoint.TopLeft,
+            StartPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
             GradientStops = { new GradientStop(start, 0), new GradientStop(end, 1) }
         };
@@ -90,27 +103,34 @@ internal sealed class BadgeRun : DrawableTextRun, IDisposable
 
     public override void Draw(DrawingContext context, Point origin)
     {
-        double x = origin.X;
-        double y = origin.Y + 1;
-        context.DrawRectangle(_fill, _outline, new Rect(x + .5, y + .5, _width - 1, _height - 1), _radius, _radius);
+        double x = origin.X + _leading;
+        double y = origin.Y;
+        Rect bounds = new(x, y, _width, _height);
+        if (_outline != null)
+        {
+            if (_medal)
+            {
+                context.DrawRectangle(MedalBase, null, bounds, 9, 9);
+            }
+            bounds = bounds.Deflate(0.5);
+        }
+        context.DrawRectangle(_fill, _outline, bounds, _radius, _radius);
         double center = y + _height / 2;
         if (_guard?.Bitmap is { } icon)
         {
-            context.DrawImage(icon, new Rect(x + 1, y, _height, _height));
+            context.DrawImage(icon, new Rect(x - 4, y - 2, 21, 21));
         }
         else if (_role != null)
         {
-            _role.Draw(context, new Point(x + (_iconWidth - _role.Width) / 2, center - _role.Height / 2));
+            _role.Draw(context, new Point(x + (_guard == null ? 7 : -3), center - _role.Height / 2));
         }
 
-        double left = _iconWidth > 0 ? _iconWidth + 2 : _radius == 4 ? 4.5 : 7;
-        _label.Draw(context, new Point(x + left, center - _label.Height / 2));
+        _label.Draw(context, new Point(x + _labelLeft, center - _label.Height / 2));
         if (_level != null)
         {
-            double width = Math.Ceiling(_level.Width) + 8;
-            double offset = x + _width - width - 2;
-            context.DrawRectangle(_levelBrush, null, new Rect(offset, y + 2, width, _height - 4), _radius, _radius);
-            _level.Draw(context, new Point(offset + (width - _level.Width) / 2, center - _level.Height / 2));
+            double offset = x + _width - _levelWidth - 2;
+            context.DrawRectangle(_levelBrush, null, new Rect(offset, y + 2, _levelWidth, 14), 7, 7);
+            _level.Draw(context, new Point(offset + (_levelWidth - _level.Width) / 2, center - _level.Height / 2));
         }
     }
 

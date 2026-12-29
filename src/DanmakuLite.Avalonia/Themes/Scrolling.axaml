@@ -34,6 +34,9 @@
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
         <Setter Property="Template">
             <ControlTemplate>
                 <Track Name="PART_Track" Orientation="{TemplateBinding Orientation}"

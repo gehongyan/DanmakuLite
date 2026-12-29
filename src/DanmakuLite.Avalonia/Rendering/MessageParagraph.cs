@@ -11,6 +11,7 @@ internal sealed class MessageParagraph(TextRunProperties normal) : ITextSource, 
     private TextLayout? _layout;
 
     internal bool Empty => _runs.Count == 0;
+    internal bool Multiline => _layout?.TextLines.Count > 1;
     internal double Height => _layout?.Height ?? 0;
     internal double Width => _layout?.Width ?? 0;
 

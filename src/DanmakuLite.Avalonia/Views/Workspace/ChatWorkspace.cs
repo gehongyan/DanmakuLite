@@ -274,7 +274,7 @@ internal sealed class ChatWorkspace : UserControl
 
     private MessagePane CreateMessages(FeedGroup groups, GroupStrip? heading)
     {
-        MessagePane pane = new(groups, heading, (_manual & groups) != 0, _feed.Rows,
+        MessagePane pane = new(groups, heading, (_manual & groups) != 0, _compact, _feed.Rows,
             _feed.Invalidate, _feed.MarkRead);
         _panes.Add(pane);
         return pane;

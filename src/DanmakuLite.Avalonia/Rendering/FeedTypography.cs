@@ -7,6 +7,8 @@ internal sealed class FeedTypography(ChatViewModel display, Palette palette)
     private static readonly FontFamily Family = new("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
     internal static readonly Typeface Regular = new(Family);
     internal static readonly Typeface Strong = new(Family, FontStyle.Normal, FontWeight.SemiBold);
+    private static readonly Typeface Numeric = new("Segoe UI", FontStyle.Normal, FontWeight.SemiBold);
+    private static readonly Typeface Bold = new(Family, FontStyle.Normal, FontWeight.Bold);
 
     private readonly Dictionary<(string Text, double Size, Color Color, double Limit), BadgeLabel> _labels = [];
 
@@ -14,12 +16,15 @@ internal sealed class FeedTypography(ChatViewModel display, Palette palette)
     internal Palette Colors { get; } = palette;
     internal double Size { get; } = display.TextSize;
     internal TextRunProperties Body { get; } = Style(Regular, display.TextSize, palette.Ink);
-    internal TextRunProperties Nick { get; } = Style(Strong, display.TextSize, palette.Mint);
+    internal TextRunProperties Nick { get; } = Style(Strong, display.TextSize, palette.Muted);
+    internal TextRunProperties Gift { get; } = Style(Strong, display.TextSize, palette.Mint);
+    internal TextRunProperties GiftCount { get; } = Style(Numeric, display.TextSize, palette.Mint);
+    internal TextRunProperties GiftPrice { get; } = Style(Numeric, display.TextSize, palette.Ink);
+    internal TextRunProperties SuperChatPrice { get; } = Style(Numeric, display.TextSize, palette.Gold);
     internal TextRunProperties Sender { get; } = Style(Strong, display.TextSize, palette.Ink);
-    internal TextRunProperties Meta { get; } = Style(Regular, display.TextSize - 2, palette.Muted);
+    internal TextRunProperties Meta { get; } = Style(Regular, 11, palette.Muted);
+    internal TextRunProperties Note { get; } = Style(Regular, 12, palette.Muted);
     internal TextRunProperties Value { get; } = Style(Strong, display.TextSize, palette.Gold);
-    internal TextRunProperties Translation { get; } = Style(Regular, display.TextSize, palette.Mint);
-    internal TextRunProperties Subdued { get; } = Style(Regular, display.TextSize, palette.Muted);
 
     internal int LabelCount => _labels.Count;
 
@@ -31,7 +36,7 @@ internal sealed class FeedTypography(ChatViewModel display, Palette palette)
             return label.Retain();
         }
 
-        TextLayout layout = new(text, Strong, size, brush, maxLines: 1, maxWidth: limit,
+        TextLayout layout = new(text, Bold, size, brush, maxLines: 1, maxWidth: limit,
             textTrimming: TextTrimming.CharacterEllipsis);
         label = new BadgeLabel(layout, () => _labels.Remove(key));
         _labels.Add(key, label);

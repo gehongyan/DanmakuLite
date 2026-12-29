@@ -1,42 +1,184 @@
+using System.ComponentModel;
+using Avalonia.Automation;
+using DanmakuLite.Desktop.Views.Composer;
+
 namespace DanmakuLite.Desktop.Views.Feed;
 
 internal sealed class PinnedItem : UserControl
 {
+    static PinnedItem()
+    {
+        MinHeightProperty.OverrideDefaultValue<PinnedItem>(40);
+        MarginProperty.OverrideDefaultValue<PinnedItem>(new Thickness(0, 1));
+    }
+
+    private readonly RowHost _rows;
+    private readonly TextBlock _heading = Ui.Text("", null, true);
+    private readonly TextBlock _preview = Ui.Text("");
+    private readonly TextBlock _tip = Ui.Text("", null, true);
+    private readonly Border _bar = new() { CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2) };
+    private readonly Border _gift = new() { Margin = new Thickness(0, 0, 3, 0), Width = 16, Height = 16 };
+    private readonly Button _read;
+    private readonly Border _content;
+    private ChatLine? _line;
+    private string? _icon;
+    private bool _attached;
+    private bool _menu;
+
     internal PinnedItem(RowHost rows)
     {
-        TextBlock text = Ui.Text("", "mint");
-        text.Margin = new Thickness(6, 0);
-        Button release = Ui.Icon("\uE77A", "取消置顶", () =>
+        _rows = rows;
+        _tip.MaxWidth = 320;
+        ToolTip.SetTip(this, _tip);
+        _bar.Bind(Border.BackgroundProperty, _bar.GetResourceObservable("Gold"));
+        _heading.FontSize = 11;
+        _heading.FontWeight = FontWeight.SemiBold;
+        Grid header = Ui.Row("Auto,*", _gift, _heading);
+        StackPanel labels = Ui.Stack(0, header, _preview);
+        labels.Margin = new Thickness(4, 0);
+        labels.VerticalAlignment = VerticalAlignment.Center;
+
+        Button unpin = Ui.Icon("\uE77A", "取消置顶", () =>
         {
-            if (DataContext is ChatLine line)
+            if (_line != null)
             {
-                rows.Pin(line);
+                rows.Pin(_line);
             }
         });
-        Border body = new()
+        unpin.Content = Ui.Glyph("\uE77A", 13);
+        unpin.Width = 26;
+        unpin.Focusable = false;
+        _read = Ui.Button("已读", () =>
         {
-            Child = Ui.Row("Auto,*,Auto", Ui.Glyph("\uE718", 13), text, release),
-            Padding = new Thickness(7, 0, 1, 0),
-            Margin = new Thickness(0, 1),
-            CornerRadius = new CornerRadius(6)
-        };
-        body.Bind(Border.BackgroundProperty, body.GetResourceObservable("AccentPanel"));
-        Content = body;
-        Ui.AttachMenu(this, () => DataContext is ChatLine line ? rows.Menu(line) : []);
-        void Refresh()
-        {
-            if (DataContext is ChatLine line)
+            if (_line?.CanMarkRead == true)
             {
-                text.Text = rows.Font.Display.ShowNickname ? $"{line.Nickname}  {line.Text}" : line.TextWithoutNames;
-                ToolTip.SetTip(this, text.Text);
+                rows.Read(_line);
             }
-        }
-        DataContextChanged += (_, _) => Refresh();
+        }, "ack");
+        _read.FontSize = 12;
+        _read.FontWeight = FontWeight.Normal;
+        _read.Width = 39;
+        _read.Focusable = false;
+        _read.MinHeight = unpin.MinHeight = 0;
+        _read.Height = unpin.Height = 28;
+        _content = new Border { Child = Ui.Row("3,*,Auto,Auto", _bar, labels, _read, unpin) };
+        Content = _content;
+
+        PointerEntered += (_, _) => UpdateInteraction();
+        PointerExited += (_, _) => UpdateInteraction();
+        ContextRequested += (_, e) =>
+        {
+            if (_line is not { } line)
+            {
+                return;
+            }
+            e.Handled = true;
+            if (Ui.OpenMenu(this, rows.Menu(line)) is { } menu)
+            {
+                _menu = true;
+                UpdateInteraction();
+                menu.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(_line, line))
+                    {
+                        _menu = false;
+                        UpdateInteraction();
+                    }
+                };
+            }
+        };
+        DataContextChanged += (_, _) => Attach(_attached ? DataContext as ChatLine : null);
         AttachedToVisualTree += (_, _) =>
         {
+            _attached = true;
             rows.Changed += Refresh;
-            Refresh();
+            Attach(DataContext as ChatLine);
         };
-        DetachedFromVisualTree += (_, _) => rows.Changed -= Refresh;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _attached = false;
+            rows.Changed -= Refresh;
+            Attach(null);
+        };
+    }
+
+    private void Attach(ChatLine? line)
+    {
+        if (ReferenceEquals(_line, line))
+        {
+            return;
+        }
+
+        if (_line != null)
+        {
+            _line.PropertyChanged -= Changed;
+        }
+        _menu = false;
+        _line = line;
+        if (line != null)
+        {
+            line.PropertyChanged += Changed;
+            Refresh();
+        }
+    }
+
+    private void Changed(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChatLine.IsMarkedRead))
+        {
+            UpdateRead();
+        }
+        else if (e.PropertyName == nameof(ChatLine.Translation))
+        {
+            Refresh();
+        }
+    }
+
+    private void Refresh()
+    {
+        if (_line is not { } line)
+        {
+            return;
+        }
+
+        PinnedSummary summary = PinnedSummary.Create(line, _rows.Font.Display);
+        _heading.Text = summary.Heading.ReplaceLineEndings(" ");
+        _heading.IsVisible = summary.Heading.Length > 0;
+        _heading.Foreground = line.Kind == MessageKind.SuperChat ? _rows.Font.Colors.Gold : _rows.Font.Colors.Mint;
+        _preview.Text = summary.Body.ReplaceLineEndings(" ");
+        bool wrap = line.Kind == MessageKind.Interaction;
+        _preview.TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        _preview.TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis;
+        _tip.Text = _heading.IsVisible ? $"{summary.Heading}\n{summary.Body}" : summary.Body;
+        AutomationProperties.SetName(this, _tip.Text);
+        _gift.IsVisible = summary.Icon != null;
+        if (_icon != summary.Icon)
+        {
+            _icon = summary.Icon;
+            _gift.Child = _icon == null ? null : new EmojiImage(_rows.Images, "🎁", _icon);
+        }
+        UpdateRead();
+    }
+
+    private void UpdateRead()
+    {
+        bool manual = _line?.CanMarkRead == true;
+        bool marked = _line?.IsMarkedRead == true;
+        _bar.Opacity = manual && !marked ? 1 : 0;
+        _content.Background = manual && !marked ? _rows.Font.Colors.PendingPanel : Brushes.Transparent;
+        _read.IsVisible = manual;
+        _read.Classes.Set("marked", marked);
+        _read.Content = marked ? "撤销" : "已读";
+        Ui.Hint(_read, marked ? "撤销已读" : "标为已读");
+        UpdateInteraction();
+    }
+
+    private void UpdateInteraction()
+    {
+        Background = IsPointerOver || _menu ? _rows.Font.Colors.MessageHover : Brushes.Transparent;
+        // 隐藏已处理的按钮时保留占位，悬停不会令旁边的昵称重新换行。
+        bool show = _line?.IsMarkedRead != true || IsPointerOver;
+        _read.Opacity = show ? 1 : 0;
+        _read.IsHitTestVisible = show;
     }
 }

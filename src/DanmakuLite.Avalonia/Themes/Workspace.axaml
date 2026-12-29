@@ -1,5 +1,23 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Button.ack">
+        <Setter Property="Background" Value="{DynamicResource Mint}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnMint}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.ack.marked">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="Button.icon.pin">
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.icon.pin.pinned">
+        <Setter Property="Background" Value="{DynamicResource GoldPanel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Gold}" />
+    </Style>
     <Style Selector="Button.message-tab">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
