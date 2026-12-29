@@ -151,22 +151,23 @@ internal static class Ui
         return item;
     }
 
-    internal static void OpenMenu(Control anchor, IEnumerable<Control> items, bool below = false)
+    internal static ContextMenu? OpenMenu(Control anchor, IEnumerable<Control> items, bool below = false)
     {
         if (!anchor.IsAttachedToVisualTree())
         {
-            return;
+            return null;
         }
         ContextMenu menu = new() { ItemsSource = items.ToArray() };
         if (menu.ItemCount == 0)
         {
-            return;
+            return null;
         }
         if (below)
         {
             menu.Placement = PlacementMode.BottomEdgeAlignedRight;
         }
         menu.Open(anchor);
+        return menu;
     }
 
     internal static void AttachMenu(Control owner, Func<IEnumerable<Control>> build)

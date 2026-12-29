@@ -25,9 +25,13 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
         Rooms.AddHandler(ScrollViewer.ScrollChangedEvent, Scrolled);
         Search.PropertyChanged += (_, e) =>
         {
-            if (_active && e.Property == TextBox.TextProperty)
+            if (e.Property == TextBox.TextProperty)
             {
-                Find();
+                ClearQuery.IsVisible = !string.IsNullOrEmpty(Search.Text);
+                if (_active)
+                {
+                    Find();
+                }
             }
         };
         Search.KeyDown += (_, e) =>
@@ -39,6 +43,11 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
             }
         };
         Go.Click += (_, _) => Enter();
+        ClearQuery.Click += (_, _) =>
+        {
+            Search.Clear();
+            Search.Focus();
+        };
         Refresh.Click += (_, _) => Find(true);
         Login.Click += (_, _) => LoginRequested?.Invoke();
         ReLogin.Click += (_, _) => LoginRequested?.Invoke();
@@ -86,7 +95,7 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
             _browser.StopLoading();
         }
 
-        Search.IsEnabled = Go.IsEnabled = Rooms.IsEnabled = !busy;
+        Search.IsEnabled = ClearQuery.IsEnabled = Go.IsEnabled = Rooms.IsEnabled = !busy;
         Error(busy ? "正在确认直播间…" : null);
         RefreshResults();
     }
@@ -96,7 +105,8 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
         Notice.IsVisible = !string.IsNullOrEmpty(text);
         Problem.Text = text;
         ReLogin.IsVisible = relogin;
-        ReLogin.Content = _browser.SignedIn ? "重新登录" : "扫码登录";
+        ReLogin.Content = _browser.SignedIn ? "重新扫码登录" : "扫码登录";
+        More.IsVisible = _browser.HasMore && !relogin;
         if (Notice.IsVisible)
         {
             Hint.IsVisible = false;
@@ -114,7 +124,7 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
     {
         RoomListing? listing = _browser.Listing;
         Guest.IsVisible = _browser.Guest;
-        GuestTitle.Text = _context.Accounts.Restoring ? "正在恢复登录…" : "查看关注的直播间";
+        GuestTitle.Text = _context.Accounts.Restoring ? "正在恢复登录状态…" : "登录后查看正在直播的关注";
         Login.IsEnabled = !_context.Accounts.Restoring;
         if (!ReferenceEquals(Rooms.ItemsSource, listing?.Items))
         {
@@ -128,8 +138,8 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
         string? hint = _browser.Hint;
         if (listing != null)
         {
-            Count.Text = listing.IsSearch ? $"搜索结果  ·  {listing.Items.Count}"
-                : $"正在直播 {listing.LiveCount}  ·  已加载 {listing.Items.Count}";
+            Count.Text = listing.IsSearch ? $"全站搜索  ·  {listing.Items.Count} 个结果"
+                : $"关注已加载 {listing.Items.Count}  ·  直播中 {listing.LiveCount}";
             if (_browser.Loading && !background)
             {
                 Count.Text += "  ·  加载中…";

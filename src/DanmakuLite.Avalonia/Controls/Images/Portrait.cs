@@ -24,14 +24,19 @@ internal sealed class Portrait : Border
     internal Portrait(ImageCache cache, double size)
     {
         _cache = cache;
-        Width = Height = size;
-        CornerRadius = new CornerRadius(size / 2);
-        _letter.FontSize = size / 2;
+        Resize(size);
         _letter.Foreground = Brushes.DarkSlateGray;
         Background = Brushes.PaleTurquoise;
         Child = new Panel { Children = { _letter, _avatar } };
         AttachedToVisualTree += (_, _) => Load();
         DetachedFromVisualTree += (_, _) => Unload();
+    }
+
+    internal void Resize(double size)
+    {
+        Width = Height = size;
+        CornerRadius = new CornerRadius(size / 2);
+        _letter.FontSize = size / 2;
     }
 
     internal void Set(string name, string? url)

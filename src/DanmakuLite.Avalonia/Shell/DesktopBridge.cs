@@ -15,11 +15,11 @@ internal sealed class DesktopBridge : IDisposable
         _window = window;
         _hotKey = new HotKeyRegistration(handle);
         NativeMenu menu = new();
-        menu.Items.Add(Item("显示窗口", show));
-        menu.Items.Add(Item("切换直播间", rooms));
-        menu.Items.Add(Item("设置", settings));
+        menu.Items.Add(new TrayAction("显示窗口", "\uE923", () => Dispatch(show)));
+        menu.Items.Add(new TrayAction("切换直播间", "\uE8A9", () => Dispatch(rooms)));
+        menu.Items.Add(new TrayAction("设置", "\uE713", () => Dispatch(settings)));
         menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(Item("退出浮幕", exit));
+        menu.Items.Add(new TrayAction("退出", "\uE7E8", () => Dispatch(exit)));
         _tray = new TrayIcon
         {
             Icon = window.Icon,
@@ -35,13 +35,6 @@ internal sealed class DesktopBridge : IDisposable
     internal event Action? SystemChanged;
 
     internal bool TrySetHotKey(string gesture) => _hotKey.TrySet(gesture);
-
-    private NativeMenuItem Item(string title, Action action)
-    {
-        NativeMenuItem item = new(title);
-        item.Click += (_, _) => Dispatch(action);
-        return item;
-    }
 
     private void Dispatch(Action action)
     {

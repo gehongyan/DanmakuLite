@@ -1,4 +1,5 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:fx="using:DanmakuLite.Desktop.Themes"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
         <Setter Property="Cursor" Value="Ibeam" />
@@ -83,11 +84,11 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover /template/ Ellipse#Knob">
-            <Setter Property="RenderTransform" Value="scale(1.18)" />
+            <Setter Property="fx:Motion.Scale" Value="1.18" />
         </Style>
         <Style Selector="^:pressed /template/ Ellipse#Knob">
             <Setter Property="Fill" Value="{DynamicResource OnMint}" />
-            <Setter Property="RenderTransform" Value="scale(.92)" />
+            <Setter Property="fx:Motion.Scale" Value=".92" />
         </Style>
     </ControlTheme>
 

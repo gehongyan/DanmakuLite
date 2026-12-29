@@ -1,3 +1,5 @@
+using System.Globalization;
+using Avalonia.Controls.Shapes;
 using DanmakuLite.Desktop.Controls.Images;
 
 namespace DanmakuLite.Desktop.Shell;
@@ -9,18 +11,24 @@ internal sealed class WindowHeader : UserControl
     private readonly Button _back;
     private readonly Button _avatar;
     private readonly Portrait _portrait;
+    private readonly Button _roomButton;
+    private readonly Image _mark = Ui.Logo(24);
     private readonly TextBlock _title = Ui.Text("浮幕", "title");
+    private readonly TextBlock _name = Ui.Text("", "title", true);
     private readonly TextBlock _state = Ui.Text("", "subtle");
-    private readonly TextBlock _subtitle = Ui.Text("", "subtle");
-    private readonly Grid _detail;
-    private readonly StackPanel _buttons = Ui.Inline(1);
+    private readonly TextBlock _number = Ui.Text("", "subtle");
+    private readonly TextBlock _roomTitle = Ui.Text("");
+    private readonly TextBlock _area = Ui.Text("", "subtle");
+    private readonly Ellipse _light = new() { Width = 6, Height = 6, Classes = { "connected-dot" } };
+    private readonly Grid _status;
+    private readonly StackPanel _section;
+    private readonly Border _header = new() { Padding = new Thickness(9, 2, 8, 0), Background = Brushes.Transparent };
+    private readonly Border _details;
     private readonly Button _more;
     private readonly Dictionary<ToolbarAction, Button> _icons = [];
     private Room? _room;
-    private bool _hover;
-    private bool? _connected;
     private int _pending = -1;
-    private (bool Small, bool Avatar, int Slots)? _capacity;
+    private (bool Chat, bool Compact, bool Avatar, bool Number)? _capacity;
 
     static WindowHeader()
     {
@@ -31,22 +39,46 @@ internal sealed class WindowHeader : UserControl
     {
         _shell = shell;
         _commands = shell.Commands;
-        _back = Ui.Icon("\uE72B", "返回", _shell.Back);
-        _portrait = new Portrait(shell.Context.Images, 30);
-        _avatar = Ui.Button("", OpenRoom);
+        _back = Ui.Icon("\uE72B", "返回 (Esc)", _shell.Back);
+        _section = Ui.Inline(8, _mark, _title);
+        _section.Margin = new Thickness(4, 0, 0, 0);
+        _portrait = new Portrait(shell.Context.Images, 34);
+        _avatar = Ui.Button("", OpenRoom, "portrait");
         _avatar.Content = _portrait;
-        _avatar.Padding = new Thickness(0);
-        _avatar.Margin = new Thickness(2, 0, 8, 0);
-        _detail = Ui.Row("Auto,*", _state, _subtitle);
-        _detail.ColumnSpacing = 7;
-        _more = Ui.Icon("\uE712", "更多操作", OpenMenu);
-        StackPanel description = Ui.Stack(0, _title, _detail);
-        description.VerticalAlignment = VerticalAlignment.Center;
-        Grid layout = Ui.Row("Auto,Auto,*,Auto,Auto", _back, _avatar, description, _buttons, _more);
-        layout.Margin = new Thickness(7, 4);
-        layout.Background = Brushes.Transparent;
-        Content = layout;
-        Ui.AttachMenu(this, Menu);
+        _name.Bind(TextBlock.ForegroundProperty, _name.GetResourceObservable("Ink"));
+        _state.FontSize = _number.FontSize = _area.FontSize = 11;
+        _number.Margin = new Thickness(6, 0, 0, 0);
+        _light.Margin = new Thickness(0, 1, 5, 0);
+        _light.VerticalAlignment = VerticalAlignment.Center;
+        _status = Ui.Row("Auto,Auto,*", _light, _state, _number);
+        _status.Margin = new Thickness(0, 1, 0, 0);
+        Grid room = Ui.Row("*,Auto", _name, Ui.Glyph("\uE70D", 10));
+        room.HorizontalAlignment = HorizontalAlignment.Left;
+        room.ColumnSpacing = 4;
+        _roomButton = Ui.Button("切换直播间", () => _shell.Navigate(Screen.Rooms));
+        _roomButton.Content = Ui.Stack(0, room, _status);
+        _roomButton.Padding = new Thickness(3, 0);
+        _roomButton.Margin = new Thickness(0, 0, 6, 0);
+        _roomButton.HorizontalContentAlignment = HorizontalAlignment.Left;
+        Ui.AttachMenu(_roomButton, RoomMenu);
+        _roomTitle.FontWeight = FontWeight.Medium;
+        _area.Margin = new Thickness(0, 1, 0, 0);
+        _details = new Border
+        {
+            BorderThickness = new Thickness(1, 0, 0, 0),
+            Padding = new Thickness(10, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = Ui.Stack(0, _roomTitle, _area)
+        };
+        _details.Bind(Border.BorderBrushProperty, _details.GetResourceObservable("Line"));
+        _more = Ui.Icon("\uE712", "更多快捷操作", OpenMore);
+        _more.Focusable = false;
+        Strip = new ShortcutStrip(_more);
+        Grid identity = Ui.Row("Auto,Auto,Auto,*", _back, _section, _avatar, _roomButton);
+        _header.Child = new HeaderSurface(identity, _details, Strip);
+        _header.Bind(Border.BorderBrushProperty, _header.GetResourceObservable("Line"));
+        Content = _header;
+        Ui.AttachMenu(this, () => Menu(this));
         PointerPressed += (_, args) =>
         {
             if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -54,38 +86,31 @@ internal sealed class WindowHeader : UserControl
                 _shell.Window.BeginMoveDrag(args);
             }
         };
-        PointerEntered += (_, _) => Hover(true);
-        PointerExited += (_, _) => Hover(false);
         SizeChanged += (_, _) => Fit();
-        _detail.SizeChanged += (_, _) => FitSubtitle();
-        _state.SizeChanged += (_, _) => FitSubtitle();
         foreach (ToolbarItem item in shell.Settings.DefaultToolbar)
         {
             Button button = Ui.Icon(WindowCommands.Icon(item.Action), item.Label, () => Invoke(item.Action));
+            button.Focusable = false;
             _icons.Add(item.Action, button);
         }
     }
 
+    internal ShortcutStrip Strip { get; }
     private bool Chat => _shell.Page == Screen.Chat;
 
     internal void Configure()
     {
-        _buttons.Children.Clear();
-        foreach (ToolbarItem item in _shell.Settings.Toolbar)
-        {
-            _buttons.Children.Add(_icons[item.Action]);
-        }
-
-        _back.IsVisible = _shell.CanGoBack || Chat;
-        Ui.Hint(_back, Chat ? "切换直播间" : "返回");
-        _detail.IsVisible = Chat;
-        _title.Margin = new Thickness(_back.IsVisible ? 2 : 7, 0, 0, 0);
+        Strip.Collapse();
+        _back.IsVisible = _shell.CanGoBack && !Chat;
+        _section.IsVisible = !Chat;
+        _mark.IsVisible = !_back.IsVisible;
+        _roomButton.IsVisible = Chat;
         _title.Text = _shell.Page switch
         {
-            Screen.Chat => _room?.Name ?? "直播间",
             Screen.Settings => "设置",
             Screen.Login => "扫码登录",
-            _ => _shell.Context.Demo ? "浮幕 · 离线演示" : "浮幕"
+            Screen.Rooms when _shell.Session == null => "浮幕 · 选择直播间",
+            _ => "选择直播间"
         };
         _pending = -1;
         RefreshAvailability();
@@ -95,93 +120,100 @@ internal sealed class WindowHeader : UserControl
     {
         _room = room;
         _portrait.Set(room?.Name ?? "", room?.Avatar);
-        if (Chat)
-        {
-            _title.Text = room?.Name ?? "直播间";
-        }
-        _subtitle.Text = string.Join(" · ", new[] { room?.Area, room?.Title }.Where(t => !string.IsNullOrEmpty(t)));
-        ToolTip.SetTip(_title, Chat ? _subtitle.Text : null);
-        ToolTip.SetTip(_detail, _subtitle.Text);
-        Ui.Hint(_avatar, _shell.Context.Demo ? "离线演示" : "打开直播间");
+        _name.Text = room?.Name ?? "直播间";
+        _number.Text = room?.RoomId.ToString(CultureInfo.InvariantCulture);
+        _roomTitle.Text = room?.Title.ReplaceLineEndings(" ").Trim();
+        _area.Text = room?.Area.ReplaceLineEndings(" ").Trim();
+        _roomTitle.IsVisible = !string.IsNullOrEmpty(_roomTitle.Text);
+        _area.IsVisible = !string.IsNullOrEmpty(_area.Text);
+        _details.Tag = Chat && (_roomTitle.IsVisible || _area.IsVisible);
+        _header.Child?.InvalidateMeasure();
+        string summary = string.Join("\n", new[] { $"{_name.Text} · {_number.Text}", _roomTitle.Text, _area.Text }
+            .Where(line => !string.IsNullOrEmpty(line)));
+        Ui.Hint(_roomButton, $"{summary}\n切换直播间");
+        Ui.Hint(_avatar, _shell.Context.Demo ? "离线演示" : $"{summary}\n打开直播间");
+        ToolTip.SetTip(_details, summary);
     }
 
     internal void SetStatus(string text, bool connected)
     {
         _state.Text = _shell.Context.Demo ? "离线演示" : text;
-        if (_connected != connected)
-        {
-            _connected = connected;
-            _state.Classes.Set("mint", connected);
-        }
-    }
-
-    private void Hover(bool hover)
-    {
-        _hover = hover;
-        Fit(force: true);
+        _state.Classes.Set("mint", connected);
+        _light.Classes.Set("live", connected);
     }
 
     internal void RefreshAvailability()
     {
         Refresh();
-        Fit(force: true);
+        List<Button> visible = [];
+        List<Button> hover = [];
+        foreach (ToolbarItem item in _shell.Settings.Toolbar)
+        {
+            if (item.Visibility != ToolbarVisibility.Overflow && OnBar(item.Action))
+            {
+                (item.Visibility == ToolbarVisibility.OnHover ? hover : visible).Add(_icons[item.Action]);
+            }
+        }
+        Strip.Configure([.. visible], [.. hover]);
+        Fit();
     }
 
-    private void FitSubtitle()
+    private bool OnBar(ToolbarAction action) => action switch
     {
-        // 留不下分区和一小段标题时，只保留连接状态。完整信息可悬停查看。
-        _subtitle.IsVisible = _detail.Bounds.Width - _state.Bounds.Width >= 90;
-    }
+        ToolbarAction.Hide or ToolbarAction.Exit => true,
+        ToolbarAction.AddPanel => Chat,
+        ToolbarAction.MarkCurrentRead => Chat && !_shell.Timeline.Workspace.Split,
+        _ => _shell.Page is Screen.Chat or Screen.Rooms
+    };
 
-    private void Fit(bool force = false)
+    private void Fit()
     {
-        double width = Bounds.Width;
-        bool small = Chat && width < 280;
-        bool avatar = Chat && width >= 307;
-        double reserved = avatar ? 179 : 145;
-        int space = (int)Math.Max(0, (width - reserved) / 29);
-        if (!force && _capacity == (small, avatar, space))
+        double width = Bounds.Width > 0 ? Bounds.Width + 2 : _shell.Window.Width;
+        bool compact = Chat && (width < 280 || _shell.Settings.Height < 260);
+        bool avatar = Chat && width >= (compact ? 260 : 290);
+        bool number = width >= 336;
+        if (_capacity == (Chat, compact, avatar, number))
         {
             return;
         }
-        _capacity = (small, avatar, space);
-        Height = small ? 40 : Chat ? 52 : 46;
-        _title.FontSize = small ? 13 : 15;
-        _detail.IsVisible = Chat && !small;
+        _capacity = (Chat, compact, avatar, number);
+        _header.MinHeight = compact ? 38 : Chat ? 55 : 49;
+        _header.BorderThickness = new Thickness(0, 0, 0, Chat && !compact ? 0 : 1);
+        _name.FontSize = compact ? 13 : 15;
+        _portrait.Resize(compact ? 23 : 34);
         _avatar.IsVisible = avatar;
-        foreach (ToolbarItem item in _shell.Settings.Toolbar)
-        {
-            bool visible = Chat
-                ? item.Visibility == ToolbarVisibility.Visible
-                    || _hover && item.Visibility == ToolbarVisibility.OnHover
-                : item.Action is ToolbarAction.Pin or ToolbarAction.Hide
-                    || item.Action == ToolbarAction.Settings && _shell.Page == Screen.Rooms;
-            Button button = _icons[item.Action];
-            button.IsVisible = visible && _commands.Available(item.Action) && space-- > 0;
-        }
+        _status.IsVisible = Chat && !compact;
+        _number.IsVisible = number;
     }
 
     internal void Refresh()
     {
-        foreach ((ToolbarAction action, Button button) in _icons)
+        foreach (ToolbarItem item in _shell.Settings.Toolbar)
         {
-            bool active = _commands.Active(action);
-            if (button.Classes.Contains("active") != active)
+            Button button = _icons[item.Action];
+            bool active = _commands.Active(item.Action);
+            bool changed = button.Classes.Contains("active") != active;
+            if (changed)
             {
                 button.Classes.Set("active", active);
+                if (item.Action == ToolbarAction.Pause)
+                {
+                    button.Content = Ui.Glyph(active ? "\uE768" : WindowCommands.Icon(item.Action));
+                }
             }
-            bool enabled = _commands.Enabled(action);
+            bool enabled = _commands.Enabled(item.Action);
             if (button.IsEnabled != enabled)
             {
                 button.IsEnabled = enabled;
+                changed = true;
+            }
+            if (_pending < 0 || changed ||
+                item.Action == ToolbarAction.MarkRead && _pending != _shell.Timeline.Feed.TotalUnread)
+            {
+                Ui.Hint(button, _commands.Label(item));
             }
         }
-        int pending = _shell.Timeline.Feed.TotalUnread;
-        if (_pending != pending)
-        {
-            _pending = pending;
-            Ui.Hint(_icons[ToolbarAction.MarkRead], pending > 0 ? $"全部已读 · {pending} 条未读" : "全部已读");
-        }
+        _pending = _shell.Timeline.Feed.TotalUnread;
     }
 
     private void OpenRoom()
@@ -192,36 +224,47 @@ internal sealed class WindowHeader : UserControl
         }
     }
 
+    internal IEnumerable<Control> RoomMenu()
+    {
+        if (_room == null)
+        {
+            yield break;
+        }
+        string number = _room.RoomId.ToString(CultureInfo.InvariantCulture);
+        yield return Ui.Menu("打开直播间", OpenRoom, "\uE8A7", !_shell.Context.Demo);
+        yield return Ui.Menu("复制直播间链接", () => _shell.Desktop.Copy($"https://live.bilibili.com/{number}"), "\uE71B");
+        yield return Ui.Menu("复制房间号", () => _shell.Desktop.Copy(number), "\uE8C8");
+        if (_shell.Mini)
+        {
+            yield return Ui.Menu("还原窗口", _shell.Back, "\uE923");
+        }
+    }
+
     private void Invoke(ToolbarAction action) => _commands.Invoke(action, _icons[action]);
 
-    private void OpenMenu() => Ui.OpenMenu(_more, Menu(), true);
+    private void OpenMore() => OpenActions(_more);
 
-    internal void OpenActions(Control anchor) => Ui.OpenMenu(anchor, Menu(), true);
-
-    private IEnumerable<Control> Menu()
+    internal void OpenActions(Control anchor)
     {
-        if (Chat)
+        if (Ui.OpenMenu(anchor, Menu(anchor), true) is { } menu)
         {
-            yield return Ui.Menu("切换直播间", () => _shell.Navigate(Screen.Rooms), "\uE8AB");
-            if (!_shell.Context.Demo)
-            {
-                yield return Ui.Menu("打开直播间", OpenRoom, "\uE8A7");
-            }
+            Strip.MenuOpened(menu);
         }
-        else if (_shell.Session != null)
-        {
-            yield return Ui.Menu("返回直播间", () => _shell.Navigate(Screen.Chat), "\uE72B");
-        }
+    }
 
+    private IEnumerable<Control> Menu(Control anchor)
+    {
         foreach (ToolbarItem item in _shell.Settings.Toolbar)
         {
             ToolbarAction action = item.Action;
-            if (!_commands.Available(action) || action == ToolbarAction.Settings && _shell.Page == Screen.Settings)
+            if (action == ToolbarAction.MarkCurrentRead && Chat && _shell.Timeline.Workspace.Split)
             {
                 continue;
             }
-            string icon = _commands.Active(action) ? "\uE73E" : WindowCommands.Icon(action);
-            yield return Ui.Menu(item.Label, () => _commands.Invoke(action, _more), icon, _commands.Enabled(action));
+            bool enabled = _commands.Enabled(action)
+                && !(action == ToolbarAction.Settings && _shell.Page == Screen.Settings);
+            yield return Ui.Menu(_commands.Label(item), () => _commands.Invoke(action, anchor),
+                _commands.Active(action) ? "\uE73E" : WindowCommands.Icon(action), enabled);
         }
     }
 }

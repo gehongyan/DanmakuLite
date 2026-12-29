@@ -19,6 +19,7 @@
     <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
     <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
     <ProjectReference Include="../DanmakuLite.Core/DanmakuLite.Core.csproj" />
+    <Compile Include="../DanmakuLite/Views/Toolbar/ShortcutLayout.cs" Link="Shell/ShortcutLayout.cs" />
     <InternalsVisibleTo Include="DanmakuLite.Avalonia.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Client" />
     <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt" LogicalName="DanmakuLite.Client.THIRD-PARTY-NOTICES.txt" />

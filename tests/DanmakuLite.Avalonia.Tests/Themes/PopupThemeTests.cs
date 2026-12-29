@@ -1,5 +1,8 @@
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Presenters;
+using Avalonia.Input;
 using DanmakuLite.Desktop.Controls;
+using DanmakuLite.Desktop.Shell;
 using static DanmakuLite.Desktop.Tests.Themes.ThemeHost;
 
 namespace DanmakuLite.Desktop.Tests.Themes;
@@ -7,6 +10,28 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class PopupThemeTests(UiHost ui)
 {
+    [Fact]
+    public Task TrayMenuCentersNativeIconAndLabelAcrossPointerStates() => ui.Run(() =>
+    {
+        TrayAction action = new("显示窗口", "\uE923", () => { });
+        MenuItem item = new() { Header = action.Header, DataContext = action };
+        MenuFlyoutPresenter tray = new() { ItemsSource = new Control[] { item, new Separator() } };
+        using ThemeHost host = new(tray, 146, 49);
+        TextBlock icon = Part<TextBlock>(item, "Glyph");
+        ContentPresenter label = Part<ContentPresenter>(item, "PART_HeaderPresenter");
+        Assert.Equal(action.Glyph, icon.Text);
+        Assert.Equal(Palette.Current.Mint.Color, ColorOf(icon.Foreground));
+        Assert.Equal(30, item.Bounds.Height);
+        Assert.Equal(26, label.Bounds.Left);
+        Assert.InRange(Math.Abs(icon.Bounds.Center.Y - label.Bounds.Center.Y), 0, 0.5);
+        Point point = host.Hover(item);
+        Assert.Equal(Palette.Current.AccentPanel.Color, ColorOf(item.Background));
+        host.Window.MouseDown(point, MouseButton.Left);
+        Assert.Equal(Palette.Current.AccentPanel.Color, ColorOf(item.Background));
+        UiHost.Render(host.Window, "tray");
+        host.Window.MouseUp(point, MouseButton.Left);
+    });
+
     [Fact]
     public Task ContextMenuRendersItsIconsChecksSeparatorsAndSubmenus() => ui.RunAsync(async () =>
     {

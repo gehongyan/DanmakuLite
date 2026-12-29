@@ -1,4 +1,5 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:fx="using:DanmakuLite.Desktop.Themes"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
@@ -76,13 +77,13 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Mint}" />
         </Style>
         <Style Selector="^:pointerover /template/ Ellipse#Dot">
-            <Setter Property="RenderTransform" Value="scale(1.14)" />
+            <Setter Property="fx:Motion.Scale" Value="1.14" />
         </Style>
         <Style Selector="^:focus /template/ Border#Track, ^:pressed /template/ Border#Track">
             <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
         </Style>
         <Style Selector="^:pressed /template/ Ellipse#Dot">
-            <Setter Property="RenderTransform" Value="scale(.8)" />
+            <Setter Property="fx:Motion.Scale" Value=".8" />
         </Style>
         <Style Selector="^:disabled">
             <Setter Property="Opacity" Value="0.45" />
@@ -92,7 +93,7 @@
             <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
         <Style Selector="^:disabled /template/ Ellipse#Dot">
-            <Setter Property="RenderTransform" Value="scale(1)" />
+            <Setter Property="fx:Motion.Scale" Value="1" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

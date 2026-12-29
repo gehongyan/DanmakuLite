@@ -22,6 +22,7 @@ internal sealed class WindowCommands(DesktopShell shell)
 
     internal bool Enabled(ToolbarAction action) => action switch
     {
+        ToolbarAction.AddPanel => InRoom,
         ToolbarAction.MarkCurrentRead => Available(action) && Feed.Unread(Selection) > 0,
         ToolbarAction.MarkRead => Available(action) && Feed.TotalUnread > 0,
         _ => Available(action)
@@ -36,6 +37,21 @@ internal sealed class WindowCommands(DesktopShell shell)
         ToolbarAction.Composer => Settings.ShowComposer,
         ToolbarAction.OnlyUnread => Feed.OnlyUnread,
         _ => false
+    };
+
+    internal string Label(ToolbarItem item) => item.Action switch
+    {
+        ToolbarAction.Pin => Settings.OnTop ? "取消置顶" : "窗口置顶",
+        ToolbarAction.Mini => InRoom ? "迷你模式 · 按 Esc 还原" : "进入直播间后可使用迷你模式",
+        ToolbarAction.Composer => Settings.ShowComposer ? "收起发送框" : "展开发送框",
+        ToolbarAction.Pause => Feed.Paused ? "继续滚动" : "暂停滚动",
+        ToolbarAction.OnlyUnread => Feed.OnlyUnread ? "退出仅看未读" : "仅看未读",
+        ToolbarAction.MarkRead => Feed.TotalUnread > 0
+            ? $"全部已读 · {Feed.TotalUnread} 条未读" : "全部已读 · 所有分类和浮窗",
+        ToolbarAction.AddPanel => shell.Timeline.Workspace.Split ? "添加面板" : "添加标签",
+        ToolbarAction.Presets => $"切换到{Settings.AlternatePreset}模式",
+        ToolbarAction.Hide => "隐藏到托盘",
+        _ => item.Label
     };
 
     internal static string Icon(ToolbarAction action) => action switch

@@ -1,4 +1,5 @@
 using Avalonia.Interactivity;
+using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Platform;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Services.Persistence;
@@ -10,7 +11,8 @@ internal sealed class MainWindow : Window
 {
     private readonly Border _frame = new()
     {
-        CornerRadius = new CornerRadius(12),
+        Classes = { "frame" },
+        CornerRadius = new CornerRadius(16),
         BorderThickness = new Thickness(1),
         ClipToBounds = true
     };
@@ -22,7 +24,17 @@ internal sealed class MainWindow : Window
     private readonly Grid _main;
     private readonly TextBlock _message = Ui.Text("", null, true);
     private readonly Border _toast;
-    private readonly Grid _miniBar;
+    private readonly Border _miniBar;
+    private readonly Path _grip = new()
+    {
+        Data = Geometry.Parse("M0,9 L9,0 M5,9 L9,5"),
+        StrokeThickness = 1.2,
+        Classes = { "resize" },
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(0, 0, 5, 5),
+        IsHitTestVisible = false
+    };
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private readonly DispatcherTimer _notice = new() { Interval = TimeSpan.FromSeconds(3.4) };
     private readonly WindowPlacement _placement;
@@ -65,38 +77,26 @@ internal sealed class MainWindow : Window
         Palette.SetTextRendering(this);
         ApplyTheme();
         Shell = new DesktopShell(this);
-        _frame.Bind(Border.BorderBrushProperty, _frame.GetResourceObservable("FrameLine"));
-        Button expand = Ui.Icon("\uE740", "还原窗口 · Esc", Shell.Back);
-        TextBlock drag = Ui.Glyph("\uE76F", 11);
-        drag.Cursor = new Cursor(StandardCursorType.SizeAll);
-        drag.Padding = new Thickness(3, 8);
-        Ui.Hint(drag, "拖动窗口");
-        drag.PointerPressed += (_, args) =>
-        {
-            if (args.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-            {
-                BeginMoveDrag(args);
-            }
-        };
-        _miniBar = Ui.Row("Auto,Auto", drag, expand);
-        _miniBar.Margin = new Thickness(5, 0, 0, 0);
+        _miniBar = CreateMiniHandle();
         Grid pages = Ui.Row("Auto,*", _miniBar, _page);
         _main = Ui.Rows("Auto,*", Shell.Header, pages);
         _message.MaxLines = 4;
+        _message.FontSize = 12;
         _toast = new Border
         {
             IsVisible = false,
             IsHitTestVisible = false,
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(13, 8),
-            Margin = new Thickness(10, 5, 10, 14),
+            CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(11, 6),
+            Margin = new Thickness(12, 0, 12, 57),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Bottom,
             Child = _message
         };
-        _toast.Bind(Border.BackgroundProperty, _toast.GetResourceObservable("Ink"));
-        _message.Bind(TextBlock.ForegroundProperty, _message.GetResourceObservable("Surface"));
-        _frame.Child = new Panel { Children = { _main, _toast } };
+        _toast.Bind(Border.BackgroundProperty, _toast.GetResourceObservable("Panel"));
+        _toast.Bind(Border.BorderBrushProperty, _toast.GetResourceObservable("AccentLine"));
+        _frame.Child = new Panel { Children = { _main, _toast, _grip } };
         Content = _frame;
         ApplyAppearance();
         _save.Tick += (_, _) => Save();
@@ -106,6 +106,9 @@ internal sealed class MainWindow : Window
             _toast.IsVisible = false;
         };
         AddHandler(PointerPressedEvent, ResizePressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, ResizeHover, RoutingStrategies.Tunnel);
+        PointerExited += (_, _) => ShowEdge(null);
+        PointerReleased += (_, _) => _grip.Classes.Remove("sizing");
         SizeChanged += (_, _) =>
         {
             SavePosition();
@@ -122,6 +125,40 @@ internal sealed class MainWindow : Window
         };
     }
 
+    private Border CreateMiniHandle()
+    {
+        Border drag = Ui.Grip("移动窗口，右键打开直播间操作菜单，双击还原窗口", StandardCursorType.SizeAll);
+        drag.Width = 16;
+        drag.Height = 52;
+        drag.CornerRadius = new CornerRadius(7);
+        drag.Margin = new Thickness(5, 0, 0, 0);
+        drag.VerticalAlignment = VerticalAlignment.Bottom;
+        Ui.AttachMenu(drag, Shell.Header.RoomMenu);
+        drag.PointerPressed += (_, args) =>
+        {
+            if (!args.GetCurrentPoint(drag).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            args.Handled = true;
+            if (args.ClickCount == 2)
+            {
+                Shell.Back();
+                return;
+            }
+            drag.Classes.Add("dragging");
+            try
+            {
+                BeginMoveDrag(args);
+            }
+            finally
+            {
+                drag.Classes.Remove("dragging");
+            }
+        };
+        return drag;
+    }
+
     internal Task Ready { get; private set; } = Task.CompletedTask;
 
     protected override void OnOpened(EventArgs e)
@@ -132,6 +169,7 @@ internal sealed class MainWindow : Window
             return;
         }
         _started = true;
+        Motion.Configure(this, Settings.AnimationMode);
         if (_native && this.TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var hwnd } && hwnd != 0)
         {
             _desktop = new DesktopBridge(this, hwnd, RestoreWindow,
@@ -139,6 +177,7 @@ internal sealed class MainWindow : Window
             _desktop.HotKeyPressed += ToggleWindow;
             _desktop.SystemChanged += () =>
             {
+                Motion.Configure(this, Settings.AnimationMode);
                 if (Settings.Theme == WindowTheme.FollowSystem)
                 {
                     ThemeChanged();
@@ -163,11 +202,15 @@ internal sealed class MainWindow : Window
 
     internal void SetPage(Control page)
     {
+        ShowEdge(null);
         _notice.Stop();
         _toast.IsVisible = false;
         _placement.Arrange(Shell.Page, Shell.Mini);
         Shell.Header.IsVisible = !Shell.Mini;
         _miniBar.IsVisible = Shell.Mini;
+        _grip.IsVisible = Shell.Page == Screen.Chat && !Shell.Mini;
+        _toast.Margin = Shell.Mini ? new Thickness(6, 0) : new Thickness(12, 0, 12, 57);
+        _toast.VerticalAlignment = Shell.Mini ? VerticalAlignment.Center : VerticalAlignment.Bottom;
         _page.Content = page;
         ApplyAppearance();
     }
@@ -211,8 +254,9 @@ internal sealed class MainWindow : Window
     {
         ApplyTheme();
         bool chat = Shell.Page == Screen.Chat;
-        int opacity = chat ? Settings.Opacity : Math.Max(94, Settings.Opacity);
-        _frame.Background = Palette.Fade(Palette.Current.Surface, (int)Math.Round(opacity * 2.55));
+        Motion.Configure(this, Settings.AnimationMode);
+        int opacity = chat ? Settings.Opacity : Math.Max(85, Settings.Opacity);
+        _frame.Background = Palette.Fade(Palette.Current.Surface, Math.Max(1, opacity * 255 / 100));
         _main.Opacity = chat ? Settings.ForegroundOpacity / 100d : 1;
         ApplyTopmost();
         UpdateBackdrop();
@@ -271,21 +315,62 @@ internal sealed class MainWindow : Window
             return;
         }
         _message.Text = text;
+        bool reveal = !_toast.IsVisible;
         _toast.IsVisible = true;
+        if (reveal)
+        {
+            Motion.FadeIn(_toast);
+        }
         _notice.Stop();
         _notice.Start();
     }
 
+    private WindowEdge? ResizeEdge(Point point)
+    {
+        if (!CanResize || WindowState != WindowState.Normal || Shell.Page is not (Screen.Chat or Screen.Settings))
+        {
+            return null;
+        }
+        return WindowGrip.Edge(point, Bounds.Size, Shell.Mini);
+    }
+
+    private void ShowEdge(WindowEdge? edge)
+    {
+        Cursor? cursor = WindowGrip.CursorFor(edge);
+        if (!ReferenceEquals(_frame.Cursor, cursor))
+        {
+            _frame.Cursor = cursor;
+        }
+        _grip.Classes.Set("hover", edge == WindowEdge.SouthEast);
+    }
+
+    private void ResizeHover(object? sender, PointerEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _grip.Classes.Remove("sizing");
+            ShowEdge(ResizeEdge(e.GetPosition(this)));
+        }
+    }
+
     private void ResizePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!CanResize || WindowState != WindowState.Normal || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             return;
         }
-        if (WindowGrip.Edge(e.GetPosition(this), Bounds.Size) is { } edge)
+        if (ResizeEdge(e.GetPosition(this)) is { } edge)
         {
             e.Handled = true;
-            BeginResizeDrag(edge, e);
+            _grip.Classes.Set("sizing", edge == WindowEdge.SouthEast);
+            try
+            {
+                BeginResizeDrag(edge, e);
+            }
+            finally
+            {
+                _grip.Classes.Remove("sizing");
+            }
         }
     }
 
@@ -296,7 +381,11 @@ internal sealed class MainWindow : Window
         {
             return;
         }
-        if (e.Key == Key.Escape && Shell.CanGoBack)
+        if (e.Key == Key.Escape && Shell.Header.Strip.Collapse())
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && Shell.CanGoBack)
         {
             e.Handled = true;
             Shell.Back();

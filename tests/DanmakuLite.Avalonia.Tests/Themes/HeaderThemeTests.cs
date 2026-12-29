@@ -1,0 +1,158 @@
+using Avalonia.Input;
+using Avalonia.Media;
+using DanmakuLite.Desktop.Controls;
+using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Desktop.Views.Rooms;
+using static DanmakuLite.Desktop.Tests.Themes.ThemeHost;
+
+namespace DanmakuLite.Desktop.Tests.Themes;
+
+[Collection(nameof(UiCollection))]
+public sealed class HeaderThemeTests(UiHost ui)
+{
+    [Fact]
+    public Task GripCoversTheWholeCornerAndMiniModeResizesOnlyHorizontally() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            await Flush(window);
+            var grip = window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
+                .Single(path => path.Classes.Contains("resize"));
+            Size size = window.Bounds.Size;
+            Point target = new(size.Width - 11, size.Height - 11);
+            Assert.Equal(WindowEdge.SouthEast, WindowGrip.Edge(target, size));
+            Assert.Null(WindowGrip.Edge(target, size, horizontalOnly: true));
+            Assert.Equal(WindowEdge.East, WindowGrip.Edge(new Point(size.Width - 3, 1), size, true));
+            Assert.Null(WindowGrip.Edge(new Point(size.Width - 17, size.Height - 17), size));
+            Assert.Equal(1, Motion.GetScale(grip));
+            window.MouseMove(target);
+            Assert.Equal(1.1, Motion.GetScale(grip));
+            Assert.Equal(Palette.Current.AccentLine.Color, ColorOf(grip.Stroke));
+            UiHost.Render(window, "grip-hover");
+            window.MouseMove(new Point(40, 40));
+            Assert.Equal(1, Motion.GetScale(grip));
+            Assert.Equal(Palette.Current.Handle.Color, ColorOf(grip.Stroke));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task NarrowStripExpandsToTheLeftAndLeavesAvatarInteractiveAtRest() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Context.Settings.AnimationMode = AnimationMode.Off;
+            window.Shell.ApplySettings();
+            window.Width = 336;
+            await Flush(window);
+            WindowHeader header = window.Shell.Header;
+            ShortcutStrip strip = header.Strip;
+            Assert.Equal(55, header.Bounds.Height);
+            Assert.False(strip.Expanded);
+            Assert.True(strip.RestingWidth < strip.ExpandedWidth);
+            var buttons = strip.Children.OfType<Button>().Where(item => item.IsVisible).ToArray();
+            Button right = buttons.Last();
+            Assert.Equal("隐藏到托盘", ToolTip.GetTip(right));
+            Assert.Equal(28, right.Bounds.Width);
+            Point before = Center(right, window);
+            Button avatar = header.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Classes.Contains("portrait"));
+            Point at = Center(avatar, window);
+            window.MouseMove(at);
+            Assert.True(avatar.IsPointerOver);
+            Assert.Equal(Palette.Current.Mint.Color, ColorOf(avatar.BorderBrush));
+            window.MouseDown(at, MouseButton.Left);
+            Assert.Equal(0.8, Part<Border>(avatar, "Body").Opacity);
+            window.MouseUp(at, MouseButton.Left);
+            Assert.False(strip.Expanded);
+            UiHost.Render(window, "header-avatar");
+            window.MouseMove(before);
+            await Flush(window);
+            Assert.True(strip.Expanded);
+            Assert.Equal(before, Center(right, window));
+            Assert.True(strip.Children.OfType<Button>().Count(item => item.IsVisible) > buttons.Length);
+            Assert.Contains(header.GetVisualDescendants(), element => element.OpacityMask is LinearGradientBrush);
+            Assert.Equal(Colors.Transparent, ColorOf(strip.Background));
+            UiHost.Render(window, "header-expanded");
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await Flush(window);
+            Assert.False(strip.Expanded);
+            Assert.DoesNotContain(header.GetVisualDescendants(), element => element.OpacityMask != null);
+            Assert.Equal(Screen.Chat, window.Shell.Page);
+            Button room = header.GetVisualDescendants().OfType<Button>()
+                .Single(button => ToolTip.GetTip(button) is string tip
+                    && tip.EndsWith("切换直播间", StringComparison.Ordinal));
+            Point roomAt = Center(room, window);
+            window.MouseMove(roomAt);
+            window.MouseDown(roomAt, MouseButton.Left);
+            window.MouseUp(roomAt, MouseButton.Left);
+            Assert.Equal(Screen.Rooms, window.Shell.Page);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task LongRoomNamesWrapWithoutEllipsisAndLeaveAShortcutTarget() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Width = 256;
+            await Flush(window);
+            string name = "一个测试窄窗口里所有汉字和数字都能完整显示的超长名字12345";
+            window.Shell.Header.SetRoom(window.Shell.Session!.Room with { Name = name });
+            await Flush(window);
+            WindowHeader header = window.Shell.Header;
+            TextBlock label = header.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == name);
+            Assert.Equal(TextWrapping.Wrap, label.TextWrapping);
+            Assert.Equal(TextTrimming.None, label.TextTrimming);
+            Assert.True(label.TextLayout.TextLines.Count > 1);
+            Assert.True(label.Bounds.Height <= header.Bounds.Height);
+            Assert.True(header.Strip.RestingWidth >= 16);
+            Assert.False(header.Strip.Expanded);
+            UiHost.Render(window, "header-long-name");
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task LoginUsesWhiteQrSurfaceWithoutStartingAnAccountRequest() => ui.Run(() =>
+    {
+        LoginPage login = new();
+        using ThemeHost host = new(login, 346, 359);
+        Border qr = Assert.Single(login.GetVisualDescendants().OfType<Border>(), b => b.Width == 178);
+        Assert.Equal(Colors.White, ColorOf(qr.Background));
+        Assert.Equal(178, qr.Bounds.Height);
+        Assert.Equal(new CornerRadius(12), qr.CornerRadius);
+        Assert.Equal(new Thickness(7), qr.Padding);
+        UiHost.Render(host.Window, "login");
+    });
+
+    private static Point Center(Control element, Window root) =>
+        element.TranslatePoint(new Point(element.Bounds.Width / 2, element.Bounds.Height / 2), root)!.Value;
+
+    private static async Task Flush(Window window)
+    {
+        window.UpdateLayout();
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        window.UpdateLayout();
+    }
+}
