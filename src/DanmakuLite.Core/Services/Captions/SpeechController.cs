@@ -36,6 +36,7 @@ internal sealed class SpeechController
     public bool StreamError { get; private set; }
     public string Caption => Listening && _history.Current.Length == 0 ? "正在连接语音…" : _history.Current;
     public int CaptionsBehind => _history.Behind;
+    public long? CaptionNumber => Listening && Error == null ? _history.CurrentNumber : null;
     public ReadOnlyObservableCollection<CaptionLine> CaptionLines => _history.Lines;
     public string? LiveOnlyTranslation => _translations.LiveOnly;
     public string? Translation => _translations.Current;

@@ -57,15 +57,23 @@ public sealed class CaptionHistoryTests
     public void PartialRevisionsAndFinalResultOccupyOneLine()
     {
         CaptionHistory history = new();
+        Assert.Null(history.CurrentNumber);
         history.Report("开场", true);
         history.Report("新", false);
+        long next = Assert.IsType<long>(history.CurrentNumber);
         history.Report("新句", false);
+        Assert.Equal(next, history.CurrentNumber);
         Assert.Equal("新句", history.Current);
         history.Report("新句子", true);
+        Assert.Equal(next, history.CurrentNumber);
+        Assert.True(history.SetTranslation(next, "New sentence"));
+        Assert.Equal(next, history.CurrentNumber);
         Assert.True(history.Previous());
+        Assert.Equal(next - 1, history.CurrentNumber);
         Assert.Equal("开场", history.Current);
         Assert.False(history.Previous());
         Assert.True(history.Next());
+        Assert.Equal(next, history.CurrentNumber);
         Assert.Equal("新句子", history.Current);
         Assert.False(history.Reviewing);
         Assert.False(history.Next());

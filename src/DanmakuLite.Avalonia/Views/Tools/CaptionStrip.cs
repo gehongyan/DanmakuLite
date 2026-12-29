@@ -14,6 +14,7 @@ internal sealed class CaptionStrip : UserControl
     private readonly SpeechController _speech;
     private readonly TextBlock _label = Ui.Text("字幕", "mint");
     private readonly TextBlock _line = Ui.Text("", wrap: true);
+    private readonly CaptionViewport _viewport;
     private readonly TextBlock _details = Ui.Text("", wrap: true);
     private readonly Grid _mark = Ui.TranslationMark();
     private readonly Button _resume;
@@ -65,13 +66,14 @@ internal sealed class CaptionStrip : UserControl
         _label.Margin = new Thickness(0, 0, 8, 0);
         _line.TextTrimming = TextTrimming.CharacterEllipsis;
         _line.LineHeight = 18;
+        _viewport = new CaptionViewport(_line);
         _details.MaxWidth = 360;
-        ToolTip.SetTip(_line, new ToolTip
+        ToolTip.SetTip(_viewport, new ToolTip
         {
             IsHitTestVisible = false,
             Content = Ui.Stack(0, _details, _credit)
         });
-        ToolTip.SetPlacement(_line, PlacementMode.Top);
+        ToolTip.SetPlacement(_viewport, PlacementMode.Top);
         _resume = Ui.Button("回到实时", Resume, "link");
         AutomationProperties.SetName(_resume, "回到实时字幕");
         _resume.Focusable = false;
@@ -82,7 +84,7 @@ internal sealed class CaptionStrip : UserControl
         _resume.Height = _resume.MinHeight = 22;
         _expand = ActionButton("\uE70D", "展开字幕列表", ToggleHistory);
         Button stop = ActionButton("\uE711", "关闭实时字幕", speech.Stop);
-        Grid bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", _mark, _label, _line, _resume, _expand, stop);
+        Grid bar = Ui.Row("Auto,Auto,*,Auto,Auto,Auto", _mark, _label, _viewport, _resume, _expand, stop);
         ConfigureGrip();
         Content = Ui.Rows("Auto,Auto", bar, new Panel { Children = { _history, _grip } });
         Bind(BackgroundProperty, this.GetResourceObservable("AccentPanel"));
@@ -160,13 +162,15 @@ internal sealed class CaptionStrip : UserControl
         }
         if (!IsVisible)
         {
+            _viewport.Reset();
             return;
         }
 
         _expand.IsVisible = _speech.Listening;
-        _line.IsVisible = !Expanded;
+        _viewport.IsVisible = !Expanded;
         if (Expanded)
         {
+            _viewport.Reset();
             _grip.IsVisible = !layout.Strip;
             _history.Padding = layout.Strip ? default : new Thickness(0, 0, 0, 8);
             _history.Height = layout.ListHeight(window.Height, badge || GoogleCredit, alert, preferredHeight);
@@ -208,6 +212,7 @@ internal sealed class CaptionStrip : UserControl
         _details.Text = !_speech.Listening ? text : pair + "\n"
             + (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
         _credit.Show(GoogleCredit, full: true);
+        _viewport.Advance(_speech.CaptionNumber);
         _line.Classes.Set("caption-error", _speech.Error != null);
         _line.MaxHeight = layout.SingleLine ? 18 : 36;
         var line = layout.FormatLine(text, translated, original, Route.ShowOriginal, reviewing, width);

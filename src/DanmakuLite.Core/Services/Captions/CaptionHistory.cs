@@ -11,8 +11,11 @@ internal sealed class CaptionHistory
     public CaptionHistory() => Lines = new(_lines);
 
     public ReadOnlyObservableCollection<CaptionLine> Lines { get; }
-    public string Current => _lines.Count == 0 ? "" : _lines[^(Behind + 1)].Text;
-    public string? Translation => _lines.Count == 0 ? null : _lines[^(Behind + 1)].Translation;
+    private CaptionLine? Selected => _lines.Count == 0 ? null : _lines[^(Behind + 1)];
+    // 草稿提前使用定稿的序号。逐字修订、补译和历史淘汰都不应让同一句重新滚入。
+    public long? CurrentNumber => Selected is { } line ? line.Id ?? _sequence + 1 : null;
+    public string Current => Selected?.Text ?? "";
+    public string? Translation => Selected?.Translation;
     public bool Reviewing => Behind > 0;
     public int Behind { get; private set; }
 

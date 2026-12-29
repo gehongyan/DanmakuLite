@@ -125,7 +125,7 @@ internal partial class CaptionStrip
 
         // 迷你模式的字幕紧贴 16 像素圆角外框，前景层已向内留出 1 像素。
         CaptionBackground.CornerRadius = layout.Strip ? new CornerRadius(15, 15, 0, 0) : default;
-        CaptionText.Visibility = VisibleWhen(!Expanded);
+        Viewport.Visibility = VisibleWhen(!Expanded);
         if (Expanded)
         {
             HistoryGrip.Visibility = VisibleWhen(!layout.Strip);
@@ -176,6 +176,7 @@ internal partial class CaptionStrip
 
         CaptionDetails.Text = !speech.Listening ? text : pair + Environment.NewLine
             + (reviewing ? $"{behind} 句前 · 上滚回看，下滚前进" : "上滚回看字幕，下滚回到实时");
+        Viewport.Advance(speech.CaptionNumber);
         CaptionText.Foreground = this.RequireResource<Brush>(speech.Error == null ? "Ink" : "Gold");
         CaptionText.MaxHeight = layout.SingleLine ? 18 : 36;
         var line = layout.FormatLine(text, translated, original, route.ShowOriginal, reviewing, width);
