@@ -8,6 +8,9 @@ internal sealed class BilibiliRoomStream(BilibiliClient client) : IRoomStream
 
     public Task<Room> GetRoomAsync(long roomId, CancellationToken token) => client.GetRoomAsync(roomId, token);
 
+    public Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken token) =>
+        client.GetDanmakuLimitAsync(roomId, userId, token);
+
     public Task SendAsync(long roomId, string message, CancellationToken token) =>
         client.SendAsync(roomId, message, token);
 

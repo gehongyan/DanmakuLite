@@ -143,6 +143,107 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
     }
 
     [Fact]
+    public Task OfflineRoomChecksTheSignedInUsersLimitOnlyForText()
+    {
+        List<(long Room, long User)> queries = [];
+        List<(string Text, LiveEmoticon? Image)> sent = [];
+        TestRoomStream stream = new(First)
+        {
+            LoadLimit = (room, user, _) =>
+            {
+                queries.Add((room, user));
+                return Task.FromResult<int?>(7);
+            },
+            Send = (_, text, image, _) =>
+            {
+                sent.Add((text, image));
+                return Task.CompletedTask;
+            }
+        };
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            Assert.Empty(queries);
+            window.Chat.Composer.Input.Text = "A中😀好";
+            Assert.Equal([(101L, 71L)], queries);
+            await window.RoomConnection.SendAsync(null);
+            Assert.Empty(sent);
+            Assert.False(window.Chat.Sending);
+            Assert.Equal("A中😀好", window.Chat.Draft);
+
+            LiveEmoticon selected = new("模拟表情", "微笑", "test-face", null);
+            await window.RoomConnection.SendAsync(selected);
+            Assert.Same(selected, Assert.Single(sent).Image);
+            Assert.Equal("A中😀好", window.Chat.Draft);
+            window.Chat.Composer.Input.Text = "  A中😀  ";
+            await window.RoomConnection.SendAsync(null);
+            Assert.Equal(2, sent.Count);
+            Assert.Equal("A中😀", sent[1].Text);
+            Assert.Null(sent[1].Image);
+            Assert.Empty(window.Chat.Draft);
+            Assert.Single(queries);
+        });
+    }
+
+    [Fact]
+    public Task AFailedLimitLookupDoesNotSignOutOrPreventSending()
+    {
+        string? sent = null;
+        TestRoomStream stream = new(First)
+        {
+            LoadLimit = (_, _, _) => Task.FromException<int?>(new BilibiliException(-101, "模拟查询失败")),
+            Send = (_, text, _, _) =>
+            {
+                sent = text;
+                return Task.CompletedTask;
+            }
+        };
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            window.Chat.Composer.Input.Text = "A中😀";
+            Assert.Equal("7/—", window.Chat.Composer.LengthLabel.Text);
+            Assert.True(window.Chat.Composer.Send.IsEnabled);
+            await window.RoomConnection.SendAsync(null);
+            Assert.Equal("A中😀", sent);
+            Assert.Empty(window.Chat.Draft);
+        });
+    }
+
+    [Fact]
+    public Task RestoringADraftAfterSwitchingRoomsOrLoggingInReadsFreshLimits()
+    {
+        int calls = 0;
+        TestRoomStream stream = new(First)
+        {
+            Lookup = (id, _) => Task.FromResult(First with { RoomId = id }),
+            LoadLimit = (_, _, _) => Task.FromResult<int?>(4 * ++calls)
+        };
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            window.Chat.Composer.Input.Text = "晚上好";
+            Assert.False(window.Chat.Composer.Send.IsEnabled);
+            window.Navigate(Screen.Rooms);
+            await window.RoomConnection.SelectAsync(102);
+            Assert.Empty(window.Chat.Draft);
+            Assert.True(window.Chat.Composer.Send.IsEnabled);
+            Assert.Equal(1, calls);
+            window.Navigate(Screen.Rooms);
+            await window.RoomConnection.SelectAsync(101);
+            Assert.Equal("晚上好", window.Chat.Draft);
+            Assert.Equal("6/8", window.Chat.Composer.LengthLabel.Text);
+            Assert.True(window.Chat.Composer.Send.IsEnabled);
+            window.SessionExpired();
+            Assert.False(window.Chat.Composer.Send.IsEnabled);
+            window.OpenLogin();
+            SignIn(window, "test-b");
+            Assert.Equal("6/12", window.Chat.Composer.LengthLabel.Text);
+            Assert.Equal(3, calls);
+        });
+    }
+
+    [Fact]
     public Task SendingWhileOfflineLocksOnlyTheRequestAndPreservesTheNextDraft()
     {
         TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);

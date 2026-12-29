@@ -5,10 +5,18 @@
     xmlns:effects="clr-namespace:DanmakuLite.Effects"
     xmlns:views="clr-namespace:DanmakuLite.Views"
     Focusable="False">
+    <UserControl.Resources>
+        <!-- 超限时按钮变成只读提示，窄窗里的计数也要保持完整对比度。 -->
+        <ControlTemplate x:Key="LimitNotice" TargetType="Button">
+            <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="1">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+        </ControlTemplate>
+    </UserControl.Resources>
     <Grid>
-        <Grid x:Name="Editor" IsEnabled="False">
+        <Grid x:Name="Editor" IsEnabled="False" SizeChanged="EditorSizeChanged">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Field}">
+            <Border x:Name="DraftField" Style="{StaticResource Field}">
                 <DockPanel>
                     <Button x:Name="EmojiButton"
                         Style="{StaticResource IconButton}"
@@ -28,6 +36,10 @@
                         AutomationProperties.Name="翻译弹幕草稿">
                         <controls:TranslationMark/>
                     </Button>
+                    <TextBlock x:Name="LengthLabel" DockPanel.Dock="Right" Visibility="Collapsed"
+                               FontSize="11" MinWidth="34" Margin="4,0,4,0" TextAlignment="Right"
+                               Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
+                               Typography.NumeralAlignment="Tabular" />
                     <Grid x:Name="TextEntry" Visibility="Collapsed">
                         <TextBlock
                             Text="{Binding Placeholder}"
@@ -54,26 +66,46 @@
             <Button
                 Grid.Column="1"
                 x:Name="Send"
-                Style="{StaticResource Primary}"
                 Width="42"
                 Margin="8,0,0,0" Padding="0"
                 ToolTip="发送弹幕 (Enter)"
+                ToolTipService.ShowOnDisabled="True"
                 AutomationProperties.Name="发送弹幕"
                 Click="SendClick">
-                <Grid Width="20" Height="20">
-                    <Path x:Name="SendIcon"
-                        Fill="{DynamicResource OnMint}"
-                        Data="M1 7 L19 1 13 19 9 11 15 5 8 10 Z"
-                        StrokeLineJoin="Round"/>
-                    <Path x:Name="SentIcon"
-                        Visibility="Collapsed"
-                        Stroke="{DynamicResource OnMint}"
-                        StrokeThickness="2.4"
-                        Data="M3 10 L8 15 17 5"
-                        StrokeStartLineCap="Round"
-                        StrokeEndLineCap="Round"
-                        StrokeLineJoin="Round"/>
-                </Grid>
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource Primary}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Visibility, ElementName=OverLimit}" Value="Visible">
+                                <Setter Property="Template" Value="{StaticResource LimitNotice}"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <StackPanel>
+                    <Viewbox x:Name="SendGlyph" Width="20" Height="20">
+                        <Grid Width="20" Height="20">
+                            <Path x:Name="SendIcon"
+                                Fill="{Binding Foreground, ElementName=Send}"
+                                Data="M1 7 L19 1 13 19 9 11 15 5 8 10 Z"
+                                StrokeLineJoin="Round"/>
+                            <Path x:Name="SentIcon"
+                                Visibility="Collapsed"
+                                Stroke="{Binding Foreground, ElementName=Send}"
+                                StrokeThickness="2.4"
+                                Data="M3 10 L8 15 17 5"
+                                StrokeStartLineCap="Round"
+                                StrokeEndLineCap="Round"
+                                StrokeLineJoin="Round"/>
+                        </Grid>
+                    </Viewbox>
+                    <TextBlock x:Name="OverLimit" Text="超限" Visibility="Collapsed"
+                               TextAlignment="Center" FontSize="12"/>
+                    <Viewbox MaxWidth="38" MaxHeight="15" StretchDirection="DownOnly">
+                        <TextBlock x:Name="CompactLength" Visibility="Collapsed" FontSize="11"
+                                   TextAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                    </Viewbox>
+                </StackPanel>
             </Button>
         </Grid>
         <Grid>

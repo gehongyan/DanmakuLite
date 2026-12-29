@@ -7,6 +7,7 @@ namespace DanmakuLite.Tests.Services;
 internal sealed class TestRoomStream(Room current) : IRoomStream
 {
     internal Func<long, CancellationToken, Task<Room>>? Lookup { get; init; }
+    internal Func<long, long, CancellationToken, Task<int?>>? LoadLimit { get; init; }
     internal Func<long, string, LiveEmoticon?, CancellationToken, Task> Send { get; init; } =
         (_, _, _, _) => throw new InvalidOperationException("此测试不应发送弹幕。");
 
@@ -21,6 +22,9 @@ internal sealed class TestRoomStream(Room current) : IRoomStream
         RefreshCount++;
         return Lookup?.Invoke(roomId, token) ?? Task.FromResult(current);
     }
+
+    public Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken token) =>
+        LoadLimit?.Invoke(roomId, userId, token) ?? Task.FromResult<int?>(null);
 
     public Task SendAsync(long roomId, string message, CancellationToken token) =>
         Send(roomId, message, null, token);

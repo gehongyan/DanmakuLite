@@ -7,6 +7,7 @@ namespace DanmakuLite.Views.Messages;
 internal partial class ChatComposer
 {
     private readonly RoomDrafts _drafts = new();
+    private readonly DraftCounter _counter;
     private ChatViewModel Model => (ChatViewModel)DataContext;
     private bool _loggedIn;
     private bool _inputOnly;
@@ -15,22 +16,47 @@ internal partial class ChatComposer
     private bool _draftUsesGoogle;
 
     internal event Action<LiveEmoticon?>? SendRequested;
+    internal event Action? LimitRequested;
     internal event Action? LoginRequested;
     internal bool CanCompose => _loggedIn && !Input.IsKeyboardFocused;
 
     public ChatComposer()
     {
         InitializeComponent();
+        _counter = new DraftCounter(this);
         DataContextChanged += BindDraft;
         EmojiPanel.Selected += SelectEmoticon;
         // 输入法开始组词时，TextChanged 可能还没触发。此后不能用上条发送失败的草稿覆盖输入。
         TextCompositionManager.AddPreviewTextInputStartHandler(Input, (_, _) => _drafts.DiscardPending());
+        Input.GotKeyboardFocus += (_, _) => RequestLimit();
         Input.TextChanged += (_, _) =>
         {
             _drafts.DiscardPending();
             CloseDraftPreview();
+            bool starting = !_counter.HasText;
+            _counter.UpdateText(Input.Text);
+            if (starting && _counter.HasText)
+            {
+                RequestLimit();
+            }
             UpdateComposerActions();
         };
+    }
+
+    private void EditorSizeChanged(object sender, SizeChangedEventArgs e) => _counter.Arrange(e.NewSize.Width);
+
+    private void RequestLimit()
+    {
+        if (_loggedIn && _drafts.RoomId > 0)
+        {
+            LimitRequested?.Invoke();
+        }
+    }
+
+    internal void SetLengthLimit(int? limit)
+    {
+        _counter.SetLimit(limit);
+        UpdateComposerActions();
     }
 
     private void BindDraft(object sender, DependencyPropertyChangedEventArgs e)
@@ -54,6 +80,7 @@ internal partial class ChatComposer
     {
         ClosePicker();
         EmojiPanel.ForgetSelection();
+        _counter.SetLimit(null);
         Model.Draft = _drafts.Open(room, anchorId, Model.Draft);
         Model.Sending = false;
         ShowSendConfirmation(false);
@@ -82,6 +109,11 @@ internal partial class ChatComposer
         Editor.IsEnabled = loggedIn;
         TextEntry.Visibility = loggedIn ? Visibility.Visible : Visibility.Collapsed;
         LoginPrompt.Visibility = loggedIn ? Visibility.Collapsed : Visibility.Visible;
+        if (!loggedIn)
+        {
+            _counter.SetLimit(null);
+        }
+        _counter.Render();
         UpdateComposerActions();
     }
 
@@ -128,7 +160,8 @@ internal partial class ChatComposer
     private void UpdateComposerActions()
     {
         bool canAct = _loggedIn && !Model.Sending && DraftPreview.Visibility != Visibility.Visible;
-        EmojiButton.IsEnabled = Send.IsEnabled = canAct;
+        EmojiButton.IsEnabled = canAct;
+        Send.IsEnabled = canAct && !_counter.Exceeded;
         TranslateDraft.Visibility = _loggedIn && _translateDraft != null ? Visibility.Visible : Visibility.Collapsed;
         TranslateDraft.IsEnabled = canAct && _translateDraft != null && !string.IsNullOrWhiteSpace(Input.Text);
     }
@@ -342,7 +375,7 @@ internal partial class ChatComposer
         }
 
         ClosePicker();
-        if (!Model.Sending && _loggedIn)
+        if (!Model.Sending && _loggedIn && !_counter.Exceeded)
         {
             SendRequested?.Invoke(null);
         }

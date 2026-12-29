@@ -78,12 +78,21 @@ public partial class MainWindow
         _translations.Changed += UpdateSpeech;
         _updates = new UpdateCoordinator(this, _settings);
         _shortcuts = new ShortcutCoordinator(this, _settings, _captions, _updates);
+        stream ??= new BilibiliRoomStream(_client);
+        DanmakuLimitMonitor limits = new(stream.GetDanmakuLimitAsync, Chat.Composer.SetLengthLimit);
+        Chat.Composer.LimitRequested += limits.Request;
+        PresenceMonitor presence = new(
+            (room, user, status, ct) => _client.MaintainPresenceAsync(
+                room, user, status, limits.ObservePresence(ct), ct),
+            Settings.ShowPresence,
+            Settings.ShowEntrance);
         RoomConnection = new RoomCoordinator(
             new WpfRoomHost(this),
             _settings,
             _accounts,
-            stream ?? new BilibiliRoomStream(_client),
-            new PresenceMonitor(_client.MaintainPresenceAsync, Settings.ShowPresence, Settings.ShowEntrance));
+            stream,
+            presence,
+            limits);
 
         _roomMenu = CreateRoomMenu();
         _stripMenu = CreateRoomMenu(() => Navigate(Screen.Chat));

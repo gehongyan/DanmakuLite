@@ -10,7 +10,8 @@ internal sealed class RoomCoordinator(
     AppSettings settings,
     IAccountState accounts,
     IRoomStream stream,
-    PresenceMonitor presence)
+    PresenceMonitor presence,
+    DanmakuLimitMonitor? limits = null)
 {
     private CancellationTokenSource? _selection;
     private CancellationTokenSource? _connection;
@@ -130,6 +131,13 @@ internal sealed class RoomCoordinator(
             return;
         }
 
+        if (emoticon == null && limits?.Limit is { } limit && DanmakuLength.CountUnits(text) > limit)
+        {
+            window.Toast($"弹幕超过当前房间的 {limit} 单位上限，请缩短后再发");
+            window.Chat.Compose();
+            return;
+        }
+
         window.Chat.BeginSend(emoticon != null);
         try
         {
@@ -220,6 +228,7 @@ internal sealed class RoomCoordinator(
     internal void StopConnection()
     {
         presence.Stop();
+        limits?.Attach(0, 0);
         CancellationTokenSource? previous = _connection;
         _connection = null;
         previous?.Cancel();
@@ -230,6 +239,7 @@ internal sealed class RoomCoordinator(
     {
         using CancellationTokenSource connection = new();
         _connection = connection;
+        limits?.Attach(session.Room.RoomId, accounts.Current?.UserId ?? 0);
         CancellationToken token = connection.Token;
         try
         {
@@ -286,7 +296,8 @@ internal sealed class RoomCoordinator(
             _ => throw new ArgumentOutOfRangeException(nameof(status))
         };
         string? detail = status.RetrySeconds > 0 ? $"连接中断，{status.RetrySeconds} 秒后重连" : null;
-        RenderConnection(session, label, detail, retry: false);
+        RenderConnection(session, label, detail, retry: false,
+            connecting: status.State == RoomConnectionState.Connecting);
     }
 
     internal void ShowDisconnected(string reason, bool retry = false)
@@ -297,12 +308,19 @@ internal sealed class RoomCoordinator(
         }
     }
 
-    private void RenderConnection(RoomSession session, string label, string? detail, bool retry)
+    private void RenderConnection(
+        RoomSession session,
+        string label,
+        string? detail,
+        bool retry,
+        bool connecting = false)
     {
         Room room = session.Room;
         window.UpdateHeader(room);
         window.ShowConnection(label, session.IsConnected && _connection != null);
         UpdatePresence();
+        limits?.UpdateConnection(connecting && settings.MaintainPresence,
+            hasDraft: !string.IsNullOrWhiteSpace(window.Chat.Draft));
         window.Chat.Status(room.IsLive, accounts.Current != null, detail, retry);
         if (!room.IsLive && window.Speech.Listening)
         {
