@@ -9,12 +9,18 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class ForegroundTests(UiHost ui)
 {
-    [Fact]
-    public Task DefaultTextRendersTheSameGlyphsAsANativeTextBlock() => ui.Run(() =>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(2)]
+    public Task DefaultTextRendersTheSameGlyphsAsANativeTextBlock(double scale) => ui.Run(() =>
     {
         const string sample = "浮幕 · 文字 Ab9 😃，全角标点！";
         Border stage = new() { Background = Brushes.SlateGray, Padding = new Thickness(10) };
         using ThemeHost host = new(stage, 320, 64);
+        host.Window.SetRenderScaling(scale);
+        Assert.Equal(scale, host.Window.RenderScaling);
         stage.Child = new TextBlock { Text = sample };
         byte[] native = Pixels(host.Window);
         OverlayText label = new() { Text = sample };
@@ -29,6 +35,31 @@ public sealed class ForegroundTests(UiHost ui)
         Assert.Equal(size, label.DesiredSize);
         foreground.Apply(new AppSettings { HighContrast = false });
         Assert.True(native.AsSpan().SequenceEqual(Pixels(host.Window)));
+    });
+
+    [Fact]
+    public Task ActiveOutlineTracksMonitorScaleWithoutChangingTheFont() => ui.Run(() =>
+    {
+        OverlayText label = new()
+        {
+            Text = "浮幕 · 车站晴空 A123 😃",
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        ForegroundContrast foreground = new(label);
+        Border stage = new() { Background = Brushes.Gray, Padding = new Thickness(10), Child = foreground };
+        using ThemeHost host = new(stage, 256, 44);
+        foreground.Apply(new AppSettings { HighContrast = true });
+        foreach (double scale in new[] { 1.25, 1.5, 2, 1 })
+        {
+            host.Window.SetRenderScaling(scale);
+            host.Window.UpdateLayout();
+            TextOutline outline = Assert.IsType<TextOutline>(label.GetValue(ForegroundContrast.OutlineProperty));
+            Assert.Equal(scale, outline.Scale);
+            Assert.Equal(13, label.FontSize);
+            Assert.Equal(TextRenderingMode.Antialias, TextOptions.GetTextRenderingMode(host.Window));
+            Assert.Equal(TextHintingMode.Light, TextOptions.GetTextHintingMode(host.Window));
+            UiHost.Render(host.Window, $"contrast-scale-{scale * 100:0}");
+        }
     });
 
     [Fact]

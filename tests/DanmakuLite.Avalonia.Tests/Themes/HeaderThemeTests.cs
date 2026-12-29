@@ -2,6 +2,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using DanmakuLite.Desktop.Controls;
 using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Desktop.Views.Feed;
 using DanmakuLite.Desktop.Views.Rooms;
 using static DanmakuLite.Desktop.Tests.Themes.ThemeHost;
 
@@ -35,6 +36,45 @@ public sealed class HeaderThemeTests(UiHost ui)
             window.MouseMove(new Point(40, 40));
             Assert.Equal(1, Motion.GetScale(grip));
             Assert.Equal(Palette.Current.Handle.Color, ColorOf(grip.Stroke));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task ChangingMonitorScaleKeepsTheTrailingButtonFixedDuringExpansion() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Context.Settings.AnimationMode = AnimationMode.Off;
+            window.Shell.ApplySettings();
+            window.Width = 336;
+            window.Height = 420;
+            ShortcutStrip strip = window.Shell.Header.Strip;
+            await Flush(window);
+            StatisticsStrip stats = Assert.Single(window.GetVisualDescendants().OfType<StatisticsStrip>());
+            stats.Update(window.Shell.Timeline.Feed);
+            foreach (double scale in new[] { 1.25, 1.5, 2, 1 })
+            {
+                window.MouseMove(new Point(5, 100));
+                strip.Collapse();
+                window.SetRenderScaling(scale);
+                await Flush(window);
+                Assert.False(strip.Expanded);
+                Button last = strip.Children.OfType<Button>().Last(item => item.IsVisible);
+                Point before = Center(last, window);
+                window.MouseMove(before);
+                await Flush(window);
+                Assert.True(strip.Expanded);
+                Assert.Equal(before, Center(last, window));
+                Assert.True(before.X + last.Bounds.Width / 2 <= window.Bounds.Width);
+                UiHost.Render(window, $"header-scale-{scale * 100:0}");
+            }
         }
         finally
         {
