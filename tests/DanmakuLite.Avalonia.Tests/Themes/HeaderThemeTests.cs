@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using DanmakuLite.Desktop.Controls;
 using DanmakuLite.Desktop.Shell;
@@ -11,6 +12,69 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class HeaderThemeTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(336)]
+    [InlineData(790)]
+    public Task RepeatedContextMenuSwitchesKeepRightAlignedButtonsSeparate(int width) => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        ContextMenu? opened = null;
+        using var subscription = MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((menu, _) => opened = menu);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Width = width;
+            window.Context.Settings.AnimationMode = AnimationMode.Always;
+            window.Shell.ApplySettings();
+            await Flush(window);
+            ShortcutStrip strip = window.Shell.Header.Strip;
+            for (int i = 0; i < 10; i++)
+            {
+                Button last = VisibleButtons(strip)[^1];
+                Point point = Center(last, window);
+                window.MouseMove(point);
+                window.MouseDown(point, MouseButton.Right);
+                window.MouseUp(point, MouseButton.Right);
+                await Flush(window);
+                ContextMenu menu = Assert.IsType<ContextMenu>(opened);
+                Assert.True(menu.IsOpen);
+                MenuItem switcher = Assert.Single(menu.Items.OfType<MenuItem>(),
+                    item => item.Header is string label && label.StartsWith("切换到", StringComparison.Ordinal));
+                var before = window.Context.Settings.CurrentPreset;
+                switcher.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                menu.Close();
+                opened = null;
+                await Flush(window);
+                Assert.NotEqual(before, window.Context.Settings.CurrentPreset);
+                AssertAligned(strip);
+            }
+            UiHost.Render(window, $"header-switched-{width}");
+        }
+        finally
+        {
+            opened?.Close();
+            window.Close();
+        }
+    });
+
+    private static Button[] VisibleButtons(ShortcutStrip strip) => strip.Children.OfType<Button>()
+        .Where(button => button.IsEffectivelyVisible)
+        .OrderBy(button => button.Bounds.Left)
+        .ToArray();
+
+    private static void AssertAligned(ShortcutStrip strip)
+    {
+        Button[] visible = VisibleButtons(strip);
+        Assert.True(visible.Length > 1);
+        Assert.Equal(strip.Bounds.Width, strip.ExpandedWidth);
+        Assert.Equal(strip.Bounds.Width, visible[^1].Bounds.Right);
+        for (int index = 1; index < visible.Length; index++)
+        {
+            Assert.Equal(visible[index - 1].Bounds.Right, visible[index].Bounds.Left);
+        }
+    }
+
     [Fact]
     public Task SwitchingModesWithLiveCaptionsRepositionsShortcutsWithoutResizing() => ui.RunAsync(async () =>
     {
@@ -26,17 +90,7 @@ public sealed class HeaderThemeTests(UiHost ui)
             {
                 window.Shell.ChangeMode();
                 await Flush(window);
-                Button[] visible = strip.Children.OfType<Button>()
-                    .Where(button => button.IsEffectivelyVisible)
-                    .OrderBy(button => button.Bounds.Left)
-                    .ToArray();
-                Assert.True(visible.Length > 1);
-                Assert.Equal(strip.Bounds.Width, strip.ExpandedWidth);
-                Assert.Equal(strip.Bounds.Width, visible[^1].Bounds.Right);
-                for (int index = 1; index < visible.Length; index++)
-                {
-                    Assert.Equal(visible[index - 1].Bounds.Right, visible[index].Bounds.Left);
-                }
+                AssertAligned(strip);
             }
         }
         finally
