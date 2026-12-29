@@ -12,10 +12,12 @@ namespace DanmakuLite.Desktop.Controls.Virtualization;
 /// <summary>按实际可见范围复用 ListBoxItem。追加时保留仍处于视口中的容器及其文字布局。</summary>
 internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
 {
+    internal const int SpareLimit = 24;
     private readonly FeedViewport<Control> _view = new();
     private readonly Dictionary<Control, FeedRow<Control>> _active = [];
     private readonly Dictionary<object, Stack<Control>> _pool = [];
     private readonly Func<int, double> _measure;
+    private int _spares;
     private Size _lastExtent;
     private double _lastOffset;
     private bool _publishing;
@@ -67,6 +69,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
     {
         _active.Clear();
         _pool.Clear();
+        _spares = 0;
         _view.Reset(Items.Count);
     }
 
@@ -157,17 +160,33 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
             throw new InvalidOperationException("消息面板只接收消息数据。");
         }
 
-        Control control = key != null && _pool.TryGetValue(key, out Stack<Control>? stack)
-            && stack.TryPop(out Control? cached)
-            ? cached : generator.CreateContainer(item, index, key);
+        Control? cached = TakeSpare(key);
+        Control control = cached ?? generator.CreateContainer(item, index, key);
         row.Container = control;
         row.RecycleKey = key;
         row.Index = index;
         _active.Add(control, row);
         generator.PrepareItemContainer(control, item, index);
-        AddInternalChild(control);
+        if (cached == null)
+        {
+            AddInternalChild(control);
+        }
+        else
+        {
+            control.ClearValue(IsVisibleProperty);
+        }
         generator.ItemContainerPrepared(control, item, index);
         return control;
+    }
+
+    private Control? TakeSpare(object? key)
+    {
+        if (key == null || !_pool.TryGetValue(key, out Stack<Control>? stack) || !stack.TryPop(out Control? cached))
+        {
+            return null;
+        }
+        _spares--;
+        return cached;
     }
 
     private void Recycle(FeedRow<Control> row)
@@ -179,17 +198,25 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
         row.Container = null;
         row.Index = -1;
         _active.Remove(control);
+        object? key = row.RecycleKey;
+        row.RecycleKey = null;
+        bool reuse = _spares < SpareLimit && control is IRecyclableRow { CanRecycle: true };
         Generator.ClearItemContainer(control);
-        RemoveInternalChild(control);
-        if (row.RecycleKey is { } key)
+        if (key == null || !reuse)
         {
-            if (!_pool.TryGetValue(key, out Stack<Control>? stack))
-            {
-                _pool[key] = stack = new Stack<Control>();
-            }
-            stack.Push(control);
-            row.RecycleKey = null;
+            RemoveInternalChild(control);
+            return;
         }
+
+        // 保留少量已套用模板的行，不把旧消息和图片留在池中。隐藏行不参与测量、导航或命中测试。
+        control.IsVisible = false;
+        control.DataContext = null;
+        if (!_pool.TryGetValue(key, out Stack<Control>? stack))
+        {
+            _pool[key] = stack = new Stack<Control>();
+        }
+        stack.Push(control);
+        _spares++;
     }
 
     protected override Size ArrangeOverride(Size finalSize)

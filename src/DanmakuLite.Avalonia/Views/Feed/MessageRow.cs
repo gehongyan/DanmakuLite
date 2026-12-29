@@ -1,11 +1,12 @@
 using System.ComponentModel;
 using Avalonia.Automation;
+using DanmakuLite.Desktop.Controls.Virtualization;
 using DanmakuLite.Desktop.Rendering;
 
 namespace DanmakuLite.Desktop.Views.Feed;
 
 // 正文只有一个绘制面。需要交互的记录才创建标准按钮，保留键盘操作和辅助功能。
-internal sealed class MessageRow : ListBoxItem
+internal sealed class MessageRow : ListBoxItem, IRecyclableRow
 {
     private const double ReadWidth = 61;
     private const double ReadHeight = 40;
@@ -72,6 +73,10 @@ internal sealed class MessageRow : ListBoxItem
         };
     }
 
+    // 正在操作的按钮随旧行离开视觉树，避免松开时把操作交给下一条消息。
+    bool IRecyclableRow.CanRecycle => !IsKeyboardFocusWithin && !IsPointerOver && !_menuOpen
+        && _read?.IsPressed != true && _pin?.IsPressed != true;
+
     private bool Pins => _host.Font.Display.ShowMessagePins;
     private bool Manual => _line?.CanMarkRead == true;
     private double ActionsWidth => (Manual ? ReadWidth : 0) + (Pins ? PinWidth : 0);
@@ -107,10 +112,13 @@ internal sealed class MessageRow : ListBoxItem
         }
         _menuOpen = false;
         _line = line;
-        if (_line != null)
+        if (_line == null)
         {
-            _line.PropertyChanged += LineChanged;
+            _hover = _keyboardRead = false;
+            ClearValue(AutomationProperties.NameProperty);
+            return;
         }
+        _line.PropertyChanged += LineChanged;
         Renew();
     }
 
