@@ -9,6 +9,54 @@ namespace DanmakuLite.Desktop.Tests.Composer;
 public sealed class ChatComposerTests(UiHost ui)
 {
     [Fact]
+    public Task VerticalArrowsFollowHomeAndEndWithoutInterferingWithComposition() => ui.Run(() =>
+    {
+        using ClientContext context = new(true, 1024, 800);
+        ChatViewModel model = new();
+        ChatComposer composer = new(context, model);
+        composer.SetLoggedIn(true);
+        composer.Attach(SampleRoom.First, SampleRoom.First);
+        Window window = new() { Width = 334, Height = 90, Content = composer };
+        try
+        {
+            window.Show();
+            composer.Compose();
+            window.UpdateLayout();
+            const string draft = "你好😀今晚好";
+            window.KeyTextInput(draft);
+            TextBox input = composer.Input;
+            input.CaretIndex = 2;
+            TextPresenter presenter = input.GetVisualDescendants().OfType<TextPresenter>().First();
+            presenter.PreeditText = "an";
+            Press(PhysicalKey.ArrowDown);
+            Press(PhysicalKey.ArrowUp);
+            Assert.Equal(2, input.CaretIndex);
+            presenter.PreeditText = "";
+            Press(PhysicalKey.ArrowDown);
+            Assert.Equal(draft.Length, input.CaretIndex);
+            Press(PhysicalKey.ArrowUp);
+            Assert.Equal(0, input.CaretIndex);
+            input.CaretIndex = 2;
+            Press(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+            Assert.Equal("你好", input.SelectedText);
+            Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            Assert.Equal("😀今晚好", input.SelectedText);
+            Assert.Equal(draft, model.Draft);
+            Assert.True(input.IsFocused);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPressQwerty(key, modifiers);
+            window.KeyReleaseQwerty(key, modifiers);
+        }
+    });
+
+    [Fact]
     public Task EnterPreservesEditorFocusAndDoesNotSendDuringComposition() => ui.Run(() =>
     {
         using ClientContext context = new(true, 1024, 800);

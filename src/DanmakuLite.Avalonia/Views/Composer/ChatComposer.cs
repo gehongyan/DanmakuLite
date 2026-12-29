@@ -10,7 +10,7 @@ internal sealed class ChatComposer : UserControl
     private readonly ChatViewModel _model;
     private readonly RoomDrafts _drafts = new();
     private readonly EmojiPicker _picker;
-    private readonly TextBox _input = new() { Classes = { "bare", "draft" }, MaxLines = 1 };
+    private readonly DraftTextBox _input = new() { Classes = { "bare", "draft" }, MaxLines = 1 };
     private readonly Button _emoji;
     private readonly Button _send;
     private readonly Button _translate;

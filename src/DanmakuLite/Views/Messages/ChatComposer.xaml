@@ -59,7 +59,14 @@
                             </TextBlock.Style>
                         </TextBlock>
                         <TextBox x:Name="Input" KeyDown="InputKeyDown"
-                                 AutomationProperties.Name="弹幕内容"/>
+                                 AutomationProperties.Name="弹幕内容">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Up" Command="EditingCommands.MoveToLineStart"/>
+                                <KeyBinding Key="Down" Command="EditingCommands.MoveToLineEnd"/>
+                                <KeyBinding Key="Up" Modifiers="Shift" Command="EditingCommands.SelectToLineStart"/>
+                                <KeyBinding Key="Down" Modifiers="Shift" Command="EditingCommands.SelectToLineEnd"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
                     </Grid>
                 </DockPanel>
             </Border>

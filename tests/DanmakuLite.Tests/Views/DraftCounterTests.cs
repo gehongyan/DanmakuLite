@@ -35,6 +35,45 @@ public sealed class DraftCounterTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
+    public Task SenderMapsVerticalArrowsToLineBoundariesAndPreservesTheDraft() => host.RunAsync(() =>
+    {
+        ChatView view = Create();
+        TextBox input = view.Composer.Input;
+        using HwndSource source = new(new HwndSourceParameters("Draft keys") { WindowStyle = 0 });
+        source.RootVisual = view;
+        const string draft = "你好😀今晚好";
+        input.Text = draft;
+        Layout(view, 336);
+        input.CaretIndex = 2;
+        Assert.False(Press(Key.ImeProcessed));
+        Assert.Equal(2, input.CaretIndex);
+        Assert.True(Press(Key.Down));
+        Assert.Equal(draft.Length, input.CaretIndex);
+        Assert.True(Press(Key.Up));
+        Assert.Equal(0, input.CaretIndex);
+        input.CaretIndex = 2;
+        Extend(Key.Up);
+        Assert.Equal("你好", input.SelectedText);
+        Extend(Key.Down);
+        Assert.Equal("😀今晚好", input.SelectedText);
+        Assert.Equal(draft, input.Text);
+
+        void Extend(Key key)
+        {
+            KeyBinding binding = Assert.Single(input.InputBindings.OfType<KeyBinding>(),
+                item => item.Key == key && item.Modifiers == ModifierKeys.Shift);
+            Assert.IsAssignableFrom<RoutedCommand>(binding.Command).Execute(null, input);
+        }
+
+        bool Press(Key key)
+        {
+            KeyEventArgs args = new(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent };
+            input.RaiseEvent(args);
+            return args.Handled;
+        }
+    });
+
+    [Fact]
     public Task CounterDoesNotEditTheDraftAndOnlyRequestsAtTheStartOfInput() => host.RunAsync(() =>
     {
         ChatView view = Create();
