@@ -11,6 +11,26 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 public sealed class WorkspaceThemeTests(UiHost ui)
 {
     [Fact]
+    public Task ATooltipConstrainedToTheTabDoesNotInterceptThePointer() => ui.Run(() =>
+    {
+        bool clicked = false;
+        GroupTab tab = new(FeedGroup.SuperChat, "SC", true, _ => clicked = true);
+        tab.Update(false, 0);
+        ToolTip.SetPlacement(tab, PlacementMode.Center);
+        ToolTip.SetShowDelay(tab, 0);
+        using ThemeHost host = new(tab, 120, 35);
+        Point center = new(60, 17);
+        host.Window.MouseMove(center);
+        host.Window.UpdateLayout();
+        Assert.True(ToolTip.GetIsOpen(tab));
+        var hit = host.Window.InputHitTest(center);
+        Assert.True(tab.IsPointerOver, $"悬停命中 {hit?.GetType().Name}");
+        host.Window.MouseDown(center, MouseButton.Left);
+        host.Window.MouseUp(center, MouseButton.Left);
+        Assert.True(clicked);
+    });
+
+    [Fact]
     public Task TabsUseSeparateBadgeSpaceAndKeepTheUnderlineUnderOnlyTheSelectedLabel() => ui.Run(() =>
     {
         FeedGroup clicked = FeedGroup.None;

@@ -73,6 +73,9 @@
 
     <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip"
                   BasedOn="{StaticResource {x:Type ContentControl}}">
+        <!-- 贴边时浮层可能回落到触发控件上，提示内容不能接管它的悬停和点击。 -->
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Focusable" Value="False" />
         <Setter Property="Background" Value="{DynamicResource Panel}" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FrameLine}" />
