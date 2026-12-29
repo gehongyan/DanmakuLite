@@ -3,47 +3,117 @@ using DanmakuLite.Desktop.Shell;
 
 namespace DanmakuLite.Desktop.Views.Settings;
 
-internal sealed class EventPreferences(DesktopShell shell)
+internal sealed class EventPreferences
 {
-    private static readonly LiveEventKind[][] Groups = Enum.GetValues<LiveEventKind>()
-        .Where(LiveEventOptions.IsConfigurable)
-        .GroupBy(LiveEventOptions.Group)
+    private static readonly LiveEventKind[] Events = Enum.GetValues<LiveEventKind>()
+        .Where(kind => LiveEventOptions.IsConfigurable(kind) && !LiveEventOptions.IsStatistic(kind)).ToArray();
+    private static readonly LiveEventKind[] Statistics = Enum.GetValues<LiveEventKind>()
+        .Where(LiveEventOptions.IsStatistic).ToArray();
+    private static readonly LiveEventKind[][] Groups = Events.GroupBy(LiveEventOptions.Group)
         .Select(group => group.ToArray()).ToArray();
 
-    private AppSettings Settings => shell.Settings;
+    private readonly DesktopShell _shell;
+    private readonly Disclosure _events;
+    private readonly Disclosure _statistics;
+    private readonly Button _reset;
+    private readonly StackPanel _rows = Ui.Stack(0);
+    private readonly UniformGrid _stats = new() { Columns = 2, Margin = new Thickness(-7, 0, -7, 5) };
+    private AppSettings Settings => _shell.Settings;
+    private int _group;
+
+    internal EventPreferences(DesktopShell shell)
+    {
+        _shell = shell;
+        _events = new Disclosure("直播事件", BuildEvents);
+        _statistics = new Disclosure("直播间统计", BuildStatistics);
+        _reset = Ui.Button("恢复推荐", Reset, "link");
+        Update();
+    }
 
     internal Control Build()
     {
-        StackPanel body = Ui.Stack(2);
-        foreach (LiveEventKind[] events in Groups)
-        {
-            bool statistics = LiveEventOptions.IsStatistic(events[0]);
-            string title = LiveEventOptions.Group(events[0]);
-            Disclosure? section = null;
-            section = new Disclosure(title, () => BuildRows(events, statistics, () => Update(section!, events)));
-            Update(section, events);
-            body.Children.Add(section);
-        }
-        return Fields.Section("直播事件", body);
+        Disclosure display = new("消息显示", Display) { Summary = "时间戳、昵称、粉丝牌等" };
+        return Ui.Stack(0, _events, Fields.Rule(), _statistics, Fields.Rule(), display);
     }
 
-    private void Update(Disclosure section, LiveEventKind[] events) =>
-        section.Summary = $"{events.Count(Settings.IsEventVisible)} / {events.Length}";
-
-    private Control BuildRows(LiveEventKind[] events, bool stats, Action update)
+    private void Update()
     {
-        StackPanel editor = Ui.Stack(4);
-        void Rebuild()
-        {
-            editor.Children.Clear();
-            foreach (LiveEventKind kind in events)
-            {
-                editor.Children.Add(BuildRow(kind, update));
-            }
-            update();
-        }
+        int stats = Statistics.Count(Settings.IsEventVisible);
+        _events.Summary = $"已开启 {Events.Count(Settings.IsEventVisible)} / {Events.Length} 项";
+        _statistics.Summary = stats == 0 ? "关闭" : $"已开启 {stats} / {Statistics.Length} 项";
+        _reset.IsEnabled = Settings.EventVisibility.Count > 0 || Settings.CaptainEntriesOnly;
+    }
 
-        void ChangeAll(bool? value)
+    private Control BuildEvents()
+    {
+        SegmentPicker groups = new(Groups.Select(group => LiveEventOptions.Group(group[0])).ToArray(), 0,
+            index =>
+            {
+                _rows.Children[_group].IsVisible = false;
+                _group = index;
+                _rows.Children[index].IsVisible = true;
+            }, 24, 12);
+        groups.WrapBelow(280, 2);
+        groups.Margin = new Thickness(0, 0, 0, 5);
+        for (int i = 0; i < Groups.Length; i++)
+        {
+            int group = i;
+            Ui.AttachMenu(groups[i], () => Batch(Groups[group]));
+        }
+        FillRows();
+        Grid reset = Ui.Row("*,Auto", Ui.Text("所有事件与统计", "subtle"), _reset);
+        reset.Margin = new Thickness(0, 1, 0, 4);
+        return Ui.Stack(0, groups, _rows, reset);
+    }
+
+    private void FillRows()
+    {
+        _rows.Children.Clear();
+        for (int i = 0; i < Groups.Length; i++)
+        {
+            StackPanel group = Ui.Stack(0);
+            group.IsVisible = _group == i;
+            foreach (LiveEventKind kind in Groups[i])
+            {
+                group.Children.Add(new EventSettingRow(Settings, kind, Apply));
+            }
+            _rows.Children.Add(group);
+        }
+    }
+
+    private Control BuildStatistics()
+    {
+        TextBlock help = Ui.Text("统计显示在弹幕窗顶部，无需开启账号在线。部分指标开启后会在进房时主动查询，后续按平台推送更新。",
+            "subtle", true);
+        _stats.SizeChanged += (_, e) => _stats.Columns = e.NewSize.Width < 294 ? 1 : 2;
+        Ui.AttachMenu(_stats, () => Batch(Statistics));
+        FillStatistics();
+        return Ui.Stack(5, help, _stats);
+    }
+
+    private void FillStatistics()
+    {
+        _stats.Children.Clear();
+        foreach (LiveEventKind kind in Statistics)
+        {
+            CheckBox box = Fields.Toggle(LiveEventOptions.Label(kind), Settings.IsEventVisible(kind), value =>
+            {
+                Settings.SetEventVisible(kind, value);
+                Apply();
+            });
+            box.Margin = new Thickness(7, 0);
+            box.FontSize = 12;
+            _stats.Children.Add(box);
+        }
+    }
+
+    private IEnumerable<Control> Batch(LiveEventKind[] events)
+    {
+        yield return Ui.Menu("全部开启", () => Change(true));
+        yield return Ui.Menu("全部关闭", () => Change(false));
+        yield return Ui.Menu("恢复默认", () => Change(null));
+
+        void Change(bool? value)
         {
             foreach (LiveEventKind kind in events)
             {
@@ -57,107 +127,46 @@ internal sealed class EventPreferences(DesktopShell shell)
                     }
                 }
             }
-            Apply();
             Rebuild();
         }
+    }
 
+    private void Reset()
+    {
+        Settings.ResetEventVisibility();
         Rebuild();
-        Button enable = Ui.Button("全部开启", () => ChangeAll(true), "link");
-        Button disable = Ui.Button("全部关闭", () => ChangeAll(false), "link");
-        Button restore = Ui.Button("恢复默认", () => ChangeAll(null), "link");
-        StackPanel body = Ui.Stack(4, Ui.Inline(3, enable, disable, restore), editor);
-        if (!stats)
-        {
-            body.Children.Add(Ui.Text("即读会在显示时清除未读，手动需点击已读。", "subtle", true));
-        }
-        body.Margin = new Thickness(3, 0, 3, 9);
-        return body;
     }
 
-    private Control BuildRow(LiveEventKind kind, Action update)
+    private void Rebuild()
     {
-        bool visible = Settings.IsEventVisible(kind);
-        Button? read = null;
-        CheckBox? captain = null;
-        CheckBox box = Fields.Toggle(LiveEventOptions.Label(kind), visible, enabled =>
+        if (_rows.Children.Count > 0)
         {
-            Settings.SetEventVisible(kind, enabled);
-            if (read != null)
-            {
-                read.IsVisible = enabled;
-            }
-            if (captain != null)
-            {
-                captain.IsVisible = enabled;
-            }
-            Apply();
-            update();
-        });
-
-        if (!LiveEventOptions.HasReadMode(kind))
-        {
-            return box;
+            FillRows();
         }
-
-        read = Ui.Button(Mode(Settings.GetReadMode(kind)), () => Ui.OpenMenu(read!, Modes(kind, read!), true), "soft");
-        read.MinWidth = 62;
-        read.IsVisible = visible;
-        Grid line = Ui.Row("*,Auto", box, read);
-        if (kind != LiveEventKind.GuardEntry)
+        if (_stats.Children.Count > 0)
         {
-            return line;
+            FillStatistics();
         }
-
-        captain = Fields.Toggle("只显示舰长进场", Settings.CaptainEntriesOnly, value =>
-        {
-            Settings.CaptainEntriesOnly = value;
-            Apply();
-        });
-        captain.IsVisible = visible;
-        captain.Margin = new Thickness(25, 1, 0, 3);
-        return Ui.Stack(2, line, captain);
+        Apply();
     }
-
-    private IEnumerable<Control> Modes(LiveEventKind kind, Button button)
-    {
-        void SetMode(ReadMode? mode)
-        {
-            Settings.SetReadMode(kind, mode);
-            button.Content = Mode(Settings.GetReadMode(kind));
-            Apply();
-        }
-        foreach (ReadMode mode in Enum.GetValues<ReadMode>())
-        {
-            yield return Ui.Menu(Mode(mode), () => SetMode(mode),
-                Settings.GetReadMode(kind) == mode ? "\uE73E" : null);
-        }
-        yield return new Separator();
-        yield return Ui.Menu($"恢复默认 · {Mode(Settings.DefaultReadMode(kind))}", () => SetMode(null));
-    }
-
-    private static string Mode(ReadMode mode) => mode switch
-    {
-        ReadMode.Silent => "静默",
-        ReadMode.OnDisplay => "即读",
-        ReadMode.Manual => "手动",
-        _ => throw new ArgumentOutOfRangeException(nameof(mode))
-    };
 
     private void Apply()
     {
-        if (Settings.OnlyUnread && !Enum.GetValues<LiveEventKind>().Any(kind =>
+        if (Settings.OnlyUnread && !Events.Any(kind =>
                 Settings.IsEventVisible(kind) && Settings.GetReadMode(kind) == ReadMode.Manual))
         {
             Settings.OnlyUnread = false;
         }
-        shell.ApplySettings();
+        Update();
+        _shell.ApplySettings();
     }
 
-    internal Control Display()
+    private Control Display()
     {
-        UniformGrid grid = new() { Columns = 2 };
-        CheckBox medals = Item("粉丝灯牌", Settings.ShowMedals, v => Settings.ShowMedals = v);
-        CheckBox levels = Item("灯牌等级", Settings.ShowMedalLevel, v => Settings.ShowMedalLevel = v);
+        UniformGrid grid = new() { Columns = 2, Margin = new Thickness(-12, 0, -12, 6) };
+        grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width < 334 ? 1 : 2;
+        CheckBox medals = Item("粉丝团牌子", Settings.ShowMedals, v => Settings.ShowMedals = v);
+        CheckBox levels = Item("牌子等级", Settings.ShowMedalLevel, v => Settings.ShowMedalLevel = v);
         CheckBox guard = Item("大航海图标", Settings.ShowGuardIcon, v => Settings.ShowGuardIcon = v);
         levels.IsEnabled = guard.IsEnabled = Settings.ShowMedals;
         medals.IsCheckedChanged += (_, _) => levels.IsEnabled = guard.IsEnabled = Settings.ShowMedals;
@@ -166,20 +175,24 @@ internal sealed class EventPreferences(DesktopShell shell)
             Item("用户昵称", Settings.ShowNickname, v => Settings.ShowNickname = v),
             Item("消费等级", Settings.ShowWealthLevel, v => Settings.ShowWealthLevel = v),
             medals, levels, guard,
-            Item("图片表情", Settings.ShowEmoticons, v => Settings.ShowEmoticons = v),
             Item("礼物图标", Settings.ShowGiftIcon, v => Settings.ShowGiftIcon = v),
             Item("礼物数量", Settings.ShowGiftCount, v => Settings.ShowGiftCount = v),
             Item("礼物金额", Settings.ShowGiftPrice, v => Settings.ShowGiftPrice = v),
             Item("盲盒来源", Settings.ShowBlindBox, v => Settings.ShowBlindBox = v),
             Item("SC 标识", Settings.ShowSuperChatLabel, v => Settings.ShowSuperChatLabel = v),
-            Item("SC 金额", Settings.ShowSuperChatPrice, v => Settings.ShowSuperChatPrice = v)
+            Item("SC 金额", Settings.ShowSuperChatPrice, v => Settings.ShowSuperChatPrice = v),
+            Item("图片表情", Settings.ShowEmoticons, v => Settings.ShowEmoticons = v)
         ]);
+        foreach (Control item in grid.Children)
+        {
+            item.Margin = new Thickness(12, 0);
+        }
         return grid;
 
         CheckBox Item(string label, bool enabled, Action<bool> set) => Fields.Toggle(label, enabled, value =>
         {
             set(value);
-            shell.ApplySettings();
+            _shell.ApplySettings();
         });
     }
 }

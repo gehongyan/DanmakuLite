@@ -5,7 +5,8 @@ namespace DanmakuLite.Desktop.Views.Settings;
 
 internal sealed class HotKeyEditor(DesktopShell shell)
 {
-    private readonly Button _record = new() { MinWidth = 119, Classes = { "soft" } };
+    private readonly Button _record = new() { MinHeight = 27, Height = 27, Classes = { "soft" } };
+    private readonly Button _clear = new() { Content = "清除", Classes = { "link" } };
     private readonly TextBlock _state = Ui.Text("", "subtle", true);
     private bool _listening;
 
@@ -21,18 +22,22 @@ internal sealed class HotKeyEditor(DesktopShell shell)
         };
         _record.LostFocus += (_, _) => Reset();
         _record.KeyDown += Pressed;
-        Button clear = Ui.Button("清除", () => Set(""), "link");
+        _clear.Click += (_, _) => Set("");
         Reset();
-        return Fields.Section("老板键", Fields.Line("隐藏与还原", Ui.Inline(2, _record, clear)), _state);
+        Grid row = Fields.Line("老板键", Ui.Inline(5, _record, _clear));
+        row.Height = 37;
+        return Ui.Stack(0, row, Fields.Rule(), _state);
     }
 
     private void Reset()
     {
         _listening = false;
         string key = shell.Settings.HotKey;
-        _record.Content = key.Length > 0 ? key : "点击录入";
-        _state.Text = shell.Context.Demo ? "演示模式不注册全局热键" :
-            key.Length > 0 && !shell.Window.HotKeyActive ? "组合键已被占用，请重新录入" : "";
+        _record.Content = key.Length > 0 ? key : "点击设置";
+        _clear.IsVisible = key.Length > 0;
+        _state.Text = !shell.Context.Demo && key.Length > 0 && !shell.Window.HotKeyActive
+            ? "组合键已被占用，请重新录入" : "";
+        ToolTip.SetTip(_record, shell.Context.Demo ? "演示模式不注册全局热键" : "设置隐藏与还原的快捷键");
         _state.IsVisible = _state.Text.Length > 0;
     }
 

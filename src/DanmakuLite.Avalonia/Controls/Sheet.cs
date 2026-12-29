@@ -9,7 +9,8 @@ internal sealed class Sheet : Window
     private readonly Button _accept;
     private readonly Button _cancel;
 
-    internal Sheet(string title, Control body, string confirm, double width = 395, double maximumHeight = 620)
+    internal Sheet(string title, Control body, string confirm, double width = 395, double maximumHeight = 620,
+        Control? auxiliary = null)
     {
         Title = title;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -20,7 +21,7 @@ internal sealed class Sheet : Window
         MaxHeight = maximumHeight;
         SizeToContent = SizeToContent.Height;
         CanResize = true;
-        Background = Palette.Current.Surface;
+        Bind(BackgroundProperty, this.GetResourceObservable("Surface"));
         Palette.SetTextRendering(this);
         using Stream icon = AssetLoader.Open(new Uri("avares://DanmakuLite.Avalonia/Assets/Floating.ico"));
         Icon = new WindowIcon(icon);
@@ -29,18 +30,36 @@ internal sealed class Sheet : Window
         body.AddHandler(TextBox.TextChangedEvent, (_, _) => _error.IsVisible = false);
         body.AddHandler(Avalonia.Controls.Primitives.SelectingItemsControl.SelectionChangedEvent,
             (_, _) => _error.IsVisible = false);
-        _cancel = Ui.Button("取消", () => Close(false), "soft");
+        _cancel = Ui.Button("取消", () => Close(false));
         _accept = Ui.Button(confirm, Accept, "primary");
-        _cancel.MinWidth = _accept.MinWidth = 70;
-        Grid footer = Ui.Row("*,Auto,Auto", _error, _cancel, _accept);
+        _accept.IsDefault = true;
+        _cancel.Width = 66;
+        _accept.Width = 80;
+        if (auxiliary != null)
+        {
+            auxiliary.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+        Grid footer = Ui.Row("*,Auto,Auto", auxiliary ?? _error, _cancel, _accept);
         footer.ColumnSpacing = 8;
-        footer.Margin = new Thickness(16, 12);
+        footer.Margin = new Thickness(18, 10, 18, 16);
         ScrollViewer scroll = Ui.Scroll(body);
-        scroll.Padding = new Thickness(16, 16, 16, 8);
-        Content = Ui.Rows("*,Auto,Auto", scroll, Ui.Rule(), footer);
+        body.Margin = new Thickness(18, 14, 18, 0);
+        if (auxiliary == null)
+        {
+            Content = Ui.Rows("*,Auto", scroll, footer);
+        }
+        else
+        {
+            _error.Margin = new Thickness(18, 8, 18, 0);
+            Content = Ui.Rows("*,Auto,Auto", scroll, _error, footer);
+        }
     }
 
     internal Func<string?>? Validate { get; init; }
+    internal bool CanAccept
+    {
+        set => _accept.IsEnabled = value;
+    }
 
     internal static Task<bool> Ask(Window owner, string title, string message, string confirm)
     {

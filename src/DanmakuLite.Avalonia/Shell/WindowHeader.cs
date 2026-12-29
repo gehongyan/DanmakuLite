@@ -192,6 +192,8 @@ internal sealed class WindowHeader : UserControl
 
     private void OpenMenu() => Ui.OpenMenu(_more, Menu(), true);
 
+    internal void OpenActions(Control anchor) => Ui.OpenMenu(anchor, Menu(), true);
+
     private IEnumerable<Control> Menu()
     {
         if (Chat)

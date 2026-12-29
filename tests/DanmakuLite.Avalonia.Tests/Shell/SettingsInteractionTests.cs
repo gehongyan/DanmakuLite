@@ -72,7 +72,7 @@ public sealed class SettingsInteractionTests(UiHost ui)
             Assert.True(chat.IsChecked);
             chat.IsChecked = false;
             Assert.False(window.Context.Settings.IsEventVisible(LiveEventKind.Chat));
-            CheckBox pin = Boxes().Single(box => Equals(box.Content, "允许置顶消息"));
+            CheckBox pin = Boxes().Single(box => Equals(box.Content, "消息置顶"));
             pin.IsChecked = false;
             Assert.False(window.Context.Settings.ShowMessagePins);
             UiHost.Render(window, "preferences-expanded");
@@ -105,32 +105,31 @@ public sealed class SettingsInteractionTests(UiHost ui)
             await window.Ready;
             window.Shell.Navigate(Screen.Settings);
             await Flush(window);
-            ColorEditor editor = new(false, ThemeColors.Default);
+            ColorEditor editor = new(false, ThemeColors.Default, ThemeColors.Default);
             Task<bool> editing = editor.EditAsync(window);
             Window colors = Assert.Single(window.OwnedWindows);
             await Flush(colors);
             TextBox input = colors.GetVisualDescendants().OfType<TextBox>().First();
             input.Text = "not-hex";
-            Click(colors, "应用");
+            Click(colors, "保存");
             Assert.False(editing.IsCompleted);
             input.Text = "2c415d";
             UiHost.Render(colors, "color-editor");
-            Click(colors, "应用");
+            Click(colors, "保存");
             Assert.True(await editing);
-            Assert.Equal("#2C415D", editor.Colors.Background);
+            Assert.Equal("#2C415D", editor.Dark.Background);
             foreach (TranslationArea area in Enum.GetValues<TranslationArea>())
             {
                 TranslationEditor translation = new(window.Shell, area);
                 Task<TranslationProfile?> result = translation.EditAsync();
                 Window dialog = Assert.Single(window.OwnedWindows);
                 await Flush(dialog);
-                ComboBox provider = dialog.GetVisualDescendants().OfType<ComboBox>().First();
                 foreach (TranslationMode mode in Enum.GetValues<TranslationMode>())
                 {
-                    provider.SelectedIndex = (int)mode;
+                    Click(dialog, TranslationEditor.Name(mode));
                     await Flush(dialog);
-                    Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(),
-                        button => Equals(button.Content, "加载模型列表"));
+                    Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), button =>
+                        button.IsEffectivelyEnabled && button.Content is "刷新列表" or "下载模型" or "测试翻译");
                     if (area == TranslationArea.Draft && mode == TranslationMode.OpenAi)
                     {
                         UiHost.Render(dialog, "translation");
@@ -220,13 +219,13 @@ public sealed class SettingsInteractionTests(UiHost ui)
             shell.Commands.Invoke(ToolbarAction.Composer, shell.Header);
             shell.Commands.Invoke(ToolbarAction.OnlyUnread, shell.Header);
             Assert.False(Find("窗口置顶").IsChecked);
-            Assert.False(Find("底部显示发送框").IsChecked);
+            Assert.False(Find("发送框").IsChecked);
             Assert.True(Find("仅看未读").IsChecked);
 
             Click(window, "单栏");
             Assert.NotNull(shell.Settings.ChatLayout.Workspace);
-            Click(window, "自定义分栏");
-            Click(window, "恢复自动分栏");
+            Click(window, "分栏");
+            ChooseLayout(window, "恢复自动分栏");
             Window dialog = Assert.Single(window.OwnedWindows, w => w.IsVisible);
             await Flush(dialog);
             Click(dialog, "恢复");
@@ -234,7 +233,7 @@ public sealed class SettingsInteractionTests(UiHost ui)
             Assert.Null(shell.Settings.ChatLayout.Workspace);
             Assert.True(shell.Settings.OnlyUnread);
             Assert.False(shell.Settings.ShowComposer);
-            Click(window, "三栏");
+            ChooseLayout(window, "三栏");
             Assert.Equal(3, shell.Settings.ChatLayout.Columns);
         }
         finally
@@ -321,6 +320,15 @@ public sealed class SettingsInteractionTests(UiHost ui)
         window.UpdateLayout();
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         window.UpdateLayout();
+    }
+
+    private static void ChooseLayout(Window window, string label)
+    {
+        Button split = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "分栏"));
+        ContextMenu menu = split.GetVisualAncestors().OfType<Border>().Select(b => b.ContextMenu).OfType<ContextMenu>()
+            .Single();
+        menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, label))
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
 
     private static void Click(Window window, string label)

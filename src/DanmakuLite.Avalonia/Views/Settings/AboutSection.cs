@@ -15,8 +15,13 @@ internal sealed class AboutSection(DesktopShell shell)
         Button versions = Ui.Button("发布记录", () => shell.Desktop.Open($"{Repository}/releases"), "link");
         Button licenses = Ui.Button("开源许可", () => _ = ShowLicenses(), "link");
         source.IsEnabled = versions.IsEnabled = !shell.Context.Demo;
-        return Fields.Section("关于浮幕", Ui.Text("Avalonia 客户端 · 本地预览版", "subtle"),
-            Ui.Inline(3, source, versions, licenses), ImageCacheRow(imageCache));
+        TextBlock version = Ui.Text("浮幕 · Avalonia 预览版", "subtle");
+        version.FontSize = 11;
+        StackPanel title = Ui.Inline(6, Fields.Title("更新与关于", 0, 0), version);
+        title.Height = 28;
+        StackPanel links = Ui.Inline(0, versions, source, licenses);
+        links.Margin = new Thickness(-7, 0, 0, 0);
+        return Ui.Stack(0, title, links, ImageCacheRow(imageCache));
     }
 
     internal static Grid ImageCacheRow(ImageCacheViewModel? imageCache)

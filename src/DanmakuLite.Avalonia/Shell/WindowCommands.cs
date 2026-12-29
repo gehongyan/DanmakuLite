@@ -41,18 +41,18 @@ internal sealed class WindowCommands(DesktopShell shell)
     internal static string Icon(ToolbarAction action) => action switch
     {
         ToolbarAction.Pin => "\uE718",
-        ToolbarAction.Mini => "\uE8A7",
+        ToolbarAction.Mini => "\uE765",
         ToolbarAction.Captions => "\uE7F0",
         ToolbarAction.Composer => "\uE70F",
         ToolbarAction.Pause => "\uE769",
         ToolbarAction.OnlyUnread => "\uE71C",
-        ToolbarAction.MarkCurrentRead => "\uE73E",
-        ToolbarAction.MarkRead => "\uEC61",
+        ToolbarAction.MarkCurrentRead => "\uE73A",
+        ToolbarAction.MarkRead => "\uE73E",
         ToolbarAction.AddPanel => "\uE710",
-        ToolbarAction.Presets => "\uE8AB",
+        ToolbarAction.Presets => "\uE8A9",
         ToolbarAction.Settings => "\uE713",
-        ToolbarAction.Hide => "\uE921",
-        ToolbarAction.Exit => "\uE8BB",
+        ToolbarAction.Hide => "\uE711",
+        ToolbarAction.Exit => "\uE7E8",
         _ => throw new ArgumentOutOfRangeException(nameof(action))
     };
 

@@ -105,4 +105,58 @@
     <Style Selector="Button.segment:disabled /template/ Border#Body">
         <Setter Property="Opacity" Value="0.48" />
     </Style>
+    <Style Selector="Button.disclosure">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="-5,2" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.disclosure:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+    </Style>
+    <Style Selector="Button.disclosure.expanded, Button.disclosure:focus, Button.disclosure:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.disclosure TextBlock.chevron">
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.disclosure:pressed">
+        <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+    </Style>
+    <Style Selector="Button.disclosure:pressed TextBlock.chevron">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.disclosure:pressed /template/ Border#Body">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.grip">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Border.grip Path.dots">
+        <Setter Property="Fill" Value="{DynamicResource Muted}" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    </Style>
+    <Style Selector="Border.grip:pointerover">
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+    </Style>
+    <Style Selector="Border.grip:focus Path.dots, Border.grip:pointerover Path.dots, Border.grip.dragging Path.dots">
+        <Setter Property="Fill" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Border.grip:pointerover Path.dots">
+        <Setter Property="RenderTransform" Value="scale(1.1)" />
+    </Style>
+    <Style Selector="Border.grip.dragging">
+        <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+    </Style>
+    <Style Selector="Border.grip.dragging Path.dots">
+        <Setter Property="RenderTransform" Value="scale(.9)" />
+    </Style>
+    <Style Selector="Grid.drop-target">
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+    </Style>
 </Styles>

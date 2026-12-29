@@ -82,33 +82,38 @@ internal sealed class Palette
             return false;
         }
 
-        Palette p = Current = new Palette(light, colors);
+        Current = new Palette(light, colors);
         app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-        app.Resources["Ink"] = p.Ink;
-        app.Resources["Muted"] = p.Muted;
-        app.Resources["Subtle"] = p.Muted;
-        app.Resources["InactiveRead"] = p.InactiveRead;
-        app.Resources["MedalFill"] = p.Medal;
-        app.Resources["MedalInk"] = p.MedalInk;
-        app.Resources["Mint"] = p.Mint;
-        app.Resources["OnMint"] = p.OnMint;
-        app.Resources["Gold"] = p.Gold;
-        app.Resources["OnGold"] = p.OnGold;
-        app.Resources["Surface"] = p.Surface;
-        app.Resources["Input"] = p.Input;
-        app.Resources["Line"] = p.Line;
-        app.Resources["FrameLine"] = p.FrameLine;
-        app.Resources["Panel"] = p.Panel;
-        app.Resources["MessageHover"] = p.MessageHover;
-        app.Resources["Handle"] = p.Handle;
-        app.Resources["PressedPanel"] = p.PressedPanel;
-        app.Resources["AccentLine"] = p.AccentLine;
-        app.Resources["AccentPanel"] = p.AccentPanel;
-        app.Resources["GoldPanel"] = p.GoldPanel;
-        app.Resources["GoldLine"] = p.GoldLine;
-        app.Resources["PendingPanel"] = p.PendingPanel;
-        app.Resources["Danger"] = Brush(null, light ? 0x9C2838 : 0xFFA6AD);
+        Current.Publish(app.Resources);
         return true;
+    }
+
+    internal void Publish(IResourceDictionary resources)
+    {
+        resources["Ink"] = Ink;
+        resources["Muted"] = Muted;
+        resources["Subtle"] = Muted;
+        resources["InactiveRead"] = InactiveRead;
+        resources["MedalFill"] = Medal;
+        resources["MedalInk"] = MedalInk;
+        resources["Mint"] = Mint;
+        resources["OnMint"] = OnMint;
+        resources["Gold"] = Gold;
+        resources["OnGold"] = OnGold;
+        resources["Surface"] = Surface;
+        resources["Input"] = Input;
+        resources["Line"] = Line;
+        resources["FrameLine"] = FrameLine;
+        resources["Panel"] = Panel;
+        resources["MessageHover"] = MessageHover;
+        resources["Handle"] = Handle;
+        resources["PressedPanel"] = PressedPanel;
+        resources["AccentLine"] = AccentLine;
+        resources["AccentPanel"] = AccentPanel;
+        resources["GoldPanel"] = GoldPanel;
+        resources["GoldLine"] = GoldLine;
+        resources["PendingPanel"] = PendingPanel;
+        resources["Danger"] = Brush(null, Light ? 0x9C2838 : 0xFFA6AD);
     }
 
     internal static ISolidColorBrush Fade(ISolidColorBrush brush, int alpha)
@@ -119,9 +124,12 @@ internal sealed class Palette
 
     internal static ISolidColorBrush Contrast(ISolidColorBrush brush)
     {
-        Color c = brush.Color;
-        double luminance = 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
-        return luminance > 0.179 ? Brushes.Black : Brushes.White;
+        return Luminance(brush.Color) > 0.179 ? Brushes.Black : Brushes.White;
+    }
+
+    internal static double Luminance(Color c)
+    {
+        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
     }
 
     private static double Linear(byte channel)

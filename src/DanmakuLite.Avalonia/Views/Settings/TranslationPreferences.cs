@@ -9,16 +9,19 @@ internal sealed class TranslationPreferences(DesktopShell shell)
 
     internal Control Build()
     {
-        StackPanel areas = Ui.Stack(2);
+        StackPanel areas = Ui.Stack(0, Fields.Title("翻译"));
         foreach (TranslationArea area in Enum.GetValues<TranslationArea>())
         {
             string title = TranslationManager.Label(area);
             Button button = Ui.Button("", () => _ = EditAsync(area), "link");
+            button.MinHeight = button.Height = 28;
+            Avalonia.Automation.AutomationProperties.SetName(button, $"设置{title}翻译");
             _buttons.Add(area, button);
             areas.Children.Add(Fields.Line(title, button));
         }
         Update();
-        return Fields.Section("翻译", areas);
+        areas.Children.Add(Fields.Rule(4, 5));
+        return areas;
     }
 
     private void Update()
@@ -27,7 +30,7 @@ internal sealed class TranslationPreferences(DesktopShell shell)
         {
             TranslationOptions options = shell.Translations.Profile.For(area);
             string mode = TranslationEditor.Name(options.Mode);
-            button.Content = options.Mode == TranslationMode.Off ? "关闭" : $"{mode} · {options.Target}";
+            button.Content = options.Mode == TranslationMode.Off ? "关闭 · 设置" : $"{mode} · {options.Target}";
         }
     }
 

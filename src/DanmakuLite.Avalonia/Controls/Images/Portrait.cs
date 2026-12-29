@@ -22,9 +22,9 @@ internal sealed class Portrait : Border
         VerticalAlignment = VerticalAlignment.Center;
         CornerRadius = new CornerRadius(size / 2);
         ClipToBounds = true;
-        _letter.FontSize = size * 0.46;
-        _letter.Classes.Add("mint");
-        Bind(BackgroundProperty, this.GetResourceObservable("AccentPanel"));
+        _letter.FontSize = size / 2;
+        _letter.Foreground = Brushes.DarkSlateGray;
+        Background = Brushes.PaleTurquoise;
         Child = new Panel { Children = { _letter, _avatar } };
         AttachedToVisualTree += (_, _) => Load();
         DetachedFromVisualTree += (_, _) => Unload();
@@ -32,7 +32,8 @@ internal sealed class Portrait : Border
 
     internal void Set(string name, string? url)
     {
-        _letter.Text = string.IsNullOrEmpty(name) ? "浮" : StringInfo.GetNextTextElement(name);
+        string trimmed = name.Trim();
+        _letter.Text = trimmed.Length == 0 ? "?" : StringInfo.GetNextTextElement(trimmed);
         if (_url != url)
         {
             Unload();
@@ -54,6 +55,7 @@ internal sealed class Portrait : Border
     {
         _avatar.Source = _handle?.Bitmap;
         _letter.IsVisible = _avatar.Source == null;
+        Background = _avatar.Source == null ? Brushes.PaleTurquoise : Brushes.Transparent;
     }
 
     private void Unload()

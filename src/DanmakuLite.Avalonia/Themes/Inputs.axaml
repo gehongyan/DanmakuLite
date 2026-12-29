@@ -130,4 +130,16 @@
             <Setter Property="Background" Value="{DynamicResource Line}" />
         </Style>
     </ControlTheme>
+    <ControlTheme x:Key="{x:Type ProgressBar}" TargetType="ProgressBar">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}">
+                    <Border Name="PART_Indicator" HorizontalAlignment="Left"
+                            Background="{TemplateBinding Foreground}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
 </ResourceDictionary>

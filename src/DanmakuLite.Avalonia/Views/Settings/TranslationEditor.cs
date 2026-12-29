@@ -12,12 +12,15 @@ internal sealed class TranslationEditor
     private readonly TranslationArea _area;
     private readonly TranslationProfile _profile;
     private readonly TranslationOptions _original;
-    private readonly StackPanel _fields = Ui.Stack(8);
-    private readonly StackPanel _options = Ui.Stack(8);
-    private readonly ComboBox _source;
-    private readonly ComboBox _target;
+    private readonly StackPanel _fields = Ui.Stack(0);
+    private readonly StackPanel _options = Ui.Stack(4);
+    private readonly SegmentPicker _source;
+    private readonly SegmentPicker _target;
     private readonly CheckBox _keep;
-    private readonly CheckBox _clear;
+    private readonly Button _clear;
+    private readonly TextBlock _keyLabel = Ui.Text("");
+    private readonly Grid _keyHeading;
+    private bool _clearKey;
     private readonly TextBox _key = new() { PasswordChar = '●', MaxLength = 4096, IsUndoEnabled = false };
     private readonly TextBox _endpoint = new() { MaxLength = 2048 };
     private readonly TextBox _model = new() { MaxLength = 256, PlaceholderText = "输入模型名称" };
@@ -28,7 +31,7 @@ internal sealed class TranslationEditor
     private readonly TextBlock _result = Ui.Text("", null, true);
     private readonly TranslationCredit _credit = new();
     private readonly Sheet _dialog;
-    private readonly Button _cancel;
+    private readonly Button _test;
     private readonly ComboBox _models = new() { IsVisible = false, HorizontalAlignment = HorizontalAlignment.Stretch };
     private TranslationMode _mode;
     private TranslationProfile? _next;
@@ -48,12 +51,12 @@ internal sealed class TranslationEditor
         _appId.Text = _original.BaiduAppId;
         _source = Language(Sources, _original.Source);
         _target = Language(Targets, _original.Target);
-        _keep = Fields.Toggle("同时显示原文", _original.ShowOriginal, _ => { });
-        _clear = Fields.Toggle("清除密钥", false, enabled =>
-        {
-            _key.IsEnabled = !_shell.Context.Demo && !enabled;
-            _key.Clear();
-        });
+        _keep = Fields.Toggle(area == TranslationArea.Captions ? "收起字幕列表时同时显示原文和译文" : "同时显示原文和译文",
+            _original.ShowOriginal, _ => { });
+        _keep.IsVisible = area != TranslationArea.Draft;
+        _keep.Margin = new Thickness(2, 0, 0, 10);
+        _clear = Ui.Button("清除密钥", () => ClearKey(!_clearKey), "link");
+        _keyHeading = Ui.Row("*,Auto", _keyLabel, _clear);
         _models.SelectionChanged += (_, _) =>
         {
             if (_models.SelectedItem is string name)
@@ -63,18 +66,31 @@ internal sealed class TranslationEditor
         };
         _endpoint.TextChanged += (_, _) => _models.IsVisible = false;
         _key.TextChanged += (_, _) => _models.IsVisible = false;
-        _cancel = Ui.Button("取消请求", () => _request?.Cancel(), "link");
-        _cancel.IsVisible = false;
+        _test = Ui.Button("测试翻译", TestOrCancel, "link");
+        _test.Width = 96;
+        _test.IsEnabled = !shell.Context.Demo;
+        Ui.AttachMenu(_test, () => [Ui.Menu("自定义试译内容", () => _trial.IsVisible = !_trial.IsVisible)]);
         _result.MaxLines = 5;
-        ComboBox mode = Fields.Choose(Enum.GetValues<TranslationMode>().Select(Name).ToArray(), (int)_mode,
-            index => Select((TranslationMode)index));
-        _fields.Children.Add(Fields.Line("翻译服务", mode));
-        _fields.Children.Add(_options);
-        _fields.Children.Add(_notice);
+        _trial.IsVisible = false;
         string title = TranslationManager.Label(area) + "翻译";
-        _dialog = new Sheet(title, Ui.Stack(8, _fields, _cancel, _result, _credit),
-            shell.Context.Demo ? "完成" : "保存", 422, 678)
-        { Validate = Validate };
+        TextBlock heading = Ui.Text(title);
+        heading.FontSize = 17;
+        heading.FontWeight = FontWeight.SemiBold;
+        StackPanel header = Ui.Inline(8, Ui.Logo(24), heading);
+        header.Margin = new Thickness(0, 0, 0, 8);
+        SegmentPicker mode = new(Enum.GetValues<TranslationMode>().Select(Name).ToArray(), (int)_mode,
+            index => Select((TranslationMode)index), 24, 12) { Margin = new Thickness(0, 5, 0, 10) };
+        ToolTip.SetTip(mode[(int)TranslationMode.Google], "Google Cloud Translation Basic v2");
+        ToolTip.SetTip(mode[(int)TranslationMode.Baidu], "百度通用翻译");
+        _fields.Children.AddRange([header, Ui.Text(Purpose(), "subtle", true), mode, Ui.Text("原文语言"),
+            _source, Ui.Text("翻译为"), _target, _keep, _options, _notice, _trial]);
+        _dialog = new Sheet($"浮幕 · {title}", Ui.Stack(0, _fields, _result, _credit),
+            shell.Context.Demo ? "完成" : "保存", 470, 730, _test)
+        {
+            Validate = Validate,
+            CanResize = false,
+            Background = Palette.Current.Panel
+        };
         _dialog.Closed += (_, _) =>
         {
             _closed = true;
@@ -87,15 +103,55 @@ internal sealed class TranslationEditor
     internal static string Name(TranslationMode mode) => mode switch
     {
         TranslationMode.Off => "关闭",
-        TranslationMode.Ollama => "本地 Ollama",
-        TranslationMode.OpenAi => "OpenAI 兼容接口",
+        TranslationMode.Ollama => "本机 Ollama",
+        TranslationMode.OpenAi => "OpenAI 兼容",
         TranslationMode.Baidu => "百度翻译",
         TranslationMode.Google => "Google Cloud",
         _ => throw new ArgumentOutOfRangeException(nameof(mode))
     };
 
-    private static ComboBox Language(string[] languages, string current) =>
-        Fields.Choose(languages, Math.Max(Array.IndexOf(languages, current), 0), _ => { });
+    private SegmentPicker Language(string[] languages, string current) =>
+        new(languages, Math.Max(Array.IndexOf(languages, current), 0), _ => UpdateLanguages())
+        {
+            Margin = new Thickness(0, 5, 0, 10)
+        };
+
+    private void UpdateLanguages()
+    {
+        _credit.Show(false);
+        _result.Text = "";
+        Mark(_source, Sources, Targets[_target.SelectedIndex]);
+        Mark(_target, Targets, Sources[_source.SelectedIndex]);
+
+        void Mark(SegmentPicker picker, string[] labels, string other)
+        {
+            picker.IsEnabled = _mode != TranslationMode.Off;
+            for (int i = 0; i < labels.Length; i++)
+            {
+                picker[i].IsEnabled = labels[i] != other && !(_mode == TranslationMode.Google && labels[i] == "粤语");
+            }
+        }
+    }
+
+    private void TestOrCancel()
+    {
+        if (_request != null)
+        {
+            _request.Cancel();
+        }
+        else
+        {
+            _ = ExecuteAsync(Translate);
+        }
+    }
+
+    private void ClearKey(bool clear)
+    {
+        _clearKey = clear;
+        _clear.Content = clear ? "撤销清除" : "清除密钥";
+        _key.IsEnabled = !_shell.Context.Demo && !clear;
+        _key.Clear();
+    }
 
     internal async Task<TranslationProfile?> EditAsync() =>
         await _dialog.ShowDialog<bool>(_shell.Window) ? _next : null;
@@ -103,89 +159,90 @@ internal sealed class TranslationEditor
     private void Select(TranslationMode mode)
     {
         _mode = mode;
-        _key.Clear();
-        _clear.IsChecked = false;
+        ClearKey(false);
         _models.ItemsSource = null;
         _models.IsVisible = false;
-        _credit.Show(false);
-        _result.Text = "";
         _options.Children.Clear();
-        _notice.Text = _shell.Context.Demo ? "演示模式只预览选项，不发送请求或保存凭据。" : Purpose();
+        _test.IsVisible = mode != TranslationMode.Off;
+        _keep.IsEnabled = mode != TranslationMode.Off;
+        _trial.IsVisible = false;
+        UpdateLanguages();
+        _notice.Text = _shell.Context.Demo ? "演示模式只预览选项，不发送请求或保存凭据。"
+            : "所选服务会收到原文，可能产生费用。同一服务的凭据和接口配置在三个区域共用。";
         if (mode == TranslationMode.Off)
         {
+            _notice.Text = "选择翻译服务后，可设置原文和目标语言。";
             return;
-        }
-
-        _options.Children.Add(Ui.Text("原文语言", "subtle"));
-        _options.Children.Add(_source);
-        _options.Children.Add(Ui.Text("目标语言", "subtle"));
-        _options.Children.Add(_target);
-        if (_area != TranslationArea.Draft)
-        {
-            _options.Children.Add(_keep);
         }
         if (mode == TranslationMode.OpenAi)
         {
-            _options.Children.Add(Ui.Text("API 地址", "subtle"));
-            _options.Children.Add(_endpoint);
+            _options.Children.AddRange([Ui.Text("API 地址"), _endpoint]);
         }
         if (mode == TranslationMode.Baidu)
         {
-            _options.Children.Add(_appId);
+            _options.Children.AddRange([Ui.Text("百度通用翻译 App ID"), _appId]);
         }
         if (mode != TranslationMode.Ollama)
         {
-            _key.PlaceholderText = string.IsNullOrEmpty(_profile.KeyFor(mode)) ? "输入密钥" : "已保存，留空沿用原密钥";
-            _key.IsEnabled = !_shell.Context.Demo;
+            bool saved = !string.IsNullOrEmpty(_profile.KeyFor(mode));
+            _key.PlaceholderText = saved ? "已保存，留空沿用原密钥" : "输入密钥";
+            _clear.IsEnabled = !_shell.Context.Demo && saved;
+            string label = mode switch
+            {
+                TranslationMode.Baidu => "百度翻译密钥",
+                TranslationMode.Google => "Google Cloud API 密钥",
+                _ => "API 密钥"
+            };
+            _keyLabel.Text = label;
+            _options.Children.Add(_keyHeading);
             _options.Children.Add(_key);
-            _clear.IsEnabled = !_shell.Context.Demo;
-            _options.Children.Add(_clear);
+            string hint = mode switch
+            {
+                TranslationMode.OpenAi => "请确认地址可信。加载模型列表时会使用当前密钥。",
+                TranslationMode.Google => "Google Cloud Translation Basic v2 模式暂不支持指定粤语。",
+                _ when _area == TranslationArea.Captions => "百度字幕仅当前句显示译文，回看只保留原文。",
+                _ => ""
+            };
+            if (hint.Length > 0)
+            {
+                _options.Children.Add(Ui.Text(hint, "subtle", true));
+            }
         }
         if (mode is TranslationMode.Ollama or TranslationMode.OpenAi)
         {
+            Button refresh = Ui.Button("刷新列表", () => _ = ExecuteAsync(ListModels, true), "link");
+            refresh.IsEnabled = !_shell.Context.Demo;
+            _options.Children.Add(Fields.Line("翻译模型", refresh));
             _options.Children.Add(mode == TranslationMode.Ollama ? _local : _model);
             _options.Children.Add(_models);
-            if (!_shell.Context.Demo)
+            if (mode == TranslationMode.Ollama)
             {
-                _options.Children.Add(Ui.Button("加载模型列表", () => _ = ExecuteAsync(ListModels, true), "link"));
-                if (mode == TranslationMode.Ollama)
-                {
-                    string title = $"下载 {ChatTranslator.DefaultOllamaModel}";
-                    _options.Children.Add(Ui.Button(title, () => _ = DownloadAsync(), "link"));
-                }
+                Button download = Ui.Button("下载模型", () => _ = DownloadAsync(), "link");
+                download.IsEnabled = !_shell.Context.Demo;
+                TextBlock model = Ui.Text($"默认模型 · {ChatTranslator.DefaultOllamaModel}");
+                model.FontWeight = FontWeight.SemiBold;
+                StackPanel info = Ui.Stack(2, model, Ui.Text("约 1.4 GB · 已有模型可直接使用", "subtle", true));
+                _options.Children.Add(Ui.Card(Ui.Row("*,Auto", info, download)));
+                _notice.Text = _shell.Context.Demo ? _notice.Text :
+                    "请先启动本机 Ollama。选用云模型时，原文会发送到云端，可能产生费用。";
             }
-        }
-        if (!_shell.Context.Demo)
-        {
-            _options.Children.Add(_trial);
-            _options.Children.Add(Ui.Button("试译上面的文本", () => _ = ExecuteAsync(Translate), "link"));
         }
     }
 
-    private string Purpose()
+    private string Purpose() => _area switch
     {
-        string note = _area switch
-        {
-            TranslationArea.Incoming => "只翻译正在浏览时收到的文字弹幕。",
-            TranslationArea.Draft => "在发送区手动试译草稿，采用译文后仍需手动发送。",
-            _ when _mode == TranslationMode.Baidu => "百度字幕仅当前句显示译文，回看只保留原文。",
-            _ => "只翻译已识别的字幕，译文不会发送到直播间。"
-        };
-        return _mode switch
-        {
-            TranslationMode.Off => note,
-            TranslationMode.Ollama => note + "使用本机 Ollama 服务。",
-            _ => note + "所选服务会收到原文，可能产生费用。三个翻译区域共用同一服务的凭据。"
-        };
-    }
+        TranslationArea.Incoming => "只翻译正在浏览的新文字弹幕。消息较多时会跳过部分翻译。",
+        TranslationArea.Draft => "点击输入框旁的「文A」预览。采用译文只会替换草稿，仍需手动发送。",
+        _ => "翻译主播语音转写结果。译文仅在你的字幕栏显示，不会发到直播间。"
+    };
 
     private string? Read(bool modelsOnly, out TranslationOptions next, out string? replacement)
     {
         next = _original with
         {
             Mode = _mode,
-            Source = (string?)_source.SelectedItem ?? "",
-            Target = (string?)_target.SelectedItem ?? "",
+            Source = Sources[_source.SelectedIndex],
+            Target = Targets[_target.SelectedIndex],
             ShowOriginal = _keep.IsChecked == true
         };
         next = _mode switch
@@ -198,7 +255,7 @@ internal sealed class TranslationEditor
         replacement = null;
         if (_mode is TranslationMode.OpenAi or TranslationMode.Google or TranslationMode.Baidu)
         {
-            if (_clear.IsChecked == true)
+            if (_clearKey)
             {
                 replacement = "";
                 if (_mode != TranslationMode.OpenAi)
@@ -266,7 +323,8 @@ internal sealed class TranslationEditor
         using CancellationTokenSource request = _request =
             CancellationTokenSource.CreateLinkedTokenSource(_shell.Lifetime);
         _fields.IsEnabled = false;
-        _cancel.IsVisible = true;
+        _test.Content = "取消请求";
+        _dialog.CanAccept = false;
         _result.Text = "正在请求…";
         try
         {
@@ -280,7 +338,8 @@ internal sealed class TranslationEditor
         finally
         {
             _fields.IsEnabled = true;
-            _cancel.IsVisible = false;
+            _test.Content = "测试翻译";
+            _dialog.CanAccept = true;
             _request = null;
         }
     }

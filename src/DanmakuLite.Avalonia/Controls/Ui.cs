@@ -8,6 +8,13 @@ internal static class Ui
 {
     internal static readonly FontFamily Symbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
+    internal static Image Logo(double size)
+    {
+        Image image = new() { Width = size, Height = size, Stretch = Stretch.Uniform };
+        image.Bind(Image.SourceProperty, image.GetResourceObservable("Logo"));
+        return image;
+    }
+
     internal static TextBlock Text(string text, string? style = null, bool wrap = false)
     {
         TextBlock block = new()
@@ -109,6 +116,27 @@ internal static class Ui
     }
 
     internal static Border Card(Control content) => new() { Classes = { "panel" }, Child = content };
+
+    internal static Border Grip(string title, StandardCursorType cursor)
+    {
+        Border grip = new()
+        {
+            Focusable = true,
+            Cursor = new Cursor(cursor),
+            Classes = { "grip" },
+            Child = new Avalonia.Controls.Shapes.Path
+            {
+                Classes = { "dots" },
+                Data = Geometry.Parse("M0,0 h2 v2 h-2 z M5,0 h2 v2 h-2 z M0,5 h2 v2 h-2 z "
+                    + "M5,5 h2 v2 h-2 z M0,10 h2 v2 h-2 z M5,10 h2 v2 h-2 z"),
+                IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        Hint(grip, title);
+        return grip;
+    }
 
     internal static MenuItem Menu(string label, Action click, string? icon = null, bool enabled = true)
     {

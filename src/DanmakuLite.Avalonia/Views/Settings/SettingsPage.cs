@@ -8,8 +8,8 @@ internal sealed class SettingsPage : UserControl
 {
     private readonly DesktopShell _shell;
     private readonly Grid _columns = new();
-    private readonly StackPanel _left = Ui.Stack(10);
-    private readonly StackPanel _right = Ui.Stack(10);
+    private readonly StackPanel _left = Ui.Stack(0);
+    private readonly StackPanel _right = Ui.Stack(0);
     private readonly ScrollViewer _general;
     private readonly ScrollViewer _layout;
     private readonly ImageCacheViewModel? _imageCache;
@@ -18,9 +18,11 @@ internal sealed class SettingsPage : UserControl
     private TextBlock _presence = Ui.Text("", "subtle", true);
     private CaptionPreferences? _captions;
     private CheckBox? _onlyUnread;
+    private StackPanel? _unread;
     private CheckBox? _pin;
     private CheckBox? _composer;
     private ToolbarEditor? _toolbar;
+    private readonly Border _divider = new() { Margin = new Thickness(0, 10, 0, 14) };
     private bool _updating;
     private bool? _narrow;
     private AppSettings Settings => _shell.Settings;
@@ -33,9 +35,9 @@ internal sealed class SettingsPage : UserControl
         Content = _columns;
         _general = Ui.Scroll(_left);
         _layout = Ui.Scroll(_right);
-        _general.Padding = new Thickness(12, 5, 10, 14);
-        _layout.Padding = new Thickness(3, 5, 12, 14);
-        SizeChanged += (_, _) => ArrangeColumns(Bounds.Width < 712);
+        _left.Margin = new Thickness(18, 10);
+        _divider.Bind(Border.BackgroundProperty, _divider.GetResourceObservable("Line"));
+        SizeChanged += (_, _) => ArrangeColumns(Bounds.Width < 680);
         ArrangeColumns(false);
     }
 
@@ -47,12 +49,20 @@ internal sealed class SettingsPage : UserControl
         UpdateAccount();
         _pin = Toggle("窗口置顶", Settings.OnTop, value => Settings.OnTop = value);
         _left.Children.Add(new AppearancePreferences(_shell).Build(_pin));
+        if (_narrow == true)
+        {
+            _left.Children.Add(_right);
+        }
         _left.Children.Add(new HotKeyEditor(_shell).Build());
         _left.Children.Add(_captions.Build());
         _left.Children.Add(new TranslationPreferences(_shell).Build());
         _left.Children.Add(_about);
         _ = _imageCache?.RefreshAsync();
-        _left.Children.Add(Ui.Button("恢复默认尺寸和位置", _shell.Window.ResetPlacement, "link"));
+        Button reset = Ui.Button("恢复默认尺寸和位置", _shell.Window.ResetPlacement, "link");
+        reset.Margin = new Thickness(-7, 0, 0, 0);
+        reset.HorizontalAlignment = HorizontalAlignment.Left;
+        _left.Children.Add(Fields.Rule(4, 4));
+        _left.Children.Add(Ui.Row("*,Auto", reset, Ui.Button("退出浮幕", _shell.Window.Close)));
         UpdateSpeech();
         UpdateMode();
         _general.ScrollToHome();
@@ -68,23 +78,22 @@ internal sealed class SettingsPage : UserControl
 
         _narrow = narrow;
         _columns.Children.Clear();
-        if (_general.Content is StackPanel group && group != _left)
-        {
-            group.Children.Clear();
-        }
-        _general.Content = _layout.Content = null;
         if (narrow)
         {
+            _layout.Content = null;
             _columns.ColumnDefinitions = new ColumnDefinitions("*");
-            _general.Content = Ui.Stack(10, _left, _right);
+            _right.Margin = new Thickness(0, 14, 0, 0);
+            _left.Children.Insert(Math.Min(2, _left.Children.Count), _right);
         }
         else
         {
-            _columns.ColumnDefinitions = new ColumnDefinitions("1*,1.1*");
-            _general.Content = _left;
+            _left.Children.Remove(_right);
+            _columns.ColumnDefinitions = new ColumnDefinitions("*,1,*");
+            _right.Margin = new Thickness(18, 12, 18, 14);
             _layout.Content = _right;
-            Grid.SetColumn(_layout, 1);
-            _columns.Children.Add(_layout);
+            Grid.SetColumn(_divider, 1);
+            Grid.SetColumn(_layout, 2);
+            _columns.Children.AddRange([_divider, _layout]);
         }
         _columns.Children.Add(_general);
     }
@@ -94,38 +103,52 @@ internal sealed class SettingsPage : UserControl
         Account? user = _shell.Context.Accounts.Current;
         bool demo = _shell.Context.Demo;
         string name = demo ? "离线演示" : user?.Name ?? "未登录";
-        Portrait portrait = new(_shell.Context.Images, 38);
+        Portrait portrait = new(_shell.Context.Images, 40);
         portrait.Set(name, user?.Avatar);
-        StackPanel identity = Ui.Stack(2, Ui.Text(name, "section"),
-            Ui.Text(demo ? "仅使用本地模拟数据" : user == null ? "扫码后查看关注的直播间" : $"UID  {user.UserId}", "subtle"));
+        TextBlock nickname = Ui.Text(name, wrap: true);
+        nickname.FontWeight = FontWeight.SemiBold;
+        StackPanel identity = Ui.Stack(3, nickname, Ui.Text("哔哩哔哩", "subtle"));
+        if (user != null)
+        {
+            ToolTip.SetTip(identity, $"UID  {user.UserId}");
+        }
         Button login = Ui.Button(user == null ? "扫码登录" : "退出登录",
             () => _ = _shell.AccountActionAsync(), "link");
         login.IsVisible = !demo;
         Grid row = Ui.Row("Auto,*,Auto", portrait, identity, login);
-        row.ColumnSpacing = 9;
-        _accountSlot.Child = Ui.Card(row);
+        row.ColumnSpacing = 10;
+        _accountSlot.Child = Ui.Stack(0, row, Fields.Rule(9));
     }
 
     internal void UpdateMode()
     {
         _right.Children.Clear();
         _presence = Ui.Text("", "subtle", true);
-        Grid modes = Fields.Options(["观众", "主播"], Settings.CurrentPreset == DisplayPreset.Streamer ? 1 : 0,
-            _ => _shell.ChangeMode());
+        SegmentPicker modes = new(["观众", "主播"], Settings.CurrentPreset == DisplayPreset.Streamer ? 1 : 0,
+            _ => _shell.ChangeMode(), 30);
         Button reset = Ui.Button("重置当前模式", () => _ = ResetAsync(), "link");
-        _composer = Toggle("底部显示发送框", Settings.ShowComposer, value => Settings.ShowComposer = value);
-        _right.Children.Add(Fields.Section("模式与布局", modes, LayoutChoices(), _composer,
-            Toggle("允许置顶消息", Settings.ShowMessagePins, value => Settings.ShowMessagePins = value),
-            Toggle("以账号进入并保持在线", Settings.MaintainPresence, value => Settings.MaintainPresence = value),
-            _presence, reset));
-        _onlyUnread = Toggle("仅看未读", Settings.OnlyUnread, value => Settings.OnlyUnread = value);
-        EventPreferences events = new(_shell);
-        _right.Children.Add(Fields.Section("消息提醒", _onlyUnread,
-            Toggle("保留重要未读", Settings.KeepImportantUnread, value => Settings.KeepImportantUnread = value),
-            new Disclosure("消息显示", events.Display)));
+        reset.Padding = new Thickness(3, 0);
+        reset.FontSize = 12;
+        Grid title = Ui.Row("*,Auto", Fields.Title("模式", 0, 0), reset);
+        title.Margin = new Thickness(0, 0, 0, 5);
+        _composer = Toggle("发送框", Settings.ShowComposer, value => Settings.ShowComposer = value);
+        CheckBox pins = Toggle("消息置顶", Settings.ShowMessagePins, value => Settings.ShowMessagePins = value);
+        Grid toggles = Ui.Row("*,*", _composer, pins);
+        toggles.ColumnSpacing = 12;
+        CheckBox presence = Toggle("以账号进入并保持在线", Settings.MaintainPresence,
+            value => Settings.MaintainPresence = value);
+        ToolTip.SetTip(presence, "登录后向正在直播的房间上报，隐藏窗口仍保持。其他人是否看到进场取决于 B 站。");
         _toolbar = new ToolbarEditor(_shell);
-        _right.Children.Add(Fields.Section("工具栏", new Disclosure("快捷按钮", _toolbar.Build)));
-        _right.Children.Add(events.Build());
+        _right.Children.AddRange([title, modes, LayoutChoices(), toggles, presence, _presence,
+            _toolbar.Section, Fields.Rule(), Fields.Title("消息与提醒", 12, 4)]);
+        _right.Children.Add(new EventPreferences(_shell).Build());
+        _onlyUnread = Toggle("仅看未读", Settings.OnlyUnread, value => Settings.OnlyUnread = value);
+        ToolTip.SetTip(_onlyUnread, "只显示尚未处理的手动已读消息。即读和静默消息暂时隐藏，置顶区保留。");
+        CheckBox important = Toggle("保留未读礼物、SC 和大航海", Settings.KeepImportantUnread,
+            value => Settings.KeepImportantUnread = value);
+        important.FontSize = 12;
+        _unread = Ui.Stack(0, Fields.Rule(0, 4), _onlyUnread, important, Fields.Rule(4));
+        _right.Children.Add(_unread);
         UpdateCommands();
         UpdatePresence();
     }
@@ -133,20 +156,27 @@ internal sealed class SettingsPage : UserControl
     private Control LayoutChoices()
     {
         ChatLayout layout = Settings.ChatLayout;
-        if (layout.Workspace == null)
-        {
-            return Fields.Options(["单栏", "两栏", "三栏"], layout.Columns - 1, index => Select(index + 1));
-        }
-
-        // 保存过工作台后，实际布局优先于自动分栏。切到单栏时保留拖放结果。
-        Grid choices = Fields.Options(["单栏", "自定义分栏"], layout.Columns == 1 ? 0 : 1, index =>
-            Select(index == 0 ? 1 : Math.Max(2, layout.Columns)));
-        return Ui.Stack(2, choices, Ui.Button("恢复自动分栏", () => _ = RestoreColumnsAsync(), "link"));
+        int split = Math.Max(layout.Columns, 2);
+        SegmentPicker choices = new(["单栏", "分栏"], layout.Columns == 1 ? 0 : 1,
+            index => Select(index == 0 ? 1 : split), 28) { Width = 140 };
+        Control[] options = layout.Workspace == null
+            ? [Ui.Menu("两栏", () => Select(2)), Ui.Menu("三栏", () => Select(3))]
+            : [Ui.Menu("恢复自动分栏", () => _ = RestoreColumnsAsync())];
+        choices.ContextMenu = new ContextMenu { ItemsSource = options };
+        choices.ContextMenu.Closed += (_, _) => choices.SetSelection(Settings.ChatLayout.Columns == 1 ? 0 : 1);
+        ToolTip.SetTip(choices, layout.Workspace == null ? "右键可切换两栏或三栏" : "已保存自定义布局，右键可恢复自动分栏");
+        Grid row = Fields.Line("消息布局", choices);
+        row.Margin = new Thickness(0, 6, 0, 3);
+        return row;
 
         void Select(int columns)
         {
             Settings.ChatLayout = Settings.ChatLayout with { Columns = columns };
             _shell.ApplySettings();
+            if (columns > 1)
+            {
+                split = columns;
+            }
         }
     }
 
@@ -165,7 +195,7 @@ internal sealed class SettingsPage : UserControl
 
     internal void UpdateCommands()
     {
-        if (_onlyUnread == null || _pin == null || _composer == null)
+        if (_onlyUnread == null || _unread == null || _pin == null || _composer == null)
         {
             return;
         }
@@ -174,7 +204,7 @@ internal sealed class SettingsPage : UserControl
         try
         {
             var subscriptions = _shell.Timeline.Feed.Subscriptions;
-            _onlyUnread.IsEnabled = subscriptions.CanFilterUnread;
+            _unread.IsVisible = subscriptions.CanFilterUnread;
             _onlyUnread.IsChecked = subscriptions.OnlyUnread;
             _composer.IsChecked = Settings.ShowComposer;
             _pin.IsChecked = Settings.OnTop;
