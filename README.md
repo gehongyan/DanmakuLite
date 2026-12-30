@@ -2,7 +2,7 @@
 
 一个可以置顶的 Windows 桌面弹幕姬。把直播间的弹幕、礼物和醒目留言（SC）放在手边，缩成迷你模式也能发弹幕、选表情和回看字幕。
 
-**[下载浮幕 v0.4.0 · Windows x64](#开始使用)** · [GitHub 最新版][releases]
+**[下载浮幕 v0.4.1 · Windows x64](#开始使用)** · [GitHub 最新版][releases]
 
 [使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
 
@@ -17,7 +17,7 @@
 
 选择一个 Windows x64 安装包。两款客户端共用账号和设置，可在「设置 → 更新与关于 → 更新设置」切换。
 
-| v0.4.0 国内镜像 | 依赖框架版 | 自包含版 |
+| v0.4.1 国内镜像 | 依赖框架版 | 自包含版 |
 | --- | --- | --- |
 | WPF | [下载 WPF 依赖框架版][wpf-fdd] | [下载 WPF 自包含版][wpf-scd] |
 | Avalonia | [下载 Avalonia 依赖框架版][avalonia-fdd] | [下载 Avalonia 自包含版][avalonia-scd] |
@@ -176,8 +176,8 @@ WPF 单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。
 
 平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
 
-[wpf-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-win-x64-Setup.exe
-[wpf-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-wpf-scd-win-x64-Setup.exe
-[avalonia-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-avalonia-fdd-win-x64-Setup.exe
-[avalonia-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-avalonia-scd-win-x64-Setup.exe
+[wpf-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-win-x64-Setup.exe
+[wpf-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-wpf-scd-win-x64-Setup.exe
+[avalonia-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-avalonia-fdd-win-x64-Setup.exe
+[avalonia-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-avalonia-scd-win-x64-Setup.exe
 [releases]: https://github.com/gehongyan/DanmakuLite/releases/latest

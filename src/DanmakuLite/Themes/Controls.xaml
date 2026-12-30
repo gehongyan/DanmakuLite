@@ -198,6 +198,14 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- 原生输入起点在第 6 个逻辑像素，提示文字再让出 3 个逻辑像素给光标。 -->
+    <Style x:Key="InputHint" TargetType="TextBlock">
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="9,0,2,0"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
     <Style x:Key="Field" TargetType="Border">
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="9"/>

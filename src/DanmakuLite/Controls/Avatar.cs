@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.IO;
 using System.Windows.Media.Imaging;
+using DanmakuLite.Services.Images;
 
 namespace DanmakuLite.Controls;
 
@@ -28,27 +28,6 @@ public sealed class Avatar : CdnThumbnail
     private protected override Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
         LoadAvatarAsync(Images, uri, static (source, ct) => LoadAsync(source, ThumbnailSize, ct, avatar: true), token);
 
-    internal static Uri? CroppedSource(Uri original)
-    {
-        const string prefix = "/bfs/face/";
-        string path = original.AbsolutePath;
-        if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.AsSpan(prefix.Length).ContainsAny('/', '@', '%')
-            || original.Query.Length != 0 || original.Fragment.Length != 0)
-        {
-            return null;
-        }
-
-        string? format = Path.GetExtension(path).ToLowerInvariant() switch
-        {
-            ".jpg" or ".jpeg" => "jpg",
-            ".png" or ".webp" or ".gif" => "png",
-            _ => null
-        };
-        return format == null
-            ? null
-            : ParseUrl($"{original.AbsoluteUri}@{ThumbnailSize}w_{ThumbnailSize}h_1c.{format}");
-    }
-
     internal static async Task<BitmapSource?> LoadAvatarAsync(
         ThumbnailCache cache,
         Uri original,
@@ -61,7 +40,7 @@ public sealed class Avatar : CdnThumbnail
         }
 
         int generation = cache.Generation;
-        if (CroppedSource(original) is { } cropped)
+        if (CdnImages.AvatarThumbnail(original) is { } cropped)
         {
             // 同一头像可出现在多个控件中，任一地址已成功时都无需再尝试裁剪。
             if ((cache.Find(cropped, ThumbnailSize) ?? cache.Find(original, ThumbnailSize)) is { } cached)

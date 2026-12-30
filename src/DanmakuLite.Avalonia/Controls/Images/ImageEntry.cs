@@ -2,14 +2,13 @@ using Avalonia.Media.Imaging;
 
 namespace DanmakuLite.Desktop.Controls.Images;
 
-internal sealed class ImageEntry(Uri uri, int size) : IDisposable
+internal sealed class ImageEntry((Uri Uri, int Size, bool Avatar) key) : IDisposable
 {
     private event Action? Updated;
     private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
 
-    internal Uri Uri { get; } = uri;
-    internal int Size { get; } = size;
+    internal (Uri Uri, int Size, bool Avatar) Key { get; } = key;
     internal Bitmap? Bitmap { get; private set; }
     internal long Bytes { get; private set; }
     internal bool Active => Updated != null;

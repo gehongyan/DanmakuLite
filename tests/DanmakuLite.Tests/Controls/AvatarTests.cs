@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DanmakuLite.Controls;
+using DanmakuLite.Services.Images;
 
 namespace DanmakuLite.Tests.Controls;
 
@@ -33,7 +34,7 @@ public class AvatarTests
     [InlineData("https://i2.hdslb.com/bfs/face/transparent.png", "png")]
     [InlineData("https://i0.hdslb.com/bfs/face/transparent.webp", "png")]
     public void StandardFacesUseSmallCdnImagesWithTransparencyWhereNeeded(string url, string format) =>
-        Assert.Equal($"{url}@96w_96h_1c.{format}", Avatar.CroppedSource(new Uri(url))?.AbsoluteUri);
+        Assert.Equal($"{url}@96w_96h_1c.{format}", CdnImages.AvatarThumbnail(new Uri(url))?.AbsoluteUri);
 
     [Theory]
     [InlineData("https://i0.hdslb.com/bfs/face/avatar.png@48w_48h.png")]
@@ -42,7 +43,7 @@ public class AvatarTests
     [InlineData("https://i0.hdslb.com.invalid/bfs/face/avatar.jpg")]
     [InlineData("http://i0.hdslb.com/bfs/face/avatar.png")]
     public void ExistingTransformationsAndNonAvatarUrlsAreNotRewritten(string url) =>
-        Assert.Null(Avatar.CroppedSource(new Uri(url)));
+        Assert.Null(CdnImages.AvatarThumbnail(new Uri(url)));
 
     [Theory]
     [InlineData(true)]
@@ -51,7 +52,7 @@ public class AvatarTests
     {
         ThumbnailCache cache = new();
         Uri uri = new($"https://i0.hdslb.com/bfs/face/cache-{supported}.jpg");
-        Uri? cropped = Avatar.CroppedSource(uri);
+        Uri? cropped = CdnImages.AvatarThumbnail(uri);
         Assert.NotNull(cropped);
         BitmapSource bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
         bitmap.Freeze();
@@ -85,7 +86,7 @@ public class AvatarTests
         Uri uri = new("https://i0.hdslb.com/bfs/face/cancelled.png");
         BitmapSource? image = await Avatar.LoadAvatarAsync(new ThumbnailCache(), uri, (source, _) =>
         {
-            Assert.Equal(Avatar.CroppedSource(uri), source);
+            Assert.Equal(CdnImages.AvatarThumbnail(uri), source);
             cancellation.Cancel();
             return Task.FromResult<BitmapSource?>(null);
         }, cancellation.Token);
@@ -114,7 +115,7 @@ public class AvatarTests
         Assert.Null(await pending.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.False(control.IsCancellationRequested);
         Assert.True(shared.IsCancellationRequested);
-        Assert.Equal(Avatar.CroppedSource(uri), Assert.Single(requests));
+        Assert.Equal(CdnImages.AvatarThumbnail(uri), Assert.Single(requests));
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public class AvatarTests
     {
         ThumbnailCache cache = new();
         Uri uri = new("https://i0.hdslb.com/bfs/face/recycled.png");
-        Uri? cropped = Avatar.CroppedSource(uri);
+        Uri? cropped = CdnImages.AvatarThumbnail(uri);
         Assert.NotNull(cropped);
         BitmapSource bitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4);
         bitmap.Freeze();

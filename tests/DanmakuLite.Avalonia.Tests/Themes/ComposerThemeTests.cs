@@ -9,6 +9,49 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class ComposerThemeTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(false, 1.0)]
+    [InlineData(true, 1.0)]
+    [InlineData(false, 1.25)]
+    [InlineData(true, 1.5)]
+    [InlineData(true, 2.0)]
+    public Task PlaceholderClearsTheCaretAndHidesWhileComposing(bool mini, double scale) => ui.Run(() =>
+    {
+        using ClientContext context = new(true, 1024, 800);
+        ChatComposer editor = Create(context);
+        editor.Configure(compact: false, mini);
+        using ThemeHost host = new(editor, mini ? 240 : 338, 64);
+        host.Window.SetRenderScaling(scale);
+        editor.Compose();
+        host.Window.UpdateLayout();
+        TextBox input = editor.Input;
+        TextPresenter presenter = Part<TextPresenter>(input, "PART_TextPresenter");
+        TextBlock hint = Part<TextBlock>(input, "Placeholder");
+        double origin = presenter.TranslatePoint(default, input)!.Value.X;
+        double margin = hint.TranslatePoint(default, input)!.Value.X - origin;
+        Assert.InRange(margin, 2, 4);
+        Assert.True(hint.IsEffectivelyVisible);
+        Assert.False(hint.IsHitTestVisible);
+
+        presenter.PreeditText = "ce";
+        host.Window.UpdateLayout();
+        Assert.False(hint.IsVisible);
+        Assert.True(string.IsNullOrEmpty(input.Text));
+        presenter.PreeditText = "";
+        host.Window.UpdateLayout();
+        Assert.True(hint.IsVisible);
+
+        host.Window.KeyTextInput("测");
+        host.Window.UpdateLayout();
+        Assert.Equal("测", input.Text);
+        Assert.False(hint.IsVisible);
+        Assert.Equal(origin, presenter.TranslatePoint(default, input)!.Value.X);
+        input.Clear();
+        host.Window.UpdateLayout();
+        Assert.True(hint.IsVisible);
+        Assert.Same(presenter, Part<TextPresenter>(input, "PART_TextPresenter"));
+    });
+
     [Fact]
     public Task CountsFollowTheFieldOrTheSendButtonWithoutChangingTheDraft() => ui.Run(() =>
     {

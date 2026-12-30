@@ -20,11 +20,20 @@
                 <Border Name="Field" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}"
                         Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}">
-                    <Grid>
-                        <ui:OverlayText Name="Placeholder" IsVisible="False" IsHitTestVisible="False"
+                    <Grid Name="InputArea">
+                        <ui:OverlayText Name="Placeholder" IsHitTestVisible="False" Margin="3,0,0,0"
                                         Foreground="{TemplateBinding PlaceholderForeground}"
                                         Text="{TemplateBinding PlaceholderText}" TextTrimming="CharacterEllipsis"
-                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <ui:OverlayText.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="#PART_TextPresenter.Text"
+                                             Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                    <Binding Path="#PART_TextPresenter.PreeditText"
+                                             Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                </MultiBinding>
+                            </ui:OverlayText.IsVisible>
+                        </ui:OverlayText>
                         <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Hidden"
                                       VerticalScrollBarVisibility="Hidden" BringIntoViewOnFocusChange="False">
                             <ui:InputOutline>
@@ -48,9 +57,6 @@
                 </Border>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:empty /template/ TextBlock#Placeholder">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
         <Style Selector="^:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
         </Style>
@@ -61,10 +67,7 @@
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="CornerRadius" Value="0" />
         </Style>
-        <Style Selector="^.draft /template/ TextBlock#Placeholder">
-            <Setter Property="Margin" Value="1,0,0,0" />
-        </Style>
-        <Style Selector="^.draft /template/ ScrollViewer#PART_ScrollViewer">
+        <Style Selector="^.draft /template/ Grid#InputArea">
             <Setter Property="Margin" Value="4,0,4,1" />
         </Style>
     </ControlTheme>

@@ -41,17 +41,12 @@
                                Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
                                Typography.NumeralAlignment="Tabular" />
                     <Grid x:Name="TextEntry" Visibility="Collapsed">
-                        <TextBlock
-                            Text="{Binding Placeholder}"
-                            Foreground="{DynamicResource Muted}"
-                            VerticalAlignment="Center"
-                            Margin="3,0"
-                            IsHitTestVisible="False">
+                        <TextBlock x:Name="DraftHint" Text="{Binding Placeholder}">
                             <TextBlock.Style>
-                                <Style TargetType="TextBlock">
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource InputHint}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Draft}" Value="">
+                                        <DataTrigger Binding="{Binding Text, ElementName=Input}" Value="">
                                             <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
                                     </Style.Triggers>

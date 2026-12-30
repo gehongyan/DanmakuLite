@@ -64,6 +64,29 @@ internal static class CdnImages
         return null;
     }
 
+    // 一些原始头像超过本地解码像素上限。两端共用同一个裁剪地址和磁盘缓存。
+    internal static Uri? AvatarThumbnail(Uri original)
+    {
+        const int size = ImageCacheLimits.ThumbnailSize;
+        const string prefix = "/bfs/face/";
+        string path = original.AbsolutePath;
+        if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.AsSpan(prefix.Length).ContainsAny('/', '@', '%')
+            || original.Query.Length != 0 || original.Fragment.Length != 0)
+        {
+            return null;
+        }
+
+        string? format = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "jpg",
+            ".png" or ".webp" or ".gif" => "png",
+            _ => null
+        };
+        return format == null
+            ? null
+            : ParseUrl($"{original.AbsoluteUri}@{size}w_{size}h_1c.{format}");
+    }
+
     internal static Task<T?> FetchAsync<T>(
         Uri uri,
         Func<T?> cached,

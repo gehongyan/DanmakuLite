@@ -7,7 +7,7 @@ namespace DanmakuLite.Desktop.Controls.Images;
 // 所有订阅与淘汰操作都在 UI 线程完成，图像下载和解码在后台进行。
 internal sealed class ImageCache : IDisposable
 {
-    private readonly Dictionary<(Uri, int), LinkedListNode<ImageEntry>> _entries = [];
+    private readonly Dictionary<(Uri, int, bool), LinkedListNode<ImageEntry>> _entries = [];
     private readonly LinkedList<ImageEntry> _recency = [];
     private readonly Func<Uri, int, bool, CancellationToken, Task<Bitmap?>> _load;
     private readonly bool _offline;
@@ -32,7 +32,8 @@ internal sealed class ImageCache : IDisposable
         }
 
         int size = preview ? ImageCacheLimits.PreviewSize : ImageCacheLimits.ThumbnailSize;
-        if (_entries.TryGetValue((uri, size), out LinkedListNode<ImageEntry>? node))
+        var key = (uri, size, avatar);
+        if (_entries.TryGetValue(key, out LinkedListNode<ImageEntry>? node))
         {
             if (node != _recency.First)
             {
@@ -43,11 +44,11 @@ internal sealed class ImageCache : IDisposable
             return new ImageHandle(this, node.Value, changed);
         }
 
-        ImageEntry entry = new(uri, size);
+        ImageEntry entry = new(key);
         entry.Subscribe(changed);
         node = _recency.AddFirst(entry);
-        _entries.Add((uri, size), node);
-        _ = LoadAsync(node, avatar);
+        _entries.Add(key, node);
+        _ = LoadAsync(node);
         Trim();
         return new ImageHandle(this, entry, changed);
     }
@@ -55,11 +56,23 @@ internal sealed class ImageCache : IDisposable
     private static Task<Bitmap?> FetchAsync(Uri uri, int size, bool avatar, CancellationToken token) =>
         CdnImages.FetchAsync(uri, static () => null, stream => Decode(stream, size), token, avatar);
 
-    private async Task LoadAsync(LinkedListNode<ImageEntry> node, bool avatar)
+    private async Task LoadAsync(LinkedListNode<ImageEntry> node)
     {
         ImageEntry entry = node.Value;
         CancellationToken token = entry.Token;
-        Bitmap? image = await _load(entry.Uri, entry.Size, avatar, token);
+        (Uri uri, int size, bool avatar) = entry.Key;
+        Bitmap? image = null;
+        if (avatar && size == ImageCacheLimits.ThumbnailSize && CdnImages.AvatarThumbnail(uri) is { } thumbnail)
+        {
+            image = await _load(thumbnail, size, true, token);
+        }
+
+        // 缩略图与回退请求共用同一订阅，控件回收或清理缓存后不再请求原图。
+        if (image == null && !token.IsCancellationRequested)
+        {
+            image = await _load(uri, size, avatar, token);
+        }
+
         if (token.IsCancellationRequested)
         {
             image?.Dispose();
@@ -108,7 +121,7 @@ internal sealed class ImageCache : IDisposable
             return;
         }
 
-        if (!_entries.TryGetValue((entry.Uri, entry.Size), out LinkedListNode<ImageEntry>? node)
+        if (!_entries.TryGetValue(entry.Key, out LinkedListNode<ImageEntry>? node)
             || node.Value != entry)
         {
             // 清理后可能已有新的同名条目。旧位图由最后一个句柄释放。
@@ -142,7 +155,7 @@ internal sealed class ImageCache : IDisposable
     private void Remove(LinkedListNode<ImageEntry> node)
     {
         ImageEntry entry = node.Value;
-        _entries.Remove((entry.Uri, entry.Size));
+        _entries.Remove(entry.Key);
         _recency.Remove(node);
         _bytes -= entry.Bytes;
         entry.Dispose();

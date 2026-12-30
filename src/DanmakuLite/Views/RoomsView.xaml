@@ -62,12 +62,8 @@
                     FontSize="11"
                     Click="ClearClick"/>
                 <Grid>
-                    <TextBlock x:Name="Hint"
-                        IsHitTestVisible="False"
-                        Foreground="{DynamicResource Muted}"
-                        VerticalAlignment="Center"
-                        Margin="3,0"
-                        Text="全站搜主播、直播间或输入房号"/>
+                    <TextBlock x:Name="Hint" Style="{StaticResource InputHint}"
+                               Text="全站搜主播、直播间或输入房号"/>
                     <TextBox x:Name="Query"
                         KeyDown="QueryKeyDown"
                         TextChanged="QueryChanged"

@@ -11,6 +11,31 @@ namespace DanmakuLite.Desktop.Tests.Themes;
 [Collection(nameof(UiCollection))]
 public sealed class InputThemeTests(UiHost ui)
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task EmptyFieldKeepsTheHintClearOfTheCaretAndPreedit(bool bare) => ui.Run(() =>
+    {
+        TextBox field = new() { PlaceholderText = "搜索内容" };
+        if (bare)
+        {
+            field.Classes.Add("bare");
+        }
+        using ThemeHost host = new(field);
+        Assert.True(field.Focus());
+        host.Window.UpdateLayout();
+        TextPresenter presenter = Part<TextPresenter>(field, "PART_TextPresenter");
+        TextBlock hint = Part<TextBlock>(field, "Placeholder");
+        double origin = presenter.TranslatePoint(default, field)!.Value.X;
+        Assert.InRange(hint.TranslatePoint(default, field)!.Value.X - origin, 2, 4);
+        presenter.PreeditText = "sou";
+        host.Window.UpdateLayout();
+        Assert.False(hint.IsVisible);
+        presenter.PreeditText = null;
+        host.Window.UpdateLayout();
+        Assert.True(hint.IsVisible);
+    });
+
     [Fact]
     public Task PasswordFieldHidesThePlaceholderAndRetainsItsPresenterAcrossFocus() => ui.Run(() =>
     {

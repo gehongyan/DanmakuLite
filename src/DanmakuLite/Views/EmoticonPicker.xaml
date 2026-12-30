@@ -45,8 +45,7 @@
                             Height="24" MinHeight="24" Visibility="Collapsed" FontSize="11" Content="&#xE711;"
                             ToolTip="清除搜索" AutomationProperties.Name="清除搜索" Click="ClearSearchClick"/>
                     <Grid>
-                        <TextBlock x:Name="SearchHint" Margin="2,0,0,0" IsHitTestVisible="False" FontSize="12"
-                                   Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SearchHint" Style="{StaticResource InputHint}" FontSize="12"/>
                         <TextBox x:Name="Search" TextChanged="SearchChanged" AutomationProperties.Name="搜索表情包或表情"/>
                     </Grid>
                 </DockPanel>

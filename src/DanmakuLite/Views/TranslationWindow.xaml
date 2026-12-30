@@ -17,10 +17,9 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
         </Style>
-        <Style x:Key="CredentialHint" TargetType="TextBlock" BasedOn="{StaticResource Note}">
-            <Setter Property="IsHitTestVisible" Value="False"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="3,0,4,0"/>
+        <Style x:Key="CredentialHint" TargetType="TextBlock" BasedOn="{StaticResource InputHint}">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style TargetType="PasswordBox">
             <Setter Property="MaxLength" Value="4096"/>
