@@ -14,7 +14,10 @@ internal sealed class UpdateCoordinator : IDisposable
     internal UpdateCoordinator(DesktopShell shell)
     {
         _shell = shell;
-        Workflow = new UpdateWorkflow(_client.CheckAsync, _client.PrepareAsync, Install, ConfirmAsync);
+        Workflow = new UpdateWorkflow(_client.CheckAsync, _client.PrepareAsync, Install, ConfirmAsync,
+            initialSource: shell.Settings.UpdateSource);
+        Workflow.SourceChanged += SaveSource;
+        Workflow.BackgroundCheckFailed += NotifyFailure;
         Workflow.Changed += Render;
         _shell.Picker.UpdateRequested += OpenUpdate;
         _timer.Tick += CheckOnTimer;
@@ -48,6 +51,20 @@ internal sealed class UpdateCoordinator : IDisposable
 
     internal Task RunAsync(bool manual, UpdateChannel? switchTo = null) =>
         Workflow.RunAsync(manual, _shell.Settings.CheckForUpdates, _shell.Lifetime, switchTo);
+
+    private void SaveSource(UpdateSource source)
+    {
+        _shell.Settings.UpdateSource = source;
+        _shell.ScheduleSave();
+    }
+
+    private void NotifyFailure(string message)
+    {
+        if (!_shell.ClosingDown && _shell.IsVisible && _shell.Page != Screen.Settings)
+        {
+            _shell.Toast(message);
+        }
+    }
 
     private void Render()
     {
@@ -91,6 +108,8 @@ internal sealed class UpdateCoordinator : IDisposable
         _timer.Stop();
         _timer.Tick -= CheckOnTimer;
         _shell.Picker.UpdateRequested -= OpenUpdate;
+        Workflow.SourceChanged -= SaveSource;
+        Workflow.BackgroundCheckFailed -= NotifyFailure;
         Workflow.Changed -= Render;
         _session?.Dispose();
         _client.Dispose();

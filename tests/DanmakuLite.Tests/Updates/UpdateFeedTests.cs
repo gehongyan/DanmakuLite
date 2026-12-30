@@ -89,7 +89,7 @@ public sealed class UpdateFeedTests : IDisposable
         string path = Path.Combine(Directory.CreateDirectory(_directory).FullName, release.FileName);
         await File.WriteAllTextAsync(path, Package);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => feed.DownloadAsync(release, _directory, default));
+        await Assert.ThrowsAsync<UpdateSourceException>(() => feed.DownloadAsync(release, _directory, default));
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal(path, Assert.Single(Directory.GetFiles(_directory)));
         Assert.Equal(Package, await File.ReadAllTextAsync(path));
@@ -123,7 +123,7 @@ public sealed class UpdateFeedTests : IDisposable
     public async Task InvalidVersionOrSizeIsRejectedEvenIfSigned(string version, long size)
     {
         using HttpClient client = new(new UpdateHandler(new StringContent(_fixture.Manifest(version, size))));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<UpdateSourceException>(() =>
             new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
     }
 
@@ -145,7 +145,7 @@ public sealed class UpdateFeedTests : IDisposable
         })
         {
             using HttpClient client = new(new UpdateHandler(new StringContent(body)));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<UpdateSourceException>(() =>
                 new UpdateFeed(client, Root, key).CheckAsync(Current, default));
         }
     }
@@ -156,7 +156,7 @@ public sealed class UpdateFeedTests : IDisposable
         StringContent manifest = new(_fixture.Manifest() + new string(' ', 16384));
         manifest.Headers.ContentLength = null;
         using HttpClient client = new(new UpdateHandler(manifest));
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        InvalidOperationException error = await Assert.ThrowsAsync<UpdateSourceException>(() =>
             new UpdateFeed(client, Root, _fixture.Key).CheckAsync(Current, default));
         Assert.Contains("过大", error.Message);
     }
@@ -175,7 +175,7 @@ public sealed class UpdateFeedTests : IDisposable
         Directory.CreateDirectory(_directory);
         string previous = Path.Combine(_directory, release.FileName);
         await File.WriteAllTextAsync(previous, "previous");
-        await Assert.ThrowsAsync<InvalidOperationException>(() => feed.DownloadAsync(release, _directory, default));
+        await Assert.ThrowsAsync<UpdateSourceException>(() => feed.DownloadAsync(release, _directory, default));
         Assert.Equal(previous, Assert.Single(Directory.GetFiles(_directory)));
         Assert.Equal("previous", await File.ReadAllTextAsync(previous));
     }

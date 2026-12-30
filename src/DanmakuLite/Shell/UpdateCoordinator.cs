@@ -20,12 +20,18 @@ internal sealed class UpdateCoordinator : IDisposable
     {
         _window = window;
         _settings = settings;
-        _workflow = new UpdateWorkflow(_client.CheckAsync, _client.PrepareAsync, Install, ConfirmAsync);
+        _workflow = new UpdateWorkflow(_client.CheckAsync, _client.PrepareAsync, Install, ConfirmAsync,
+            initialSource: settings.UpdateSource);
+        _workflow.SourceChanged += SaveSource;
+        _workflow.BackgroundCheckFailed += NotifyFailure;
         _workflow.Changed += Render;
         _timer.Tick += CheckOnTimer;
         window.Rooms.UpdateRequested += OpenAvailableUpdate;
         window.Settings.UpdateRequested += RequestUpdate;
         window.Settings.ChannelRequested += SwitchChannel;
+        window.Settings.SourceRequested += _workflow.SelectSource;
+        window.Settings.RetryRequested += Retry;
+        window.Settings.RetryDismissed += _workflow.DismissRetry;
     }
 
     internal void Start()
@@ -62,6 +68,28 @@ internal sealed class UpdateCoordinator : IDisposable
     private void RequestUpdate() => Run(manual: true);
 
     private void SwitchChannel(UpdateChannel channel) => Run(true, channel);
+
+    private void SaveSource(UpdateSource source)
+    {
+        _settings.UpdateSource = source;
+        _window.ScheduleSave();
+    }
+
+    private void NotifyFailure(string message)
+    {
+        if (!_window.ClosingDown && _window.IsVisible && _window.Page != Screen.Settings)
+        {
+            _window.Toast(message);
+        }
+    }
+
+    private async void Retry()
+    {
+        if (!_window.ClosingDown)
+        {
+            await _workflow.RetryAsync(_window.Lifetime);
+        }
+    }
 
     private async void Run(bool manual, UpdateChannel? switchTo = null)
     {
@@ -112,15 +140,13 @@ internal sealed class UpdateCoordinator : IDisposable
         }
 
         _window.Rooms.ShowUpdate(Version, _workflow.Busy);
-        if (_workflow.Busy)
+        _window.Settings.ShowUpdate(_workflow.Button, _workflow.Status, _workflow.Busy,
+            _workflow.Source, _workflow.RetryQuestion);
+        if (!_workflow.Busy)
         {
-            _window.Settings.ShowUpdate(_workflow.Button, _workflow.Status, busy: true);
-            return;
+            _window.HeaderActions.SetUpdate(Version != null);
+            VersionChanged?.Invoke();
         }
-
-        _window.HeaderActions.SetUpdate(Version != null);
-        VersionChanged?.Invoke();
-        _window.Settings.ShowUpdate(_workflow.Button, _workflow.Status);
     }
 
     public void Dispose()
@@ -131,6 +157,11 @@ internal sealed class UpdateCoordinator : IDisposable
         _window.Rooms.UpdateRequested -= OpenAvailableUpdate;
         _window.Settings.UpdateRequested -= RequestUpdate;
         _window.Settings.ChannelRequested -= SwitchChannel;
+        _window.Settings.SourceRequested -= _workflow.SelectSource;
+        _window.Settings.RetryRequested -= Retry;
+        _window.Settings.RetryDismissed -= _workflow.DismissRetry;
+        _workflow.SourceChanged -= SaveSource;
+        _workflow.BackgroundCheckFailed -= NotifyFailure;
         _workflow.Changed -= Render;
         _session?.Dispose();
         _client.Dispose();

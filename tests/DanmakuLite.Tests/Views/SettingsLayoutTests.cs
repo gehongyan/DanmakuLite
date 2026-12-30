@@ -8,6 +8,7 @@ using DanmakuLite.Interop;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Themes;
+using DanmakuLite.Updates;
 using DanmakuLite.ViewModels.Settings;
 using DanmakuLite.Views;
 
@@ -126,6 +127,26 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(3));
         Assert.True(view.ClearImageCache.IsEnabled);
         Assert.Equal("已清除 · 0 B", view.ImageCacheStatus.Text);
+    });
+
+    [Fact]
+    public Task SourceOptionsAndRetryFitBothSettingsColumnsAndNarrowWindows() => host.RunAsync(() =>
+    {
+        SettingsView view = Open();
+        view.ChannelAction.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        view.ShowUpdate("检查更新", "GitHub · 检查更新失败，请检查网络后重试。",
+            source: UpdateSource.GitHub, retryQuestion: new UpdateRetry(UpdateChannel.AvaloniaStandalone, null)
+                .Question(UpdateSource.Domestic));
+        foreach (int width in new[] { 798, 680, 360, 336, 288, 798 })
+        {
+            Layout(view, width, 760);
+            AssertOrder(view.About, view.UpdateStatus, view.SourceRetryPanel, view.ChannelPanel);
+            AssertOrder(view.ChannelPanel, view.SourceGitHub, view.ChannelWpf, view.ChannelFramework);
+            AssertOrder(view.SourceRetryPanel, view.SourceRetryQuestion, view.RetryUpdate);
+            Assert.True(view.DismissRetry.TranslatePoint(default, view.RetryUpdate).X >= view.RetryUpdate.ActualWidth);
+            double domesticLeft = view.SourceDomestic.TranslatePoint(default, view.SourceGitHub).X;
+            Assert.True(domesticLeft >= view.SourceGitHub.ActualWidth);
+        }
     });
 
     [Fact]

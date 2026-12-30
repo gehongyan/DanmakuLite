@@ -18,6 +18,45 @@ public sealed class SettingsViewTests(WpfTestHost host)
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
     [Fact]
+    public Task UpdateSourceSelectionAndRetryDoNotApplyAnInstallationChannel() => host.RunAsync(() =>
+    {
+        SettingsView view = new();
+        view.Open(new AppSettings { UpdateSource = UpdateSource.Domestic }, null, true);
+        List<UpdateSource> selected = [];
+        int retry = 0;
+        int dismiss = 0;
+        view.SourceRequested += selected.Add;
+        view.RetryRequested += () => retry++;
+        view.RetryDismissed += () => dismiss++;
+        view.ChannelRequested += _ => throw new InvalidOperationException("不应切换通道");
+        view.UpdateRequested += () => throw new InvalidOperationException("不应自动联网");
+        Click(view.ChannelAction);
+        Assert.True(view.SourceDomestic.IsChecked);
+        Assert.False(view.SourceGitHub.IsChecked);
+        view.SourceGitHub.IsChecked = true;
+        view.SourceGitHub.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Equal(UpdateSource.GitHub, Assert.Single(selected));
+        Assert.False(view.ApplyChannel.IsEnabled);
+        view.ShowUpdate("检查中…", busy: true, source: UpdateSource.GitHub);
+        Assert.False(view.SourceDomestic.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, view.SourceRetryPanel.Visibility);
+
+        const string question = "切换到国内镜像重试？";
+        view.ShowUpdate("检查更新", "故障", source: UpdateSource.GitHub, retryQuestion: question);
+        Assert.True(view.SourceDomestic.IsEnabled);
+        Assert.Equal(question, view.SourceRetryQuestion.Text);
+        Assert.Equal(Visibility.Visible, view.SourceRetryPanel.Visibility);
+        Click(view.DismissRetry);
+        Assert.Equal((0, 1), (retry, dismiss));
+        Click(view.RetryUpdate);
+        Assert.Equal((1, 1), (retry, dismiss));
+        view.ShowUpdate("检查更新", source: UpdateSource.Domestic);
+        Assert.Equal(Visibility.Collapsed, view.SourceRetryPanel.Visibility);
+        Assert.True(view.SourceDomestic.IsChecked);
+        Assert.Single(selected);
+    });
+
+    [Fact]
     public Task MessageDisplayShowsWealthByDefaultAndPreservesMedalDetails() => host.RunAsync(() =>
     {
         SettingsView view = new();

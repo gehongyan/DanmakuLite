@@ -5,6 +5,7 @@ using DanmakuLite.Interop;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Speech;
+using DanmakuLite.Updates;
 
 namespace DanmakuLite.Services.Persistence;
 
@@ -16,6 +17,12 @@ internal static class SettingsReader
         bool streamer = json[nameof(AppSettings.CurrentPreset)].Text() == DisplayPreset.Streamer;
         string mode = streamer ? DisplayPreset.Streamer : DisplayPreset.Viewer;
         json[nameof(AppSettings.CurrentPreset)] = mode;
+        if (json[nameof(AppSettings.UpdateSource)] is not JsonValue source
+            || !source.TryGetValue(out int value) || !Enum.IsDefined((UpdateSource)value))
+        {
+            json.Remove(nameof(AppSettings.UpdateSource));
+        }
+
         SanitizeAccount(json);
         SanitizeColors(json, nameof(AppSettings.DarkColors));
         SanitizeColors(json, nameof(AppSettings.LightColors));

@@ -15,7 +15,8 @@ internal static class PackageTransfer
         long size,
         Func<InvalidOperationException> corruptPackage,
         CancellationToken cancellationToken,
-        IncrementalHash? hash = null)
+        IncrementalHash? hash = null,
+        Func<IOException, InvalidOperationException>? readFailure = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(size);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
@@ -26,7 +27,16 @@ internal static class PackageTransfer
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int length = remaining < BufferSize ? (int)remaining + 1 : BufferSize;
-                int read = await input.ReadAsync(buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
+                int read;
+                try
+                {
+                    read = await input.ReadAsync(buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException error) when (readFailure != null && !cancellationToken.IsCancellationRequested)
+                {
+                    throw readFailure(error);
+                }
+
                 if (read == 0)
                 {
                     if (remaining != 0)

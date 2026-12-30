@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Speech;
+using DanmakuLite.Updates;
 using static DanmakuLite.Models.Settings.DisplayPreset;
 
 namespace DanmakuLite.Models;
@@ -35,6 +36,7 @@ internal sealed class AppSettings
     public int FontSize { get; set; } = 14;
 
     public bool CheckForUpdates { get; set; } = true;
+    public UpdateSource UpdateSource { get; set; } = UpdateSource.GitHub;
     // 旧版在线开关沿用为观众的选择。重置模式只恢复当前模式的在线开关。
     [JsonInclude, JsonPropertyName(nameof(MaintainPresence))]
     private bool ViewerMaintainPresence { get; set; } = true;

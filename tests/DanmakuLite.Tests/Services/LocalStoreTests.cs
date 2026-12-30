@@ -7,12 +7,50 @@ using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Persistence;
 using DanmakuLite.Translation;
+using DanmakuLite.Updates;
 
 namespace DanmakuLite.Tests.Services;
 
 public sealed class LocalStoreTests : IDisposable
 {
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void UpdateSourceIsSharedAcrossDisplayModesAndRestarts()
+    {
+        LocalStore store = new(_folder);
+        AppSettings settings = store.ReadSettings();
+        Assert.Equal(UpdateSource.GitHub, settings.UpdateSource);
+        settings.UpdateSource = UpdateSource.Domestic;
+        settings.CheckForUpdates = false;
+        settings.SwitchPreset("主播");
+        store.SaveSettings(settings);
+        AppSettings restored = new LocalStore(_folder).ReadSettings();
+        restored.SwitchPreset("观众");
+        Assert.Equal(UpdateSource.Domestic, restored.UpdateSource);
+        Assert.False(restored.CheckForUpdates);
+        restored.UpdateSource = UpdateSource.GitHub;
+        store.SaveSettings(restored);
+        Assert.Equal(UpdateSource.GitHub, new LocalStore(_folder).ReadSettings().UpdateSource);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("-1")]
+    [InlineData("2")]
+    [InlineData("\"1\"")]
+    [InlineData("{}")]
+    public void MissingOrInvalidUpdateSourceUsesGitHubWithoutLosingPreferences(string value)
+    {
+        Directory.CreateDirectory(_folder);
+        string field = value == "" ? "" : $"\"UpdateSource\":{value},";
+        File.WriteAllText(Path.Combine(_folder, "settings.json"), $"{{{field}\"FontSize\":17}}");
+        AppSettings settings = new LocalStore(_folder).ReadSettings();
+        Assert.Equal(UpdateSource.GitHub, settings.UpdateSource);
+        Assert.Equal(17, settings.FontSize);
+    }
 
     [Theory]
     [InlineData("null")]

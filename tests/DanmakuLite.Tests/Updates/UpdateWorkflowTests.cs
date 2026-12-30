@@ -16,7 +16,7 @@ public sealed class UpdateWorkflowTests
         List<(string Path, UpdateRelease Release)> installations = [];
         UpdateWorkflow workflow = new(
             (_, _, _) => Task.FromResult<UpdateRelease?>(++checks == 1 ? latest : older),
-            (release, _, _, _) =>
+            (_, release, _, _, _) =>
             {
                 downloads.Add(release);
                 return Task.FromResult(new PreparedUpdate("offline", Stream.Null));
@@ -55,7 +55,7 @@ public sealed class UpdateWorkflowTests
         UpdateRelease latest = fixture.Release();
         UpdateWorkflow workflow = new(
             (_, _, _) => Task.FromResult<UpdateRelease?>(latest),
-            (_, _, _, _) =>
+            (_, _, _, _, _) =>
             {
                 downloads++;
                 return package.Task;
@@ -87,7 +87,7 @@ public sealed class UpdateWorkflowTests
     {
         UpdateWorkflow workflow = new(
             (_, _, _) => throw new InvalidOperationException("暂时不可用"),
-            (_, _, _, _) => throw new InvalidOperationException(),
+            (_, _, _, _, _) => throw new InvalidOperationException(),
             (_, _, _) => throw new InvalidOperationException(),
             _ => throw new InvalidOperationException());
 

@@ -39,6 +39,9 @@ public partial class SettingsView
     internal event Action? FfmpegRequested;
     internal event Action? UpdateRequested;
     internal event Action<UpdateChannel>? ChannelRequested;
+    internal event Action<UpdateSource>? SourceRequested;
+    internal event Action? RetryRequested;
+    internal event Action? RetryDismissed;
     internal event Action<string>? RepositoryRequested;
     internal event Action? LicensesRequested;
     internal event Action<TranslationArea>? TranslationRequested;
@@ -69,7 +72,7 @@ public partial class SettingsView
             Changed?.Invoke();
         };
         VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
-        ChannelAction.ToolTip = $"当前使用 {UpdateChannel.Current.Name}，点击切换安装包";
+        ShowSource(UpdateSource.GitHub);
         RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
         IsVisibleChanged += (_, _) =>
         {
@@ -100,6 +103,7 @@ public partial class SettingsView
         Face.Url = account?.Avatar;
         AccountAction.Content = account == null ? "扫码登录" : "退出登录";
         AutoUpdate.IsChecked = settings.CheckForUpdates;
+        ShowSource(settings.UpdateSource);
         SelectLanguage(settings.SpeechLanguage);
         LoadShared(settings);
         LoadPreset(settings);
@@ -494,6 +498,20 @@ public partial class SettingsView
         ChannelPanel.BringIntoView();
     }
 
+    private void ShowSource(UpdateSource source)
+    {
+        SourceGitHub.IsChecked = source == UpdateSource.GitHub;
+        SourceDomestic.IsChecked = source == UpdateSource.Domestic;
+        ChannelAction.ToolTip = $"更新源为 {source.DisplayName()}，当前使用 {UpdateChannel.Current.Name}";
+    }
+
+    private void SelectSource(object sender, RoutedEventArgs e) =>
+        SourceRequested?.Invoke(ReferenceEquals(sender, SourceDomestic) ? UpdateSource.Domestic : UpdateSource.GitHub);
+
+    private void RetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke();
+
+    private void DismissRetryClick(object sender, RoutedEventArgs e) => RetryDismissed?.Invoke();
+
     private void SelectChannel(object sender, RoutedEventArgs e) => RefreshChannel();
 
     private void RefreshChannel()
@@ -535,8 +553,20 @@ public partial class SettingsView
     }
     private void ManualModelClick(object sender, RoutedEventArgs e) => ManualModelRequested?.Invoke();
 
-    internal void ShowUpdate(string button, string? message = null, bool busy = false)
+    internal void ShowUpdate(
+        string button,
+        string? message = null,
+        bool busy = false,
+        UpdateSource? source = null,
+        string? retryQuestion = null)
     {
+        if (source.HasValue)
+        {
+            ShowSource(source.Value);
+        }
+        SourceRetryQuestion.Text = retryQuestion;
+        SourceRetryPanel.Visibility = retryQuestion == null ? Visibility.Collapsed : Visibility.Visible;
+        SourceRetryPanel.IsEnabled = !busy;
         UpdateAction.Content = button;
         UpdateAction.IsEnabled = !busy;
         ChannelAction.IsEnabled = !busy;
@@ -545,7 +575,8 @@ public partial class SettingsView
         UpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
         if (IsVisible && !string.IsNullOrEmpty(message))
         {
-            UpdateStatus.BringIntoView();
+            FrameworkElement target = retryQuestion == null ? UpdateStatus : SourceRetryPanel;
+            target.BringIntoView();
         }
     }
 

@@ -17,15 +17,24 @@ public sealed class SettingsInteractionTests(UiHost ui)
     public Task ChannelPickerRequiresExplicitApplyAndResetsOnReopen() => ui.RunAsync(() =>
     {
         List<UpdateChannel> requests = [];
-        Control panel = AboutSection.ChannelPicker(requests.Add);
+        UpdateWorkflow workflow = new(
+            (_, _, _) => throw new InvalidOperationException("不应自动联网"),
+            (_, _, _, _, _) => throw new InvalidOperationException(),
+            (_, _, _) => throw new InvalidOperationException(),
+            _ => throw new InvalidOperationException());
+        Control panel = AboutSection.ChannelPicker(requests.Add, workflow);
         Assert.False(panel.IsVisible);
         panel.IsVisible = true;
         SegmentPicker[] groups = panel.GetVisualDescendants().OfType<SegmentPicker>().ToArray();
-        Assert.Equal(2, groups.Length);
+        Assert.Equal(3, groups.Length);
         Button apply = panel.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "切换通道"));
         Assert.False(apply.IsEnabled);
+        Assert.Equal(0, groups[0].SelectedIndex);
         groups[0][1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(UpdateSource.Domestic, workflow.Source);
+        Assert.False(apply.IsEnabled);
         groups[1][1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        groups[2][1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.True(apply.IsEnabled);
         Assert.Empty(requests);
         apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -33,8 +42,45 @@ public sealed class SettingsInteractionTests(UiHost ui)
         panel.IsVisible = false;
         panel.IsVisible = true;
         Assert.False(apply.IsEnabled);
-        Assert.All(groups, group => Assert.Equal(0, group.SelectedIndex));
+        Assert.Equal(1, groups[0].SelectedIndex);
+        Assert.All(groups.Skip(1), group => Assert.Equal(0, group.SelectedIndex));
+        workflow.SelectSource(UpdateSource.GitHub);
+        Assert.Equal(0, groups[0].SelectedIndex);
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task SourceFailureOnlyRetriesOnConsentAndRefreshesThePicker() => ui.RunAsync(async () =>
+    {
+        List<UpdateSource> checks = [];
+        UpdateWorkflow workflow = new((source, _, _) =>
+        {
+            checks.Add(source);
+            return source == UpdateSource.GitHub
+                ? throw new UpdateSourceException("更新源不可用")
+                : Task.FromResult<UpdateRelease?>(null);
+        }, (_, _, _, _, _) => throw new InvalidOperationException(),
+            (_, _, _) => throw new InvalidOperationException(), _ => throw new InvalidOperationException());
+        Control panel = AboutSection.SourceRetry(workflow, default);
+        Control settings = AboutSection.ChannelPicker(_ => throw new InvalidOperationException(), workflow);
+        settings.IsVisible = true;
+        SegmentPicker sources = settings.GetVisualDescendants().OfType<SegmentPicker>().First();
+        Assert.False(panel.IsVisible);
+        await workflow.RunAsync(false, true, default);
+        Assert.True(panel.IsVisible);
+        Assert.Contains("国内镜像", panel.GetVisualDescendants().OfType<TextBlock>().First().Text);
+        Button[] buttons = panel.GetVisualDescendants().OfType<Button>().ToArray();
+        Button cancel = buttons.Single(button => Equals(button.Content, "取消"));
+        Button retry = buttons.Single(button => Equals(button.Content, "切换并重试"));
+        cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(panel.IsVisible);
+        Assert.Equal([UpdateSource.GitHub], checks);
+        Assert.Equal(0, sources.SelectedIndex);
+        await workflow.RunAsync(true, false, default);
+        retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal([UpdateSource.GitHub, UpdateSource.GitHub, UpdateSource.Domestic], checks);
+        Assert.False(panel.IsVisible);
+        Assert.Equal(1, sources.SelectedIndex);
     });
 
     [Fact]

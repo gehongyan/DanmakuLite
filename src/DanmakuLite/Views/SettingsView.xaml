@@ -357,14 +357,35 @@
                     <WrapPanel Margin="-7,0,-7,0">
                         <Button x:Name="UpdateAction" Click="UpdateClick" Style="{StaticResource Link}" Content="检查更新"/>
                         <Button x:Name="ChannelAction" Click="ChannelClick" Style="{StaticResource Link}"
-                                Content="安装通道"/>
+                                Content="更新设置" AutomationProperties.Name="更新源与安装通道"/>
                         <Button x:Name="RepositoryButton" Click="RepositoryClick" Style="{StaticResource Link}"
                                 Content="代码仓库" AutomationProperties.Name="在默认浏览器中打开浮幕的 GitHub 代码仓库"/>
                         <Button x:Name="Licenses" Click="LicensesClick" Style="{StaticResource Link}" Content="开源许可"/>
                         <TextBlock x:Name="UpdateStatus" Margin="7,0" VerticalAlignment="Center" TextWrapping="Wrap"
                                    FontSize="12" Visibility="Collapsed" Foreground="{DynamicResource Muted}"/>
                     </WrapPanel>
+                    <StackPanel x:Name="SourceRetryPanel" Visibility="Collapsed" Margin="0,2,0,4">
+                        <TextBlock x:Name="SourceRetryQuestion" FontSize="12" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="-7,0,-7,0">
+                            <Button x:Name="RetryUpdate" Style="{StaticResource Link}" Content="切换并重试"
+                                    Click="RetryClick"/>
+                            <Button x:Name="DismissRetry" Style="{StaticResource Link}" Content="取消"
+                                    Click="DismissRetryClick"/>
+                        </WrapPanel>
+                    </StackPanel>
                     <StackPanel x:Name="ChannelPanel" Visibility="Collapsed" Margin="0,2,0,4">
+                        <Grid Margin="0,3" ToolTip="选择后自动保存。检查和下载仅使用所选来源，失败后会询问是否切换。">
+                            <TextBlock Text="更新源" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource Input}" Padding="2" CornerRadius="8"
+                                    HorizontalAlignment="Right" Width="174">
+                                <UniformGrid Columns="2">
+                                    <RadioButton x:Name="SourceGitHub" Style="{StaticResource SegmentChoice}"
+                                                 Content="GitHub" Click="SelectSource" FontSize="12"/>
+                                    <RadioButton x:Name="SourceDomestic" Style="{StaticResource SegmentChoice}"
+                                                 Content="国内镜像" Click="SelectSource" FontSize="12"/>
+                                </UniformGrid>
+                            </Border>
+                        </Grid>
                         <Grid Margin="0,3">
                             <TextBlock Text="客户端" VerticalAlignment="Center"/>
                             <Border Background="{DynamicResource Input}" Padding="2" CornerRadius="8"

@@ -54,16 +54,21 @@ $tag = git describe --tags --exact-match HEAD
 
 ## 客户端选择与回滚
 
-[客户端](../src/DanmakuLite.Core/Updates) 优先读取
-[OSS 清单](https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/latest.json)，
-失败时读取 [GitHub 清单](https://github.com/gehongyan/DanmakuLite/releases/latest/download/latest.json)。
+[客户端](../src/DanmakuLite.Core/Updates) 默认读取
+[GitHub 清单](https://github.com/gehongyan/DanmakuLite/releases/latest/download/latest.json)。
+用户在「更新设置」选择国内镜像后，客户端只读取
+[OSS 清单](https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/latest.json)。
+版本检查和文件下载都使用同一来源。OSS 要求直连，GitHub 可跳转到官方发布附件域名。
+用户确认切源后，客户端才向另一来源请求清单并重新验签。下载重试保留原通道，不接受比原目标更旧的版本或同版不同内容的完整包。
+重试成功后再保存新来源。取消或两边均失败时保留原来源，不循环重试。
+
 清单最多 16 KiB。根字段沿用 WPF 依赖框架版的签名格式，`variants` 放另外三个通道。
 每个通道有独立的签名范围，补丁签名同时绑定来源版本和目标安装包摘要。下载地址和文件名由客户端推导。
 清单验签和 Windows Authenticode 代码签名各自独立。
 
 正常检查仅接受当前通道的更高版本。用户显式切换通道时允许同版，始终安装完整包。
 只有实际运行路径、注册信息、通道和基准全部匹配的安装版才使用增量包。
-补丁不可用或还原失败时退回已验签的完整包。用户取消、关窗或完整包校验失败时停止。
+补丁不可用或还原失败时从同一来源下载已验签的完整包。用户取消、关窗或完整包校验失败时停止当前安装。
 
 快捷方式指向安装目录中的[原生启动器](../src/DanmakuLite.Updater/Launcher.cpp)。
 安装版使用 A、B 两个程序目录，当前版本由用户卸载项中的 `ActiveSlot` 决定。

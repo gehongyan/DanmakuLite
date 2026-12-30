@@ -12,10 +12,11 @@ internal sealed class AboutSection(DesktopShell shell)
     internal Control Build(ImageCacheViewModel? imageCache)
     {
         UpdateCoordinator? updates = shell.Updates;
-        Button source = Ui.Button("代码仓库", () => shell.Desktop.Open(AppVersion.RepositoryUrl), "link");
+        Button repository = Ui.Button("代码仓库", () => shell.Desktop.Open(AppVersion.RepositoryUrl), "link");
         Button check = Ui.Button("检查更新", () => _ = updates?.RunAsync(true), "link");
-        Button channels = Ui.Button("安装通道", () => { }, "link");
-        Control picker = ChannelPicker(channel => _ = updates?.RunAsync(true, channel));
+        Button channels = Ui.Button("更新设置", () => { }, "link");
+        AutomationProperties.SetName(channels, "更新源与安装通道");
+        Control picker = ChannelPicker(channel => _ = updates?.RunAsync(true, channel), updates?.Workflow);
         channels.Click += (_, _) =>
         {
             picker.IsVisible = !picker.IsVisible;
@@ -24,9 +25,8 @@ internal sealed class AboutSection(DesktopShell shell)
                 Dispatcher.UIThread.Post(() => picker.BringIntoView(), DispatcherPriority.Loaded);
             }
         };
-        ToolTip.SetTip(channels, $"当前使用 {UpdateChannel.Current.Name}，点击切换安装包");
         Button licenses = Ui.Button("开源许可", () => _ = ShowLicenses(), "link");
-        source.IsEnabled = !shell.Context.Demo;
+        repository.IsEnabled = !shell.Context.Demo;
         CheckBox automatic = Fields.Toggle("自动检查更新", shell.Settings.CheckForUpdates, enabled =>
         {
             shell.Settings.CheckForUpdates = enabled;
@@ -43,19 +43,22 @@ internal sealed class AboutSection(DesktopShell shell)
         ToolTip.SetTip(version, version.Text);
         Grid title = Ui.Row("Auto,*,Auto", Fields.Title("更新与关于", 0, 0), version, automatic);
         WrapPanel links = new() { Margin = new Thickness(-7, 0, -7, 0) };
-        links.Children.AddRange([check, channels, source, licenses]);
+        links.Children.AddRange([check, channels, repository, licenses]);
         TextBlock status = Ui.Text("", "subtle", true);
+        Control retry = SourceRetry(updates?.Workflow, shell.Lifetime);
         if (updates != null)
         {
             updates.Workflow.Changed += Refresh;
         }
 
         Refresh();
-        return Ui.Stack(0, title, links, picker, status, ImageCacheRow(imageCache));
+        return Ui.Stack(0, title, links, status, retry, picker, ImageCacheRow(imageCache));
 
         void Refresh()
         {
             UpdateWorkflow? workflow = updates?.Workflow;
+            UpdateSource source = workflow?.Source ?? shell.Settings.UpdateSource;
+            ToolTip.SetTip(channels, $"更新源为 {source.DisplayName()}，当前使用 {UpdateChannel.Current.Name}");
             check.Content = workflow?.Button ?? "检查更新";
             check.IsEnabled = picker.IsEnabled = channels.IsEnabled = workflow is { Busy: false };
             status.Text = workflow?.Status;
@@ -63,8 +66,45 @@ internal sealed class AboutSection(DesktopShell shell)
         }
     }
 
-    internal static Control ChannelPicker(Action<UpdateChannel> apply)
+    internal static Control SourceRetry(UpdateWorkflow? workflow, CancellationToken token)
     {
+        TextBlock question = Ui.Text("", wrap: true);
+        question.FontSize = 12;
+        Button retry = Ui.Button("切换并重试", () => _ = workflow?.RetryAsync(token), "link");
+        Button cancel = Ui.Button("取消", () => workflow?.DismissRetry(), "link");
+        WrapPanel actions = new() { Margin = new Thickness(-7, 0, -7, 0) };
+        actions.Children.AddRange([retry, cancel]);
+        Control panel = Ui.Stack(0, question, actions);
+        if (workflow != null)
+        {
+            workflow.Changed += Refresh;
+        }
+        Refresh();
+        return panel;
+
+        void Refresh()
+        {
+            question.Text = workflow?.RetryQuestion;
+            panel.IsVisible = question.Text != null;
+            panel.IsEnabled = workflow is { Busy: false };
+            if (panel.IsVisible && panel.IsEffectivelyVisible)
+            {
+                Dispatcher.UIThread.Post(() => panel.BringIntoView(), DispatcherPriority.Loaded);
+            }
+        }
+    }
+
+    internal static Control ChannelPicker(Action<UpdateChannel> apply, UpdateWorkflow? workflow)
+    {
+        SegmentPicker sources = new(["GitHub", "国内镜像"], (int)(workflow?.Source ?? UpdateSource.GitHub),
+            index => workflow?.SelectSource((UpdateSource)index), size: 12)
+        { Width = 174 };
+        ToolTip.SetTip(sources, "选择后自动保存。检查和下载仅使用所选来源，失败后会询问是否切换。");
+        if (workflow != null)
+        {
+            workflow.SourceChanged += source => sources.SetSelection((int)source);
+        }
+
         UpdateChannel current = UpdateChannel.Current;
         bool wpf = current.IsWpf;
         bool standalone = current.SelfContained;
@@ -85,7 +125,8 @@ internal sealed class AboutSection(DesktopShell shell)
         { Width = 174 };
 
         Refresh();
-        Control panel = Ui.Stack(6, Fields.Line("客户端", client), Fields.Line("运行环境", runtime),
+        Control panel = Ui.Stack(6, Fields.Line("更新源", sources),
+            Fields.Line("客户端", client), Fields.Line("运行环境", runtime),
             Ui.Row("*,Auto", hint, change));
         panel.IsVisible = false;
         panel.PropertyChanged += (_, args) =>

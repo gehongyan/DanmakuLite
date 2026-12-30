@@ -50,9 +50,9 @@ public sealed class ChannelSwitchTests
         int asked = 0;
         int fetched = 0;
         int launched = 0;
-        UpdateWorkflow workflow = new((manual, channel, _) =>
+        UpdateWorkflow workflow = new((source, channel, _) =>
         {
-            Assert.True(manual);
+            Assert.Equal(UpdateSource.GitHub, source);
             Assert.Equal(target, channel);
             checks++;
             return Task.FromResult<UpdateRelease?>(scenario switch
@@ -61,7 +61,7 @@ public sealed class ChannelSwitchTests
                 "no-release" => null,
                 _ => signed.Read(target)
             });
-        }, (release, item, _, _) =>
+        }, (_, release, item, _, _) =>
         {
             Assert.Equal(target, release.Channel);
             Assert.Same(release.Installer, item);
@@ -104,7 +104,7 @@ public sealed class ChannelSwitchTests
         UpdateRelease update = newest.Read();
         UpdateWorkflow workflow = new(
             (_, channel, _) => Task.FromResult<UpdateRelease?>(channel == null ? update : older.Read(channel)),
-            (_, _, _, _) => throw new InvalidOperationException("unexpected download"),
+            (_, _, _, _, _) => throw new InvalidOperationException("unexpected download"),
             (_, _, _) => throw new InvalidOperationException("unexpected installation"),
             _ => throw new InvalidOperationException("unexpected prompt"));
         await workflow.RunAsync(false, true, default);

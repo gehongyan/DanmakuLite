@@ -4,13 +4,25 @@ using System.Reflection;
 
 namespace DanmakuLite.Updates;
 
-internal sealed class UpdateClient : IDisposable
+internal sealed class UpdateClient(
+    HttpMessageHandler handler,
+    string? verificationKey = null,
+    string? cacheFolder = null) : IDisposable
 {
     private const string Oss = "https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/";
     private const string GitHub = AppVersion.RepositoryUrl + "/releases/";
-    private readonly HttpClient _oss = CreateClient(false);
-    private readonly HttpClient _github = CreateClient(true);
+    private readonly HttpClient _client = new(handler);
     private static readonly Lazy<string> PublicKey = new(() => ReadPublicKey(typeof(UpdateClient).Assembly));
+
+    internal UpdateClient() : this(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(6),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    })
+    {
+    }
 
     internal static string ReadPublicKey(Assembly assembly)
     {
@@ -26,47 +38,14 @@ internal sealed class UpdateClient : IDisposable
         return key;
     }
 
-    private static HttpClient CreateClient(bool redirect) => new(new SocketsHttpHandler
+    internal Task<UpdateRelease?> CheckAsync(
+        UpdateSource source,
+        UpdateChannel? switchTo,
+        CancellationToken token)
     {
-        AllowAutoRedirect = redirect,
-        MaxAutomaticRedirections = 5,
-        UseCookies = false,
-        ConnectTimeout = TimeSpan.FromSeconds(6),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-    });
-
-    public async Task<UpdateRelease?> CheckAsync(bool manual, UpdateChannel? switchTo, CancellationToken ct)
-    {
+        token.ThrowIfCancellationRequested();
         UpdateChannel target = switchTo ?? UpdateChannel.Current;
-        bool switching = manual && switchTo != null && target != UpdateChannel.Current;
-        ct.ThrowIfCancellationRequested();
-        string key = PublicKey.Value;
-        Version current = AppVersion.Current;
-        UpdateFeed mirror = new(_github, new Uri(GitHub + "latest/download/"), key);
-        UpdateRelease? release;
-        try
-        {
-            release = await new UpdateFeed(_oss, new Uri(Oss), key).CheckAsync(current, ct, target, switching);
-        }
-        catch (InvalidOperationException) when (!ct.IsCancellationRequested)
-        {
-            return await mirror.CheckAsync(current, ct, target, switching);
-        }
-        if (!manual)
-        {
-            return release;
-        }
-        // 手动检查时也覆盖 GitHub 已发布但 OSS 仍在同步的时间段。
-        try
-        {
-            UpdateRelease? other = await mirror.CheckAsync(release?.Version ?? current, ct, target,
-                switching && release == null);
-            return other ?? release;
-        }
-        catch (InvalidOperationException) when (!ct.IsCancellationRequested)
-        {
-            return release;
-        }
+        return Feed(source).CheckAsync(AppVersion.Current, token, target, target != UpdateChannel.Current);
     }
 
     internal static UpdateArtifact Choose(UpdateRelease update) =>
@@ -74,32 +53,31 @@ internal sealed class UpdateClient : IDisposable
             update.Deltas.Count > 0 && InstalledLayout.Find() != null);
 
     internal Task<PreparedUpdate> PrepareAsync(
+        UpdateSource source,
         UpdateRelease release,
         UpdateArtifact artifact,
         Action<string> status,
-        CancellationToken token) =>
-        UpdatePreparation.PrepareAsync(release, artifact,
-            (file, ct) => DownloadAsync(release.Version, file, ct), InstalledLayout.Find, status, token);
-
-    private async Task<string> DownloadAsync(Version version, UpdateArtifact update, CancellationToken ct)
+        CancellationToken token)
     {
-        ct.ThrowIfCancellationRequested();
-        string key = PublicKey.Value;
-        string folder = UpdatePackageCache.Folder;
-        try
-        {
-            return await new UpdateFeed(_oss, new Uri(Oss), key).DownloadAsync(update, folder, ct);
-        }
-        catch (InvalidOperationException) when (!ct.IsCancellationRequested)
-        {
-            Uri root = new($"{GitHub}download/v{version}/");
-            return await new UpdateFeed(_github, root, key).DownloadAsync(update, folder, ct);
-        }
+        token.ThrowIfCancellationRequested();
+        // 锁定本次请求的来源和版本，增量不可用时也从同一来源下载完整包。
+        UpdateFeed feed = Feed(source, release.Version);
+        string directory = cacheFolder ?? UpdatePackageCache.Folder;
+        return UpdatePreparation.PrepareAsync(release, artifact,
+            (file, ct) => feed.DownloadAsync(file, directory, ct), InstalledLayout.Find, status, token);
     }
 
-    public void Dispose()
+    private UpdateFeed Feed(UpdateSource source, Version? version = null)
     {
-        _oss.Dispose();
-        _github.Dispose();
+        string url = source switch
+        {
+            UpdateSource.GitHub when version == null => GitHub + "latest/download/",
+            UpdateSource.GitHub => $"{GitHub}download/v{version}/",
+            UpdateSource.Domestic => Oss,
+            _ => throw new ArgumentOutOfRangeException(nameof(source))
+        };
+        return new UpdateFeed(_client, new Uri(url), verificationKey ?? PublicKey.Value);
     }
+
+    public void Dispose() => _client.Dispose();
 }
