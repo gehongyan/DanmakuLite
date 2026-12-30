@@ -23,6 +23,6 @@
     <Resource Include="Assets/GoogleTranslate.png" />
     <Resource Include="Assets/GoogleTranslateShort.png" />
     <EmbeddedResource Include="Effects/TextContrast.ps" LogicalName="TextContrast.ps" />
-    <EmbeddedResource Include="Updates/UpdateKey.txt" LogicalName="DanmakuLite.UpdateKey" />
   </ItemGroup>
+  <Import Project="../DesktopClient.targets" />
 </Project>

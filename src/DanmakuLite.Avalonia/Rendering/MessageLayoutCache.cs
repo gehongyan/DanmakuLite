@@ -9,7 +9,7 @@ internal sealed class MessageLayoutCache
 
     internal int Count => _entries.Count;
 
-    internal MessageDocument? Take(ChatLine line)
+    internal MessageDocument? Take(ChatLine line, Action repaint)
     {
         if (!_entries.Remove(line, out LinkedListNode<MessageDocument>? node))
         {
@@ -18,6 +18,7 @@ internal sealed class MessageLayoutCache
         _recency.Remove(node);
         if (line.Translation == null)
         {
+            node.Value.SetRepaint(repaint);
             return node.Value;
         }
 
@@ -35,6 +36,7 @@ internal sealed class MessageLayoutCache
             return;
         }
 
+        document.SetRepaint(null);
         if (_recency.Count == Capacity)
         {
             LinkedListNode<MessageDocument> node = _recency.Last!;

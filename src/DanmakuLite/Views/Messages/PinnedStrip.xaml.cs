@@ -367,7 +367,7 @@ internal partial class PinnedStrip
         }
         if (model.ShowTime)
         {
-            heading.Add(line.Time.TrimEnd());
+            heading.Add(line.Time);
         }
 
         if (model.ShowNickname && line.Nickname.Length > 0)

@@ -56,7 +56,7 @@ internal static class UpdatePackageCache
         return false;
     }
 
-    internal static async Task<bool> MatchesAsync(string path, UpdateRelease release, CancellationToken token)
+    internal static async Task<bool> MatchesAsync(string path, UpdateArtifact release, CancellationToken token)
     {
         if (!File.Exists(path))
         {

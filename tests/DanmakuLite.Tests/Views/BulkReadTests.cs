@@ -202,7 +202,7 @@ public sealed class BulkReadTests(WpfTestHost host)
         Layout(view);
         Counts(view, sc: 1, interaction: 1);
         Button undo = Assert.Single(ReadButtons(view), button => button.DataContext is ChatLine { Id: "first" });
-        Assert.Equal(Visibility.Hidden, undo.Visibility);
+        RowActionProbe.AssertHidden(undo);
         undo.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Counts(view, gift: 1, sc: 1, interaction: 1);
         timeline.Accept(Message(MessageKind.SuperChatDelete, id: "sc"));

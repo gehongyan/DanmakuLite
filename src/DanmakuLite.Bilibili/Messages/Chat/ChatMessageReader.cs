@@ -61,6 +61,7 @@ internal static class ChatMessageReader
             Emoticons = emoticons,
             IsAnonymous = identity.IsAnonymous,
             WealthLevel = identity.WealthLevel,
+            Decoration = uid > 0 && !identity.IsAnonymous ? ChatDecoration.Read(info) : null,
             Medal = identity.IsAnonymous ? null : FanMedal.Read(At(info, 3), user, uid)
         };
     }

@@ -18,6 +18,9 @@ internal sealed record DisplayPreset
     public bool ShowMedals { get; set; } = true;
     public bool ShowMedalLevel { get; set; } = true;
     public bool ShowGuardIcon { get; set; } = true;
+    public bool ShowRoomAdmin { get; set; } = true;
+    public bool ShowUserTitle { get; set; } = true;
+    public bool ShowChatBubble { get; set; } = true;
     public bool ShowEmoticons { get; set; } = true;
     public bool ShowGiftIcon { get; set; } = true;
     public bool ShowGiftCount { get; set; } = true;

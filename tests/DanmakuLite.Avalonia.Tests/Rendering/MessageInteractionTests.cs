@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using DanmakuLite.Desktop.Views.Feed;
 using DanmakuLite.Models.Layout;
 
@@ -10,7 +11,7 @@ namespace DanmakuLite.Desktop.Tests.Rendering;
 public sealed class MessageInteractionTests(UiHost ui)
 {
     [Fact]
-    public Task UndoSlidesBackFromTheCurrentPositionAndHonorsDisabledMotion() => ui.RunAsync(async () =>
+    public Task UndoExpandsTheInsetFromItsCurrentPositionAndHonorsDisabledMotion() => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);
         try
@@ -29,6 +30,9 @@ public sealed class MessageInteractionTests(UiHost ui)
             Button button = row.GetVisualDescendants().OfType<Button>()
                 .Single(item => AutomationProperties.GetName(item) == "标为已读");
 
+            Point point = row.TranslatePoint(new Point(6, row.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(point);
+            Assert.True(row.IsPointerOver);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(line.IsMarkedRead);
             Assert.Equal(7, row.BodyLeft);
@@ -86,18 +90,23 @@ public sealed class MessageInteractionTests(UiHost ui)
 
             UiHost.Render(window, "pin-hover");
             Button pin = Find(row, "置顶消息");
-            Assert.True(pin.Bounds.Width > 16, $"Icon bounds {pin.Bounds}, parent {row.Bounds}");
+            Assert.Equal(30, pin.Bounds.Width);
+            Assert.Equal(receipt.Bounds.Height, pin.Bounds.Height);
+            var glyph = Assert.IsType<Avalonia.Controls.Shapes.Path>(pin.Content);
+            Assert.Null(glyph.Fill);
             Assert.Same(first, row.DataContext);
             Click(pin);
             await Flush();
             Assert.True(first.IsPinned);
+            Assert.Equal(Palette.Current.Gold.Color, Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Fill).Color);
             Assert.Contains(feed.Panes, pane => pane.Feed.Pinned.Contains(first));
             Assert.Contains(feed.Panes, pane => pane.Feed.Items.Contains(first));
 
             window.MouseMove(new Point(32, 26));
             await Flush();
-            Assert.DoesNotContain(row.GetVisualDescendants().OfType<Button>(),
-                button => button.IsVisible && AutomationProperties.GetName(button) == "标为未读");
+            RowActions actions = Assert.Single(row.GetVisualDescendants().OfType<RowActions>());
+            Assert.False(actions.IsHitTestVisible);
+            Assert.Equal(0, actions.Opacity);
             for (int i = 96; i < 240; i++)
             {
                 feed.Timeline.Accept(SampleMessages.At(i));

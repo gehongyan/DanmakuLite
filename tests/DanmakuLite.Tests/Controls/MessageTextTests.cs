@@ -29,10 +29,17 @@ public sealed class MessageTextTests(WpfTestHost host)
             WealthLevel = 24
         };
         MessageText block = new() { ShowWealthLevel = true, DataContext = Line(message) };
-        UIElement[] Badges() => block.Inlines.OfType<InlineUIContainer>().Select(inline => inline.Child).ToArray();
+        UIElement[] Badges() => block.Inlines.OfType<InlineUIContainer>()
+            .Select(inline => inline.Child).Where(child => child is not TextBlock).ToArray();
+        Run Nickname()
+        {
+            TextBlock text = Assert.Single(block.Inlines.OfType<InlineUIContainer>()
+                .Select(inline => inline.Child).OfType<TextBlock>());
+            return Assert.IsType<Run>(text.Inlines.FirstInline);
+        }
         UIElement[] before = Badges();
         Inline body = block.Inlines.LastInline;
-        Inline nickname = block.Inlines.OfType<Run>().First();
+        Run nickname = Nickname();
         LiveMessage next = message with
         {
             Medal = first with { Name = "晚风", Level = 33 },
@@ -42,10 +49,11 @@ public sealed class MessageTextTests(WpfTestHost host)
             TextWithoutNames = "隐藏后的消息"
         };
         block.DataContext = Line(next);
-        Assert.Same(nickname, block.Inlines.OfType<Run>().First());
+        Assert.Same(nickname, Nickname());
+        Assert.Equal("新昵称", nickname.Text);
         Assert.Same(body, block.Inlines.LastInline);
         Assert.Equal(before, Badges());
-        Assert.Equal(["新昵称", "  ", "新消息"], Runs(block));
+        Assert.Equal(["  ", "新消息"], Runs(block));
         Assert.Equal(["消费等级 18 级", "晚风 · 33 级"], Badges().Select(AutomationProperties.GetName));
         Assert.Equal("晚风 · 33 级", Assert.IsType<MedalBadge>(before[1]).ToolTip);
 
@@ -113,6 +121,7 @@ public sealed class MessageTextTests(WpfTestHost host)
         MessageText block = new()
         { DataContext = new ChatLine(new TimelineEntry(1, message), 18) };
         IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
+            .Where(container => container.Child is not TextBlock)
             .Select(container => AutomationProperties.GetName(container.Child));
         Assert.Equal(["主播", "晚间 · 12 级"], Badges());
         block.ShowWealthLevel = true;
@@ -137,6 +146,7 @@ public sealed class MessageTextTests(WpfTestHost host)
         { ShowWealthLevel = true, ShowNickname = false };
         void Show(LiveMessage item) => block.DataContext = new ChatLine(new TimelineEntry(1, item), 18);
         IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
+            .Where(container => container.Child is not TextBlock)
             .Select(container => AutomationProperties.GetName(container.Child));
         Show(message);
         Assert.Equal(["主播", "红包", "消费等级 25 级"], Badges());
@@ -341,8 +351,11 @@ public sealed class MessageTextTests(WpfTestHost host)
         MedalBadge badge = Assert.IsType<MedalBadge>(visuals[0]);
         Assert.Equal("小花 · 16 级", badge.ToolTip);
         Assert.True(WindowDrag.CanStart(root, badge));
-        Assert.Equal(3, visuals.Length);
-        foreach (UIElement visual in visuals.Skip(1))
+        Assert.Equal(4, visuals.Length);
+        TextBlock name = Assert.IsType<TextBlock>(visuals[1]);
+        Assert.Equal("小海", Assert.IsType<Run>(name.Inlines.FirstInline).Text);
+        Assert.True(WindowDrag.CanStart(root, name));
+        foreach (UIElement visual in visuals.Skip(2))
         {
             EmoticonImage image = Assert.IsType<EmoticonImage>(visual);
             Assert.Equal("[花]", image.Label);
@@ -375,7 +388,8 @@ public sealed class MessageTextTests(WpfTestHost host)
         block.ShowMedals = false;
         Assert.Empty(block.Inlines.OfType<InlineUIContainer>());
         block.ShowMedals = true;
-        Assert.Single(block.Inlines.OfType<InlineUIContainer>());
+        Assert.Single(block.Inlines.OfType<InlineUIContainer>(), inline => inline.Child is MedalBadge);
+        Assert.Equal(kind == MessageKind.Chat ? 2 : 1, block.Inlines.OfType<InlineUIContainer>().Count());
     });
 
     [Fact]

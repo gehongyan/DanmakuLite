@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Automation;
 using System.Windows.Documents;
+using DanmakuLite.Presentation;
 using DanmakuLite.Themes;
 
 namespace DanmakuLite.Controls;
@@ -12,7 +13,7 @@ internal sealed class MedalBadge : Decorator
         "Fill", typeof(Brush), typeof(MedalBadge),
         new FrameworkPropertyMetadata(Brushes.Transparent, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private static readonly Brush DarkSurface = FrozenBrush(Color.FromRgb(14, 25, 47));
+    internal static readonly Brush DarkSurface = FrozenBrush(Color.FromRgb(14, 25, 47));
     private static readonly Brush DefaultLevel = FrozenBrush(Color.FromRgb(65, 104, 153));
     private readonly bool _showLevel;
     private readonly string _guard;
@@ -31,14 +32,14 @@ internal sealed class MedalBadge : Decorator
         _medal = medal;
         _showLevel = showLevel;
         _guard = showGuardIcon ? medal.GuardLevel switch { 1 => "总督", 2 => "提督", 3 => "舰长", _ => "" } : "";
-        Margin = new Thickness(_guard.Length > 0 ? 4 : 0, 0, 5, 0);
+        Margin = new Thickness(0, 0, 5, 0);
         Height = 18;
         if (_guard.Length > 0 && medal.GuardIcon != null)
         {
             Child = new EmoticonImage
             {
-                Width = 21,
-                Height = 21,
+                Width = MessageMetrics.GuardIconSize,
+                Height = MessageMetrics.GuardIconSize,
                 Url = medal.GuardIcon,
                 Label = _guard,
                 FallbackFontSize = 10
@@ -130,7 +131,7 @@ internal sealed class MedalBadge : Decorator
 
     protected override Size MeasureOverride(Size constraint)
     {
-        Child?.Measure(new Size(21, 21));
+        Child?.Measure(new Size(MessageMetrics.GuardIconSize, MessageMetrics.GuardIconSize));
         double scale = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         Typeface face = new(TextElement.GetFontFamily(this), FontStyles.Normal,
             FontWeights.Bold, FontStretches.Normal);
@@ -147,7 +148,7 @@ internal sealed class MedalBadge : Decorator
         _name.MaxTextWidth = 66;
         _guardLabel = Child == null && _guard.Length > 0 ? Label(_guard, ink) : null;
         _level = LevelText is { } value ? Label(value, Brushes.White) : null;
-        _nameLeft = Child != null ? 19 : _guardLabel != null ? 10 + _guardLabel.Width : 7;
+        _nameLeft = Child != null ? MessageMetrics.GuardNameLeft : _guardLabel != null ? 10 + _guardLabel.Width : 7;
         _levelWidth = _level != null ? Math.Max(16, 8 + _level.Width) : 0;
         double width = _nameLeft + _name.Width + (_level == null ? 7 : 6 + _levelWidth);
         return new Size(Math.Ceiling(width * scale) / scale, 18);
@@ -155,7 +156,7 @@ internal sealed class MedalBadge : Decorator
 
     protected override Size ArrangeOverride(Size arrangeSize)
     {
-        Child?.Arrange(new Rect(-4, -2, 21, 21));
+        Child?.Arrange(new Rect(0, -2, MessageMetrics.GuardIconSize, MessageMetrics.GuardIconSize));
         return arrangeSize;
     }
 

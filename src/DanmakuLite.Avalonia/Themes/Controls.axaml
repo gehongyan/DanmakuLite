@@ -152,8 +152,6 @@
         <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.primary:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
-                     Button.ack:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
-                     Button.icon.pin.pinned:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
                      Button.pill:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
                      Button.soft:pointerover:not(:pressed):not(:disabled) /template/ Border#Body,
                      Button.active:pointerover:not(:pressed):not(:disabled) /template/ Border#Body">

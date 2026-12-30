@@ -173,7 +173,41 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
     }
 
     [Fact]
-    public Task OfflineRoomChecksTheSignedInUsersLimitOnlyForText()
+    public Task LiveRoomPrefetchesBeforeEditingWithoutWaitingForTheConnectionOrBlockingIt()
+    {
+        Room live = First with { IsLive = true };
+        TaskCompletionSource<int?> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<(long Room, long User)> queries = [];
+        TestRoomStream stream = new(live)
+        {
+            LoadLimit = (room, user, _) =>
+            {
+                queries.Add((room, user));
+                return result.Task;
+            },
+            Listen = (_, _, _, ct) => Task.Delay(Timeout.Infinite, ct)
+        };
+
+        return WithWindowAsync(stream, async window =>
+        {
+            await window.RoomConnection.SelectAsync(live.RoomId);
+            Assert.Empty(queries);
+            window.OpenLogin();
+            SignIn(window);
+            Assert.Equal([(live.RoomId, 71L)], queries);
+            Assert.Empty(window.Chat.Draft);
+            Assert.Equal(2, stream.ListenCount);
+            window.Chat.Composer.Input.Text = "你好";
+            Assert.Equal("4/—", window.Chat.Composer.LengthLabel.Text);
+            result.SetResult(40);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            Assert.Equal("4/40", window.Chat.Composer.LengthLabel.Text);
+            Assert.Single(queries);
+        });
+    }
+
+    [Fact]
+    public Task OfflineRoomPrefetchesOnLoginAndUsesTheLimitOnlyForText()
     {
         List<(long Room, long User)> queries = [];
         List<(string Text, LiveEmoticon? Image)> sent = [];
@@ -193,7 +227,7 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
         return WithWindowAsync(stream, async window =>
         {
             await EnterAndSignInAsync(window);
-            Assert.Empty(queries);
+            Assert.Equal([(101L, 71L)], queries);
             window.Chat.Composer.Input.Text = "A中😀好";
             Assert.Equal([(101L, 71L)], queries);
             await window.RoomConnection.SendAsync(null);
@@ -258,18 +292,18 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
             await window.RoomConnection.SelectAsync(102);
             Assert.Empty(window.Chat.Draft);
             Assert.True(window.Chat.Composer.Send.IsEnabled);
-            Assert.Equal(1, calls);
+            Assert.Equal(2, calls);
             window.Navigate(Screen.Rooms);
             await window.RoomConnection.SelectAsync(101);
             Assert.Equal("晚上好", window.Chat.Draft);
-            Assert.Equal("6/8", window.Chat.Composer.LengthLabel.Text);
+            Assert.Equal("6/12", window.Chat.Composer.LengthLabel.Text);
             Assert.True(window.Chat.Composer.Send.IsEnabled);
             window.SessionExpired();
             Assert.False(window.Chat.Composer.Send.IsEnabled);
             window.OpenLogin();
             SignIn(window, "test-b");
-            Assert.Equal("6/12", window.Chat.Composer.LengthLabel.Text);
-            Assert.Equal(3, calls);
+            Assert.Equal("6/16", window.Chat.Composer.LengthLabel.Text);
+            Assert.Equal(4, calls);
         });
     }
 

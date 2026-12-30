@@ -319,8 +319,7 @@ internal sealed class RoomCoordinator(
         window.UpdateHeader(room);
         window.ShowConnection(label, session.IsConnected && _connection != null);
         UpdatePresence();
-        limits?.UpdateConnection(connecting && settings.MaintainPresence,
-            hasDraft: !string.IsNullOrWhiteSpace(window.Chat.Draft));
+        limits?.UpdateConnection(waitingForPresence: connecting && settings.MaintainPresence);
         window.Chat.Status(room.IsLive, accounts.Current != null, detail, retry);
         if (!room.IsLive && window.Speech.Listening)
         {

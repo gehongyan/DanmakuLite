@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
@@ -65,7 +66,9 @@ public sealed class EntranceViewTests(WpfTestHost host)
         message.Inlines.OfType<InlineUIContainer>().Select(inline => inline.Child).OfType<T>();
 
     private static IEnumerable<string> Labels(MessageText message) =>
-        Badges<MessageBadge>(message).Select(badge => Assert.IsType<TextBlock>(badge.Child).Text);
+        Badges<FrameworkElement>(message)
+            .Where(badge => badge is MessageBadge or WealthBadge)
+            .Select(AutomationProperties.GetName);
 
     [Fact]
     public Task ObsoleteRankFilterCannotHideAdmiralsOrGovernorsInAnyRoom() => host.RunAsync(() =>
@@ -165,7 +168,13 @@ public sealed class EntranceViewTests(WpfTestHost host)
             Assert.InRange(last.X, 0, block.ActualWidth + 1);
             Assert.Equal(width < 920, last.Y > sender.FontSize);
             Button read = Elements<Button>(view.Feed).Single(button => button.Name == "MarkRead");
-            Assert.True(block.TranslatePoint(new Point(block.ActualWidth, 0), read).X <= 0);
+            RowActionProbe.AssertHidden(read);
+            Size original = block.RenderSize;
+            RowActionProbe.Hover(read, true);
+            Assert.True(block.TranslatePoint(new Point(block.ActualWidth, 0), read).X > read.ActualWidth);
+            Assert.True(block.IsMeasureValid);
+            Assert.Equal(original, block.RenderSize);
+            RowActionProbe.Hover(read, false);
             Assert.True(view.Workspace.Actions.PrepareFor(sender));
             view.Workspace.Actions.Dismiss();
         }
@@ -199,17 +208,17 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Equal("进入了直播间", view.EntryAction.Text);
         timeline.Accept(sender with { UserId = 19, WealthLevel = 12 });
         view.Refresh();
-        Assert.Equal("消费等级 12 级", Assert.Single(view.EntryBadges.Children.OfType<MessageBadge>()).ToolTip);
+        Assert.Equal("消费等级 12 级", Assert.Single(view.EntryBadges.Children.OfType<WealthBadge>()).ToolTip);
         timeline.Accept(sender with { Nickname = "神秘人", IsAnonymous = true });
         view.Refresh();
         Assert.Equal("神秘人", view.EntryName.Text);
-        Assert.Empty(view.EntryBadges.Children.OfType<MessageBadge>());
+        Assert.Empty(view.EntryBadges.Children);
         SelectEntrances(view);
-        Assert.Empty(view.EntryBadges.Children.OfType<MessageBadge>());
+        Assert.Empty(view.EntryBadges.Children);
         Assert.Equal([true, false, false], view.Feed.Items.Cast<ChatLine>().Select(line => line.IsAnchor));
         Assert.Collection(Elements<MessageText>(view.Feed),
-            first => Assert.Equal(["主播", "进场", "Lv.25"], Labels(first)),
-            second => Assert.Equal(["进场", "Lv.12"], Labels(second)),
+            first => Assert.Equal(["主播", "进场", "消费等级 25 级"], Labels(first)),
+            second => Assert.Equal(["进场", "消费等级 12 级"], Labels(second)),
             anonymous => Assert.Equal(["进场"], Labels(anonymous)));
     });
 
@@ -548,7 +557,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
             .Where(item => item.DataContext is ChatLine line && item.Text == line.Time).ToArray();
         IEnumerable<string> expected = Enumerable.Range(0, 2)
             .Select(i => DateTimeOffset.UnixEpoch.AddSeconds(i).ToLocalTime()
-                .ToString("HH:mm:ss ", CultureInfo.InvariantCulture));
+                .ToString("HH:mm:ss", CultureInfo.InvariantCulture));
         Assert.Equal(expected, timestamps.Select(item => item.Text));
         Assert.All(timestamps, item => Assert.Equal(Visibility.Visible, item.Visibility));
 

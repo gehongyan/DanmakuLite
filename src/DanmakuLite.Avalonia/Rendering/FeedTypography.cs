@@ -1,4 +1,5 @@
 using Avalonia.Media.TextFormatting;
+using DanmakuLite.Presentation;
 
 namespace DanmakuLite.Desktop.Rendering;
 
@@ -22,6 +23,8 @@ internal sealed class FeedTypography(ChatViewModel display, Palette palette)
     internal TextRunProperties GiftPrice { get; } = Style(Numeric, display.TextSize, palette.Ink);
     internal TextRunProperties SuperChatPrice { get; } = Style(Numeric, display.TextSize, palette.Gold);
     internal TextRunProperties Sender { get; } = Style(Strong, display.TextSize, palette.Ink);
+    internal TextRunProperties Timestamp { get; } =
+        Style(new Typeface(new FontFamily(MessageMetrics.NumericFont)), 11, palette.Muted);
     internal TextRunProperties Meta { get; } = Style(Regular, 11, palette.Muted);
     internal TextRunProperties Note { get; } = Style(Regular, 12, palette.Muted);
     internal TextRunProperties Value { get; } = Style(Strong, display.TextSize, palette.Gold);

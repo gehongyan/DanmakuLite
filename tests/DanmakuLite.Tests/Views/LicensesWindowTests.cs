@@ -12,6 +12,8 @@ public sealed class LicensesWindowTests(WpfTestHost host)
         IReadOnlyList<LicenseNotice> notices = LicenseNotice.Load();
         Dictionary<string, LicenseNotice> byName = notices.ToDictionary(item => item.Name);
         Assert.Equal("MIT", notices[0].License);
+        Assert.Equal("MIT", byName["ZstdSharp.Port"].License);
+        Assert.Equal("增量更新", byName["ZstdSharp.Port"].Scope);
         Assert.Contains("DanmakuLite Developers and Contributors", notices[0].Text);
         Assert.Contains("Copyright © .NET Foundation", byName["CommunityToolkit.Mvvm"].Text);
         Assert.Contains("Raffael Herrmann", byName["QRCoder"].Text);
@@ -25,6 +27,18 @@ public sealed class LicensesWindowTests(WpfTestHost host)
         Assert.Equal("外部程序", byName["FFmpeg"].Scope);
         Assert.Equal("协议参考", byName["@laplace.live/ws"].Scope);
         Assert.Contains("MinVer", byName["构建与测试"].Text);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("安装包附加公示\n\n")]
+    public void PackageNoticesCanStartWithAHeading(string introduction)
+    {
+        string text = introduction + "### .NET 10 | MIT | 自包含运行时\n运行时许可\n\n### 组件 | MIT | 测试\n附加许可\n";
+        LicenseNotice[] items = [.. LicenseNotice.Parse(text, "test")];
+        Assert.Equal(2, items.Length);
+        Assert.Equal(new LicenseNotice(".NET 10", "MIT", "自包含运行时", "运行时许可"), items[0]);
+        Assert.Equal("组件", items[1].Name);
     }
 
     [Fact]

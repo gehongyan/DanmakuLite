@@ -69,7 +69,7 @@ internal readonly record struct PinnedSummary(string Heading, string Body, strin
 
         if (show.ShowTime)
         {
-            labels.Add(line.Time.TrimEnd());
+            labels.Add(line.Time);
         }
         if (named)
         {

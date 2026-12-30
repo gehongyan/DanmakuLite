@@ -3,7 +3,7 @@ using System.Net.Http;
 
 namespace DanmakuLite.Services.Rooms;
 
-// 由窗口线程管理。优先接收进房初始化结果，只有实际编辑弹幕时才按需单独查询。
+// 由窗口线程管理。进入房间时优先复用账号进房结果，其余情况单独预取一次。
 internal sealed class DanmakuLimitMonitor(
     Func<long, long, CancellationToken, Task<int?>> load,
     Action<int?> display,
@@ -32,11 +32,11 @@ internal sealed class DanmakuLimitMonitor(
         SetLimit(null);
     }
 
-    internal void UpdateConnection(bool waitingForPresence, bool hasDraft)
+    internal void UpdateConnection(bool waitingForPresence)
     {
         _waitingForPresence = waitingForPresence;
-        // 切房恢复的草稿不会再次触发输入事件。离线状态的定期刷新不能变成轮询。
-        if (!waitingForPresence && (_deferred || (hasDraft && _attempt == null)))
+        // 未开播也能发言。只在首次进入或连接中有待处理的编辑时查询，离线刷新不轮询。
+        if (!waitingForPresence && (_attempt == null || _deferred))
         {
             Request();
         }

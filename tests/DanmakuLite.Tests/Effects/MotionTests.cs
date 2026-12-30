@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using DanmakuLite.Controls;
 using DanmakuLite.Effects;
 using DanmakuLite.Models.Layout;
@@ -16,7 +17,7 @@ namespace DanmakuLite.Tests.Effects;
 public sealed class MotionTests(WpfTestHost host)
 {
     [Fact]
-    public Task ReadSlideReversesFromItsCurrentPositionAndStopsWhenDisabled() => host.RunTaskAsync(async () =>
+    public Task ReadInsetReversesWithoutMovingTheRightEdgeAndStopsWhenDisabled() => host.RunAsync(() =>
     {
         ReadBody body = new() { Content = "已读行" };
         Window window = new()
@@ -34,32 +35,88 @@ public sealed class MotionTests(WpfTestHost host)
         {
             Motion.SetMode(window, AnimationMode.Always);
             window.Show();
-            TranslateTransform offset = Assert.IsType<TranslateTransform>(body.RenderTransform);
-            List<double> positions = [];
-            offset.Changed += (_, _) => positions.Add(offset.X);
+            double right = body.ActualWidth + body.Margin.Left;
             body.IsRead = true;
-            Assert.True(offset.HasAnimatedProperties);
-            await Task.Delay(220);
-            Assert.Contains(positions, x => x is > -7 and < 0);
-            Assert.Equal(-7, offset.X);
-            positions.Clear();
+            double shrinking = SeekHalfway();
+            Assert.InRange(shrinking, 1, 6);
             body.IsRead = false;
-            Assert.True(offset.HasAnimatedProperties);
-            await Task.Delay(220);
-            Assert.Contains(positions, x => x is > -7 and < 0);
-            Assert.Equal(0, offset.X);
+            double expanding = SeekHalfway();
+            Assert.True(expanding > shrinking && expanding < 7);
             body.IsRead = true;
+            Assert.InRange(SeekHalfway(), 1, expanding - 1);
+
             Motion.SetMode(window, AnimationMode.Off);
-            Assert.False(offset.HasAnimatedProperties);
-            Assert.Equal(-7, offset.X);
+            Assert.False(body.HasAnimatedProperties);
+            Assert.Equal(0, body.Margin.Left);
             Motion.SetMode(window, AnimationMode.Always);
             body.IsRead = false;
-            Assert.True(offset.HasAnimatedProperties);
-            body.IsRead = true;
-            body.IsRead = false;
+            Assert.InRange(SeekHalfway(), 1, 6);
             Motion.SetMode(window, AnimationMode.Off);
-            Assert.False(offset.HasAnimatedProperties);
-            Assert.Equal(0, offset.X);
+            Assert.False(body.HasAnimatedProperties);
+            Assert.Equal(7, body.Margin.Left);
+
+            double SeekHalfway()
+            {
+                AnimationClock clock = Assert.IsType<AnimationClock>(body.Transition);
+                Assert.NotNull(clock.Controller);
+                TimeSpan midpoint = clock.Timeline.Duration.TimeSpan / 2;
+                clock.Controller.SeekAlignedToLastTick(midpoint, TimeSeekOrigin.BeginTime);
+                window.UpdateLayout();
+                Assert.InRange(Math.Abs(body.ActualWidth + body.Margin.Left - right), 0, 1);
+                return body.Margin.Left;
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task FloatingActionsCancelOnExitAndResetOnReuseWithoutRemeasuringText() => host.RunAsync(() =>
+    {
+        Button button = new() { Width = 50, Height = 28, Content = "已读" };
+        RowActions actions = new() { Children = { button } };
+        TextBlock text = new() { Text = new string('字', 26), TextWrapping = TextWrapping.Wrap };
+        Grid root = new() { Children = { text, actions } };
+        Window window = new()
+        {
+            Width = 242,
+            Height = 105,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -18000,
+            Top = -18000,
+            Content = root
+        };
+        try
+        {
+            Motion.SetMode(window, AnimationMode.Always);
+            window.Show();
+            window.UpdateLayout();
+            RowActionProbe.AssertHidden(button);
+            Size size = text.RenderSize;
+            Assert.Equal(root.ActualWidth, text.ActualWidth);
+            TranslateTransform slide = Assert.IsType<TranslateTransform>(actions.RenderTransform);
+            RowActionProbe.Hover(button, true);
+            Assert.True(actions.HasAnimatedProperties && slide.HasAnimatedProperties);
+            Assert.True(actions.IsHitTestVisible);
+            Assert.True(text.IsMeasureValid);
+            Motion.SetMode(window, AnimationMode.Off);
+            Assert.Equal(1, actions.Opacity);
+            Assert.Equal(0, slide.X);
+            Assert.False(actions.HasAnimatedProperties || slide.HasAnimatedProperties);
+
+            Motion.SetMode(window, AnimationMode.Always);
+            RowActionProbe.Hover(button, false);
+            Assert.False(actions.IsHitTestVisible);
+            Assert.True(actions.HasAnimatedProperties);
+            root.DataContext = new object();
+            window.UpdateLayout();
+            RowActionProbe.AssertHidden(button);
+            Assert.False(actions.HasAnimatedProperties || slide.HasAnimatedProperties);
+            Assert.Equal(size, text.RenderSize);
         }
         finally
         {

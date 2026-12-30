@@ -35,6 +35,14 @@ internal sealed class ChatTextDrawing
                     throw new InvalidOperationException("文字排版未向前移动。");
                 }
 
+                // 标签后只够放下部分昵称时，整段从下一行开始。比整行还长的昵称仍由排版器折行。
+                if (paragraph.IsFirst && indent > 0 && line.Length < source.SenderLength)
+                {
+                    FirstHeight = y = badgeHeight;
+                    paragraph.IsFirst = false;
+                    continue;
+                }
+
                 double height = line.Height;
                 if (paragraph.IsFirst)
                 {

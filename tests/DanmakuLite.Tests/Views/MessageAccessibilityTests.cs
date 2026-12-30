@@ -51,7 +51,7 @@ public sealed class MessageAccessibilityTests(WpfTestHost host)
         Assert.Contains("× 3", row.GetName());
         Assert.Contains("¥ 6", row.GetName());
         List<AutomationPeer> buttons = row.GetChildren();
-        Assert.Contains(buttons, peer => peer.GetName() == "已读");
+        Assert.Contains(buttons, peer => peer.GetName() == "标为已读");
         Assert.Contains(buttons, peer => peer.GetName() == "置顶这条消息");
         Assert.All(buttons, peer => Assert.NotNull(peer.GetPattern(PatternInterface.Invoke)));
         settings.ShowGiftCount = settings.ShowGiftPrice = false;
@@ -66,6 +66,7 @@ public sealed class MessageAccessibilityTests(WpfTestHost host)
         view.Arrange(new Rect(0, 0, 400, 480));
         view.UpdateLayout();
         AutomationPeer list = UIElementAutomationPeer.CreatePeerForElement(view.Feed);
-        return Assert.Single(list.GetChildren(), peer => peer.GetAutomationControlType() == AutomationControlType.ListItem);
+        return Assert.Single(list.GetChildren(),
+            peer => peer.GetAutomationControlType() == AutomationControlType.ListItem);
     }
 }

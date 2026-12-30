@@ -12,54 +12,51 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="HeaderedContentControl">
                         <messages:MessageRow Margin="0,1">
-                            <DockPanel x:Name="PinRow" Background="Transparent">
+                            <Grid x:Name="PinRow" Background="Transparent" ClipToBounds="True">
                                 <Border x:Name="PendingBar"
-                                    DockPanel.Dock="Left"
+                                    HorizontalAlignment="Left"
                                     Width="3"
-                                    Margin="0,2,0,2" CornerRadius="1.5"
+                                    Margin="0,2" CornerRadius="1.5"
                                     Visibility="Hidden"
                                     Background="{DynamicResource Gold}"/>
-                                <Button x:Name="Unpin"
-                                    Style="{StaticResource IconButton}"
-                                    DockPanel.Dock="Right"
-                                    Focusable="False"
-                                    Width="26" Height="28" MinHeight="0"
-                                    FontSize="13"
-                                    Content="&#xE77A;"
-                                    ToolTip="取消置顶"
-                                    AutomationProperties.Name="取消置顶"
-                                    Click="UnpinClick"/>
-                                <Button x:Name="MarkRead"
-                                    DockPanel.Dock="Right"
-                                    Focusable="False"
-                                    Width="39" Height="28" MinHeight="0"
-                                    Padding="0"
-                                    Content="已读"
-                                    ToolTip="标为已读"
-                                    Background="{DynamicResource Mint}"
-                                    Foreground="{DynamicResource OnMint}"
-                                    Visibility="{Binding Tag,
-                                        RelativeSource={RelativeSource TemplatedParent},
-                                        Converter={StaticResource Visibility}}"
-                                    Click="ReadClick"/>
-                                <StackPanel x:Name="Body" VerticalAlignment="Center" Margin="4,0,4,0">
-                                    <DockPanel x:Name="HeaderRow">
-                                        <controls:EmoticonImage x:Name="GiftIcon"
-                                            Label="🎁"
-                                            Width="16" Height="16"
-                                            Margin="0,0,3,0"
-                                            AutomationProperties.Name="{Binding Text}"/>
-                                        <TextBlock x:Name="Heading"
-                                            FontSize="11" FontWeight="SemiBold"
-                                            TextWrapping="Wrap"
-                                            Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
-                                            Foreground="{DynamicResource Mint}"/>
-                                    </DockPanel>
-                                    <TextBlock x:Name="Preview" TextTrimming="CharacterEllipsis"
-                                               Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
-                                               Foreground="{DynamicResource Ink}"/>
-                                </StackPanel>
-                            </DockPanel>
+                                <messages:ReadBody x:Name="Summary" IsRead="True" VerticalAlignment="Center">
+                                    <messages:ReadBody.Content>
+                                        <StackPanel x:Name="Body" VerticalAlignment="Center" Margin="4,0,4,0">
+                                            <DockPanel x:Name="HeaderRow">
+                                                <controls:EmoticonImage x:Name="GiftIcon"
+                                                    Label="🎁"
+                                                    Width="16" Height="16"
+                                                    Margin="0,0,3,0"
+                                                    AutomationProperties.Name="{Binding Text}"/>
+                                                <TextBlock x:Name="Heading"
+                                                    FontSize="11" FontWeight="SemiBold"
+                                                    TextWrapping="Wrap"
+                                                    Text="{Binding Header,
+                                                        RelativeSource={RelativeSource TemplatedParent}}"
+                                                    Foreground="{DynamicResource Mint}"/>
+                                            </DockPanel>
+                                            <TextBlock x:Name="Preview" TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding Content,
+                                                           RelativeSource={RelativeSource TemplatedParent}}"
+                                                       Foreground="{DynamicResource Ink}"/>
+                                        </StackPanel>
+                                    </messages:ReadBody.Content>
+                                </messages:ReadBody>
+                                <messages:RowActions>
+                                    <Button x:Name="MarkRead"
+                                        Style="{StaticResource RowReadAction}" Width="44" Height="28"
+                                        Content="已读" ToolTip="标为已读" FontSize="12"
+                                        Visibility="{Binding Tag,
+                                            RelativeSource={RelativeSource TemplatedParent},
+                                            Converter={StaticResource Visibility}}"
+                                        Click="ReadClick"/>
+                                    <Button x:Name="Unpin"
+                                        Style="{StaticResource PinAction}" Width="28" Height="28"
+                                        ToolTip="取消置顶"
+                                        AutomationProperties.Name="取消置顶"
+                                        Click="UnpinClick"/>
+                                </messages:RowActions>
+                            </Grid>
                         </messages:MessageRow>
                         <ControlTemplate.Triggers>
                             <!-- 天选、红包、PK 等通知的正文中也可能含有昵称。 -->
@@ -93,25 +90,13 @@
                                     Property="Background"
                                     Value="{DynamicResource PendingPanel}"/>
                                 <Setter TargetName="PendingBar" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Summary" Property="IsRead" Value="False"/>
                             </MultiDataTrigger>
                             <DataTrigger Binding="{Binding IsMarkedRead}" Value="True">
                                 <Setter TargetName="MarkRead" Property="Content" Value="撤销"/>
                                 <Setter TargetName="MarkRead" Property="ToolTip" Value="撤销已读"/>
-                                <Setter TargetName="MarkRead" Property="Background" Value="{DynamicResource Input}"/>
                                 <Setter TargetName="MarkRead" Property="Foreground" Value="{DynamicResource Muted}"/>
                             </DataTrigger>
-                            <MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition
-                                        Binding="{Binding Tag, RelativeSource={RelativeSource Self}}"
-                                        Value="True"/>
-                                    <Condition Binding="{Binding IsMarkedRead}" Value="True"/>
-                                    <Condition
-                                        Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}"
-                                        Value="False"/>
-                                </MultiDataTrigger.Conditions>
-                                <Setter TargetName="MarkRead" Property="Visibility" Value="Hidden"/>
-                            </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

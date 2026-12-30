@@ -4,12 +4,9 @@ namespace DanmakuLite.Controls;
 
 internal sealed class MessageBadge : Border
 {
-    private readonly TextBlock _label;
-    private int _wealthLevel = -1;
-
     private MessageBadge(string text, string foreground, string background)
     {
-        _label = new TextBlock
+        TextBlock label = new()
         {
             Text = text,
             FontSize = 11,
@@ -17,9 +14,9 @@ internal sealed class MessageBadge : Border
             TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center
         };
-        _label.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        label.SetResourceReference(TextBlock.ForegroundProperty, foreground);
         SetResourceReference(BackgroundProperty, background);
-        Child = _label;
+        Child = label;
         CornerRadius = new CornerRadius(5);
         Margin = new Thickness(0, 0, 5, 0);
         Padding = new Thickness(5, 1, 5, 1);
@@ -29,32 +26,24 @@ internal sealed class MessageBadge : Border
 
     internal static MessageBadge Anchor() => new("主播", "OnMint", "Mint");
 
-    internal static MessageBadge Wealth(int level)
+    internal static MessageBadge RoomAdmin()
     {
-        MessageBadge badge = new("", "Gold", "GoldPanel")
+        MessageBadge badge = new("房", "Gold", "Transparent")
         {
+            Width = 17,
+            Height = 17,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(9),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(4, 0, 4, 0)
+            ToolTip = "房管"
         };
-        badge.SetResourceReference(BorderBrushProperty, "GoldLine");
-        badge.SetWealthLevel(level);
+        ((TextBlock)badge.Child).TextAlignment = TextAlignment.Center;
+        badge.SetResourceReference(BorderBrushProperty, "Gold");
+        AutomationProperties.SetName(badge, "房管");
         return badge;
     }
 
-    internal void SetWealthLevel(int level)
-    {
-        if (_wealthLevel == level)
-        {
-            return;
-        }
-
-        _wealthLevel = level;
-        _label.Text = $"Lv.{level}";
-        InvalidateMeasure();
-        string description = $"消费等级 {level} 级";
-        ToolTip = description;
-        AutomationProperties.SetName(this, description);
-    }
+    internal static WealthBadge Wealth(int level) => new(level);
 
     internal static MessageBadge Event(string label, LiveEventKind? kind) =>
         kind is LiveEventKind.Guard or LiveEventKind.GuardRenew or LiveEventKind.GuardEntry

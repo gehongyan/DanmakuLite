@@ -1,6 +1,7 @@
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using DanmakuLite.Desktop.Controls.Images;
+using DanmakuLite.Presentation;
 using DanmakuLite.Themes;
 
 namespace DanmakuLite.Desktop.Rendering;
@@ -19,11 +20,10 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
     private readonly BadgeLabel? _level;
     private readonly IBrush? _levelBrush;
     private readonly double _labelLeft;
-    private readonly double _leading;
     private readonly double _trailing;
     private readonly double _levelWidth;
     private readonly bool _medal;
-    private static readonly IBrush MedalBase = new ImmutableSolidColorBrush(0xFF0E192F);
+    internal static readonly IBrush MedalBase = new ImmutableSolidColorBrush(0xFF0E192F);
     private static readonly IBrush LevelDefault = new ImmutableSolidColorBrush(0xFF416899);
     private static readonly IBrush LevelShade = new ImmutableSolidColorBrush(0x38101833);
 
@@ -40,6 +40,20 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
         _labelLeft = 5;
         _trailing = trailing;
     }
+
+    private BadgeRun(FeedTypography font)
+    {
+        Properties = font.Body;
+        _label = font.Label("房", 11, font.Colors.Gold);
+        _fill = Brushes.Transparent;
+        _outline = new Pen(font.Colors.Gold, 1);
+        _width = _height = 17;
+        _radius = _height / 2;
+        _labelLeft = (_width - _label.Width) / 2;
+        _trailing = 5;
+    }
+
+    internal static BadgeRun RoomAdmin(FeedTypography font) => new(font);
 
     internal BadgeRun(FanMedal medal, FeedTypography font, ImageCache images, Action repaint)
     {
@@ -62,11 +76,10 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
         _labelLeft = 7;
         if (font.Display.ShowGuardIcon && medal.GuardLevel is >= 1 and <= 3)
         {
-            _leading = 4;
             _guard = images.Acquire(medal.GuardIcon, repaint);
             string role = medal.GuardLevel switch { 1 => "总督", 2 => "提督", _ => "舰长" };
             _role = font.Label(role, _guard == null ? size : 10, text);
-            _labelLeft = _guard == null ? 10 + _role.Width : 19;
+            _labelLeft = _guard == null ? 10 + _role.Width : MessageMetrics.GuardNameLeft;
         }
         if (font.Display.ShowMedalLevel)
         {
@@ -79,7 +92,7 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
 
     public override TextRunProperties Properties { get; }
     public override int Length => 1;
-    public override Size Size => new(_leading + _width + _trailing, _height);
+    public override Size Size => new(_width + _trailing, _height);
     public override double Baseline => _height / 2 + _label.Baseline - _label.Height / 2;
 
     private static Color? Read(string? color) => MedalColor.Parse(color) is uint argb ? Color.FromUInt32(argb) : null;
@@ -110,11 +123,11 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
     }
 
     private Point LabelPosition(Point origin) =>
-        new(origin.X + _leading + _labelLeft, origin.Y + (_height - _label.Height) / 2);
+        new(origin.X + _labelLeft, origin.Y + (_height - _label.Height) / 2);
 
     public override void Draw(DrawingContext context, Point origin)
     {
-        double x = origin.X + _leading;
+        double x = origin.X;
         double y = origin.Y;
         Rect bounds = new(x, y, _width, _height);
         if (_outline != null)
@@ -129,11 +142,11 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
         double center = y + _height / 2;
         if (_guard?.Bitmap is { } icon)
         {
-            context.DrawImage(icon, new Rect(x - 4, y - 2, 21, 21));
+            context.DrawImage(icon, new Rect(x, y - 2, MessageMetrics.GuardIconSize, MessageMetrics.GuardIconSize));
         }
         else if (_role != null)
         {
-            _role.Draw(context, new Point(x + (_guard == null ? 7 : -3), center - _role.Height / 2));
+            _role.Draw(context, new Point(x + (_guard == null ? 7 : 1), center - _role.Height / 2));
         }
 
         _label.Draw(context, LabelPosition(origin));

@@ -121,6 +121,33 @@ Function ${PREFIX}ClearImages
   RMDir "$R1"
 FunctionEnd
 
+; Consume exactly three canonical decimal components. Invalid input leaves no suffix.
+Function ${PREFIX}TakeUpdateVersion
+  ${For} $4 1 3
+    System::Call 'shlwapi::StrSpnW(w r3, w "0123456789") i.r5'
+    ${If} $5 < 1
+    ${OrIf} $5 > 5
+      ${Break}
+    ${EndIf}
+    StrCpy $6 $3 $5
+    IntOp $7 $6 + 0
+    ${If} $6 != $7
+    ${OrIf} $7 > 65535
+      ${Break}
+    ${EndIf}
+    StrCpy $3 $3 "" $5
+    ${If} $4 == 3
+      Return
+    ${EndIf}
+    StrCpy $6 $3 1
+    ${If} $6 != "."
+      ${Break}
+    ${EndIf}
+    StrCpy $3 $3 "" 1
+  ${Next}
+  StrCpy $3 ""
+FunctionEnd
+
 Function ${PREFIX}ClearUpdates
   StrCpy $R1 "$R0\Updates"
   !insertmacro DataAttributes "$R1"
@@ -131,33 +158,30 @@ Function ${PREFIX}ClearUpdates
     !insertmacro DataNameWithoutStagingSuffix
     StrCpy $3 $2 12
     ${If} $3 S== "DanmakuLite-"
-      ; Match exactly three canonical decimal components from UpdateRelease.
       StrCpy $3 $2 "" 12
-      ${For} $4 1 3
-        System::Call 'shlwapi::StrSpnW(w r3, w "0123456789") i.r5'
-        ${If} $5 < 1
-        ${OrIf} $5 > 5
-          ${Break}
-        ${EndIf}
-        StrCpy $6 $3 $5
-        IntOp $7 $6 + 0
-        ${If} $6 != $7
-        ${OrIf} $7 > 65535
-          ${Break}
-        ${EndIf}
-        StrCpy $3 $3 "" $5
-        ${If} $4 == 3
-          ${If} $3 S== "-win-x64-Setup.exe"
-            !insertmacro DeleteDataFile "$R1\$1"
-          ${EndIf}
+      Call ${PREFIX}TakeUpdateVersion
+      ${If} $3 S== "-win-x64-Setup.exe"
+      ${OrIf} $3 S== "-wpf-scd-win-x64-Setup.exe"
+      ${OrIf} $3 S== "-avalonia-fdd-win-x64-Setup.exe"
+      ${OrIf} $3 S== "-avalonia-scd-win-x64-Setup.exe"
+        !insertmacro DeleteDataFile "$R1\$1"
+      ${Else}
+        StrCpy $4 $3 14
+        StrCpy $5 $3 19
+        ${If} $4 S== "-wpf-fdd-from-"
+        ${OrIf} $4 S== "-wpf-scd-from-"
+          StrCpy $3 $3 "" 14
+        ${ElseIf} $5 S== "-avalonia-fdd-from-"
+        ${OrIf} $5 S== "-avalonia-scd-from-"
+          StrCpy $3 $3 "" 19
         ${Else}
-          StrCpy $6 $3 1
-          ${If} $6 != "."
-            ${Break}
-          ${EndIf}
-          StrCpy $3 $3 "" 1
+          StrCpy $3 ""
         ${EndIf}
-      ${Next}
+        Call ${PREFIX}TakeUpdateVersion
+        ${If} $3 S== "-win-x64.dldelta"
+          !insertmacro DeleteDataFile "$R1\$1"
+        ${EndIf}
+      ${EndIf}
     ${EndIf}
   !insertmacro EndDataNames
   RMDir "$R1"

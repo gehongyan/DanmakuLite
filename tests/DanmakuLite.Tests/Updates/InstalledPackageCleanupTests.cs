@@ -45,7 +45,7 @@ public sealed class InstalledPackageCleanupTests
         Directory.CreateDirectory(folder);
         try
         {
-            string name = UpdateRelease.InstallerName(new Version(0, 9, 1));
+            string name = UpdateChannel.Wpf.InstallerName(new Version(0, 9, 1));
             string unrelated = Path.Combine(folder, name);
             string backup = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "备份")).FullName, name);
             File.WriteAllText(unrelated, "unknown");

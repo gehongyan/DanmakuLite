@@ -61,6 +61,15 @@ internal sealed class DesktopShell : IRoomHost
         Translations.Apply();
     }
 
+    internal UpdateCoordinator? Updates { get; private set; }
+    internal bool BusyForUpdate => Timeline.Sending || Speech.Installing || Captions.Preparing;
+
+    internal void EnableUpdates()
+    {
+        Updates = new UpdateCoordinator(this);
+        Updates.Start();
+    }
+
     internal MainWindow Window { get; }
     internal WindowHeader Header { get; }
     internal WindowCommands Commands { get; }
@@ -390,6 +399,7 @@ internal sealed class DesktopShell : IRoomHost
     internal void Close()
     {
         ClosingDown = true;
+        Updates?.Dispose();
         Picker.Leave();
         _login.Login.Stop();
         _connection.CancelSelection();

@@ -81,6 +81,9 @@ internal sealed class AppSettings
     public bool ShowMedals { get => _active.ShowMedals; set => _active.ShowMedals = value; }
     public bool ShowMedalLevel { get => _active.ShowMedalLevel; set => _active.ShowMedalLevel = value; }
     public bool ShowGuardIcon { get => _active.ShowGuardIcon; set => _active.ShowGuardIcon = value; }
+    public bool ShowRoomAdmin { get => _active.ShowRoomAdmin; set => _active.ShowRoomAdmin = value; }
+    public bool ShowUserTitle { get => _active.ShowUserTitle; set => _active.ShowUserTitle = value; }
+    public bool ShowChatBubble { get => _active.ShowChatBubble; set => _active.ShowChatBubble = value; }
     public bool ShowEmoticons { get => _active.ShowEmoticons; set => _active.ShowEmoticons = value; }
     public bool ShowGiftIcon { get => _active.ShowGiftIcon; set => _active.ShowGiftIcon = value; }
     public bool ShowGiftCount { get => _active.ShowGiftCount; set => _active.ShowGiftCount = value; }

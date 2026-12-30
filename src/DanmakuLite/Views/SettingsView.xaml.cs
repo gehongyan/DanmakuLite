@@ -38,6 +38,7 @@ public partial class SettingsView
     public event Action? SpeechRequested;
     internal event Action? FfmpegRequested;
     internal event Action? UpdateRequested;
+    internal event Action<UpdateChannel>? ChannelRequested;
     internal event Action<string>? RepositoryRequested;
     internal event Action? LicensesRequested;
     internal event Action<TranslationArea>? TranslationRequested;
@@ -68,6 +69,7 @@ public partial class SettingsView
             Changed?.Invoke();
         };
         VersionLabel.Text = $"浮幕 v{AppVersion.Display}";
+        ChannelAction.ToolTip = $"当前使用 {UpdateChannel.Current.Name}，点击切换安装包";
         RepositoryButton.ToolTip = AppVersion.RepositoryUrl;
         IsVisibleChanged += (_, _) =>
         {
@@ -144,6 +146,9 @@ public partial class SettingsView
         KeepImportantUnread.IsChecked = settings.KeepImportantUnread;
         ShowTime.IsChecked = settings.ShowTime;
         ShowNickname.IsChecked = settings.ShowNickname;
+        ShowRoomAdmin.IsChecked = settings.ShowRoomAdmin;
+        ShowUserTitle.IsChecked = settings.ShowUserTitle;
+        ShowChatBubble.IsChecked = settings.ShowChatBubble;
         ShowWealthLevel.IsChecked = settings.ShowWealthLevel;
         ShowMedals.IsChecked = settings.ShowMedals;
         ShowMedalLevel.IsChecked = settings.ShowMedalLevel;
@@ -434,6 +439,9 @@ public partial class SettingsView
         _settings.KeepImportantUnread = KeepImportantUnread.IsChecked == true;
         _settings.ShowTime = ShowTime.IsChecked == true;
         _settings.ShowNickname = ShowNickname.IsChecked == true;
+        _settings.ShowRoomAdmin = ShowRoomAdmin.IsChecked == true;
+        _settings.ShowUserTitle = ShowUserTitle.IsChecked == true;
+        _settings.ShowChatBubble = ShowChatBubble.IsChecked == true;
         _settings.ShowWealthLevel = ShowWealthLevel.IsChecked == true;
         _settings.ShowMedals = ShowMedals.IsChecked == true;
         _settings.ShowMedalLevel = ShowMedalLevel.IsChecked == true;
@@ -465,6 +473,40 @@ public partial class SettingsView
 
     private void AccountClick(object sender, RoutedEventArgs e) => AccountRequested?.Invoke();
     private void SpeechClick(object sender, RoutedEventArgs e) => SpeechRequested?.Invoke();
+    private UpdateChannel SelectedChannel =>
+        UpdateChannel.FromOptions(ChannelWpf.IsChecked == true, ChannelStandalone.IsChecked == true);
+
+    private void ChannelClick(object sender, RoutedEventArgs e)
+    {
+        if (ChannelPanel.Visibility == Visibility.Visible)
+        {
+            ChannelPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        UpdateChannel current = UpdateChannel.Current;
+        ChannelWpf.IsChecked = current.IsWpf;
+        ChannelAvalonia.IsChecked = !current.IsWpf;
+        ChannelFramework.IsChecked = !current.SelfContained;
+        ChannelStandalone.IsChecked = current.SelfContained;
+        ChannelPanel.Visibility = Visibility.Visible;
+        RefreshChannel();
+        ChannelPanel.BringIntoView();
+    }
+
+    private void SelectChannel(object sender, RoutedEventArgs e) => RefreshChannel();
+
+    private void RefreshChannel()
+    {
+        UpdateChannel selected = SelectedChannel;
+        ChannelHint.Text = selected == UpdateChannel.Current
+            ? $"当前使用 {selected.Name}"
+            : selected.Requirement;
+        ApplyChannel.IsEnabled = selected != UpdateChannel.Current;
+    }
+
+    private void ApplyChannelClick(object sender, RoutedEventArgs e) => ChannelRequested?.Invoke(SelectedChannel);
+
     private void UpdateClick(object sender, RoutedEventArgs e) => UpdateRequested?.Invoke();
     private void RepositoryClick(object sender, RoutedEventArgs e) =>
         RepositoryRequested?.Invoke(AppVersion.RepositoryUrl);
@@ -497,6 +539,8 @@ public partial class SettingsView
     {
         UpdateAction.Content = button;
         UpdateAction.IsEnabled = !busy;
+        ChannelAction.IsEnabled = !busy;
+        ChannelPanel.IsEnabled = !busy;
         UpdateStatus.Text = message;
         UpdateStatus.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
         if (IsVisible && !string.IsNullOrEmpty(message))

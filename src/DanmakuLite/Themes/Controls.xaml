@@ -4,6 +4,8 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Menus.xaml"/>
+        <ResourceDictionary Source="MessageActions.xaml"/>
+        <ResourceDictionary Source="ToolTips.xaml"/>
         <ResourceDictionary Source="PaneDivider.xaml"/>
         <ResourceDictionary Source="SettingsInputs.xaml"/>
     </ResourceDictionary.MergedDictionaries>

@@ -341,16 +341,18 @@ public class ChatViewTests(WpfTestHost host)
         return timeline;
     }
 
-    private static IEnumerable<TextBlock> Texts(DependencyObject element)
+    private static IEnumerable<TextBlock> Texts(DependencyObject element) => Elements<TextBlock>(element);
+
+    private static IEnumerable<T> Elements<T>(DependencyObject element) where T : FrameworkElement
     {
-        if (element is TextBlock text)
+        if (element is T text)
         {
             yield return text;
         }
 
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
         {
-            foreach (TextBlock child in Texts(VisualTreeHelper.GetChild(element, i)))
+            foreach (T child in Elements<T>(VisualTreeHelper.GetChild(element, i)))
             {
                 yield return child;
             }
@@ -465,7 +467,7 @@ public class ChatViewTests(WpfTestHost host)
         view.Attach(101, timeline, 18);
         view.UpdateLayout();
         Assert.Equal([true, false], Lines(view).Select(line => line.IsAnchor));
-        Assert.Equal(2, Texts(view.Feed).Count(item => item.Text == "Lv.32"));
+        Assert.Equal(2, Elements<WealthBadge>(view.Feed).Count(item => item.ToolTip is "消费等级 32 级"));
         Assert.Single(Texts(view.Feed), item => item.Text == "主播");
         view.Tabs[FeedGroup.Room].IsChecked = true;
         view.Tabs[FeedGroup.Chat].IsChecked = true;
@@ -476,7 +478,7 @@ public class ChatViewTests(WpfTestHost host)
         view.Attach(202, timeline, 101);
         view.UpdateLayout();
         Assert.Equal([false, true], Lines(view).Select(line => line.IsAnchor));
-        Assert.DoesNotContain(Texts(view.Feed), item => item.Text == "Lv.32");
+        Assert.Empty(Elements<WealthBadge>(view.Feed));
     });
 
     [Fact]

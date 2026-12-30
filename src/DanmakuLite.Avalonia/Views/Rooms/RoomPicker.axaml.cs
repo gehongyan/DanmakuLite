@@ -13,10 +13,20 @@ internal sealed partial class RoomPicker : UserControl, IRoomPicker
     private bool _active;
     private bool _busy;
 
+    internal event Action? UpdateRequested;
+
+    internal void ShowUpdate(Version? version, bool busy)
+    {
+        UpdateNotice.IsVisible = version != null;
+        UpdateNotice.IsEnabled = !busy;
+        UpdateNotice.Content = $"发现新版本 · 更新至 {version}";
+    }
+
     internal RoomPicker(ClientContext context)
     {
         _context = context;
         InitializeComponent();
+        UpdateNotice.Click += (_, _) => UpdateRequested?.Invoke();
         _browser.Changed += RefreshResults;
         _browser.Failed += Error;
         _browser.SessionExpired += () => SessionExpired?.Invoke();

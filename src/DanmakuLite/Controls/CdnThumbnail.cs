@@ -20,6 +20,7 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private readonly Stretch _stretch;
     private readonly bool _upgradeHttp;
+    private readonly bool _highResolution;
     private CancellationTokenSource? _request;
 
     private protected ImageBrush? Thumbnail { get; private set; }
@@ -39,15 +40,16 @@ public abstract class CdnThumbnail : FrameworkElement
                 return null;
             }
 
-            return CachedThumbnail(uri);
+            return Images.Find(uri, _highResolution ? PreviewSize : ThumbnailSize);
         }
     }
 
     private protected virtual void OnThumbnailReady() { }
 
-    private protected CdnThumbnail(Stretch stretch, bool upgradeHttp = false)
+    private protected CdnThumbnail(Stretch stretch, bool upgradeHttp = false, bool highResolution = false)
     {
         _stretch = stretch;
+        _highResolution = highResolution;
         _upgradeHttp = upgradeHttp;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -118,15 +120,15 @@ public abstract class CdnThumbnail : FrameworkElement
 
     internal static Uri? ParseUrl(string? value, bool upgradeHttp = false) => CdnImages.ParseUrl(value, upgradeHttp);
 
-    private protected static BitmapSource? CachedThumbnail(Uri uri) => Images.Find(uri, ThumbnailSize);
-
     private protected virtual Task<BitmapSource?> GetImageAsync(Uri uri, CancellationToken token) =>
-        Images.GetAsync(uri, ThumbnailSize, static (source, ct) => LoadAsync(source, ThumbnailSize, ct), token);
+        _highResolution ? GetLargeAsync(uri, token)
+            : Images.GetAsync(uri, ThumbnailSize, static (source, ct) => LoadAsync(source, ThumbnailSize, ct), token);
 
     internal static Task<BitmapSource?> GetPreviewAsync(string? url, CancellationToken token) =>
-        ParseUrl(url, upgradeHttp: true) is { } uri
-            ? Images.GetAsync(uri, PreviewSize, static (source, ct) => LoadAsync(source, PreviewSize, ct), token)
-            : Task.FromResult<BitmapSource?>(null);
+        ParseUrl(url, upgradeHttp: true) is { } uri ? GetLargeAsync(uri, token) : Task.FromResult<BitmapSource?>(null);
+
+    private static Task<BitmapSource?> GetLargeAsync(Uri uri, CancellationToken token) =>
+        Images.GetAsync(uri, PreviewSize, static (source, ct) => LoadAsync(source, PreviewSize, ct), token);
 
     private protected static Task<BitmapSource?> LoadAsync(
         Uri uri, int size, CancellationToken token, bool avatar = false) =>

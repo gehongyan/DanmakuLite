@@ -1,19 +1,25 @@
 using System.Windows.Media.Animation;
 using DanmakuLite.Effects;
+using DanmakuLite.Presentation;
 
 namespace DanmakuLite.Views.Messages;
 
-// 始终按有竖线时的宽度排版。已读后只平移正文，长消息不重新换行，右侧按钮也不会移动。
+// 只在读状态改变时调整左边距，卡片、金额和操作区的右边界始终由父级决定。
 internal sealed class ReadBody : ContentPresenter
 {
-    private const double PendingInset = 7;
-    private static readonly DoubleAnimation SlideLeft = Motion.CreateAnimation(0, 110);
-    private static readonly DoubleAnimation SlideRight = Motion.CreateAnimation(-PendingInset, 110);
-    private readonly TranslateTransform _offset = new();
+    private static readonly DependencyProperty InsetProperty = DependencyProperty.Register(
+        "Inset", typeof(double), typeof(ReadBody), new PropertyMetadata(MessageMetrics.PendingInset,
+            (target, change) =>
+            {
+                double left = Math.Round((double)change.NewValue);
+                ((ReadBody)target).Margin = new Thickness(left, 0, 0, 0);
+            }));
 
     public static readonly DependencyProperty IsReadProperty = DependencyProperty.Register(
         nameof(IsRead), typeof(bool), typeof(ReadBody),
         new PropertyMetadata(false, (target, _) => ((ReadBody)target).Align()));
+
+    internal AnimationClock? Transition { get; private set; }
 
     public bool IsRead
     {
@@ -26,41 +32,42 @@ internal sealed class ReadBody : ContentPresenter
         {
             if (!Motion.IsEnabledFor(target))
             {
-                ((ReadBody)target).StopSlide();
+                ((ReadBody)target).StopMotion();
             }
         }));
 
     public ReadBody()
     {
-        RenderTransform = _offset;
-        DataContextChanged += (_, _) => StopSlide();
-        IsVisibleChanged += (_, _) => StopSlide();
+        Margin = new Thickness(MessageMetrics.PendingInset, 0, 0, 0);
+        DataContextChanged += (_, _) => StopMotion();
+        IsVisibleChanged += (_, _) => StopMotion();
     }
 
     private void Align()
     {
-        // 连点撤销时从屏幕上的实际位置折返，避免先跳到上一次动画的终点。
-        double start = _offset.X;
-        double target = IsRead ? -PendingInset : 0;
-        StopSlide();
-        _offset.X = target;
-        if (start != target && IsVisible && IsLoaded && Motion.IsEnabledFor(this))
+        double start = Margin.Left;
+        double target = IsRead ? 0 : MessageMetrics.PendingInset;
+        StopMotion();
+        SetValue(InsetProperty, target);
+        // 批量已读时其余行直接应用最终布局，只有正在操作的行需要过渡。
+        if (start != target && IsVisible && IsLoaded && Motion.IsEnabledFor(this)
+            && VisualParent is not Grid { IsMouseOver: false })
         {
-            DoubleAnimation slide = start switch
-            {
-                0 => SlideLeft,
-                -PendingInset => SlideRight,
-                _ => Motion.CreateAnimation(start, 110)
-            };
-            _offset.BeginAnimation(TranslateTransform.XProperty, slide);
+            Transition = Motion.CreateAnimation(start, MessageMetrics.TransitionMilliseconds).CreateClock();
+            Transition.Completed += Completed;
+            ApplyAnimationClock(InsetProperty, Transition);
         }
     }
 
-    private void StopSlide()
+    private void Completed(object? sender, EventArgs e) => StopMotion();
+
+    private void StopMotion()
     {
-        if (_offset.HasAnimatedProperties)
+        if (Transition != null)
         {
-            _offset.BeginAnimation(TranslateTransform.XProperty, null);
+            Transition.Completed -= Completed;
+            ApplyAnimationClock(InsetProperty, null);
+            Transition = null;
         }
     }
 }

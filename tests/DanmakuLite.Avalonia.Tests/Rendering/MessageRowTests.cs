@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using DanmakuLite.Desktop.Controls.Images;
+using DanmakuLite.Desktop.Rendering;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Desktop.Tests.Themes;
 using DanmakuLite.Desktop.Views.Feed;
@@ -47,6 +48,50 @@ public sealed class MessageRowTests(UiHost ui)
         Assert.NotEmpty(ink);
         double center = (ink[0] + ink[^1] + 1) / 2d;
         Assert.InRange(center - row.Bounds.Height / 2, -1.5, 1.5);
+    });
+
+    [Theory]
+    [InlineData(true, true, 2)]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 1)]
+    public Task HoverOverlaysButtonsWithoutRewrappingBody(bool manual, bool pins, int count) => ui.Run(() =>
+    {
+        StackPanel list = new() { Margin = new Thickness(10) };
+        using ThemeHost host = new(list, 256, 300);
+        using ImageCache images = new(true);
+        Motion.Configure(host.Window, AnimationMode.Off);
+        ChatViewModel model = new();
+        model.ApplyDisplay(new AppSettings { ShowTime = true, ShowMessagePins = pins, FontSize = 15 }, false);
+        RowHost rows = new(images, new DesktopActions(host.Window, _ => { }), model, _ => { }, _ => { });
+        LiveMessage chat = new(MessageKind.Chat, "星光", new string('晚', 42), DateTimeOffset.UnixEpoch);
+        ChatLine line = new(new TimelineEntry(1, chat)) { ReadMode = manual ? ReadMode.Manual : ReadMode.OnDisplay };
+        MessageRow row = new(rows) { DataContext = line };
+        list.Children.Add(row);
+        host.Window.UpdateLayout();
+        RowActions actions = Assert.Single(row.GetVisualDescendants().OfType<RowActions>());
+        Assert.Equal(count, actions.Buttons.Children.Count);
+        Assert.False(actions.IsHitTestVisible);
+        Assert.Equal(0, actions.Opacity);
+        Rect bounds = row.Bounds;
+        double inset = manual ? 7 : 0;
+        Assert.Equal(inset, row.BodyLeft);
+        using MessageDocument body = new(line, rows.Font, images, static () => { });
+        double height = body.Measure(bounds.Width - inset);
+        Assert.Equal(height + (manual ? 2 : 0), bounds.Height);
+        Point origin = row.BodyOrigin;
+
+        host.Hover(row);
+        Assert.True(row.IsMeasureValid);
+        Assert.Equal(1, actions.Opacity);
+        Assert.True(actions.IsHitTestVisible);
+        Assert.Equal(bounds.Width - 4, actions.Bounds.Right);
+        Assert.Equal(bounds, row.Bounds);
+        Assert.Equal(origin, row.BodyOrigin);
+        host.Window.MouseMove(new Point(1, 1));
+        Assert.False(actions.IsHitTestVisible);
+        Assert.Equal(0, actions.Opacity);
+        Assert.Equal(bounds, row.Bounds);
+        Assert.Equal(origin, row.BodyOrigin);
     });
 
     [Theory]

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using DanmakuLite.Bilibili.Messages;
 using DanmakuLite.Controls;
@@ -34,9 +35,10 @@ public sealed class IncomingTranslationViewTests(WpfTestHost host)
         MessageText message = Assert.IsType<MessageText>(VisualTreeProbe.Find<MessageText>(body));
         UIElement[] visuals = message.Inlines.OfType<InlineUIContainer>().Select(i => i.Child).ToArray();
         Assert.IsType<MedalBadge>(visuals[0]);
-        Assert.IsType<TranslationMark>(visuals[1]);
+        TextBlock nickname = Assert.IsType<TextBlock>(visuals[1]);
+        Assert.Equal("听众", Assert.IsType<Run>(nickname.Inlines.FirstInline).Text);
+        Assert.IsType<TranslationMark>(visuals[2]);
         string[] runs = message.Inlines.OfType<Run>().Select(run => run.Text).ToArray();
-        Assert.Equal("听众", runs[0]);
         Assert.Equal("你好", runs[^1]);
         Assert.Equal(showOriginal, runs.Contains("hello"));
         Assert.Equal(showOriginal, message.Inlines.OfType<LineBreak>().Any());

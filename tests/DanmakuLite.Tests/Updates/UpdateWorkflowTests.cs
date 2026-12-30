@@ -1,3 +1,4 @@
+using System.IO;
 using DanmakuLite.Updates;
 
 namespace DanmakuLite.Tests.Updates;
@@ -14,17 +15,17 @@ public sealed class UpdateWorkflowTests
         List<UpdateRelease> downloads = [];
         List<(string Path, UpdateRelease Release)> installations = [];
         UpdateWorkflow workflow = new(
-            (_, _) => Task.FromResult<UpdateRelease?>(++checks == 1 ? latest : older),
-            (release, _) =>
+            (_, _, _) => Task.FromResult<UpdateRelease?>(++checks == 1 ? latest : older),
+            (release, _, _, _) =>
             {
                 downloads.Add(release);
-                return Task.FromResult("offline");
+                return Task.FromResult(new PreparedUpdate("offline", Stream.Null));
             },
-            (path, release) =>
+            (path, release, _) =>
             {
-                installations.Add((path, release));
+                installations.Add((path.Path, release));
                 return "忙碌中";
-            });
+            }, _ => Task.FromResult(true));
 
         await workflow.RunAsync(false, false, default);
         Assert.Equal(0, checks);
@@ -47,23 +48,23 @@ public sealed class UpdateWorkflowTests
     {
         using SignedManifest fixture = new();
         using CancellationTokenSource stop = new();
-        TaskCompletionSource<string> package = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<PreparedUpdate> package = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int downloads = 0;
         int renders = 0;
         bool launched = false;
         UpdateRelease latest = fixture.Release();
         UpdateWorkflow workflow = new(
-            (_, _) => Task.FromResult<UpdateRelease?>(latest),
-            (_, _) =>
+            (_, _, _) => Task.FromResult<UpdateRelease?>(latest),
+            (_, _, _, _) =>
             {
                 downloads++;
                 return package.Task;
             },
-            (_, _) =>
+            (_, _, _) =>
             {
                 launched = true;
                 return null;
-            });
+            }, _ => Task.FromResult(true));
         workflow.Changed += () => renders++;
 
         await workflow.RunAsync(true, false, stop.Token);
@@ -73,7 +74,7 @@ public sealed class UpdateWorkflowTests
         await workflow.RunAsync(true, false, stop.Token);
         Assert.Equal(1, downloads);
         stop.Cancel();
-        package.SetResult("offline");
+        package.SetResult(new PreparedUpdate("offline", Stream.Null));
         await first;
 
         Assert.False(launched);
@@ -85,9 +86,10 @@ public sealed class UpdateWorkflowTests
     public async Task ManualCheckReportsErrorsAndReturnsToIdle()
     {
         UpdateWorkflow workflow = new(
-            (_, _) => throw new InvalidOperationException("暂时不可用"),
-            (_, _) => throw new InvalidOperationException(),
-            (_, _) => throw new InvalidOperationException());
+            (_, _, _) => throw new InvalidOperationException("暂时不可用"),
+            (_, _, _, _) => throw new InvalidOperationException(),
+            (_, _, _) => throw new InvalidOperationException(),
+            _ => throw new InvalidOperationException());
 
         await workflow.RunAsync(false, true, default);
         Assert.Null(workflow.Status);

@@ -186,6 +186,9 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
         Toggle(view.OnTop);
         Toggle(view.HighContrast);
         Toggle(view.ShowWealthLevel);
+        Toggle(view.ShowRoomAdmin);
+        Toggle(view.ShowUserTitle);
+        Toggle(view.ShowChatBubble);
         Toggle(view.ShowGiftPrice);
         Assert.Equal("观众", Selected(panel));
         Switch(panel, "主播");
@@ -196,6 +199,9 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
         Assert.False(view.OnTop.IsChecked);
         Assert.True(view.HighContrast.IsChecked);
         Assert.True(view.ShowWealthLevel.IsChecked);
+        Assert.True(view.ShowRoomAdmin.IsChecked);
+        Assert.True(view.ShowUserTitle.IsChecked);
+        Assert.True(view.ShowChatBubble.IsChecked);
         Assert.True(view.ShowGiftPrice.IsChecked);
         Toggle(view.ShowNickname);
         view.FontSlider.Value = 17;
@@ -203,9 +209,15 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
         Switch(panel, "观众");
         Assert.True(view.ShowNickname.IsChecked);
         Assert.False(view.ShowWealthLevel.IsChecked);
+        Assert.False(view.ShowRoomAdmin.IsChecked);
+        Assert.False(view.ShowUserTitle.IsChecked);
+        Assert.False(view.ShowChatBubble.IsChecked);
         Assert.False(view.ShowGiftPrice.IsChecked);
         Click(panel.Reset);
         Assert.True(view.ShowWealthLevel.IsChecked);
+        Assert.True(view.ShowRoomAdmin.IsChecked);
+        Assert.True(view.ShowUserTitle.IsChecked);
+        Assert.True(view.ShowChatBubble.IsChecked);
         Assert.True(view.ShowGiftPrice.IsChecked);
         Assert.True(view.LightMode.IsChecked);
         Assert.Equal(57, view.OpacitySlider.Value);

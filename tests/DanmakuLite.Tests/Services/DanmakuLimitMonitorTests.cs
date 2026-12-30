@@ -9,7 +9,7 @@ namespace DanmakuLite.Tests.Services;
 public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
 {
     [Fact]
-    public void QueriesOnlyOnDemandAndNeverPollsWhenTheRoomIsOffline()
+    public void SignedInEntryPrefetchesOnceAndOnlyAnEditRefreshesTheExpiredLimit()
     {
         ManualClock time = new();
         int queries = 0;
@@ -18,22 +18,26 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
 
         monitor.Request();
         monitor.Attach(101, 0);
+        monitor.UpdateConnection(waitingForPresence: false);
         monitor.Request();
-        monitor.Attach(101, 71);
-        monitor.UpdateConnection(waitingForPresence: false, hasDraft: false);
         Assert.Equal(0, queries);
+
+        monitor.Attach(101, 71);
+        monitor.UpdateConnection(waitingForPresence: false);
+        Assert.Equal(40, monitor.Limit);
+        Assert.Equal(1, queries);
         monitor.Request();
         time.Advance(299_999);
         monitor.Request();
         Assert.Equal(1, queries);
         time.Advance(1);
-        monitor.UpdateConnection(waitingForPresence: false, hasDraft: true);
+        monitor.UpdateConnection(waitingForPresence: false);
         Assert.Equal(1, queries);
         monitor.Request();
         Assert.Equal(80, monitor.Limit);
         monitor.Attach(102, 71);
         Assert.Null(monitor.Limit);
-        monitor.UpdateConnection(waitingForPresence: false, hasDraft: true);
+        monitor.UpdateConnection(waitingForPresence: false);
         Assert.Equal(3, queries);
         Assert.Equal([40, 80, null, 120], results);
     }
@@ -59,7 +63,7 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
         monitor.Request();
         Assert.Equal(2, queries);
         time.Advance(1);
-        monitor.UpdateConnection(waitingForPresence: false, hasDraft: true);
+        monitor.UpdateConnection(waitingForPresence: false);
         Assert.Equal(2, queries);
         monitor.Request();
         Assert.Equal([40, null, 80], results);
@@ -79,12 +83,12 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
             }, results.Add);
 
             monitor.Attach(101, 71);
-            monitor.Request();
+            monitor.UpdateConnection(waitingForPresence: false);
             monitor.Request();
             Assert.Single(calls);
             monitor.Attach(102, 72);
             Assert.True(calls[0].Token.IsCancellationRequested);
-            monitor.Request();
+            monitor.UpdateConnection(waitingForPresence: false);
             Assert.Equal((102L, 72L), (calls[1].Room, calls[1].User));
             pending.SetResult(20);
             await Dispatcher.Yield(DispatcherPriority.Background);
@@ -99,11 +103,11 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
         List<int?> results = [];
         DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult<int?>(++queries), results.Add);
         monitor.Attach(101, 71);
-        monitor.UpdateConnection(waitingForPresence: true, hasDraft: false);
+        monitor.UpdateConnection(waitingForPresence: true);
         monitor.Request();
         using CancellationTokenSource connection = new();
         IProgress<int?> info = monitor.ObservePresence(connection.Token);
-        monitor.UpdateConnection(waitingForPresence: false, hasDraft: true);
+        monitor.UpdateConnection(waitingForPresence: false);
         monitor.Request();
         info.Report(80);
         await Dispatcher.Yield(DispatcherPriority.Background);
@@ -117,15 +121,45 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
     });
 
     [Fact]
-    public void AnUnsuccessfulConnectionAllowsTheDeferredLookup()
+    public Task StartingPresenceCancelsThePrefetchAndIgnoresItsLateResponse() => host.RunTaskAsync(async () =>
+    {
+        TaskCompletionSource<int?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken lookup = default;
+        List<int?> results = [];
+        DanmakuLimitMonitor monitor = new((_, _, token) =>
+        {
+            lookup = token;
+            return pending.Task;
+        }, results.Add);
+
+        monitor.Attach(101, 71);
+        monitor.UpdateConnection(waitingForPresence: false);
+        using CancellationTokenSource connection = new();
+        IProgress<int?> entry = monitor.ObservePresence(connection.Token);
+        Assert.True(lookup.IsCancellationRequested);
+        entry.Report(80);
+        pending.SetResult(20);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Equal([80], results);
+        Assert.Equal(80, monitor.Limit);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnUnsuccessfulConnectionFallsBackOnceEvenWithNoDraft(bool editWhileConnecting)
     {
         int queries = 0;
         DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult<int?>(++queries), _ => { });
         monitor.Attach(101, 71);
-        monitor.UpdateConnection(waitingForPresence: true, hasDraft: false);
-        monitor.Request();
+        monitor.UpdateConnection(waitingForPresence: true);
+        if (editWhileConnecting)
+        {
+            monitor.Request();
+        }
         Assert.Equal(0, queries);
-        monitor.UpdateConnection(waitingForPresence: false, hasDraft: false);
+        monitor.UpdateConnection(waitingForPresence: false);
+        monitor.UpdateConnection(waitingForPresence: false);
         Assert.Equal(1, queries);
     }
 }

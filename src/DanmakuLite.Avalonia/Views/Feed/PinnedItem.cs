@@ -18,6 +18,8 @@ internal sealed class PinnedItem : UserControl
     private readonly TextBlock _tip = Ui.Text("", null, true);
     private readonly Border _bar = new() { CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 2) };
     private readonly Border _gift = new() { Margin = new Thickness(0, 0, 3, 0), Width = 16, Height = 16 };
+    private readonly RowActions _actions = new();
+    private readonly ReadInset _inset;
     private readonly Button _read;
     private readonly Border _content;
     private ChatLine? _line;
@@ -36,17 +38,19 @@ internal sealed class PinnedItem : UserControl
         Grid header = Ui.Row("Auto,*", _gift, _heading);
         StackPanel labels = Ui.Stack(0, header, _preview);
         labels.Margin = new Thickness(4, 0);
+        _inset = new ReadInset(this, left => labels.Margin = new Thickness(4 + left, 0, 4, 0));
         labels.VerticalAlignment = VerticalAlignment.Center;
 
-        Button unpin = Ui.Icon("\uE77A", "取消置顶", () =>
+        Button unpin = RowActions.PinButton(() =>
         {
             if (_line != null)
             {
                 rows.Pin(_line);
             }
         });
-        unpin.Content = Ui.Glyph("\uE77A", 13);
-        unpin.Width = 26;
+        Ui.Hint(unpin, "取消置顶");
+        unpin.Classes.Add("pinned");
+        unpin.Width = 28;
         unpin.Focusable = false;
         _read = Ui.Button("已读", () =>
         {
@@ -56,12 +60,19 @@ internal sealed class PinnedItem : UserControl
             }
         }, "ack");
         _read.FontSize = 12;
-        _read.FontWeight = FontWeight.Normal;
-        _read.Width = 39;
+        _read.Width = 44;
         _read.Focusable = false;
         _read.MinHeight = unpin.MinHeight = 0;
         _read.Height = unpin.Height = 28;
-        _content = new Border { Child = Ui.Row("3,*,Auto,Auto", _bar, labels, _read, unpin) };
+        _bar.HorizontalAlignment = HorizontalAlignment.Left;
+        _bar.Width = 3;
+        _actions.Buttons.Children.Add(_read);
+        _actions.Buttons.Children.Add(unpin);
+        _content = new Border
+        {
+            ClipToBounds = true,
+            Child = new Grid { Children = { _bar, labels, _actions } }
+        };
         Content = _content;
 
         PointerEntered += (_, _) => UpdateInteraction();
@@ -115,6 +126,8 @@ internal sealed class PinnedItem : UserControl
         }
         _menu = false;
         _line = line;
+        _actions.Reset(line != null && IsPointerOver);
+        _inset.Update(line, animate: false);
         if (line != null)
         {
             line.PropertyChanged += Changed;
@@ -126,6 +139,7 @@ internal sealed class PinnedItem : UserControl
     {
         if (e.PropertyName == nameof(ChatLine.IsMarkedRead))
         {
+            _inset.Update(_line, IsPointerOver);
             UpdateRead();
         }
         else if (e.PropertyName == nameof(ChatLine.Translation))
@@ -162,6 +176,7 @@ internal sealed class PinnedItem : UserControl
             }
             _gift.Child = image;
         }
+        _inset.Update(line, animate: false);
         UpdateRead();
     }
 
@@ -181,9 +196,6 @@ internal sealed class PinnedItem : UserControl
     private void UpdateInteraction()
     {
         Background = IsPointerOver || _menu ? _rows.Font.Colors.MessageHover : Brushes.Transparent;
-        // 隐藏已处理的按钮时保留占位，悬停不会令旁边的昵称重新换行。
-        bool show = _line?.IsMarkedRead != true || IsPointerOver;
-        _read.Opacity = show ? 1 : 0;
-        _read.IsHitTestVisible = show;
+        _actions.Hover(IsPointerOver);
     }
 }

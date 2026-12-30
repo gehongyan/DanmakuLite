@@ -11,7 +11,7 @@ internal sealed class ArrivalStrip : ScrollViewer
 {
     private readonly Grid _row;
     private readonly Border _anchor = Badge("主播", "OnMint", "Mint");
-    private readonly Border _level = Badge("", "Gold", "GoldPanel");
+    private readonly WealthIcon _level = new();
     private readonly Run _name = new() { FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _action = new OverlayText { Margin = new Thickness(5, 0, 0, 0) };
     private LiveMessage? _current;
@@ -39,9 +39,6 @@ internal sealed class ArrivalStrip : ScrollViewer
         icon.Bind(Path.StrokeProperty, icon.GetResourceObservable("Mint"));
         _name.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("Mint"));
         _action.Bind(TextBlock.ForegroundProperty, _action.GetResourceObservable("Muted"));
-        _level.BorderThickness = new Thickness(1);
-        _level.Padding = new Thickness(4, 0);
-        _level.Bind(Border.BorderBrushProperty, _level.GetResourceObservable("GoldLine"));
         TextBlock text = new OverlayText
         {
             TextWrapping = TextWrapping.Wrap,
@@ -89,6 +86,9 @@ internal sealed class ArrivalStrip : ScrollViewer
         }
         _current = entry;
         IsVisible = entry != null && !strip;
+        int level = IsVisible && feed.Model.ShowWealthLevel && entry is { IsAnonymous: false }
+            ? entry.WealthLevel : 0;
+        _level.Show(feed.Rows, level);
         if (entry == null)
         {
             _name.Text = _action.Text = "";
@@ -102,12 +102,6 @@ internal sealed class ArrivalStrip : ScrollViewer
         SetHover();
         _name.Text = show.ShowNickname && !string.IsNullOrWhiteSpace(entry.Nickname) ? entry.Nickname : "";
         _anchor.IsVisible = ChatLine.IsFromAnchor(entry, feed.AnchorId);
-        _level.IsVisible = show.ShowWealthLevel && !entry.IsAnonymous && entry.WealthLevel > 0;
-        if (_level.IsVisible && _level.Child is TextBlock level)
-        {
-            level.Text = $"Lv.{entry.WealthLevel}";
-            Ui.Hint(_level, $"消费等级 {entry.WealthLevel} 级");
-        }
 
         bool unnamed = string.IsNullOrEmpty(_name.Text) && !_anchor.IsVisible;
         _action.Text = entry.Event == LiveEventKind.GuardEntry

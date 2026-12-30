@@ -1,12 +1,16 @@
 using DanmakuLite.Desktop.Controls.Images;
+using DanmakuLite.Presentation;
 
 namespace DanmakuLite.Desktop.Rendering;
 
-// 每个可见容器拥有一份排版结果。读状态和鼠标悬停只重画底色与按钮。
+// 每个可见容器拥有一份排版结果。悬停不改变排版宽度，读状态只影响左侧标记。
 internal sealed class MessageDocument : IDisposable
 {
     private const double Gap = 6;
     private readonly MessageParagraph _main;
+    private readonly WealthRun? _wealth;
+    private readonly TitleRun? _title;
+    private readonly BubbleDrawing? _bubble;
     private readonly MessageParagraph? _time;
     private readonly MessageParagraph? _body;
     private readonly MessageParagraph? _tag;
@@ -25,6 +29,13 @@ internal sealed class MessageDocument : IDisposable
 
     internal ChatLine Line { get; }
     internal bool Reusable { get; }
+    internal void SetRepaint(Action? repaint)
+    {
+        _wealth?.SetRepaint(repaint);
+        _title?.SetRepaint(repaint);
+        _bubble?.SetRepaint(repaint);
+    }
+
     internal EmoteRun? ImageAt(Point position) => _main.ImageAt(position);
 
     internal MessageDocument(ChatLine line, FeedTypography font, ImageCache images, Action repaint)
@@ -33,11 +44,23 @@ internal sealed class MessageDocument : IDisposable
         Reusable = line.Translation == null && line.Text.Length <= 512 && line.Nickname.Length <= 64
             && line.Medal?.GuardIcon == null && line.GiftIconUrl == null && line.Emoticons is not { Count: > 0 };
         _colors = font.Colors;
-        _main = MessageContent.Compose(line, font, images, repaint);
         ChatViewModel show = font.Display;
-        if (show.ShowTime && line.Kind != MessageKind.SuperChat)
+        if (show.ShowWealthLevel && line.WealthLevel > 0)
         {
-            _time = new MessageParagraph(font.Meta);
+            _wealth = new WealthRun(line.WealthLevel, font, images, repaint);
+        }
+        if (show.ShowUserTitle && line.Title is { } title)
+        {
+            _title = new TitleRun(title, font, images, repaint);
+        }
+        if (show.ShowChatBubble && line.Kind == MessageKind.Chat && BubbleStyle.Resolve(line.Decoration) is { } art)
+        {
+            _bubble = new BubbleDrawing(art, images, repaint);
+        }
+        _main = MessageContent.Compose(line, font, images, repaint, _wealth, _title);
+        if (show.ShowTime)
+        {
+            _time = new MessageParagraph(font.Timestamp);
             _time.Add(line.Time);
         }
         if (line.Kind == MessageKind.SuperChat)
@@ -100,15 +123,40 @@ internal sealed class MessageDocument : IDisposable
         return _height;
     }
 
+    // 先排时间和发送者，再将两者作为一个整体放进普通行、礼物或 SC 标题。
+    private Size MeasureSender(double width)
+    {
+        _time?.Measure(width);
+        double timeWidth = _time?.Width ?? 0;
+        double timeHeight = _time?.Height ?? 0;
+        double indent = _time == null || _main.Empty ? 0 : timeWidth + MessageMetrics.TimeGap;
+        bool stacked = indent > 0 && width - indent < MessageMetrics.MinimumBodyWidth;
+        if (stacked)
+        {
+            indent = 0;
+        }
+        _main.Measure(width - indent);
+        double height = stacked ? timeHeight + MessageMetrics.TimeLineGap + _main.Height
+            : Math.Max(timeHeight, _main.Height);
+        double top = stacked ? timeHeight + MessageMetrics.TimeLineGap : (height - _main.Height) / 2;
+        _sender = new Point(indent, top);
+        _timestamp = new Point(0, stacked || _time == null ? 0
+            : Math.Max(0, top + _main.FirstLineCenter - timeHeight / 2));
+        return new Size(Math.Max(timeWidth, indent + _main.Width), height);
+    }
+
+    private void PositionSender(double left, double top)
+    {
+        Vector offset = new(left, top);
+        _sender += offset;
+        _timestamp += offset;
+    }
+
     private double MeasurePlain()
     {
-        double inner = Math.Max(1, _width - 7);
-        _time?.Measure(inner);
-        _timestamp = new Point(2, 6);
-        double indent = _time == null ? 0 : _time.Width + 3;
-        _main.Measure(inner - indent);
-        _sender = new Point(2 + indent, 3);
-        return 6 + Math.Max(_main.Height, _time == null ? 0 : _time.Height + 3);
+        Size sender = MeasureSender(Math.Max(1, _width - 7 - (_bubble?.CornerInset ?? 0)));
+        PositionSender(2, 3);
+        return 6 + sender.Height;
     }
 
     private double MeasureSuperChat()
@@ -118,17 +166,18 @@ internal sealed class MessageDocument : IDisposable
         double inner = Math.Max(1, _width - 3 - 2 * left);
         _tag?.Measure(inner);
         _price?.Measure(inner);
-        _main.Measure(inner);
+        Size sender = MeasureSender(inner);
         _body?.Measure(inner);
         double tag = _tag?.Width ?? 0;
         double amount = _price?.Width ?? 0;
         double first = tag + amount + (tag > 0 && amount > 0 ? Gap : 0);
         bool wrapPrice = first > inner;
-        bool wrapSender = !_main.Empty && first > 0 && (first + Gap + _main.Width > inner || _main.Multiline);
+        bool wrapSender = sender.Width > 0 && first > 0
+            && (first + Gap + sender.Width > inner || _main.Multiline || _sender.Y > 0);
         double row = wrapPrice ? _tag?.Height ?? 0 : Math.Max(_price?.Height ?? 0, _tag?.Height ?? 0);
         if (!wrapSender)
         {
-            row = Math.Max(row, _main.Height);
+            row = Math.Max(row, sender.Height);
         }
 
         _label = new Point(left, top + (row - (_tag?.Height ?? 0)) / 2);
@@ -139,12 +188,12 @@ internal sealed class MessageDocument : IDisposable
         }
         if (wrapSender)
         {
-            _sender = new Point(left, top + row + 3);
-            row += 3 + _main.Height;
+            PositionSender(left, top + row + 3);
+            row += 3 + sender.Height;
         }
         else
         {
-            _sender = new Point(left + (tag == 0 ? 0 : tag + Gap), top + (row - _main.Height) / 2);
+            PositionSender(left + (tag == 0 ? 0 : tag + Gap), top + (row - sender.Height) / 2);
         }
 
         _detail = new Point(left, top + row + (row > 0 ? 4 : 0));
@@ -157,20 +206,14 @@ internal sealed class MessageDocument : IDisposable
         const double top = 9;
         double inner = Math.Max(1, _width - 3 - 2 * left);
         bool narrow = inner < 200;
-        _time?.Measure(inner);
         _price?.Measure(Math.Min(narrow ? 222 : 112, inner));
-        double timeWidth = _time == null ? 0 : _time.Width + 3;
         double priceWidth = _price == null ? 0 : _price.Width + Gap;
-        double timeHeight = _time == null ? 0 : _time.Height + 3;
-        _main.Measure(narrow ? inner : inner - timeWidth - priceWidth);
+        Size sender = MeasureSender(narrow ? inner : Math.Max(1, inner - priceWidth));
         double priceHeight = _price?.Height ?? 0;
-        double row = narrow ? timeHeight + _main.Height + priceHeight
-            : Math.Max(timeHeight, Math.Max(_main.Height, priceHeight));
-        _timestamp = new Point(left, top + 3);
-        _sender = narrow ? new Point(left, top + timeHeight)
-            : new Point(left + timeWidth, top + (row - _main.Height) / 2);
+        double row = narrow ? sender.Height + priceHeight : Math.Max(sender.Height, priceHeight);
+        PositionSender(left, narrow ? top : top + (row - sender.Height) / 2);
         _amount = new Point(left + inner - (_price?.Width ?? 0),
-            narrow ? _sender.Y + _main.Height : top + (row - priceHeight) / 2);
+            narrow ? top + sender.Height : top + (row - priceHeight) / 2);
 
         if (_body != null)
         {
@@ -201,6 +244,11 @@ internal sealed class MessageDocument : IDisposable
             Rect card = new(.5, 3.5, Math.Max(0, _width - 4), _height - 7);
             context.DrawRectangle(_colors.GoldPanel, _outline, card, 9, 9);
         }
+        else if (_bubble != null)
+        {
+            Rect background = new(0, 1, Math.Max(0, _width - 3), _height - 2);
+            _bubble.Draw(context, background, Line.CanMarkRead && !Line.IsMarkedRead);
+        }
         _time?.Draw(context, _timestamp, outline);
         _tag?.Draw(context, _label, outline);
         _main.Draw(context, _sender, outline);
@@ -211,6 +259,7 @@ internal sealed class MessageDocument : IDisposable
 
     public void Dispose()
     {
+        _bubble?.Dispose();
         _main.Dispose();
         _tag?.Dispose();
         _body?.Dispose();

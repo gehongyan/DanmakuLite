@@ -137,7 +137,9 @@ public sealed class MessageRowTests(WpfTestHost host)
         view.UpdateLayout();
         ListBox feed = view.Workspace.For(FeedGroup.Gift).Feed;
         ListBoxItem container = Assert.IsType<ListBoxItem>(feed.ItemContainerGenerator.ContainerFromIndex(0));
-        Button pin = Assert.IsType<Button>(container.Template.FindName("PinMessage", container));
+        RowActions actions = Assert.IsType<RowActions>(VisualTreeProbe.Find<RowActions>(container));
+        Button pin = Assert.Single(actions.Children.OfType<Button>(), button => button.Name == "PinMessage");
+        RowActionProbe.Hover(pin, true);
         pin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         view.UpdateLayout();
 
@@ -145,7 +147,7 @@ public sealed class MessageRowTests(WpfTestHost host)
         PinnedStrip strip = Assert.IsType<PinnedStrip>(view.Workspace.For(FeedGroup.Gift).Content.Children[0]);
         HeaderedContentControl card = Assert.IsType<HeaderedContentControl>(Assert.Single(strip.PinnedRows.Children));
         MessageRow copy = Assert.IsType<MessageRow>(VisualTreeHelper.GetChild(card, 0));
-        DockPanel pending = Assert.IsType<DockPanel>(card.Template.FindName("PinRow", card));
+        Grid pending = Assert.IsType<Grid>(card.Template.FindName("PinRow", card));
         Move(copy, true);
         CheckHover(copy, true);
         CheckHover(original, false);

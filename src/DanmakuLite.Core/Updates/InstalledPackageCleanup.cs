@@ -1,29 +1,35 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Security;
+using DanmakuLite.Delta;
 using Microsoft.Win32;
 
 namespace DanmakuLite.Updates;
 
 internal static class InstalledPackageCleanup
 {
-    private const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DanmakuLite";
+    internal const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DanmakuLite";
 
     internal static void Schedule(CancellationToken token)
     {
         // 测试宿主和预览构建不参与正式版的清理。
-        if (Assembly.GetEntryAssembly() != typeof(AppVersion).Assembly
-            || UpdateRelease.ParseStableVersion(AppVersion.Display) is not { } current)
+        if (UpdateRelease.ParseStableVersion(AppVersion.Display) is not { } current)
         {
             return;
         }
 
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
             try
             {
+                // 试启动期间注册表仍指向旧版本，等启动器完成提交后再识别安装记录。
+                await Task.Delay(TimeSpan.FromSeconds(2), token).ConfigureAwait(false);
+                if (InstalledLayout.Find() != null)
+                {
+                    RemoveOlder(UpdatePackageCache.Folder, current, token);
+                    return;
+                }
                 using RegistryKey? key = Registry.CurrentUser.OpenSubKey(Registration);
                 if (key != null && IsInstalled(Environment.ProcessPath, current,
                     key.GetValue("InstallLocation") as string, key.GetValue("DisplayVersion") as string))
@@ -54,6 +60,27 @@ internal static class InstalledPackageCleanup
             AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System
                 | FileAttributes.ReadOnly
         };
+        foreach (string path in Directory.EnumerateFiles(directory, "DanmakuLite-*-win-x64.dldelta", options))
+        {
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            try
+            {
+                if (IsAppliedPatch(path, current))
+                {
+                    UpdatePackageCache.CheckPath(path);
+                    File.Delete(path);
+                }
+            }
+            catch (Exception error) when (CanSkip(error))
+            {
+                // 下载或更新仍在使用的补丁留待下次启动再清理。
+            }
+        }
+
         foreach (string path in Directory.EnumerateFiles(directory, "DanmakuLite-*-win-x64-Setup.exe", options))
         {
             if (token.IsCancellationRequested)
@@ -80,9 +107,25 @@ internal static class InstalledPackageCleanup
         }
     }
 
+    private static bool IsAppliedPatch(string path, Version current)
+    {
+        string name = Path.GetFileName(path);
+        string[] fields = name.Split('-');
+        if (fields.Length != 8 || UpdateRelease.ParseStableVersion(fields[1]) is not { } target || target > current
+            || UpdateRelease.ParseStableVersion(fields[5]) is not { } from || from >= target
+            || !UpdateChannel.All.Any(channel => channel.DeltaName(target, from) == name))
+        {
+            return false;
+        }
+
+        UpdatePackageCache.CheckPath(path);
+        using FileStream file = File.OpenRead(path);
+        return DeltaPackage.HasHeader(file);
+    }
+
     internal static bool IsOlderInstaller(string fileName, string? productVersion, Version current) =>
         UpdateRelease.ParseStableVersion(productVersion) is { } version && version < current
-        && fileName == UpdateRelease.InstallerName(version);
+        && UpdateChannel.All.Any(channel => fileName == channel.InstallerName(version));
 
     private static bool CanSkip(Exception error) =>
         error is IOException or UnauthorizedAccessException or SecurityException or Win32Exception

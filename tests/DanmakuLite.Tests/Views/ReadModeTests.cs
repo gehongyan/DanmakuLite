@@ -253,8 +253,7 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal("已读", undo.Content);
         Assert.NotNull(undo.ContentTemplate);
         Assert.Single(Elements<System.Windows.Shapes.Path>(undo), icon => icon.Name == "ReceiptCheck");
-        Assert.Equal(Visibility.Hidden, undo.Visibility);
-        Assert.Equal(1d, undo.Opacity);
+        RowActionProbe.AssertHidden(undo);
         ContentPresenter body = Assert.Single(Elements<ContentPresenter>(view.Feed), item =>
             item.Name == "MessageBody");
         Border row = Assert.Single(Elements<Border>(view.Feed), item => item.Name == "Row");
@@ -262,6 +261,8 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Equal(Visibility.Hidden, stripe.Visibility);
         Assert.Equal(0, body.TranslatePoint(default, row).X);
         Size previousSize = row.RenderSize;
+        double fullWidth = body.ActualWidth;
+        Assert.Equal(row.ActualWidth, fullWidth, 2);
         Point previousButton = undo.TranslatePoint(default, row);
         Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(row.Background).Color);
         Assert.Equal(1d, body.Opacity);
@@ -270,10 +271,12 @@ public sealed class ReadModeTests(WpfTestHost host)
         Assert.Same(row.FindResource("PendingPanel"), row.Background);
         Assert.Equal(Visibility.Visible, stripe.Visibility);
         Assert.Equal(7, body.TranslatePoint(default, row).X);
+        Assert.Equal(fullWidth - 7, body.ActualWidth, 2);
+        Assert.Equal(fullWidth, body.TranslatePoint(new Point(body.ActualWidth, 0), row).X, 2);
         Assert.Equal(previousSize, row.RenderSize);
         Assert.Equal(previousButton, undo.TranslatePoint(default, row));
         Assert.Same(row.FindResource("Gold"), stripe.Background);
-        Assert.Equal(Visibility.Visible, undo.Visibility);
+        RowActionProbe.AssertHidden(undo);
         Assert.Null(undo.ContentTemplate);
         Assert.Equal(1d, body.Opacity);
         Assert.Equal(1, category.Unread);

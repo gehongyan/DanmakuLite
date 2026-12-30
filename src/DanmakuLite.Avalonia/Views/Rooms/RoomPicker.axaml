@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="DanmakuLite.Desktop.Views.Rooms.RoomPicker"
              x:ClassModifier="internal">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="12,12,12,8">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="12,12,12,8">
         <Border Classes="field">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                 <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
@@ -45,6 +45,8 @@
                 </StackPanel>
             </ScrollViewer>
         </Panel>
+        <Button Name="UpdateNotice" Grid.Row="5" Classes="link" IsVisible="False"
+                HorizontalAlignment="Center" />
         <Button Name="More" Grid.Row="4" Classes="link" Content="加载更多" />
         <Button Name="ReLogin" Grid.Row="4" Classes="link" IsVisible="False" Content="重新扫码登录" />
     </Grid>

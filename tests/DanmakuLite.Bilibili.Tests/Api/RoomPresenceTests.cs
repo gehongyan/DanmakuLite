@@ -43,6 +43,28 @@ public sealed class RoomPresenceTests
     }
 
     [Fact]
+    public async Task LimitLookupAfterEntryRequestsNoFurtherEffectOrPresence()
+    {
+        ApiHandler handler = new();
+        handler.Queue(Navigation);
+        QueueSignedEntry(handler);
+        using BilibiliClient client = handler.SignedIn();
+        await RunUntilLastDelayAsync(handler, client, 3, 60);
+
+        handler.Queue((request, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            AssertAccount(request, "test-csrf");
+            Assert.Equal($"{RoomApi}getInfoByUser?room_id={RoomId}&not_mock_enter_effect=1",
+                request.RequestUri?.AbsoluteUri);
+            return Task.FromResult(ApiHandler.Reply(UserInfo));
+        });
+
+        Assert.Null(await client.GetDanmakuLimitAsync(RoomId, 789, default));
+        Assert.Equal(4, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task EntrySharesTheLimitWithoutAnAdditionalRequest()
     {
         ApiHandler handler = new();
@@ -307,7 +329,7 @@ public sealed class RoomPresenceTests
                 query.Keys.Order(StringComparer.Ordinal));
             Assert.Equal("8765432109", query["room_id"]);
             Assert.Equal("0", query["from"]);
-            Assert.Equal("1", query["not_mock_enter_effect"]);
+            Assert.Equal("0", query["not_mock_enter_effect"]);
             Assert.Equal("0.0", query["web_location"]);
             return Task.FromResult(refreshedCsrf is null
                 ? ApiHandler.Reply(UserInfo)

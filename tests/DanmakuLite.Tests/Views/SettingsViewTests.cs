@@ -7,6 +7,7 @@ using DanmakuLite.Models;
 using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Captions;
 using DanmakuLite.Speech;
+using DanmakuLite.Updates;
 using DanmakuLite.Views;
 
 namespace DanmakuLite.Tests.Views;
@@ -30,7 +31,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         view.UpdateLayout();
         Assert.Equal(Visibility.Visible, view.MessageDisplayOptions.Visibility);
         CheckBox[] switches = view.MessageDisplayOptions.Children.OfType<CheckBox>().ToArray();
-        Assert.Equal(13, switches.Length);
+        Assert.Equal(16, switches.Length);
         Assert.Equal([view.ShowTime], switches.Where(item => item.IsChecked != true));
 
         int changes = 0;
@@ -48,6 +49,15 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Toggle(view.ShowMedals);
         Assert.False(view.ShowMedalLevel.IsEnabled);
         Assert.False(view.ShowGuardIcon.IsEnabled);
+        Toggle(view.ShowRoomAdmin);
+        Assert.False(settings.ShowRoomAdmin);
+        Assert.True(settings.ShowUserTitle);
+        Assert.True(settings.ShowChatBubble);
+        Toggle(view.ShowUserTitle);
+        Assert.False(settings.ShowUserTitle);
+        Assert.True(settings.ShowChatBubble);
+        Toggle(view.ShowChatBubble);
+        Assert.False(settings.ShowChatBubble);
         Toggle(view.ShowWealthLevel);
         Assert.False(settings.ShowWealthLevel);
         Assert.True(settings.ShowTime);
@@ -70,7 +80,7 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Toggle(view.ShowBlindBox);
         Toggle(view.ShowSuperChatLabel);
         Toggle(view.ShowSuperChatPrice);
-        Assert.Equal(14, changes);
+        Assert.Equal(17, changes);
         Assert.False(settings.ShowGuardIcon);
         Assert.False(settings.ShowEmoticons);
         Assert.False(settings.ShowGiftIcon);
@@ -100,6 +110,40 @@ public sealed class SettingsViewTests(WpfTestHost host)
         Click(view.RepositoryButton);
         Assert.Equal(repository, Assert.Single(requests));
         Assert.False(view.UpdateAction.IsEnabled);
+    });
+
+    [Fact]
+    public Task SwitchingRequiresASeparateActionAndResetsWhenReopened() => host.RunAsync(() =>
+    {
+        SettingsView view = new();
+        view.Open(new AppSettings(), null, true);
+        List<UpdateChannel> requests = [];
+        view.ChannelRequested += requests.Add;
+        Assert.Equal(Visibility.Collapsed, view.ChannelPanel.Visibility);
+        Click(view.ChannelAction);
+        Assert.Equal(Visibility.Visible, view.ChannelPanel.Visibility);
+        Assert.True(view.ChannelWpf.IsChecked);
+        Assert.True(view.ChannelFramework.IsChecked);
+        Assert.False(view.ApplyChannel.IsEnabled);
+        foreach (RadioButton option in new[] { view.ChannelAvalonia, view.ChannelStandalone })
+        {
+            option.IsChecked = true;
+            option.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+        Assert.Empty(requests);
+        Assert.Equal(UpdateChannel.AvaloniaStandalone.Requirement, view.ChannelHint.Text);
+        view.ShowUpdate("正在下载", busy: true);
+        Assert.False(view.ChannelAction.IsEnabled);
+        Assert.False(view.ApplyChannel.IsEnabled);
+        view.ShowUpdate("检查更新");
+        Assert.True(view.ApplyChannel.IsEnabled);
+        Click(view.ApplyChannel);
+        Assert.Same(UpdateChannel.AvaloniaStandalone, Assert.Single(requests));
+        Click(view.ChannelAction);
+        Click(view.ChannelAction);
+        Assert.False(view.ApplyChannel.IsEnabled);
+        Assert.True(view.ChannelWpf.IsChecked);
+        Assert.True(view.ChannelFramework.IsChecked);
     });
 
     [Fact]

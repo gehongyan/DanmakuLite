@@ -2,7 +2,7 @@
 
 一个可以置顶的 Windows 桌面弹幕姬。把直播间的弹幕、礼物和醒目留言（SC）放在手边，缩成迷你模式也能发弹幕、选表情和回看字幕。
 
-**[国内镜像下载 v0.3.5 · Windows x64][mirror]** · [GitHub 最新版][releases]
+**[下载浮幕 v0.4.0 · Windows x64](#开始使用)** · [GitHub 最新版][releases]
 
 [使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
 
@@ -15,8 +15,15 @@
 
 ## 开始使用
 
-1. 在 **Windows x64** 上安装 [.NET 10 桌面运行时（Desktop Runtime x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)。缺少运行时时，安装程序会提示打开下载页。
-2. 从[国内镜像][mirror]或 [GitHub Releases][releases] 下载 Windows x64 安装包，按向导安装。
+选择一个 Windows x64 安装包。两款客户端共用账号和设置，可在「设置 → 更新与关于 → 安装通道」切换。
+
+| v0.4.0 国内镜像 | 依赖框架版 | 自包含版 |
+| --- | --- | --- |
+| WPF | [下载 WPF 依赖框架版][wpf-fdd] | [下载 WPF 自包含版][wpf-scd] |
+| Avalonia | [下载 Avalonia 依赖框架版][avalonia-fdd] | [下载 Avalonia 自包含版][avalonia-scd] |
+
+1. 从上表或 [GitHub Releases][releases] 下载安装包。**已有浮幕可直接检查更新，无需先卸载。**
+2. WPF 依赖框架版需要 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)，Avalonia 依赖框架版需要 .NET 10 运行时 x64 或桌面运行时。免装运行时可选自包含版。[查看安装说明](docs/usage.md#安装)
 3. 输入房间号、直播链接或主播名。扫码登录后可以浏览关注、发弹幕和使用当前房间已解锁的表情。
 
 浮幕是独立开发的非官方客户端，与哔哩哔哩无隶属关系。直播间权限、平台接口和网络环境都可能影响可用性。
@@ -28,7 +35,7 @@
 <img src="design/native-review.png" alt="迷你模式下的字幕回看、弹幕计数和表情按钮" width="336">
 
 - **看直播时**，点主播头像打开直播间，点主播名切房，右击主播名可复制链接或房间号。拖动弹幕区移动小窗。
-- **辨认主播时**，主播本人发的弹幕和能确认由本人发起的活动会带「主播」标记。「消费等级」默认开启，在粉丝牌前显示 B 站提供的等级。
+- **辨认主播时**，主播本人发的弹幕和能确认由本人发起的活动会带「主播」标记。「消费等级」默认开启，在粉丝牌前显示 B 站提供的等级图标。可在「设置 → 消息显示」分别开关房管标记、头衔标志和特殊底纹。
 - **右击消息时**，有操作菜单的消息行会在悬停时显示淡底色。打开菜单后，鼠标移到菜单上仍能看清选中了哪条消息。
 - **调整外观时**，可分别设置背景和前景的不透明度。高对比文字和描边也跟随前景不透明度。配色可以跟随系统或窗口背后的画面，也可以固定为深色或浅色。
 - **回看消息时**，向上滚动鼠标滚轮可暂停当前栏的自动跟随，滚回底部后直接显示最新消息。在「设置 → 外观 → 动画效果」选择「关闭」「自动」或「强制开启」。默认的「自动」在远程桌面下会停用动画。
@@ -55,9 +62,9 @@
 
 右击弹幕或 SC 可以复制原文。对于带有用户的消息，还可复制昵称、复制主页链接或打开个人主页。礼物、进场和关注等通知只提供用户操作。[查看消息显示选项](docs/usage.md#消息显示)
 
-悬停消息并点击图钉，可在对应面板顶部保留一份，原消息留在原位并常显图钉。SC 撤回会单独提示，保留原文和置顶。当前房间最多同时置顶 **50 条**，收起时显示最后置顶的一条，点「展开」可回看。开启「仅看未读」后，已读的置顶消息仍会保留。[查看消息置顶规则](docs/usage.md#消息置顶)
+悬停消息并点击图钉，可在对应面板顶部保留一份，原消息留在原位。已读和图钉按钮仅在悬停时浮现，不挤占正文宽度。SC 撤回会单独提示，保留原文和置顶。当前房间最多同时置顶 **50 条**，收起时显示最后置顶的一条，点「展开」可回看。开启「仅看未读」后，已读的置顶消息仍会保留。[查看消息置顶规则](docs/usage.md#消息置顶)
 
-待处理消息高亮显示，标为已读后恢复普通亮度。悬停可撤销已读。「全部」和对应分类共用已读状态。标题栏快捷菜单中的「当前已读」只处理当前标签，面板和浮窗的「一键已读」只处理本面板。没有手动已读项目和待处理消息时，按钮会自动收起。关闭某一分类的所有事件后，对应标签、拖动入口和空面板也会收起。要一次读完所有分类和浮窗，可用标题栏的「全部已读」。
+待处理消息有高亮底色和左侧标记。悬停后可标为已读，也可撤销已读。「全部」和对应分类共用已读状态。标题栏快捷菜单中的「当前已读」只处理当前标签，面板和浮窗的「一键已读」只处理本面板。没有手动已读项目和待处理消息时，按钮会自动收起。关闭某一分类的所有事件后，对应标签、拖动入口和空面板也会收起。要一次读完所有分类和浮窗，可用标题栏的「全部已读」。
 
 「设置 → 直播事件」中，每项都能单独选择静默、显示即已读或手动已读。点漏斗「仅看未读」可只看待手动处理的消息。开启重要消息保留后，设为手动已读的礼物、SC 和大航海即使离开最近 500 条也可继续处理，最多保留 1,000 条此类未读消息。[查看已读模式](docs/usage.md#已读模式)
 
@@ -115,17 +122,18 @@
 
 ## 更新
 
-默认在启动后及每 6 小时检查一次，可在「设置 → 更新与关于」关闭。点「更新至」下载完整安装包，确认后安装并重启。单文件版在没有安装记录时打开安装向导。更新源优先使用阿里云 OSS，失败时回退到 GitHub Releases。客户端验证清单的 ECDSA 签名和安装包的 SHA-256。详见[更新与卸载](docs/usage.md#更新与卸载)。
+在「设置 → 更新与关于 → 安装通道」可切换 WPF 和 Avalonia，也可在依赖框架和自包含之间切换。四种组合共用一个安装位置、账号和设置。切换会下载完整包，同一版本也可以切换。
 
-头像、礼物和表情图片可在重启后复用。在「设置 → 更新与关于」点「清除缓存」可释放图片占用的磁盘空间，保留登录、设置和字幕模型。[查看图片缓存说明](docs/usage.md#图片缓存)
+默认在启动后及每 6 小时检查当前通道的新版本。确认后，浮幕优先使用适用的增量包，补丁不可用时自动改用完整安装包。已安装的浮幕会在新版本通过启动检查后才移除旧程序，首次试启动失败会自动恢复。详见[更新与卸载](docs/usage.md#更新与卸载)。
+
+头像、礼物、表情、粉丝牌、消费等级、头衔和气泡图片可在重启后复用。在「设置 → 更新与关于」点「清除缓存」可释放图片占用的磁盘空间，保留登录、设置和字幕模型。[查看图片缓存说明](docs/usage.md#图片缓存)
 
 升级时保留个人数据。卸载页默认勾选「同时清除浮幕数据」，如需保留数据以便重装，请取消勾选。
 
 ## Avalonia 本地预览
 
-上方的安装包和自动更新适用于 WPF 客户端。仓库另有 [Avalonia 客户端](src/DanmakuLite.Avalonia)，
-目前面向 Windows x64，使用 .NET 10 运行时。已有 .NET 10 桌面运行时即可直接运行。
-预览版使用[自定义控件主题](src/DanmakuLite.Avalonia/Themes)，按钮、开关和面板沿用 WPF 的交互样式。
+[Avalonia 客户端](src/DanmakuLite.Avalonia) 也可以从源码独立预览。
+它使用[自定义控件主题](src/DanmakuLite.Avalonia/Themes)，按钮、开关和面板沿用 WPF 的交互样式。
 文字和表情由 Avalonia 原生排版绘制，开启「高对比文字」后会在字形后方加上描边。
 
 安装 .NET 10 SDK 后，可在仓库根目录从源码启动或生成本地预览包。
@@ -138,7 +146,7 @@ dotnet run --project src/DanmakuLite.Avalonia -c Release -- --demo
 - 解压 `artifacts` 内生成的预览包，图形库 DLL 与主程序放在同一个目录。
 - 双击 `离线演示.cmd` 预览模拟房间、收发、分栏和字幕。演示不连接平台、不读写账号和设置，可以与 WPF 同时打开。
 - 退出 WPF 后运行 `DanmakuLite.Avalonia.exe` 即可正常使用。两端共用本机账号、偏好和单实例入口，
-  启动第二个普通实例会唤回原窗口。预览版的「发布记录」只打开项目页面。
+  启动第二个普通实例会唤回原窗口。解压运行的版本不使用增量更新。
 
 ## 本地构建
 
@@ -166,5 +174,8 @@ WPF 单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。
 
 平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
 
-[mirror]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.3.5-win-x64-Setup.exe
+[wpf-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-win-x64-Setup.exe
+[wpf-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-wpf-scd-win-x64-Setup.exe
+[avalonia-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-avalonia-fdd-win-x64-Setup.exe
+[avalonia-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.0-avalonia-scd-win-x64-Setup.exe
 [releases]: https://github.com/gehongyan/DanmakuLite/releases/latest

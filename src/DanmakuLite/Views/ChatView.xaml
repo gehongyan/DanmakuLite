@@ -23,49 +23,31 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <ControlTemplate x:Key="PinOnlyRow" TargetType="ListBoxItem">
+            <messages:MessageRow>
+                <Grid Background="Transparent" ClipToBounds="True">
+                    <ContentPresenter/>
+                    <messages:RowActions>
+                        <Button x:Name="PinMessage" Style="{StaticResource PinAction}"
+                                Width="28" Height="26" Click="PinMessageClick"/>
+                    </messages:RowActions>
+                </Grid>
+            </messages:MessageRow>
+        </ControlTemplate>
         <Style x:Key="PinnableRow" TargetType="ListBoxItem" BasedOn="{StaticResource PlainRow}">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem" d:DataContext="{d:DesignInstance vm:ChatLine}">
-                        <messages:MessageRow>
-                            <!-- 保留按钮的位置，鼠标移入时正文不会因此重新换行。 -->
-                            <Button x:Name="PinMessage"
-                                Style="{StaticResource IconButton}"
-                                DockPanel.Dock="Right"
-                                Visibility="Hidden"
-                                FontSize="12"
-                                Width="24" Height="26" MinHeight="0"
-                                VerticalAlignment="Center"
-                                ToolTip="置顶这条消息"
-                                AutomationProperties.Name="置顶这条消息"
-                                Content="&#xE718;"
-                                Click="PinMessageClick"
-                                Focusable="False"/>
-                            <ContentPresenter/>
-                        </messages:MessageRow>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="PinMessage" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="PinMessage" Property="Foreground" Value="{DynamicResource Mint}"/>
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
-                                <Setter TargetName="PinMessage" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="PinMessage"
-                                    Property="Background"
-                                    Value="{DynamicResource GoldPanel}"/>
-                                <Setter TargetName="PinMessage" Property="Foreground" Value="{DynamicResource Gold}"/>
-                                <Setter TargetName="PinMessage" Property="ToolTip" Value="已置顶，点击取消"/>
-                                <Setter TargetName="PinMessage" Property="AutomationProperties.Name" Value="取消置顶"/>
-                            </DataTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Style.Triggers>
+                <!-- 手动行在同一操作区内排列已读和图钉，普通行只需要图钉。 -->
+                <DataTrigger Binding="{Binding CanMarkRead}" Value="False">
+                    <Setter Property="Template" Value="{StaticResource PinOnlyRow}"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="When" TargetType="TextBlock" d:DataContext="{d:DesignInstance vm:ChatLine}">
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Margin" Value="0,3,3,0"/>
+            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, Courier New"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="Text" Value="{Binding Time}"/>
             <Setter Property="Visibility"
                 Value="{Binding ShowTime, Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}"/>
@@ -73,6 +55,8 @@
         <Style x:Key="Message" TargetType="controls:MessageText">
             <Setter Property="ShowNickname" Value="{Binding ShowNickname, Source={StaticResource ChatOptions}}"/>
             <Setter Property="ShowWealthLevel" Value="{Binding ShowWealthLevel, Source={StaticResource ChatOptions}}"/>
+            <Setter Property="ShowRoomAdmin" Value="{Binding ShowRoomAdmin, Source={StaticResource ChatOptions}}"/>
+            <Setter Property="ShowUserTitle" Value="{Binding ShowUserTitle, Source={StaticResource ChatOptions}}"/>
             <Setter Property="ShowMedals" Value="{Binding ShowMedals, Source={StaticResource ChatOptions}}"/>
             <Setter Property="ShowMedalLevel" Value="{Binding ShowMedalLevel, Source={StaticResource ChatOptions}}"/>
             <Setter Property="ShowGuardIcon" Value="{Binding ShowGuardIcon, Source={StaticResource ChatOptions}}"/>
@@ -80,19 +64,20 @@
             <Setter Property="ShowGiftIcon" Value="{Binding ShowGiftIcon, Source={StaticResource ChatOptions}}"/>
         </Style>
         <DataTemplate x:Key="Chat" DataType="{x:Type vm:ChatLine}">
-            <DockPanel Margin="2,3,5,3">
+            <controls:TimestampPanel Margin="2,3,5,3"
+                ShowChatBubble="{Binding ShowChatBubble, Source={StaticResource ChatOptions}}">
                 <TextBlock Style="{StaticResource When}"/>
                 <controls:ChatBody Options="{StaticResource ChatOptions}"
                                    NicknameBrush="{DynamicResource Muted}"
                                    RichStyle="{StaticResource Message}"
                                    Translation="{Binding Translation}"/>
-            </DockPanel>
+            </controls:TimestampPanel>
         </DataTemplate>
         <DataTemplate x:Key="Interaction" DataType="{x:Type vm:ChatLine}">
-            <DockPanel Margin="2,3,5,3">
+            <controls:TimestampPanel Margin="2,3,5,3">
                 <TextBlock Style="{StaticResource When}"/>
                 <controls:MessageText Style="{StaticResource Message}"/>
-            </DockPanel>
+            </controls:TimestampPanel>
         </DataTemplate>
         <Style x:Key="GiftAmount" TargetType="TextBlock">
             <Setter Property="Margin" Value="7,0,0,0"/>
@@ -112,7 +97,6 @@
             <Border Background="{DynamicResource AccentPanel}" CornerRadius="8" Margin="0,3,3,3" Padding="8,6">
                 <StackPanel>
                     <DockPanel x:Name="GiftHeader" TextElement.Foreground="{DynamicResource Mint}">
-                        <TextBlock x:Name="GiftTime" Style="{StaticResource When}"/>
                         <WrapPanel x:Name="GiftValues"
                             DockPanel.Dock="Right"
                             MaxWidth="112"
@@ -132,7 +116,10 @@
                                 </TextBlock.ToolTip>
                             </TextBlock>
                         </WrapPanel>
-                        <controls:MessageText Style="{StaticResource Message}" VerticalAlignment="Center"/>
+                        <controls:TimestampPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource When}"/>
+                            <controls:MessageText Style="{StaticResource Message}"/>
+                        </controls:TimestampPanel>
                     </DockPanel>
                     <DockPanel x:Name="Box"
                         Margin="0,3,0,0"
@@ -151,7 +138,6 @@
                 <DataTrigger
                     Binding="{Binding ActualWidth, ElementName=GiftHeader, Converter={StaticResource NarrowCard}}"
                     Value="True">
-                    <Setter TargetName="GiftTime" Property="DockPanel.Dock" Value="Top"/>
                     <Setter TargetName="GiftValues" Property="DockPanel.Dock" Value="Bottom"/>
                     <Setter TargetName="GiftValues" Property="MaxWidth" Value="222"/>
                     <Setter TargetName="GiftValues" Property="HorizontalAlignment" Value="Right"/>
@@ -185,10 +171,10 @@
                                 Converter={StaticResource Visibility}}">
                             <TextBlock Text="SC" Foreground="{DynamicResource OnGold}" FontSize="11" FontWeight="Bold"/>
                         </Border>
-                        <WrapPanel VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource When}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                            <controls:MessageText Style="{StaticResource Message}" VerticalAlignment="Center"/>
-                        </WrapPanel>
+                        <controls:TimestampPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource When}"/>
+                            <controls:MessageText Style="{StaticResource Message}"/>
+                        </controls:TimestampPanel>
                         <TextBlock
                             Text="{Binding Price}"
                             VerticalAlignment="Center"
@@ -209,17 +195,20 @@
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="ManualReadRow" DataType="{x:Type vm:ChatLine}">
-            <Border x:Name="Row" CornerRadius="7" Margin="0,1">
-                <DockPanel>
-                    <Border x:Name="PendingBar" DockPanel.Dock="Left" Width="3" Margin="0,4,4,4" CornerRadius="1.5"
-                            Background="{DynamicResource Gold}"/>
-                    <Button x:Name="MarkRead" DockPanel.Dock="Right" Click="MarkReadClick" Focusable="False"
-                            Width="54" Height="34" Margin="4,3,3,3" Padding="0" VerticalAlignment="Center"
-                            Content="已读" FontSize="13" FontWeight="SemiBold" ToolTip="标记为已读"
-                            Foreground="{DynamicResource OnMint}" Background="{DynamicResource Mint}"/>
+            <Border x:Name="Row" CornerRadius="7" Margin="0,1" MinHeight="40">
+                <Grid Background="Transparent" ClipToBounds="True">
+                    <Border x:Name="PendingBar" HorizontalAlignment="Left" Width="3" Margin="0,4"
+                            CornerRadius="1.5" Background="{DynamicResource Gold}"/>
                     <messages:ReadBody x:Name="MessageBody" Content="{Binding}" VerticalAlignment="Center"
                                        ContentTemplate="{StaticResource Interaction}"/>
-                </DockPanel>
+                    <messages:RowActions>
+                        <Button x:Name="MarkRead" Click="MarkReadClick" Style="{StaticResource RowReadAction}"
+                                Content="已读" ToolTip="标记为已读" AutomationProperties.Name="标为已读"/>
+                        <Button x:Name="PinMessage" Style="{StaticResource PinAction}" Click="PinMessageClick"
+                                Visibility="{Binding ShowMessagePins,
+                                    Source={StaticResource ChatOptions}, Converter={StaticResource Visibility}}"/>
+                    </messages:RowActions>
+                </Grid>
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static msg:MessageKind.Chat}">
@@ -241,18 +230,8 @@
                     <Setter TargetName="MarkRead" Property="ContentTemplate" Value="{StaticResource ReadReceipt}"/>
                     <Setter TargetName="MarkRead" Property="AutomationProperties.Name" Value="标为未读"/>
                     <Setter TargetName="MarkRead" Property="ToolTip" Value="点击标为未读"/>
-                    <Setter TargetName="MarkRead" Property="Background" Value="{DynamicResource Input}"/>
                     <Setter TargetName="MarkRead" Property="Foreground" Value="{DynamicResource Muted}"/>
                 </DataTrigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding IsMarkedRead}" Value="True"/>
-                        <Condition
-                            Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                            Value="False"/>
-                    </MultiDataTrigger.Conditions>
-                    <Setter TargetName="MarkRead" Property="Visibility" Value="Hidden"/>
-                </MultiDataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <messages:ChatTemplateSelector x:Key="ChatTemplates"
@@ -321,7 +300,8 @@
                                      TextElement.FontSize="{Binding TextSize, Source={StaticResource ChatOptions}}"
                                      HorizontalAlignment="Left">
                     <Path Data="M1 7 H10 M7 4 L10 7 L7 10 M6 1 H13 V13 H6" VerticalAlignment="Center"
-                          Stroke="{DynamicResource Mint}" StrokeThickness="1.4" StrokeLineJoin="Round" Margin="1,0,7,0"/>
+                          Stroke="{DynamicResource Mint}" StrokeThickness="1.4"
+                          StrokeLineJoin="Round" Margin="1,0,7,0"/>
                     <TextBlock x:Name="EntryText" TextWrapping="Wrap" VerticalAlignment="Center">
                         <InlineUIContainer BaselineAlignment="Center">
                             <StackPanel x:Name="EntryBadges" Orientation="Horizontal"/>

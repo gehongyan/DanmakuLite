@@ -1,8 +1,6 @@
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
-using System.Security.Cryptography;
 
 namespace DanmakuLite.Updates;
 
@@ -37,8 +35,10 @@ internal sealed class UpdateClient : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     });
 
-    public async Task<UpdateRelease?> CheckAsync(bool manual, CancellationToken ct)
+    public async Task<UpdateRelease?> CheckAsync(bool manual, UpdateChannel? switchTo, CancellationToken ct)
     {
+        UpdateChannel target = switchTo ?? UpdateChannel.Current;
+        bool switching = manual && switchTo != null && target != UpdateChannel.Current;
         ct.ThrowIfCancellationRequested();
         string key = PublicKey.Value;
         Version current = AppVersion.Current;
@@ -46,11 +46,11 @@ internal sealed class UpdateClient : IDisposable
         UpdateRelease? release;
         try
         {
-            release = await new UpdateFeed(_oss, new Uri(Oss), key).CheckAsync(current, ct);
+            release = await new UpdateFeed(_oss, new Uri(Oss), key).CheckAsync(current, ct, target, switching);
         }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested)
         {
-            return await mirror.CheckAsync(current, ct);
+            return await mirror.CheckAsync(current, ct, target, switching);
         }
         if (!manual)
         {
@@ -59,7 +59,9 @@ internal sealed class UpdateClient : IDisposable
         // 手动检查时也覆盖 GitHub 已发布但 OSS 仍在同步的时间段。
         try
         {
-            return await mirror.CheckAsync(release?.Version ?? current, ct) ?? release;
+            UpdateRelease? other = await mirror.CheckAsync(release?.Version ?? current, ct, target,
+                switching && release == null);
+            return other ?? release;
         }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested)
         {
@@ -67,7 +69,19 @@ internal sealed class UpdateClient : IDisposable
         }
     }
 
-    public async Task<string> DownloadAsync(UpdateRelease update, CancellationToken ct)
+    internal static UpdateArtifact Choose(UpdateRelease update) =>
+        update.Select(AppVersion.Current, UpdateChannel.Current,
+            update.Deltas.Count > 0 && InstalledLayout.Find() != null);
+
+    internal Task<PreparedUpdate> PrepareAsync(
+        UpdateRelease release,
+        UpdateArtifact artifact,
+        Action<string> status,
+        CancellationToken token) =>
+        UpdatePreparation.PrepareAsync(release, artifact,
+            (file, ct) => DownloadAsync(release.Version, file, ct), InstalledLayout.Find, status, token);
+
+    private async Task<string> DownloadAsync(Version version, UpdateArtifact update, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         string key = PublicKey.Value;
@@ -78,28 +92,9 @@ internal sealed class UpdateClient : IDisposable
         }
         catch (InvalidOperationException) when (!ct.IsCancellationRequested)
         {
-            Uri root = new($"{GitHub}download/v{update.Version}/");
+            Uri root = new($"{GitHub}download/v{version}/");
             return await new UpdateFeed(_github, root, key).DownloadAsync(update, folder, ct);
         }
-    }
-
-    public static void Launch(string path, UpdateRelease update)
-    {
-        UpdatePackageCache.CheckPath(path);
-        // 保持只读句柄直到创建安装进程，阻止校验后被改写或替换。
-        using FileStream file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (update.Version <= AppVersion.Current || file.Length != update.Size
-            || Convert.ToHexStringLower(SHA256.HashData(file)) != update.Sha256)
-        {
-            throw new InvalidOperationException("安装包已变化，请重新下载。");
-        }
-
-        using Process process = Process.Start(new ProcessStartInfo(path)
-        {
-            UseShellExecute = false,
-            WorkingDirectory = Path.GetDirectoryName(path),
-            ArgumentList = { "/UPDATE" }
-        }) ?? throw new InvalidOperationException("无法启动安装程序。");
     }
 
     public void Dispose()

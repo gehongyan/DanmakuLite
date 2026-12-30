@@ -62,7 +62,7 @@ internal sealed class MainWindow : Window
     internal MainWindow(bool demo, bool play = true, LocalStore? store = null, bool native = true)
     {
         _native = native && !demo;
-        Title = demo ? "浮幕 · 离线演示" : "浮幕 · Avalonia";
+        Title = "浮幕";
         // 显式切换原生窗口装饰，并覆盖 Window 主题的 Surface 背景。
         WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
@@ -200,6 +200,7 @@ internal sealed class MainWindow : Window
         {
             _desktop = new DesktopBridge(this, hwnd, RestoreWindow,
                 () => Open(Screen.Rooms), () => Open(Screen.Settings), Close);
+            Shell.EnableUpdates();
             _desktop.HotKeyPressed += ToggleWindow;
             _desktop.SystemChanged += () =>
             {

@@ -5,6 +5,7 @@ using DanmakuLite.Desktop.Views.Settings;
 using DanmakuLite.Desktop.Views.Tools;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Translation;
+using DanmakuLite.Updates;
 using DanmakuLite.ViewModels.Settings;
 
 namespace DanmakuLite.Desktop.Tests.Shell;
@@ -12,6 +13,30 @@ namespace DanmakuLite.Desktop.Tests.Shell;
 [Collection(nameof(UiCollection))]
 public sealed class SettingsInteractionTests(UiHost ui)
 {
+    [Fact]
+    public Task ChannelPickerRequiresExplicitApplyAndResetsOnReopen() => ui.RunAsync(() =>
+    {
+        List<UpdateChannel> requests = [];
+        Control panel = AboutSection.ChannelPicker(requests.Add);
+        Assert.False(panel.IsVisible);
+        panel.IsVisible = true;
+        SegmentPicker[] groups = panel.GetVisualDescendants().OfType<SegmentPicker>().ToArray();
+        Assert.Equal(2, groups.Length);
+        Button apply = panel.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "切换通道"));
+        Assert.False(apply.IsEnabled);
+        groups[0][1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        groups[1][1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(apply.IsEnabled);
+        Assert.Empty(requests);
+        apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Same(UpdateChannel.AvaloniaStandalone, Assert.Single(requests));
+        panel.IsVisible = false;
+        panel.IsVisible = true;
+        Assert.False(apply.IsEnabled);
+        Assert.All(groups, group => Assert.Equal(0, group.SelectedIndex));
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task ImageCacheActionUpdatesUsageAndStaysUnavailableInDemo() => ui.RunAsync(async () =>
     {

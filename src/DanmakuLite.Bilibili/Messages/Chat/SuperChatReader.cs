@@ -28,6 +28,7 @@ internal static class SuperChatReader
         {
             IsAnonymous = identity.IsAnonymous,
             WealthLevel = identity.WealthLevel,
+            Decoration = senderId > 0 && !identity.IsAnonymous ? ChatDecoration.ReadSuperChat(sender) : null,
             Medal = identity.IsAnonymous ? null : FanMedal.Read(Field(data, "medal_info"), user, senderId)
         };
     }

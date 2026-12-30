@@ -53,7 +53,7 @@ internal sealed class MessageRowAutomationPeer(object item, MessageListAutomatio
     {
         if (options.ShowTime)
         {
-            text.Append(line.Time);
+            text.Append(line.Time).Append(' ');
         }
 
         if (line.IsPinned && options.ShowMessagePins)
@@ -88,6 +88,15 @@ internal sealed class MessageRowAutomationPeer(object item, MessageListAutomatio
             {
                 text.Append(medal.Level).Append(" 级 ");
             }
+        }
+
+        if (options.ShowRoomAdmin && line.IsRoomAdmin)
+        {
+            text.Append("房管 ");
+        }
+        if (options.ShowUserTitle && line.Title != null)
+        {
+            text.Append(line.Title.Name).Append(' ');
         }
 
         if (options.ShowNickname && line.Nickname.Length > 0)

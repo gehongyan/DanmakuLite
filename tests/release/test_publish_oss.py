@@ -31,7 +31,7 @@ class PublishTests(unittest.TestCase):
         self.operations = []
 
     def put(self, key, data, headers):
-        if key == SETUP:
+        if key != LATEST:
             self.assertEqual("true", headers["x-oss-forbid-overwrite"])
             self.assertIn("immutable", headers["Cache-Control"])
         else:
@@ -46,6 +46,75 @@ class PublishTests(unittest.TestCase):
 
     def publish(self, verify=None, tag="v0.2.0"):
         SCRIPT["publish"](tag, self.directory, lambda key, _: self.objects.get(key), self.put, verify or self.verify)
+
+    def create_channels(self):
+        data = json.loads(self.manifest)
+        item = {k: data[k] for k in ("size", "signature", "sha256")}
+        data["variants"] = {channel: dict(item) for channel in SCRIPT["VARIANTS"]}
+        for channel, package in (("wpf-fdd", data), *data["variants"].items()):
+            if channel != "wpf-fdd":
+                (self.directory / f"DanmakuLite-0.2.0-{channel}-win-x64-Setup.exe").write_bytes(self.setup)
+            content = b"patch"
+            package["deltas"] = [dict(item, size=len(content), sha256=hashlib.sha256(content).hexdigest(),
+                                      **{"from": "0.1.9"})]
+            (self.directory / f"DanmakuLite-0.2.0-{channel}-from-0.1.9-win-x64.dldelta").write_bytes(content)
+        self.save(data)
+        return data
+
+    def save(self, data):
+        self.manifest = json.dumps(data).encode()
+        (self.directory / "latest.json").write_bytes(self.manifest)
+
+    def test_all_files_verified_before_advancing_pointer(self):
+        self.create_channels()
+        self.publish()
+        self.assertEqual(9, len(self.objects))
+        self.assertEqual([("put", LATEST), ("verify", LATEST)], self.operations[-2:])
+        self.assertEqual(8, len([key for op, key in self.operations[:-2] if op == "verify"]))
+        self.operations.clear()
+        self.publish()
+        self.assertEqual(9, len(self.operations))
+        self.assertTrue(all(op == "verify" for op, _ in self.operations))
+
+    def test_last_patch_unreachable_preserves_pointer_and_retry_resumes(self):
+        self.create_channels()
+        previous = b'{"version":"0.1.9"}'
+        self.objects[LATEST] = previous
+
+        def missing(key, content):
+            if "avalonia-scd-from" in key:
+                raise IOError("Last object is unavailable")
+            self.verify(key, content)
+
+        with self.assertRaises(IOError):
+            self.publish(verify=missing)
+        self.assertEqual(previous, self.objects[LATEST])
+        self.operations.clear()
+        self.publish()
+        self.assertEqual([LATEST], [key for op, key in self.operations if op == "put"])
+
+    def test_reject_invalid_patch_or_variant_before_first_upload(self):
+        for source in ("0.2.0", "0.3.0", "../0.1.9", "0.1.09", None):
+            data = self.create_channels()
+            data["variants"]["avalonia-fdd"]["deltas"][0]["from"] = source
+            self.save(data)
+            with self.assertRaises(ValueError):
+                self.publish()
+        for change in ("missing", "duplicate", "hash", "size"):
+            data = self.create_channels()
+            deltas = data["variants"]["wpf-scd"]["deltas"]
+            if change == "missing":
+                del data["variants"]["avalonia-fdd"]
+            elif change == "duplicate":
+                deltas.append(deltas[0])
+            elif change == "hash":
+                deltas[0]["sha256"] = "0" * 64
+            else:
+                deltas[0]["size"] = True
+            self.save(data)
+            with self.assertRaises(ValueError):
+                self.publish()
+        self.assertFalse(self.operations)
 
     def test_first_release_and_identical_retry(self):
         self.publish()

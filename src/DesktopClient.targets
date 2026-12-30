@@ -1,0 +1,8 @@
+<Project>
+  <!-- 由入口程序声明安装形式。共享库、测试宿主以及用户设置都不决定更新通道。 -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DanmakuLite.SelfContained" Value="$(SelfContained)" />
+    <EmbeddedResource Include="$(PackageNotices)" Condition="'$(PackageNotices)' != ''"
+                      LogicalName="DanmakuLite.Package.THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+</Project>

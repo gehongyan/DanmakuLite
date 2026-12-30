@@ -22,9 +22,10 @@ internal static class RoomUserInfo
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         CheckSession();
         string room = roomId.ToString(CultureInfo.InvariantCulture);
+        // 两条路径都携带登录态。单独查询上限时请求抑制进场效果，主动进房时才允许触发。
         string query = entrySigner == null
-            ? "room_id=" + room
-            : entrySigner.Sign(("room_id", room), ("from", "0"), ("not_mock_enter_effect", "1"),
+            ? $"room_id={room}&not_mock_enter_effect=1"
+            : entrySigner.Sign(("room_id", room), ("from", "0"), ("not_mock_enter_effect", "0"),
                 ("web_location", "0.0"));
         JsonElement reply = await transport.RequestAsync(session, Endpoint + query, ct,
             "https://live.bilibili.com/" + room).ConfigureAwait(false);

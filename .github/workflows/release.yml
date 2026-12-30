@@ -16,7 +16,7 @@ jobs:
   release:
     if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') && github.event.deleted != true
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 55
     permissions:
       contents: write
     defaults:
@@ -55,19 +55,20 @@ jobs:
           $existing = $releases | Where-Object tagName -CEQ $tag
           if ($existing.isDraft) { throw 'Check the incomplete GitHub draft before retrying' }
           "reused=$(if ($existing) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
-          "INSTALLER=DanmakuLite-$version-win-x64-Setup.exe" >> $env:GITHUB_ENV
+          $bases = $releases | Where-Object {
+            !$_.isDraft -and $_.tagName -cmatch $pattern -and [version]$_.tagName.Substring(1) -lt $version
+          } | Sort-Object { [version]$_.tagName.Substring(1) } -Descending | Select-Object -First 3 -ExpandProperty tagName
+          "BASE_TAGS=$($bases -join ',')" >> $env:GITHUB_ENV
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: steps.release.outputs.reused != 'true'
         with:
           dotnet-version: '10.0.x'
 
       - name: Install NSIS
-        if: steps.release.outputs.reused != 'true'
         run: choco install nsis.install --version=3.12.0 --yes --no-progress --allow-downgrade
 
       - name: Test release integrity and uninstaller cleanup
@@ -76,6 +77,12 @@ jobs:
       - name: Test and package
         if: steps.release.outputs.reused != 'true'
         run: pwsh -NoProfile -File scripts/pack.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Reconstruct and verify patches from previous signed releases
+        if: steps.release.outputs.reused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-deltas.ps1 -Tag $env:GITHUB_REF_NAME -PreviousTags ($env:BASE_TAGS -split ',')
 
       - name: Sign update manifest
         if: steps.release.outputs.reused != 'true'
@@ -94,8 +101,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME "artifacts/$env:INSTALLER" artifacts/latest.json `
-            --title "浮幕 $env:GITHUB_REF_NAME" --verify-tag --generate-notes --latest
+          $files = ./scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME
+          $assets = @($files | ForEach-Object { Join-Path artifacts $_ })
+          if ($assets.Count -lt 5) { throw 'Missing one or more signed installers' }
+          $notesFile = "docs/releases/$env:GITHUB_REF_NAME.md"
+          $notes = if (Test-Path -LiteralPath $notesFile -PathType Leaf) {
+            '--notes-file', $notesFile
+          } else {
+            '--generate-notes'
+          }
+          gh release create $env:GITHUB_REF_NAME @assets `
+            --title "浮幕 $env:GITHUB_REF_NAME" --verify-tag --latest @notes
 
       # Rebuilding a published version can change the installer bytes and the signature.
       - name: Reuse existing GitHub assets on retry
@@ -103,10 +119,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download $env:GITHUB_REF_NAME --dir artifacts --pattern $env:INSTALLER --pattern latest.json
-          if ($LASTEXITCODE -ne 0 -or !(Test-Path "artifacts/$env:INSTALLER") -or !(Test-Path artifacts/latest.json)) {
-            throw 'Published release assets are incomplete'
-          }
+          dotnet build tools/DanmakuLite.Packaging -c Release -warnaserror
+          if ($LASTEXITCODE) { throw 'Could not build the release verifier' }
+          gh release download $env:GITHUB_REF_NAME --dir artifacts --pattern latest.json `
+            --pattern 'DanmakuLite-*-win-x64-Setup.exe' --pattern '*.dldelta'
+          if ($LASTEXITCODE) { throw 'Cannot read published release assets' }
           pwsh -NoProfile -File scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME
 
       - name: Check OSS configuration

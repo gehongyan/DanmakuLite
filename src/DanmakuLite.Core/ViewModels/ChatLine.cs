@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Presentation;
 
 namespace DanmakuLite.ViewModels;
 
@@ -27,6 +28,9 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     public bool IsAnchor => IsFromAnchor(entry.Message, anchorId);
     /// <summary>用户消费等级，匿名或未知时为零。</summary>
     public int WealthLevel => entry.Message.IsAnonymous ? 0 : entry.Message.WealthLevel;
+    internal ChatDecoration? Decoration => entry.Message.IsAnonymous ? null : entry.Message.Decoration;
+    internal bool IsRoomAdmin => !IsAnchor && Decoration?.IsRoomAdmin == true;
+    internal ChatTitle? Title => ChatArt.Title(Decoration?.TitleId);
     internal FeedGroup Group => entry.Message.Category is { } category
         ? LiveEventOptions.Feed(category) : FeedGroup.Interaction;
     internal ReadMode ReadMode { get; set; } = ReadMode.OnDisplay;
@@ -97,9 +101,9 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     public FanMedal? Medal => entry.Message.Medal;
     /// <summary>可在消息正文中替换的表情。</summary>
     public IReadOnlyList<ChatEmoticon>? Emoticons => entry.Message.Emoticons;
-    /// <summary>本地发送时间，进场提示精确到秒。</summary>
+    /// <summary>本地发送时间，各类事件统一精确到秒。</summary>
     public string Time => entry.Message.SentAt.ToLocalTime()
-        .ToString(IsEntrance ? "HH:mm:ss " : "HH:mm ", CultureInfo.InvariantCulture);
+        .ToString("HH:mm:ss", CultureInfo.InvariantCulture);
     /// <summary>格式化后的醒目留言金额。</summary>
     public string Price => $"¥ {entry.Message.Price:0.##}";
     /// <summary>事件附带的礼物图片地址。</summary>

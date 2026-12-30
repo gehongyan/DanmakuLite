@@ -10,14 +10,14 @@ public sealed class DanmakuLimitTests
         """;
 
     [Fact]
-    public async Task QueryUsesOnlyTheSelectedRoomAndSendingSession()
+    public async Task LimitLookupRequestsNoEntryEffectForTheSelectedRoomAndSendingSession()
     {
         ApiHandler handler = new();
         handler.Queue((request, _) =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal($"https://api.live.bilibili.com/xlive/web-room/v1/index/getInfoByUser?room_id={Room}",
-                request.RequestUri?.AbsoluteUri);
+            const string endpoint = "https://api.live.bilibili.com/xlive/web-room/v1/index/getInfoByUser";
+            Assert.Equal($"{endpoint}?room_id={Room}&not_mock_enter_effect=1", request.RequestUri?.AbsoluteUri);
             Assert.Equal($"https://live.bilibili.com/{Room}", request.Headers.Referrer?.AbsoluteUri);
             Assert.Contains("SESSDATA=test-session", Assert.Single(request.Headers.GetValues("Cookie")));
             return Task.FromResult(ApiHandler.Reply(Info));

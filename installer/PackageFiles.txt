@@ -1,0 +1,13 @@
+DanmakuLite.exe
+DanmakuLite.Avalonia.exe
+D3DCompiler_47_cor3.dll
+PenImc_cor3.dll
+PresentationNative_cor3.dll
+vcruntime140_cor3.dll
+wpfgfx_cor3.dll
+av_libglesv2.dll
+libHarfBuzzSharp.dll
+libSkiaSharp.dll
+LICENSE
+THIRD-PARTY-NOTICES.txt
+update-layout.txt

@@ -21,15 +21,29 @@
     <Style Selector="TextBlock.rank-role.captain">
         <Setter Property="Foreground" Value="{DynamicResource Mint}" />
     </Style>
+    <Style Selector="Button.ack, Button.pin">
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="Transparent">
+                    <Border Name="Body" Margin="2" CornerRadius="7" Background="{TemplateBinding Background}" />
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      RecognizesAccessKey="False" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
     <Style Selector="Button.ack">
-        <Setter Property="Background" Value="{DynamicResource Mint}" />
-        <Setter Property="Foreground" Value="{DynamicResource OnMint}" />
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="Button.ack.marked">
-        <Setter Property="Background" Value="{DynamicResource Input}" />
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
     <Style Selector="Button.ack.receipt.marked">
@@ -44,12 +58,29 @@
             </DataTemplate>
         </Setter>
     </Style>
-    <Style Selector="Button.icon.pin">
-        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    <Style Selector="Button.pin Path">
+        <Setter Property="Stroke" Value="{DynamicResource Muted}" />
     </Style>
-    <Style Selector="Button.icon.pin.pinned">
+    <Style Selector="Button.pin:pointerover Path">
+        <Setter Property="Stroke" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="Button.pin.pinned Path">
+        <Setter Property="Stroke" Value="{DynamicResource Gold}" />
+        <Setter Property="Fill" Value="{DynamicResource Gold}" />
+    </Style>
+    <Style Selector="Button.ack:pointerover, Button.pin:pointerover,
+                     Button.ack:focus-visible, Button.pin:focus-visible">
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+    </Style>
+    <Style Selector="Button.pin.pinned:pointerover, Button.pin.pinned:focus-visible">
         <Setter Property="Background" Value="{DynamicResource GoldPanel}" />
-        <Setter Property="Foreground" Value="{DynamicResource Gold}" />
+    </Style>
+    <Style Selector="Button.ack:pressed, Button.pin:pressed">
+        <Setter Property="Background" Value="{DynamicResource PressedPanel}" />
+        <Setter Property="Opacity" Value="0.8" />
+    </Style>
+    <Style Selector="Button.ack:pressed /template/ Border#Body, Button.pin:pressed /template/ Border#Body">
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.message-tab">
         <Setter Property="Background" Value="Transparent" />

@@ -6,14 +6,11 @@ namespace DanmakuLite.Desktop.Rendering;
 /// <summary>把消息拆成可换行的文字、灯牌和表情。昵称始终使用未截断的原文。</summary>
 internal static class MessageContent
 {
-    internal static MessageParagraph Compose(ChatLine line, FeedTypography font, ImageCache images, Action repaint)
+    internal static MessageParagraph Compose(ChatLine line, FeedTypography font, ImageCache images,
+        Action repaint, WealthRun? wealth, TitleRun? title = null)
     {
         MessageParagraph main = new(font.Body);
         ChatViewModel show = font.Display;
-        if (show.ShowTime && line.Kind == MessageKind.SuperChat)
-        {
-            main.Add(line.Time + " ", font.Meta);
-        }
         if (line.IsAnchor)
         {
             main.Add(new BadgeRun(font, "主播", 11, font.Colors.OnMint, font.Colors.Mint));
@@ -24,7 +21,22 @@ internal static class MessageContent
             main.Add(new BadgeRun(font, line.EventLabel, 11, guard ? font.Colors.Gold : font.Colors.Mint,
                 guard ? font.Colors.GoldPanel : font.Colors.AccentPanel));
         }
-        AddBadges(main, line.WealthLevel, line.Medal, font, images, repaint);
+        if (wealth != null)
+        {
+            main.Add(wealth);
+        }
+        if (show.ShowMedals && line.Medal is { } medal)
+        {
+            main.Add(new BadgeRun(medal, font, images, repaint));
+        }
+        if (show.ShowRoomAdmin && line.IsRoomAdmin)
+        {
+            main.Add(BadgeRun.RoomAdmin(font));
+        }
+        if (title != null)
+        {
+            main.Add(title);
+        }
         if (line.Kind == MessageKind.Gift && show.ShowGiftIcon)
         {
             if (line.GiftIconUrl is { } url)
@@ -50,7 +62,7 @@ internal static class MessageContent
                 MessageKind.SuperChat => font.Value,
                 _ => font.Sender
             };
-            main.Add(line.Nickname, sender);
+            main.AddNickname(line.Nickname, sender);
             if (line.Kind == MessageKind.Gift)
             {
                 main.Add("\u00A0送出\u00A0");
@@ -88,20 +100,6 @@ internal static class MessageContent
             }
         }
         return main;
-    }
-
-    internal static void AddBadges(MessageParagraph paragraph, int wealth, FanMedal? medal, FeedTypography font,
-        ImageCache images, Action repaint)
-    {
-        if (font.Display.ShowWealthLevel && wealth > 0)
-        {
-            paragraph.Add(new BadgeRun(font, $"Lv.{wealth}", 11,
-                font.Colors.Gold, font.Colors.GoldPanel, font.Colors.GoldLine));
-        }
-        if (font.Display.ShowMedals && medal != null)
-        {
-            paragraph.Add(new BadgeRun(medal, font, images, repaint));
-        }
     }
 
     private static void AddText(MessageParagraph paragraph, string text, IReadOnlyList<ChatEmoticon>? icons,

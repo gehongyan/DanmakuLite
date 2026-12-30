@@ -8,7 +8,7 @@ namespace DanmakuLite.Updates;
 
 internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
 {
-    private const int MaxManifestBytes = 16 * 1024;
+    private const int MaxManifestBytes = UpdateRelease.MaxManifestBytes;
     private readonly Uri _root = root.IsAbsoluteUri && root.Scheme == Uri.UriSchemeHttps
         && root.AbsolutePath.EndsWith('/')
         && root.UserInfo.Length == 0
@@ -16,7 +16,11 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
         && root.Fragment.Length == 0
             ? root : throw new ArgumentException("更新源必须是以 / 结尾的 HTTPS 目录。", nameof(root));
 
-    public async Task<UpdateRelease?> CheckAsync(Version current, CancellationToken ct)
+    public async Task<UpdateRelease?> CheckAsync(
+        Version current,
+        CancellationToken ct,
+        UpdateChannel? channel = null,
+        bool switching = false)
     {
         ct.ThrowIfCancellationRequested();
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -44,8 +48,8 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
                 throw new InvalidOperationException("更新清单过大。");
             }
 
-            UpdateRelease release = UpdateRelease.Verify(buffer.AsMemory(0, length), publicKey);
-            return release.Version > current ? release : null;
+            UpdateRelease release = UpdateRelease.Verify(buffer.AsMemory(0, length), publicKey, channel);
+            return release.Version > current || switching && release.Version == current ? release : null;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested
             && ex is HttpRequestException or IOException or OperationCanceledException)
@@ -54,11 +58,14 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
         }
     }
 
-    public async Task<string> DownloadAsync(UpdateRelease release, string directory, CancellationToken ct)
+    public Task<string> DownloadAsync(UpdateRelease release, string directory, CancellationToken ct) =>
+        DownloadAsync(release.Installer, directory, ct);
+
+    internal async Task<string> DownloadAsync(UpdateArtifact release, string directory, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        timeout.CancelAfter(TimeSpan.FromMinutes(release.Size > 8 * 1024 * 1024 ? 15 : 3));
         try
         {
             CancellationToken token = timeout.Token;
@@ -111,7 +118,7 @@ internal sealed class UpdateFeed(HttpClient client, Uri root, string publicKey)
         }
     }
 
-    private static async Task SaveVerifiedAsync(Stream input, string path, UpdateRelease release, CancellationToken ct)
+    private static async Task SaveVerifiedAsync(Stream input, string path, UpdateArtifact release, CancellationToken ct)
     {
         await using FileStream output = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             bufferSize: 65536, useAsync: true);

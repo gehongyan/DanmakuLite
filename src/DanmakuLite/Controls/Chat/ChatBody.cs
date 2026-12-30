@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Documents;
+using DanmakuLite.Presentation;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
@@ -10,9 +11,13 @@ internal sealed class ChatBody : Panel
 {
     private ChatViewModel? _options;
     private ChatTextDrawing? _drawing;
+    internal double FirstLineCenter => _rich?.FirstLineCenter ?? (_drawing?.FirstHeight ?? 0) / 2;
+
     private MessageText? _rich;
-    private MessageBadge? _wealth;
+    private WealthBadge? _wealth;
     private MedalBadge? _medal;
+    private MessageBadge? _admin;
+    private TitleBadge? _title;
     private bool _showMedalLevel;
     private bool _showGuardIcon;
     private bool _dirty = true;
@@ -74,7 +79,9 @@ internal sealed class ChatBody : Panel
     {
         if (e.PropertyName is nameof(ChatViewModel.ShowMedals) or nameof(ChatViewModel.ShowMedalLevel)
             or nameof(ChatViewModel.ShowNickname) or nameof(ChatViewModel.ShowWealthLevel)
-            or nameof(ChatViewModel.ShowGuardIcon) or nameof(ChatViewModel.ShowEmoticons) or null or "")
+            or nameof(ChatViewModel.ShowRoomAdmin) or nameof(ChatViewModel.ShowUserTitle)
+            or nameof(ChatViewModel.ShowGuardIcon)
+            or nameof(ChatViewModel.ShowEmoticons) or null or "")
         {
             Refresh();
         }
@@ -207,7 +214,33 @@ internal sealed class ChatBody : Panel
             _showMedalLevel = options.ShowMedalLevel;
             _showGuardIcon = options.ShowGuardIcon;
             _medal = new MedalBadge(medal, _showMedalLevel, _showGuardIcon);
-            Children.Add(_medal);
+            Children.Insert(_wealth == null ? 0 : 1, _medal);
+        }
+
+        bool admin = options.ShowRoomAdmin && line.IsRoomAdmin;
+        if (admin && _admin == null)
+        {
+            _admin = MessageBadge.RoomAdmin();
+            Children.Insert(Children.Count - (_title == null ? 0 : 1), _admin);
+        }
+        else if (!admin && _admin != null)
+        {
+            Children.Remove(_admin);
+            _admin = null;
+        }
+
+        ChatTitle? title = options.ShowUserTitle ? line.Title : null;
+        if (_title?.Title != title)
+        {
+            if (_title != null)
+            {
+                Children.Remove(_title);
+            }
+            _title = title == null ? null : new TitleBadge(title);
+            if (_title != null)
+            {
+                Children.Add(_title);
+            }
         }
     }
 
@@ -233,6 +266,8 @@ internal sealed class ChatBody : Panel
         _rich = null;
         _wealth = null;
         _medal = null;
+        _admin = null;
+        _title = null;
         _dirty = true;
     }
 

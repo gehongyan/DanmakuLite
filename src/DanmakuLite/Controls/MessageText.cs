@@ -1,5 +1,6 @@
 using System.Windows.Automation;
 using System.Windows.Documents;
+using DanmakuLite.Presentation;
 using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
@@ -12,8 +13,30 @@ public sealed class MessageText : TextBlock
     // 虚拟化容器重用时，普通文字弹幕可以沿用行内元素。显示选项或正文结构变化时重新生成。
     private Run? _bodyRun;
     private Run? _nicknameRun;
-    private MessageBadge? _wealthBadge;
+    private WealthBadge? _wealthBadge;
     private InlineUIContainer? _medalSlot;
+
+    // 以首个徽章或首行文字的实际位置为准。多行 TextBlock 的基线可能在末行。
+    internal double FirstLineCenter
+    {
+        get
+        {
+            if (Inlines.FirstInline is InlineUIContainer { Child: { } badge } && badge.RenderSize.Height > 0)
+            {
+                return badge.TranslatePoint(new Point(0, badge.RenderSize.Height / 2), this).Y;
+            }
+
+            if (IsArrangeValid && ActualHeight > 0)
+            {
+                Rect first = ContentStart.GetCharacterRect(LogicalDirection.Forward);
+                if (!first.IsEmpty && first.Height > 0)
+                {
+                    return first.Y + first.Height / 2;
+                }
+            }
+            return Math.Min(ActualHeight, FontFamily.LineSpacing * FontSize) / 2;
+        }
+    }
 
     private static DependencyProperty DisplayOption(string name, bool enabled = true) => DependencyProperty.Register(
         name, typeof(bool), typeof(MessageText), new PropertyMetadata(enabled, (sender, _) =>
@@ -21,6 +44,10 @@ public sealed class MessageText : TextBlock
 
     /// <summary>标识 <see cref="ShowWealthLevel"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowWealthLevelProperty = DisplayOption(nameof(ShowWealthLevel), false);
+    /// <summary>标识 <see cref="ShowRoomAdmin"/> 依赖属性。</summary>
+    public static readonly DependencyProperty ShowRoomAdminProperty = DisplayOption(nameof(ShowRoomAdmin));
+    /// <summary>标识 <see cref="ShowUserTitle"/> 依赖属性。</summary>
+    public static readonly DependencyProperty ShowUserTitleProperty = DisplayOption(nameof(ShowUserTitle));
     /// <summary>标识 <see cref="ShowMedals"/> 依赖属性。</summary>
     public static readonly DependencyProperty ShowMedalsProperty = DisplayOption(nameof(ShowMedals));
     /// <summary>标识 <see cref="ShowNickname"/> 依赖属性。</summary>
@@ -39,6 +66,20 @@ public sealed class MessageText : TextBlock
     {
         get => (bool)GetValue(ShowWealthLevelProperty);
         set => SetValue(ShowWealthLevelProperty, value);
+    }
+
+    /// <summary>是否显示房管标记。</summary>
+    public bool ShowRoomAdmin
+    {
+        get => (bool)GetValue(ShowRoomAdminProperty);
+        set => SetValue(ShowRoomAdminProperty, value);
+    }
+
+    /// <summary>是否显示头衔标志。</summary>
+    public bool ShowUserTitle
+    {
+        get => (bool)GetValue(ShowUserTitleProperty);
+        set => SetValue(ShowUserTitleProperty, value);
     }
 
     /// <summary>是否显示粉丝团灯牌。</summary>
@@ -110,6 +151,7 @@ public sealed class MessageText : TextBlock
 
     private bool IsPlainChat(ChatLine line) =>
         line.Kind == MessageKind.Chat && !line.IsAnchor && line.Event != LiveEventKind.Mirror
+        && !(ShowRoomAdmin && line.IsRoomAdmin) && (!ShowUserTitle || line.Title == null)
         && line.Translation == null && (!ShowEmoticons || line.Emoticons is not { Count: > 0 });
 
     private bool TryUpdateChat(ChatLine line)
@@ -158,18 +200,20 @@ public sealed class MessageText : TextBlock
         FanMedal? medal = ShowMedals ? line.Medal : null;
         bool anchor = line.IsAnchor;
         bool wealth = ShowWealthLevel && line.WealthLevel > 0;
+        bool admin = ShowRoomAdmin && line.IsRoomAdmin;
+        ChatTitle? title = ShowUserTitle ? line.Title : null;
         string nickname = ShowNickname ? line.Nickname : "";
 
         // SC 正文由模板单独显示，隐藏空的标题文字以免留下空行。
         bool hideHeader = line.Kind == MessageKind.SuperChat
-            && nickname.Length == 0 && medal == null && !anchor && !wealth;
+            && nickname.Length == 0 && medal == null && !anchor && !wealth && !admin && title == null;
         Visibility = hideHeader ? Visibility.Collapsed : Visibility.Visible;
         if (hideHeader)
         {
             return;
         }
 
-        AddBadges(line, medal, anchor, wealth);
+        AddBadges(line, medal, anchor, wealth, admin, title);
         if (nickname.Length != 0)
         {
             AddNickname(nickname, line.Kind);
@@ -193,7 +237,7 @@ public sealed class MessageText : TextBlock
         }
     }
 
-    private void AddBadges(ChatLine line, FanMedal? medal, bool anchor, bool wealth)
+    private void AddBadges(ChatLine line, FanMedal? medal, bool anchor, bool wealth, bool admin, ChatTitle? title)
     {
         if (anchor)
         {
@@ -214,6 +258,15 @@ public sealed class MessageText : TextBlock
         if (medal != null)
         {
             _medalSlot = AddInline(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
+        }
+
+        if (admin)
+        {
+            AddInline(MessageBadge.RoomAdmin());
+        }
+        if (title != null)
+        {
+            AddInline(new TitleBadge(title));
         }
 
         if (line.Kind == MessageKind.Gift && ShowGiftIcon)
@@ -259,7 +312,15 @@ public sealed class MessageText : TextBlock
         }
 
         _nicknameRun = nickname;
-        Inlines.Add(nickname);
+        if (kind == MessageKind.Chat && Inlines.LastInline is InlineUIContainer)
+        {
+            // 独立排版昵称，保留整行都放不下时的自动折行。
+            AddInline(new TextBlock(nickname) { TextWrapping = TextWrapping.Wrap });
+        }
+        else
+        {
+            Inlines.Add(nickname);
+        }
         if (kind == MessageKind.Gift)
         {
             Run verb = new(" 送出 ");

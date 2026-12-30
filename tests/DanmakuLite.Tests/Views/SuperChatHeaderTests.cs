@@ -58,7 +58,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
     private static void AssertOneRow(SuperChatHeader header)
     {
         Rect label = Bounds(Assert.IsType<Border>(header.Children[0]), header);
-        Rect sender = Bounds(Assert.IsType<WrapPanel>(header.Children[1]), header);
+        Rect sender = Bounds(Assert.IsType<TimestampPanel>(header.Children[1]), header);
         Rect price = Bounds(Assert.IsType<TextBlock>(header.Children[2]), header);
         Assert.True(label.Width > 0 && sender.Width > 0 && price.Width > 0);
         Assert.True(label.Right < sender.Left && sender.Right < price.Left);
@@ -77,7 +77,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         { ShowTime = showTime };
         SuperChatHeader header = Layout(Open(settings), settings);
         AssertOneRow(header);
-        WrapPanel sender = Assert.IsType<WrapPanel>(header.Children[1]);
+        TimestampPanel sender = Assert.IsType<TimestampPanel>(header.Children[1]);
         TextBlock time = Assert.IsType<TextBlock>(sender.Children[0]);
         MessageText name = Assert.IsType<MessageText>(sender.Children[1]);
         Assert.Equal(showTime ? Visibility.Visible : Visibility.Collapsed, time.Visibility);
@@ -95,7 +95,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         ChatView view = Open(settings, "今天也想听一首夏天的吉他曲");
         SuperChatHeader header = Layout(view, settings, 248);
         Rect label = Bounds((Border)header.Children[0], header);
-        Rect sender = Bounds((WrapPanel)header.Children[1], header);
+        Rect sender = Bounds((TimestampPanel)header.Children[1], header);
         Rect price = Bounds((TextBlock)header.Children[2], header);
         Assert.True(sender.Top > Math.Max(label.Bottom, price.Bottom));
         Assert.InRange(Math.Abs(sender.Left), 0, 1);
@@ -113,7 +113,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         settings.SetReadMode(LiveEventKind.SuperChat, ReadMode.Manual);
         SuperChatHeader header = Layout(Open(settings, price: 12345678901234567890m), settings, 240);
         Rect label = Bounds((Border)header.Children[0], header);
-        Rect sender = Bounds((WrapPanel)header.Children[1], header);
+        Rect sender = Bounds((TimestampPanel)header.Children[1], header);
         Rect price = Bounds((TextBlock)header.Children[2], header);
         Assert.True(price.Top > label.Bottom);
         Assert.True(sender.Top > price.Bottom);
@@ -132,7 +132,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         AssertOneRow(original);
         settings.ShowSuperChatLabel = settings.ShowSuperChatPrice = settings.ShowNickname = false;
         SuperChatHeader header = Layout(view, settings);
-        WrapPanel sender = Assert.IsType<WrapPanel>(header.Children[1]);
+        TimestampPanel sender = Assert.IsType<TimestampPanel>(header.Children[1]);
         MessageText name = Assert.IsType<MessageText>(sender.Children[1]);
         Assert.Equal(Visibility.Collapsed, header.Children[0].Visibility);
         Assert.Equal(Visibility.Collapsed, header.Children[2].Visibility);
@@ -141,7 +141,7 @@ public sealed class SuperChatHeaderTests(WpfTestHost host)
         Assert.InRange(Math.Abs(Bounds(sender, header).Left), 0, 1);
         settings.ShowMedals = false;
         header = Layout(view, settings);
-        sender = Assert.IsType<WrapPanel>(header.Children[1]);
+        sender = Assert.IsType<TimestampPanel>(header.Children[1]);
         Assert.Equal(Visibility.Collapsed, sender.Children[1].Visibility);
         Assert.Equal(Visibility.Visible, sender.Children[0].Visibility);
         Assert.True(header.ActualHeight > 0);

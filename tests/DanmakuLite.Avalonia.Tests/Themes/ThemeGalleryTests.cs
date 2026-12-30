@@ -2,6 +2,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using DanmakuLite.Desktop.Controls;
+using DanmakuLite.Desktop.Views.Feed;
 
 namespace DanmakuLite.Desktop.Tests.Themes;
 
@@ -35,7 +36,22 @@ public sealed class ThemeGalleryTests(UiHost ui)
             IPseudoClasses states = button.Classes;
             states.Set(":pointerover", state > 0);
             states.Set(":pressed", state == 2 && button.IsEnabled);
-            bool filled = row is 1 or 3 or 4 or 5;
+            if (row is >= 2 and <= 5)
+            {
+                var expected = state switch
+                {
+                    2 => Palette.Current.PressedPanel.Color,
+                    1 when row == 3 => Palette.Current.GoldPanel.Color,
+                    1 => Palette.Current.AccentPanel.Color,
+                    _ => Avalonia.Media.Colors.Transparent
+                };
+                Assert.Equal(expected, ThemeHost.ColorOf(body.Background));
+                Assert.Equal(state == 2 ? 0.8 : 1, button.Opacity);
+                Assert.Equal(1, body.Opacity);
+                continue;
+            }
+
+            bool filled = row == 1;
             double opacity = state switch
             {
                 1 when filled => .88,
@@ -51,28 +67,27 @@ public sealed class ThemeGalleryTests(UiHost ui)
 
     private static Button ActionButton(int row)
     {
-        if (row < 4)
+        if (row < 2)
         {
             Button icon = Ui.Icon(row == 0 ? "\uE713" : "\uE718", "操作", () => { });
             icon.Classes.Set("active", row == 1);
-            if (row >= 2)
-            {
-                icon.Classes.Add("pin");
-                icon.Classes.Set("pinned", row == 3);
-                icon.Width = 24;
-                icon.Height = 26;
-                icon.MinHeight = 0;
-                icon.Content = Ui.Glyph("\uE718", 12);
-            }
             return icon;
+        }
+        if (row < 4)
+        {
+            Button pin = RowActions.PinButton(static () => { });
+            pin.Classes.Set("pinned", row == 3);
+            pin.Width = 30;
+            pin.Height = 32;
+            return pin;
         }
         if (row < 6)
         {
             Button read = Ui.Button("已读", () => { }, "ack");
             read.Classes.Add("receipt");
             read.Classes.Set("marked", row == 5);
-            read.Width = 54;
-            read.Height = 34;
+            read.Width = 52;
+            read.Height = 32;
             return read;
         }
         Button clear = Ui.Button("一键已读", () => { }, "read-action");

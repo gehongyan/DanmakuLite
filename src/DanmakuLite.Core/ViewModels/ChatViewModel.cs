@@ -34,6 +34,18 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowGuardIcon { get; set; } = true;
 
+    /// <summary>是否显示房管标记。</summary>
+    [ObservableProperty]
+    public partial bool ShowRoomAdmin { get; set; } = true;
+
+    /// <summary>是否显示头衔标志。</summary>
+    [ObservableProperty]
+    public partial bool ShowUserTitle { get; set; } = true;
+
+    /// <summary>是否显示特殊底纹。</summary>
+    [ObservableProperty]
+    public partial bool ShowChatBubble { get; set; } = true;
+
     /// <summary>是否以图片显示弹幕表情。</summary>
     [ObservableProperty]
     public partial bool ShowEmoticons { get; set; } = true;
@@ -86,6 +98,9 @@ public partial class ChatViewModel : ObservableObject
         ShowWealthLevel = settings.ShowWealthLevel;
         ShowMedals = settings.ShowMedals;
         ShowMedalLevel = settings.ShowMedalLevel;
+        ShowRoomAdmin = settings.ShowRoomAdmin;
+        ShowUserTitle = settings.ShowUserTitle;
+        ShowChatBubble = settings.ShowChatBubble;
         ShowGuardIcon = settings.ShowGuardIcon;
         ShowEmoticons = settings.ShowEmoticons;
         ShowGiftIcon = settings.ShowGiftIcon;

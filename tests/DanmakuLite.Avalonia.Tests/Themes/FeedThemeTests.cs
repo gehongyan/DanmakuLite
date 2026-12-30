@@ -96,10 +96,12 @@ public sealed class FeedThemeTests(UiHost ui)
             Assert.Contains(sc, pane.Feed.Items);
             owner.MouseMove(new Point(1, 1));
             await Flush(owner);
-            Assert.Equal(0, read.Opacity);
-            Assert.False(read.IsHitTestVisible);
+            RowActions actions = Assert.Single(row.GetVisualDescendants().OfType<RowActions>());
+            Assert.Equal(0, actions.Opacity);
+            Assert.False(actions.IsHitTestVisible);
             host.Hover(row);
-            Assert.Equal(1, read.Opacity);
+            Assert.Equal(1, actions.Opacity);
+            Assert.True(actions.IsHitTestVisible);
             await Click(Find(row, "撤销已读"));
             Assert.False(sc.IsMarkedRead);
             await Click(Find(row, "取消置顶"));
@@ -139,7 +141,13 @@ public sealed class FeedThemeTests(UiHost ui)
             feed.Attach(new MessageTimeline(), SampleRoom.First);
             ArrivalStrip strip = new(desktop, feed.Model);
             string name = new('长', 140);
-            LiveMessage entry = SampleMessages.At(10) with { Nickname = name, UserId = SampleRoom.First };
+            LiveMessage entry = SampleMessages.At(10) with
+            {
+                Nickname = name,
+                UserId = SampleRoom.First,
+                WealthLevel = 12
+            };
+            feed.Model.ShowWealthLevel = true;
             strip.Show(entry, feed, compact: false, strip: false);
             DockPanel.SetDock(strip, Dock.Bottom);
             host.Window.Content = new DockPanel { Children = { strip, new Border() } };
@@ -150,10 +158,15 @@ public sealed class FeedThemeTests(UiHost ui)
                 t => t.Inlines?.OfType<Run>().Any(r => r.Text == name) == true);
             Assert.Contains(strip.GetVisualDescendants().OfType<TextBlock>(),
                 t => t.Text == "主播" && t.IsEffectivelyVisible);
+            WealthIcon icon = Assert.Single(strip.GetVisualDescendants().OfType<WealthIcon>());
+            Assert.True(icon.IsEffectivelyVisible);
+            Assert.Equal("消费等级 12 级", ToolTip.GetTip(icon));
             strip.Show(entry with { IsAnonymous = true }, feed, compact: true, strip: false);
             await Flush(host.Window);
             Assert.DoesNotContain(strip.GetVisualDescendants().OfType<TextBlock>(),
-                t => t.IsEffectivelyVisible && t.Text is "Lv.12" or "主播");
+                t => t.IsEffectivelyVisible && t.Text == "主播");
+            Assert.False(icon.IsEffectivelyVisible);
+            Assert.Null(ToolTip.GetTip(icon));
             strip.Show(null, feed, compact: true, strip: false);
             Assert.False(strip.IsVisible);
         }

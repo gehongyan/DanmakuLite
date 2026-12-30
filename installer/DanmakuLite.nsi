@@ -2,6 +2,8 @@ Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 SetCompressor /SOLID lzma
+SetCompressorDictSize 32
+SetDatablockOptimize on
 AllowSkipFiles off
 
 !include "MUI2.nsh"
@@ -13,24 +15,51 @@ AllowSkipFiles off
 !include "UninstallData.nsh"
 
 !define APP "DanmakuLite"
-!define BINARY "..\artifacts\win-x64\DanmakuLite.exe"
+!include "${BOOTSTRAP}\PackageFiles.nsh"
+!ifdef TEST_ROOT
+  !ifndef ISOLATED_BOOTSTRAP
+    !error "Test installs require an isolated registration."
+  !endif
+!else
+  !ifdef ISOLATED_BOOTSTRAP
+    !error "Test bootstrap requires a test-only installation root."
+  !endif
+!endif
+!include "UpdateSlots.nsh"
 !define UNINSTALLER "Uninstall-DanmakuLite.exe"
-!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DanmakuLite"
+!if "${CHANNEL}" == "wpf-fdd"
+  !define RUNTIME
+  !define DESKTOP_RUNTIME
+  !define REQUIREMENT "Microsoft .NET 10 桌面运行时"
+!else if "${CHANNEL}" == "avalonia-fdd"
+  !define RUNTIME
+  !define REQUIREMENT "Microsoft .NET 10 运行时"
+!endif
+
 !define RUNTIME_URL "https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0"
-!getdllversion "${BINARY}" V_
+!ifdef TEST_ROOT
+  !define STARTMENU "${TEST_ROOT}\Menu"
+  !define DESKTOP_DIR "${TEST_ROOT}\Desktop"
+  InstallDir "${TEST_ROOT}\App"
+!else
+  !define STARTMENU "$SMPROGRAMS"
+  !define DESKTOP_DIR "$DESKTOP"
+  InstallDir "$LOCALAPPDATA\Programs\${APP}"
+!endif
+
+!getdllversion "${PAYLOAD}\${CLIENT}" V_
 !define VERSION "${V_1}.${V_2}.${V_3}"
 
 Name "浮幕"
 Caption "浮幕 ${VERSION} 安装"
-BrandingText "DanmakuLite  ${VERSION}  ·  Windows x64"
-OutFile "..\artifacts\DanmakuLite-${VERSION}-win-x64-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\${APP}"
+BrandingText "DanmakuLite  ·  ${FLAVOR}  ·  Windows x64"
+OutFile "${OUTPUT}"
 
 !define MUI_ICON "..\src\DanmakuLite\Assets\Floating.ico"
 !define MUI_UNICON "${MUI_ICON}"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
-!define MUI_COMPONENTSPAGE_TEXT_TOP "为当前 Windows 用户安装浮幕。请选择要安装的组件。"
+!define MUI_COMPONENTSPAGE_TEXT_TOP "为当前 Windows 用户安装浮幕（${FLAVOR}）。请选择要安装的组件。"
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnAutoUpdate
 !insertmacro MUI_PAGE_COMPONENTS
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDirectoryOnUpgrade
@@ -48,6 +77,7 @@ UninstPage custom un.ConfirmRemoval un.ReadRemovalChoice
 
 VIProductVersion "${VERSION}.${V_4}"
 VIAddVersionKey "ProductName" "浮幕"
+VIAddVersionKey "Comments" "${CHANNEL}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "CompanyName" "${APP}"
 VIAddVersionKey "FileDescription" "浮幕桌面弹幕姬安装程序"
@@ -55,13 +85,17 @@ VIAddVersionKey "FileVersion" "${VERSION}.${V_4}"
 VIAddVersionKey "LegalCopyright" "© DanmakuLite"
 
 Var PreviousDir
+Var Slot
+Var Active
+!ifdef RUNTIME
 Var RuntimeFound
+!endif
 Var AutoUpdate
 Var ClearDataCheck
 Var ClearData
 
 Function un.ConfirmRemoval
-  !insertmacro MUI_HEADER_TEXT "卸载浮幕" "卸载前请先从托盘退出浮幕。"
+  !insertmacro MUI_HEADER_TEXT "卸载浮幕" "若浮幕仍在运行，卸载前将询问是否退出。"
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
@@ -84,7 +118,11 @@ Function un.ReadRemovalChoice
   ${NSD_GetState} $ClearDataCheck $ClearData
 FunctionEnd
 
-!insertmacro DefineDataCleanup "un." "$LOCALAPPDATA"
+!ifdef TEST_ROOT
+  !insertmacro DefineDataCleanup "un." "${TEST_ROOT}\Data"
+!else
+  !insertmacro DefineDataCleanup "un." "$LOCALAPPDATA"
+!endif
 
 Function SkipOnAutoUpdate
   ${If} $AutoUpdate == 1
@@ -92,6 +130,7 @@ Function SkipOnAutoUpdate
   ${EndIf}
 FunctionEnd
 
+!ifdef RUNTIME
 ; Check actual runtime files. The setup registry can retain old patch entries.
 Function CheckDesktopRuntime
   ReadEnvStr $0 "DOTNET_ROOT_X64"
@@ -110,42 +149,53 @@ Function CheckDotnetRoot
   ${OrIf} $RuntimeFound == 1
     Return
   ${EndIf}
-  StrCpy $0 "$0\shared\Microsoft.WindowsDesktop.App"
+  StrCpy $3 "$0\shared\Microsoft.NETCore.App"
+  StrCpy $4 "coreclr.dll"
+  Call CheckRuntimeFiles
+  !ifdef DESKTOP_RUNTIME
+    ${If} $RuntimeFound == 1
+      StrCpy $3 "$0\shared\Microsoft.WindowsDesktop.App"
+      StrCpy $4 "PresentationFramework.dll"
+      Call CheckRuntimeFiles
+    ${EndIf}
+  !endif
+FunctionEnd
+
+; Accept only stable 10.0.x directories, matching the client preflight.
+Function CheckRuntimeFiles
+  StrCpy $RuntimeFound 0
   ClearErrors
-  FindFirst $1 $2 "$0\10.0.*"
+  FindFirst $1 $2 "$3\10.0.*"
   ${If} ${Errors}
     Return
   ${EndIf}
   ${DoWhile} $2 != ""
-    ${If} ${FileExists} "$0\$2\PresentationFramework.dll"
-      StrCpy $RuntimeFound 1
-      ${Break}
+    StrCpy $5 $2 "" 5
+    StrLen $6 $5
+    System::Call 'shlwapi::StrSpnW(w r5, w "0123456789") i.r7'
+    ${If} $6 > 0
+    ${AndIf} $6 <= 5
+    ${AndIf} $6 == $7
+      IntOp $7 $5 + 0
+      ${If} $5 S== $7
+      ${AndIf} $7 <= 65535
+      ${AndIf} ${FileExists} "$3\$2\$4"
+        StrCpy $RuntimeFound 1
+        ${Break}
+      ${EndIf}
     ${EndIf}
     FindNext $1 $2
   ${Loop}
   FindClose $1
 FunctionEnd
 
+!endif
+
 Function SkipDirectoryOnUpgrade
   ${If} $PreviousDir != ""
     Abort
   ${EndIf}
 FunctionEnd
-
-; Never terminate a running instance or silently skip a locked executable.
-!macro RequireClosed
-  ${If} ${FileExists} "$INSTDIR\${APP}.exe"
-    retry:
-    ClearErrors
-    FileOpen $0 "$INSTDIR\${APP}.exe" a
-    ${If} ${Errors}
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "无法更新浮幕程序文件。请从托盘退出浮幕，并检查目录写入权限。" /SD IDCANCEL IDRETRY retry
-      SetErrorLevel 32
-      Abort
-    ${EndIf}
-    FileClose $0
-  ${EndIf}
-!macroend
 
 ; Leave pre-existing links alone and only remove links created by this installer.
 !macro InstallLink Folder Flag
@@ -173,25 +223,67 @@ Section "浮幕和开始菜单快捷方式" Main
   ${If} $PreviousDir == ""
     ${If} ${FileExists} "$INSTDIR\${APP}.exe"
     ${OrIf} ${FileExists} "$INSTDIR\${UNINSTALLER}"
+    ${OrIf} ${FileExists} "$INSTDIR\A\*.*"
+    ${OrIf} ${FileExists} "$INSTDIR\B\*.*"
       MessageBox MB_OK|MB_ICONSTOP "目标目录已有同名文件，请选择其他目录。" /SD IDOK
       SetErrorLevel 80
       Abort
     ${EndIf}
   ${EndIf}
-  !insertmacro RequireClosed
+
+  !insertmacro LockInstallation
+  !insertmacro WaitForExit "no"
   SetOutPath "$INSTDIR"
-  File "${BINARY}"
-  ClearErrors
-  WriteUninstaller "$INSTDIR\${UNINSTALLER}"
-  ${If} ${Errors}
-    MessageBox MB_OK|MB_ICONSTOP "无法写入卸载程序，请检查安装目录的写入权限。" /SD IDOK
-    SetErrorLevel 5
+  ReadRegStr $Active HKCU "${UNINST_KEY}" "ActiveSlot"
+  ${If} $Active == ""
+  ${AndIf} $PreviousDir != ""
+  ${AndIf} ${FileExists} "$INSTDIR\${APP}.exe"
+    ; Keep an exact rollback copy of the previous single-file WPF installation.
+    ${If} ${FileExists} "$INSTDIR\A\*.*"
+    ${OrIf} ${FileExists} "$INSTDIR\B\*.*"
+      SetErrorLevel 80
+      Abort
+    ${EndIf}
+    CreateDirectory "$INSTDIR\A"
+    System::Call 'kernel32::CopyFileW(w "$INSTDIR\${APP}.exe", w "$INSTDIR\A\${APP}.exe", i 1) i.r0'
+    ${If} $0 == 0
+      SetErrorLevel 5
+      Abort
+    ${EndIf}
+    StrCpy $Active "A"
+    ReadRegStr $0 HKCU "${UNINST_KEY}" "DisplayVersion"
+    WriteRegStr HKCU "${UNINST_KEY}" "ChannelA" "wpf-fdd"
+    WriteRegStr HKCU "${UNINST_KEY}" "VersionA" $0
+    WriteRegStr HKCU "${UNINST_KEY}" "ActiveSlot" "A"
+  ${EndIf}
+  ${If} $Active == "A"
+    StrCpy $Slot "B"
+  ${ElseIf} $Active == "B"
+  ${OrIf} $Active == ""
+    StrCpy $Slot "A"
+  ${Else}
+    SetErrorLevel 1605
+    Abort
+  ${EndIf}
+  DeleteRegValue HKCU "${UNINST_KEY}" "PendingSlot"
+  DeleteRegValue HKCU "${UNINST_KEY}" "TrialSlot"
+  !insertmacro CleanSlot "$INSTDIR\$Slot"
+  ${If} ${FileExists} "$INSTDIR\$Slot\*.*"
+    MessageBox MB_OK|MB_ICONSTOP "备用目录存在其他文件或文件被占用，已保留当前版本。" /SD IDOK
+    SetErrorLevel 32
     Abort
   ${EndIf}
 
+  SetOutPath "$INSTDIR\$Slot"
+  File "${PAYLOAD}\*"
+  SetOutPath "$INSTDIR"
+  File /oname=DanmakuLite.new "${BOOTSTRAP}\DanmakuLite.exe"
   ClearErrors
+  WriteUninstaller "$INSTDIR\${UNINSTALLER}"
+  WriteRegStr HKCU "${UNINST_KEY}" "Version$Slot" "${VERSION}"
+  WriteRegStr HKCU "${UNINST_KEY}" "Channel$Slot" "${CHANNEL}"
+  WriteRegDWORD HKCU "${UNINST_KEY}" "UpdateProtocol" 1
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "浮幕"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${APP}"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" '"$INSTDIR\${APP}.exe",0'
@@ -206,17 +298,36 @@ Section "浮幕和开始菜单快捷方式" Main
     SetErrorLevel 5
     Abort
   ${EndIf}
-  !insertmacro InstallLink "$SMPROGRAMS" "StartShortcut"
+
+  System::Call 'kernel32::MoveFileExW(w "$INSTDIR\DanmakuLite.new", w "$INSTDIR\${APP}.exe", i 9) i.r0'
+  ${If} $0 == 0
+    MessageBox MB_OK|MB_ICONSTOP "无法替换启动程序，请检查文件占用和安装权限。" /SD IDOK
+    SetErrorLevel 32
+    Abort
+  ${EndIf}
+  ClearErrors
+  ${If} $Active == ""
+    WriteRegStr HKCU "${UNINST_KEY}" "ActiveSlot" "$Slot"
+    WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
+  ${Else}
+    WriteRegStr HKCU "${UNINST_KEY}" "PendingSlot" "$Slot"
+  ${EndIf}
+  ${If} ${Errors}
+    SetErrorLevel 5
+    Abort
+  ${EndIf}
+  !insertmacro InstallLink "${STARTMENU}" "StartShortcut"
 SectionEnd
 
 Section /o "创建桌面快捷方式" Desktop
-  !insertmacro InstallLink "$DESKTOP" "DesktopShortcut"
+  !insertmacro InstallLink "${DESKTOP_DIR}" "DesktopShortcut"
 SectionEnd
 
 Section "-UpdateShortcuts"
   ${IfNot} ${SectionIsSelected} ${Desktop}
-    !insertmacro RemoveLink "$DESKTOP" "DesktopShortcut"
+    !insertmacro RemoveLink "${DESKTOP_DIR}" "DesktopShortcut"
   ${EndIf}
+  !insertmacro UnlockInstallation
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -231,14 +342,16 @@ Function .onInit
     SetErrorLevel 1633
     Quit
   ${EndIf}
+!ifdef RUNTIME
   Call CheckDesktopRuntime
   ${If} $RuntimeFound != 1
-    MessageBox MB_YESNO|MB_ICONEXCLAMATION "请先安装 Microsoft .NET 10 桌面运行时（Windows x64），再重新运行安装程序。现在打开微软下载页吗？" /SD IDNO IDNO done
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION "请先安装 ${REQUIREMENT}（Windows x64），再重新运行安装程序。现在打开微软下载页吗？" /SD IDNO IDNO done
     ExecShell "open" "${RUNTIME_URL}"
     done:
     SetErrorLevel 1603
     Quit
   ${EndIf}
+!endif
 
   ReadRegStr $PreviousDir HKCU "${UNINST_KEY}" "InstallLocation"
   ${If} $PreviousDir != ""
@@ -249,13 +362,23 @@ Function .onInit
     ${IfNot} ${Errors}
       StrCpy $AutoUpdate 1
       SetAutoClose true
-      ; Allow the app to save its settings and release the executable before RequireClosed.
-      Sleep 1200
     ${EndIf}
   ${EndIf}
   ReadRegDWORD $0 HKCU "${UNINST_KEY}" "DesktopShortcut"
   ${If} $0 == 1
     !insertmacro SelectSection ${Desktop}
+  ${EndIf}
+FunctionEnd
+
+Function .onInstFailed
+  ; An in-app update already closed the old client. Reopen the still-active slot
+  ; if this installer held the lock but could not finish staging its payload.
+  ${If} $AutoUpdate == 1
+  ${AndIf} $UpdateLock != ""
+  ${AndIf} $PreviousDir == $INSTDIR
+  ${AndIf} ${FileExists} "$INSTDIR\${APP}.exe"
+    !insertmacro UnlockInstallation
+    Exec '"$INSTDIR\${APP}.exe"'
   ${EndIf}
 FunctionEnd
 
@@ -276,15 +399,21 @@ Section "Uninstall"
     SetErrorLevel 1605
     Abort
   ${EndIf}
-  !insertmacro RequireClosed
+  !insertmacro LockInstallation
+  !insertmacro WaitForExit "yes"
+  !insertmacro CleanSlot "$INSTDIR\A"
+  !insertmacro CleanSlot "$INSTDIR\B"
+  Delete "$INSTDIR\DanmakuLite.new"
   ClearErrors
   Delete "$INSTDIR\${APP}.exe"
   ${If} ${Errors}
     SetErrorLevel 32
     Abort
   ${EndIf}
-  !insertmacro RemoveLink "$SMPROGRAMS" "StartShortcut"
-  !insertmacro RemoveLink "$DESKTOP" "DesktopShortcut"
+  !insertmacro RemoveLink "${STARTMENU}" "StartShortcut"
+  !insertmacro RemoveLink "${DESKTOP_DIR}" "DesktopShortcut"
+  !insertmacro UnlockInstallation
+  Delete "$INSTDIR\update.lock"
   ; A silent uninstall never confirms the optional data removal.
   ${IfNot} ${Silent}
   ${AndIf} $ClearData == ${BST_CHECKED}

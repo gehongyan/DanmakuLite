@@ -356,12 +356,46 @@
                     </Grid>
                     <WrapPanel Margin="-7,0,-7,0">
                         <Button x:Name="UpdateAction" Click="UpdateClick" Style="{StaticResource Link}" Content="检查更新"/>
+                        <Button x:Name="ChannelAction" Click="ChannelClick" Style="{StaticResource Link}"
+                                Content="安装通道"/>
                         <Button x:Name="RepositoryButton" Click="RepositoryClick" Style="{StaticResource Link}"
                                 Content="代码仓库" AutomationProperties.Name="在默认浏览器中打开浮幕的 GitHub 代码仓库"/>
                         <Button x:Name="Licenses" Click="LicensesClick" Style="{StaticResource Link}" Content="开源许可"/>
                         <TextBlock x:Name="UpdateStatus" Margin="7,0" VerticalAlignment="Center" TextWrapping="Wrap"
                                    FontSize="12" Visibility="Collapsed" Foreground="{DynamicResource Muted}"/>
                     </WrapPanel>
+                    <StackPanel x:Name="ChannelPanel" Visibility="Collapsed" Margin="0,2,0,4">
+                        <Grid Margin="0,3">
+                            <TextBlock Text="客户端" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource Input}" Padding="2" CornerRadius="8"
+                                    HorizontalAlignment="Right" Width="174">
+                                <UniformGrid Columns="2">
+                                    <RadioButton x:Name="ChannelWpf" Style="{StaticResource SegmentChoice}"
+                                                 Content="WPF" Click="SelectChannel" FontSize="12"/>
+                                    <RadioButton x:Name="ChannelAvalonia" Style="{StaticResource SegmentChoice}"
+                                                 Content="Avalonia" Click="SelectChannel" FontSize="12"/>
+                                </UniformGrid>
+                            </Border>
+                        </Grid>
+                        <Grid Margin="0,3">
+                            <TextBlock Text="运行环境" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource Input}" Padding="2" CornerRadius="8"
+                                    HorizontalAlignment="Right" Width="174">
+                                <UniformGrid Columns="2">
+                                    <RadioButton x:Name="ChannelFramework" Style="{StaticResource SegmentChoice}"
+                                                 Content="依赖框架" Click="SelectChannel" FontSize="12"/>
+                                    <RadioButton x:Name="ChannelStandalone" Style="{StaticResource SegmentChoice}"
+                                                 Content="自包含" Click="SelectChannel" FontSize="12"/>
+                                </UniformGrid>
+                            </Border>
+                        </Grid>
+                        <DockPanel>
+                            <Button x:Name="ApplyChannel" DockPanel.Dock="Right" Content="切换通道"
+                                    Style="{StaticResource Link}" Click="ApplyChannelClick"/>
+                            <TextBlock x:Name="ChannelHint" Foreground="{DynamicResource Muted}"
+                                       VerticalAlignment="Center" FontSize="11" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </StackPanel>
                     <DockPanel>
                         <TextBlock Text="图片缓存" VerticalAlignment="Center"/>
                         <Button x:Name="ClearImageCache" DockPanel.Dock="Right" Style="{StaticResource Link}"
@@ -460,6 +494,12 @@
                         Content="大航海图标"
                         IsEnabled="{Binding IsChecked, ElementName=ShowMedals}"
                         ToolTip="在粉丝团牌子内显示舰长、提督或总督标识"/>
+                    <CheckBox x:Name="ShowRoomAdmin" Content="房管标记"
+                              ToolTip="标记发言人是否为房管。隐藏灯牌时也能显示。"/>
+                    <CheckBox x:Name="ShowUserTitle" Content="头衔标志"
+                              ToolTip="显示发言人正在佩戴的头衔。"/>
+                    <CheckBox x:Name="ShowChatBubble" Content="特殊底纹"
+                              ToolTip="显示平台为这条弹幕指定的气泡底色和图案。"/>
                     <CheckBox x:Name="ShowGiftIcon" Content="礼物图标"/>
                     <CheckBox x:Name="ShowGiftCount" Content="礼物数量"/>
                     <CheckBox x:Name="ShowGiftPrice" Content="礼物金额" ToolTip="显示礼物标价合计，开启盲盒来源时也显示每盒标价"/>

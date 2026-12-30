@@ -23,6 +23,8 @@ public sealed record LiveMessage(
     public IReadOnlyList<ChatEmoticon>? Emoticons { get; init; }
     /// <summary>是否需要隐藏真实身份和主页入口。</summary>
     public bool IsAnonymous { get; init; }
+    /// <summary>该条弹幕或醒目留言携带的房管身份、佩戴头衔及气泡。</summary>
+    public ChatDecoration? Decoration { get; init; }
     /// <summary>用户消费等级，零表示没有可用等级。</summary>
     public int WealthLevel { get; init; }
     // 当前房间的身份，与佩戴的粉丝牌所属房间无关。1 总督，2 提督，3 舰长。

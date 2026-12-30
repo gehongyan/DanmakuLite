@@ -7,17 +7,22 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DanmakuLite.Bilibili/DanmakuLite.Bilibili.csproj" />
+    <ProjectReference Include="../DanmakuLite.Delta/DanmakuLite.Delta.csproj" />
     <ProjectReference Include="../DanmakuLite.Speech/DanmakuLite.Speech.csproj" />
     <PackageReference Include="QRCoder" Version="1.8.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
     <InternalsVisibleTo Include="DanmakuLite" />
     <InternalsVisibleTo Include="DanmakuLite.Avalonia" />
+    <InternalsVisibleTo Include="DanmakuLite.Packaging" />
     <InternalsVisibleTo Include="DanmakuLite.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.Avalonia.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Avalonia" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Client" />
+    <EmbeddedResource Include="Presentation/Decorations/Titles.tsv" LogicalName="DanmakuLite.Titles" />
+    <EmbeddedResource Include="Presentation/Decorations/Bubbles.tsv" LogicalName="DanmakuLite.Bubbles" />
+    <EmbeddedResource Include="Updates/UpdateKey.txt" LogicalName="DanmakuLite.UpdateKey" />
     <EmbeddedResource Include="../../LICENSE" LogicalName="DanmakuLite.LICENSE" />
     <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.txt" LogicalName="DanmakuLite.THIRD-PARTY-NOTICES.txt" />
     <EmbeddedResource Include="../DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt"

@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="RowReadAction" TargetType="Button">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="52"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="State" Margin="2" CornerRadius="7"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          RecognizesAccessKey="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="State" Property="Background"
+                                    Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="State" Property="Background" Value="{DynamicResource PressedPanel}"/>
+                            <Setter Property="Opacity" Value="0.8"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PinAction" TargetType="Button" BasedOn="{StaticResource RowReadAction}">
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="ToolTip" Value="置顶这条消息"/>
+        <Setter Property="AutomationProperties.Name" Value="置顶这条消息"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="Content" Value="{Binding}"/>
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Path x:Name="PinGlyph" Width="16" Height="16" IsHitTestVisible="False"
+                          Data="M10.4,1.5 L14.5,5.6 L13.3,6.8 L12.5,6.7 L10,9.2 Q10.6,11.3 9.1,13.1
+                                L2.9,6.9 Q4.7,5.4 6.8,6 L9.3,3.5 L9.2,2.7 Z M6,10 L1.8,14.2"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.45" StrokeLineJoin="Round"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                            <Setter TargetName="PinGlyph" Property="Fill" Value="{DynamicResource Gold}"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Mint}"/>
+            </Trigger>
+            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Gold}"/>
+                <Setter Property="Background" Value="{DynamicResource GoldPanel}"/>
+                <Setter Property="ToolTip" Value="已置顶，点击取消"/>
+                <Setter Property="AutomationProperties.Name" Value="取消置顶"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

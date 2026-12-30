@@ -5,7 +5,8 @@
 在 Windows x64 上使用 .NET 10 SDK、PowerShell 7.4 或更高版本和 Python 3。
 从仓库根目录运行 `./scripts/check.ps1`，可通过 `-Configuration Debug` 检查调试配置。
 已还原依赖时可以加 `-NoRestore`。脚本依次进行零警告构建、格式检查、.NET 测试和发布脚本的单元测试。
-它不会运行安装包、调用发布脚本或向远端推送代码。
+安装器和启动器集成测试还需要 Visual C++ x64 构建工具、Windows SDK 和 NSIS 3。
+它们使用临时目录、独立注册表项和测试客户端，覆盖真实安装、启动、回滚和卸载。测试不接触正式安装和发布密钥，所有镜像请求都在本地模拟。
 
 编辑器遵循 [仓库配置](../.editorconfig)。每个类型单独建文件，按职责放入对应目录。
 命名空间与目录保持一致。可命名的局部变量使用显式类型，声明已给出类型时可使用 `new()`。
@@ -55,7 +56,7 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
   [MiniCaptionLayout](../src/DanmakuLite.Core/Models/Layout/MiniCaptionLayout.cs) 从窗口高度中扣除输入区、标题和翻译标识。
   两端只在用户拖动时保存新高度，临时缩放和收起字幕不改写普通窗口尺寸。
 - `./scripts/preview-avalonia.ps1 -OutputRoot artifacts/preview` 生成预览目录和压缩包。相同提交再次打包需换输出目录。
-  预览脚本不使用签名密钥，也不进入 WPF 的安装和自动更新流程。性能回放见[渲染实验](../experiments/Rendering)。
+  预览脚本不使用签名密钥，生成的解压版不参加增量更新。性能回放见[渲染实验](../experiments/Rendering)。
 
 ### Avalonia 控件与文字
 
@@ -82,7 +83,7 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 | 订阅与布局 | [事件规则](../src/DanmakuLite.Core/Models/Settings/LiveEventOptions.cs)、[WPF 工作台](../src/DanmakuLite/Views/Workspace/MessageWorkspace.cs)、[Avalonia 工作台](../src/DanmakuLite.Avalonia/Views/Workspace/ChatWorkspace.cs) | 分开保存模式偏好和窗口当前能容纳的布局 |
 | 标题栏和菜单 | [WPF 快捷操作](../src/DanmakuLite/Shell/ShortcutCoordinator.cs)、[Avalonia 窗口命令](../src/DanmakuLite.Avalonia/Shell/WindowCommands.cs) | 菜单与快捷按钮共用可用状态 |
 | 字幕和翻译 | [本地识别](../src/DanmakuLite.Speech/Recognition)、[字幕服务](../src/DanmakuLite.Core/Services/Captions)、[翻译](../src/DanmakuLite.Core/Translation) | 切换房间和服务时取消旧任务，凭据只交给对应服务 |
-| 下载和更新 | [下载传输](../src/DanmakuLite.Core/Services/Downloads/PackageTransfer.cs)、[更新流程](../src/DanmakuLite/Updates/UpdateWorkflow.cs) | 区分后台检查与手动安装，验证下载结果 |
+| 下载和更新 | [下载传输](../src/DanmakuLite.Core/Services/Downloads/PackageTransfer.cs)、[更新流程](../src/DanmakuLite.Core/Updates/UpdateWorkflow.cs) | 区分后台检查与手动安装，验证下载结果 |
 
 ## 消息如何到达窗口
 

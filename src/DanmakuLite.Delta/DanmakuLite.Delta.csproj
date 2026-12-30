@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
+    <EmbeddedResource Include="../../installer/PackageFiles.txt" LogicalName="DanmakuLite.PackageFiles" />
+    <InternalsVisibleTo Include="DanmakuLite.Core" />
+    <InternalsVisibleTo Include="DanmakuLite.Packaging" />
+    <InternalsVisibleTo Include="DanmakuLite.Tests" />
+  </ItemGroup>
+</Project>

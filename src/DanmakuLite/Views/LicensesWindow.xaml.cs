@@ -12,7 +12,7 @@ public partial class LicensesWindow
         InitializeComponent();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        Components.ItemsSource = LicenseNotice.Load();
+        Components.ItemsSource = LicenseNotice.Load(typeof(LicensesWindow).Assembly);
         Components.SelectedIndex = 0;
     }
 

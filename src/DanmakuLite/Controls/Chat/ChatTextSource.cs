@@ -7,7 +7,7 @@ internal sealed class ChatTextSource : TextSource
 {
     private readonly ChatRunProperties _sender;
     private readonly ChatRunProperties _body;
-    private readonly int _senderLength;
+    internal int SenderLength { get; }
 
     internal string Text { get; }
 
@@ -16,7 +16,7 @@ internal sealed class ChatTextSource : TextSource
         _sender = sender;
         _body = body;
         PixelsPerDip = body.PixelsPerDip;
-        _senderLength = nickname.Length;
+        SenderLength = nickname.Length;
         Text = nickname.Length == 0 ? text : string.Concat(nickname, "\u00a0\u00a0", text);
     }
 
@@ -26,8 +26,8 @@ internal sealed class ChatTextSource : TextSource
         {
             return new TextEndOfParagraph(1);
         }
-        return index < _senderLength
-            ? new TextCharacters(Text, index, _senderLength - index, _sender)
+        return index < SenderLength
+            ? new TextCharacters(Text, index, SenderLength - index, _sender)
             : new TextCharacters(Text, index, Text.Length - index, _body);
     }
 
