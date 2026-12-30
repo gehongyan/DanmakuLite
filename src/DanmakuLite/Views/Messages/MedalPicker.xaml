@@ -1,0 +1,38 @@
+<UserControl x:Class="DanmakuLite.Views.Messages.MedalPicker" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DanmakuLite.Views.Messages"
+    Focusable="False">
+    <StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="2,2,0,8">
+            <TextBlock Text="本房展示" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+            <ContentControl x:Name="Current" Margin="9,0,0,0" Focusable="False" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel x:Name="Catalog">
+            <Border Style="{StaticResource Field}" Height="32">
+                <Grid>
+                    <TextBlock x:Name="SearchHint" Style="{StaticResource InputHint}"/>
+                    <TextBox x:Name="Search" TextChanged="QueryChanged" Margin="0,0,24,0"
+                             AutomationProperties.Name="搜索灯牌或主播昵称"/>
+                    <Button x:Name="ClearSearch" Style="{StaticResource IconButton}" HorizontalAlignment="Right"
+                            MinHeight="24" Width="24" Height="24" FontSize="12" Click="ClearQuery"
+                            Content="&#xE711;" ToolTip="清空搜索" AutomationProperties.Name="清空搜索"/>
+                </Grid>
+            </Border>
+            <Grid x:Name="Results" Margin="0,6,0,0">
+                <ListBox x:Name="Items" MaxHeight="232" Grid.IsSharedSizeScope="True"
+                         VirtualizingPanel.CacheLength="0.3" ScrollViewer.ScrollChanged="Scrolled"
+                         AutomationProperties.Name="粉丝灯牌列表">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <local:MedalChoice Selection="{Binding DataContext,
+                                RelativeSource={RelativeSource AncestorType=ListBox}}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Margin="0,12" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+            </Grid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

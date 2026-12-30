@@ -2,7 +2,7 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 
 namespace DanmakuLite.Desktop.Views.Composer;
 
-// 表情贴着笑脸按钮右侧展开，译文从输入区左侧展开。靠屏幕边缘时优先上下翻转。
+// 贴着入口按钮展开，靠屏幕边缘时优先上下翻转。
 internal sealed class ComposerFlyout : Flyout
 {
     static ComposerFlyout()
@@ -14,8 +14,11 @@ internal sealed class ComposerFlyout : Flyout
             | PopupPositionerConstraintAdjustment.SlideY);
     }
 
-    internal ComposerFlyout(Control content)
+    private readonly bool _alignRight;
+
+    internal ComposerFlyout(Control content, bool alignRight = false)
     {
+        _alignRight = alignRight || content is EmojiCatalog;
         Content = content;
         CustomPopupPlacementCallback = Position;
         if (content is EmojiCatalog)
@@ -26,9 +29,8 @@ internal sealed class ComposerFlyout : Flyout
 
     private void Position(CustomPopupPlacement placement)
     {
-        bool right = Content is EmojiCatalog;
         placement.AnchorRectangle = placement.AnchorRectangle.Inflate(new Thickness(0, 4));
-        placement.Anchor = right ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = right ? PopupGravity.TopLeft : PopupGravity.TopRight;
+        placement.Anchor = _alignRight ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
+        placement.Gravity = _alignRight ? PopupGravity.TopLeft : PopupGravity.TopRight;
     }
 }

@@ -14,14 +14,37 @@ internal sealed class ImageCache : IDisposable
     private long _bytes;
     private bool _disposed;
 
-    internal ImageCache(bool offline, Func<Uri, int, bool, CancellationToken, Task<Bitmap?>>? load = null)
+    internal GiftAnimationCache<Bitmap> Animations { get; }
+
+    internal ImageCache(bool offline,
+        Func<Uri, int, bool, CancellationToken, Task<Bitmap?>>? load = null,
+        Func<Uri, CancellationToken, Task<GiftFrames<Bitmap>?>>? loadAnimation = null)
     {
         _offline = offline;
         _load = load ?? FetchAsync;
+        Animations = new(loadAnimation ?? FetchAnimationAsync);
         if (!offline)
         {
             CdnImages.CacheCleared += Clear;
         }
+    }
+
+    private static Task<GiftFrames<Bitmap>?> FetchAnimationAsync(Uri uri, CancellationToken token) =>
+        CdnImages.FetchAsync(uri, static () => null, stream => GiftDecoder.Decode(stream, token), token);
+
+    internal IImageHandle? AcquireInline(string? url, Action changed, Control? owner, string? animation,
+        bool preview = false)
+    {
+        if (_disposed || _offline)
+        {
+            return null;
+        }
+        if (!preview && owner != null && CdnImages.ParseUrl(animation, upgradeHttp: true) is { } uri)
+        {
+            return new GiftImageHandle(this, owner, url, uri, changed);
+        }
+
+        return Acquire(url, changed, preview);
     }
 
     internal ImageHandle? Acquire(string? url, Action changed, bool preview = false, bool avatar = false)
@@ -163,6 +186,7 @@ internal sealed class ImageCache : IDisposable
 
     internal void Clear()
     {
+        Animations.Clear();
         foreach (ImageEntry entry in _recency)
         {
             if (_disposed || !entry.Active || entry.Bitmap == null)
@@ -183,6 +207,7 @@ internal sealed class ImageCache : IDisposable
         }
 
         _disposed = true;
+        Animations.Dispose();
         if (!_offline)
         {
             CdnImages.CacheCleared -= Clear;

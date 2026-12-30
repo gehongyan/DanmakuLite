@@ -9,6 +9,8 @@
     <RuntimeHostConfigurationOption
       Include="Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable"
       Value="true" />
+    <Compile Include="../Shared/ComposerStub.cs" Link="Services/ComposerStub.cs" />
+    <Compile Include="../Shared/GiftSamples.cs" Link="Controls/GiftSamples.cs" />
     <ProjectReference Include="../../src/DanmakuLite/DanmakuLite.csproj" />
   </ItemGroup>
 </Project>

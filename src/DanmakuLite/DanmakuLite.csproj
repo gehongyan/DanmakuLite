@@ -17,8 +17,11 @@
     <!-- WinForms 仅提供托盘、屏幕和系统颜色对话框，进程 DPI 由清单初始化。 -->
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <ProjectReference Include="../DanmakuLite.Core/DanmakuLite.Core.csproj" />
+    <PackageReference Include="Imazen.WebP" Version="11.0.0" />
+    <PackageReference Include="Imazen.WebP.NativeRuntime.win-x64" Version="1.6.1" />
     <InternalsVisibleTo Include="DanmakuLite.Tests" />
     <InternalsVisibleTo Include="DanmakuLite.RenderLab.Wpf" />
+    <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt" LogicalName="DanmakuLite.Client.THIRD-PARTY-NOTICES.txt" />
     <Resource Include="Assets/Floating.ico" />
     <Resource Include="Assets/GoogleTranslate.png" />
     <Resource Include="Assets/GoogleTranslateShort.png" />

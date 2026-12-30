@@ -13,6 +13,7 @@ internal sealed class DraftCounter(ChatComposer view)
     private (bool Warning, bool Exceeded) _state;
 
     internal bool Exceeded => _limit is { } limit && _units > limit;
+    internal bool ShowCount { get; set; } = true;
     internal bool HasText => _units > 0;
 
     internal void UpdateText(string text)
@@ -48,8 +49,8 @@ internal sealed class DraftCounter(ChatComposer view)
     internal void Render()
     {
         bool show = HasText && view.TextEntry.Visibility == Visibility.Visible;
-        bool compact = show && _compact;
-        view.LengthLabel.Visibility = show && !compact ? Visibility.Visible : Visibility.Collapsed;
+        bool compact = show && ShowCount && _compact;
+        view.LengthLabel.Visibility = show && ShowCount && !compact ? Visibility.Visible : Visibility.Collapsed;
         view.CompactLength.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         view.SendGlyph.Width = view.SendGlyph.Height = compact ? 14 : 20;
 

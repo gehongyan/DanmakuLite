@@ -28,6 +28,7 @@ internal static class GiftReader
             Images = images.ValueKind == JsonValueKind.Object ? new GiftImages
             {
                 Basic = Text(Field(images, "img_basic")),
+                WebP = Text(Field(images, "webp")),
                 Gif = Text(Field(images, "gif"))
             } : null
         };
@@ -85,13 +86,15 @@ internal static class GiftReader
         string? boxName = box?.Name?.Trim() is { Length: > 0 and <= 128 } title && !title.Any(char.IsControl)
             ? title
             : null;
+        (string? thumbnail, string? animation) = item.Images?.Resolve() ?? default;
         return new(MessageKind.Gift, nickname, label, SentAt(item.Timestamp, now), id,
             (int)item.Count, price, uid)
         {
             IsAnonymous = sender.IsAnonymous,
             WealthLevel = sender.WealthLevel,
             Medal = sender.IsAnonymous ? null : medal,
-            GiftIconUrl = item.Images?.Read(),
+            GiftIconUrl = thumbnail,
+            GiftAnimationUrl = animation,
             BoxName = boxName,
             BoxUnitPrice = gold && boxName != null && box is { UnitPrice: > 0 } ? box.UnitPrice / 1000m : null
         };

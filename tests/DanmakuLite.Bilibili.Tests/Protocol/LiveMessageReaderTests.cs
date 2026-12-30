@@ -126,16 +126,33 @@ public sealed class LiveMessageReaderTests
             gift_info = new
             {
                 img_basic = "http://i0.hdslb.com/flower.png?token=test",
+                webp = "//i0.hdslb.com/flower.webp?token=test",
                 gif = "//i0.hdslb.com/flower.gif"
             }
         };
         LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
         Assert.Equal("https://i0.hdslb.com/flower.png", gift.GiftIconUrl);
+        Assert.Equal("https://i0.hdslb.com/flower.webp", gift.GiftAnimationUrl);
         Assert.Equal("惊喜盲盒", gift.BoxName);
 
-        var malformed = data with { gift_info = new { img_basic = "https://invalid.test/x", gif = "" } };
+        var malformed = data with
+        {
+            gift_info = new { img_basic = "https://invalid.test/x", webp = "http://invalid.test/x.webp", gif = "" }
+        };
         LiveMessage fallback = Assert.Single(Read(new { cmd = "SEND_GIFT", data = malformed }));
-        Assert.Equal(gift with { GiftIconUrl = null }, fallback);
+        Assert.Equal(gift with { GiftIconUrl = null, GiftAnimationUrl = null }, fallback);
+    }
+
+    [Theory]
+    [InlineData("//i0.hdslb.com/image.webp", "", "https://i0.hdslb.com/image.webp")]
+    [InlineData("//i0.hdslb.com/image.GIF", "", "https://i0.hdslb.com/image.GIF")]
+    [InlineData("", "//i0.hdslb.com/image.webp", "https://i0.hdslb.com/image.webp")]
+    public void AStandaloneAnimatedGiftAlsoProvidesTheStaticCover(string basic, string webp, string expected)
+    {
+        var data = new { giftName = "礼物", num = 1, gift_info = new { img_basic = basic, webp } };
+        LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT", data }));
+        Assert.Equal(expected, gift.GiftAnimationUrl);
+        Assert.Equal(expected, gift.GiftIconUrl);
     }
 
     [Fact]
@@ -151,6 +168,20 @@ public sealed class LiveMessageReaderTests
         Assert.Equal(["花", "星", "月"], gifts.Select(gift => gift.Text));
         Assert.Equal(["https://i0.hdslb.com/1.png", "https://i0.hdslb.com/2.gif", null],
             gifts.Select(gift => gift.GiftIconUrl));
+        Assert.Equal([null, "https://i0.hdslb.com/2.gif", null], gifts.Select(gift => gift.GiftAnimationUrl));
+    }
+
+    [Fact]
+    public void GiftSnapshotCarriesItsOwnWebPAlongsideTheStillImage()
+    {
+        // gift_item[10].gift_info[35].webp[2]
+        byte[] bytes = Convert.FromHexString(
+            "52371203E88AB118019A022D0A142F2F69302E6864736C622E636F6D2F312E706E67"
+            + "12152F2F69302E6864736C622E636F6D2F312E77656270");
+        var data = new { pb = Convert.ToBase64String(bytes) };
+        LiveMessage gift = Assert.Single(Read(new { cmd = "SEND_GIFT_V2", data }));
+        Assert.Equal("https://i0.hdslb.com/1.png", gift.GiftIconUrl);
+        Assert.Equal("https://i0.hdslb.com/1.webp", gift.GiftAnimationUrl);
     }
 
     [Fact]

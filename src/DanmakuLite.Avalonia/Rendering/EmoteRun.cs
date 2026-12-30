@@ -5,18 +5,19 @@ namespace DanmakuLite.Desktop.Rendering;
 
 internal sealed class EmoteRun : DrawableTextRun, IOutlinedRun, IDisposable
 {
-    private readonly ImageHandle? _image;
+    private readonly IImageHandle? _image;
     private readonly TextLayout _fallback;
     private readonly double _side;
 
     internal EmoteRun(ImageCache images, string url, string fallback, FeedTypography font, double side,
-        Action paint, double? fallbackSize = null, string? title = null)
+        Action paint, double? fallbackSize = null, string? title = null,
+        Control? owner = null, string? animation = null)
     {
         Url = url;
         Title = title ?? fallback;
         Properties = font.Body;
         _side = side;
-        _image = images.Acquire(url, paint);
+        _image = images.AcquireInline(url, paint, owner, animation);
         _fallback = new TextLayout(fallback, FeedTypography.Regular, fallbackSize ?? font.Size - 2,
             font.Colors.Muted, textTrimming: TextTrimming.CharacterEllipsis, maxWidth: side, maxLines: 1);
     }

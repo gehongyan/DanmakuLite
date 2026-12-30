@@ -1,5 +1,4 @@
 using Avalonia.Automation;
-using Avalonia.Controls.Templates;
 using DanmakuLite.Desktop.Controls;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Updates;
@@ -25,7 +24,7 @@ internal sealed class AboutSection(DesktopShell shell)
                 Dispatcher.UIThread.Post(() => picker.BringIntoView(), DispatcherPriority.Loaded);
             }
         };
-        Button licenses = Ui.Button("开源许可", () => _ = ShowLicenses(), "link");
+        Button licenses = Ui.Button("开源许可", () => _ = new LicensesWindow().ShowFor(shell.Window), "link");
         repository.IsEnabled = !shell.Context.Demo;
         CheckBox automatic = Fields.Toggle("自动检查更新", shell.Settings.CheckForUpdates, enabled =>
         {
@@ -171,33 +170,5 @@ internal sealed class AboutSection(DesktopShell shell)
         Grid row = Ui.Row("Auto,*,Auto", Ui.Text("图片缓存"), status, clear);
         row.ColumnSpacing = 8;
         return row;
-    }
-
-    private async Task ShowLicenses()
-    {
-        IReadOnlyList<LicenseNotice> items = LicenseNotice.Load(typeof(AboutSection).Assembly);
-        TextBlock scope = Ui.Text("", "subtle", true);
-        // 依赖声明可能有数千行。按段落虚拟化，避免一次为整个文档排版。
-        ListBox content = new()
-        {
-            Height = 290,
-            ItemTemplate = new FuncDataTemplate<string>((paragraph, _) => new SelectableTextBlock
-            {
-                Text = paragraph,
-                TextWrapping = TextWrapping.Wrap
-            })
-        };
-        ComboBox names = Fields.Choose(items.Select(x => x.Name).ToArray(), 0, Select);
-        Select(0);
-        Sheet sheet = new("开源许可", Ui.Stack(8, names, scope, content), "完成") { Width = 532 };
-        await sheet.ShowInfo(shell.Window);
-
-        void Select(int index)
-        {
-            LicenseNotice entry = items[index];
-            scope.Text = $"{entry.License} · {entry.Scope}";
-            content.ItemsSource = entry.Text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
-            content.ScrollIntoView(0);
-        }
     }
 }

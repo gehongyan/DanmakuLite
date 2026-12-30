@@ -8,6 +8,8 @@ namespace DanmakuLite.Controls;
 /// <summary>按消息类型与显示选项组合行内文本、徽章和图片。</summary>
 public sealed class MessageText : TextBlock
 {
+    internal bool SenderOnly { get; init; }
+
     private static readonly FontFamily EmojiFont = new("Segoe UI Emoji");
 
     // 虚拟化容器重用时，普通文字弹幕可以沿用行内元素。显示选项或正文结构变化时重新生成。
@@ -224,6 +226,11 @@ public sealed class MessageText : TextBlock
             return;
         }
 
+        if (SenderOnly)
+        {
+            return;
+        }
+
         switch (line.Kind)
         {
             case MessageKind.SuperChat:
@@ -239,11 +246,6 @@ public sealed class MessageText : TextBlock
 
     private void AddBadges(ChatLine line, FanMedal? medal, bool anchor, bool wealth, bool admin, ChatTitle? title)
     {
-        if (anchor)
-        {
-            AddInline(MessageBadge.Anchor());
-        }
-
         if (line.Kind == MessageKind.Interaction)
         {
             AddInline(MessageBadge.Event(line.EventLabel, line.Event));
@@ -258,6 +260,11 @@ public sealed class MessageText : TextBlock
         if (medal != null)
         {
             _medalSlot = AddInline(new MedalBadge(medal, ShowMedalLevel, ShowGuardIcon));
+        }
+
+        if (anchor)
+        {
+            AddInline(MessageBadge.Anchor());
         }
 
         if (admin)
@@ -293,6 +300,7 @@ public sealed class MessageText : TextBlock
         EmoticonImage icon = new()
         {
             Url = url,
+            AnimationUrl = line.GiftAnimationUrl,
             Label = "🎁",
             Width = 20,
             Height = 20,
@@ -327,7 +335,7 @@ public sealed class MessageText : TextBlock
             verb.SetResourceReference(ForegroundProperty, "Ink");
             Inlines.Add(verb);
         }
-        else if (kind is MessageKind.Chat or MessageKind.Interaction)
+        else if (!SenderOnly && kind is MessageKind.Chat or MessageKind.Interaction)
         {
             Inlines.Add(new Run("  "));
         }

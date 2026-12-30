@@ -48,6 +48,7 @@ internal sealed class DraftCounter
         TextAlignment = TextAlignment.Right
     };
 
+    internal bool ShowCount { get; set; } = true;
     internal bool HasText => _units > 0;
     internal bool Exceeded => _limit is { } limit && _units > limit;
 
@@ -104,7 +105,7 @@ internal sealed class DraftCounter
     internal void Render()
     {
         bool show = _input.IsVisible && HasText;
-        bool compact = show && _narrow;
+        bool compact = show && ShowCount && _narrow;
         bool exceeded = show && Exceeded;
         bool warning = show && _limit is { } cap && _units >= cap;
         string count = _limit is { } max ? $"{_units}/{max}" : $"{_units}/—";
@@ -114,7 +115,7 @@ internal sealed class DraftCounter
             tip += $"，超出 {_units - _limit} 单位，请缩短后再发";
         }
 
-        Label.IsVisible = show && !compact;
+        Label.IsVisible = show && ShowCount && !compact;
         Label.Text = count;
         _compactBox.IsVisible = compact;
         _compact.Text = count.Length <= 7 ? count : $"{_units}";

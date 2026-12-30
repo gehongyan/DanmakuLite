@@ -3,6 +3,7 @@ using DanmakuLite.Desktop.Views.Composer;
 using DanmakuLite.Desktop.Views.Tools;
 using DanmakuLite.Desktop.Views.Workspace;
 using DanmakuLite.Services.Captions;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Shell;
 using DanmakuLite.Translation;
 using DanmakuLite.Views.Captions;
@@ -154,6 +155,7 @@ internal sealed class ChatPage : UserControl, IRoomChat
         Workspace.IsVisible = !strip;
         _clearUnread.IsVisible = compact && !strip && Feed.OnlyUnread;
         Composer.IsVisible = _context.Settings.ShowComposer || strip;
+        Composer.ApplyOptions(_context.Settings.Composer);
         Composer.Configure(compact, strip);
         _expand.IsVisible = !Composer.IsVisible;
         _status.IsVisible = !string.IsNullOrEmpty(_problem.Text) && !strip;
@@ -248,6 +250,8 @@ internal sealed class ChatPage : UserControl, IRoomChat
     }
 
     internal void ResetRankings() => _tools.Reset();
+    public void BindComposer(ComposerSession? session) => Composer.BindSession(session);
+
     public void BeginSend(bool emoticon) => Composer.BeginSend(emoticon);
     public void EndSend(bool success) => Composer.EndSend(success);
     public void Compose() => Composer.Compose();

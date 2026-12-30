@@ -166,6 +166,12 @@ public partial class SettingsView
         ShowSuperChatPrice.IsChecked = settings.ShowSuperChatPrice;
         MaintainPresence.IsChecked = settings.MaintainPresence;
         ShowComposer.IsChecked = settings.ShowComposer;
+        ComposerMedal.IsChecked = settings.Composer.Medal;
+        ComposerCounter.IsChecked = settings.Composer.Counter;
+        ComposerTranslation.IsChecked = settings.Composer.Translation;
+        ComposerStyle.IsChecked = settings.Composer.Style;
+        ComposerEmoji.IsChecked = settings.Composer.Emoji;
+        ComposerLike.IsChecked = settings.Composer.Like;
         ShowMessagePins.IsChecked = settings.ShowMessagePins;
         SingleColumn.IsChecked = settings.ChatLayout.Columns == 1;
         SplitColumns.IsChecked = settings.ChatLayout.Columns > 1;
@@ -196,6 +202,7 @@ public partial class SettingsView
         Languages.Columns = width < 300 ? 3 : 6;
         Languages.Rows = width < 300 ? 2 : 1;
         MessageDisplayOptions.Columns = width < 310 ? 1 : 2;
+        ComposerOptionsGrid.Columns = MessageDisplayOptions.Columns;
         Grid.SetRow(AutoUpdate, width < 340 ? 1 : 0);
         Grid.SetColumn(AutoUpdate, width < 340 ? 0 : 2);
         Grid.SetColumnSpan(AutoUpdate, width < 340 ? 3 : 1);
@@ -428,6 +435,15 @@ public partial class SettingsView
         }
 
         _settings.ShowComposer = ShowComposer.IsChecked == true;
+        _settings.Composer = new ComposerOptions
+        {
+            Medal = ComposerMedal.IsChecked == true,
+            Counter = ComposerCounter.IsChecked == true,
+            Translation = ComposerTranslation.IsChecked == true,
+            Style = ComposerStyle.IsChecked == true,
+            Emoji = ComposerEmoji.IsChecked == true,
+            Like = ComposerLike.IsChecked == true
+        };
         _settings.ShowMessagePins = ShowMessagePins.IsChecked == true;
         Changed?.Invoke();
     }

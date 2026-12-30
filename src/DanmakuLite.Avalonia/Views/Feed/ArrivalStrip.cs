@@ -45,7 +45,7 @@ internal sealed class ArrivalStrip : ScrollViewer
             VerticalAlignment = VerticalAlignment.Center,
             Inlines =
             [
-                new InlineUIContainer(Ui.Inline(0, _anchor, _level)) { BaselineAlignment = BaselineAlignment.Center },
+                new InlineUIContainer(Ui.Inline(0, _level, _anchor)) { BaselineAlignment = BaselineAlignment.Center },
                 _name,
                 new InlineUIContainer(_action) { BaselineAlignment = BaselineAlignment.Center }
             ]

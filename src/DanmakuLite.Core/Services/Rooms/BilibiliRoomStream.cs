@@ -6,16 +6,18 @@ internal sealed class BilibiliRoomStream(BilibiliClient client) : IRoomStream
 {
     private readonly DanmakuSocket _socket = new();
 
+    public IComposerApi Composer => client.Composer;
+
     public Task<Room> GetRoomAsync(long roomId, CancellationToken token) => client.GetRoomAsync(roomId, token);
 
-    public Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken token) =>
-        client.GetDanmakuLimitAsync(roomId, userId, token);
+    public Task<ComposerProfile> GetComposerProfileAsync(long roomId, long userId, CancellationToken token) =>
+        client.GetComposerProfileAsync(roomId, userId, token);
 
-    public Task SendAsync(long roomId, string message, CancellationToken token) =>
-        client.SendAsync(roomId, message, token);
+    public Task SendAsync(long roomId, string message, DanmakuStyle style, CancellationToken token) =>
+        client.SendAsync(roomId, message, style, token);
 
-    public Task SendAsync(long roomId, LiveEmoticon emoticon, CancellationToken token) =>
-        client.SendEmoticonAsync(roomId, emoticon, token);
+    public Task SendAsync(long roomId, LiveEmoticon emoticon, DanmakuStyle style, CancellationToken token) =>
+        client.SendEmoticonAsync(roomId, emoticon, style, token);
 
     public async Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token)
     {

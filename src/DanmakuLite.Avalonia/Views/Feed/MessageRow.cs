@@ -283,7 +283,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
         }
 
         _document ??= _host.Layouts.Take(_line, _repaint)
-            ?? new MessageDocument(_line, _host.Font, _host.Images, _repaint);
+            ?? new MessageDocument(_line, _host.Font, _host.Images, _repaint, this);
         double width = availableSize.Width;
         _bodyHeight = _document.Measure(Math.Max(1, width - BodyLeft));
         _actions?.Measure(availableSize);

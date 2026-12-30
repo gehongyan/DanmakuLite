@@ -306,10 +306,22 @@ public sealed class PresetSettingsViewTests(WpfTestHost host)
         settings.SwitchPreset("主播");
         view.Open(settings, null, true);
         PresetSettingsView panel = view.PresetPanel;
+        view.ComposerToggle.IsChecked = true;
         view.Measure(new Size(width, 518));
         view.Arrange(new Rect(0, 0, width, 518));
         view.UpdateLayout();
-        foreach (CheckBox? option in new[] { view.ShowComposer, view.OnlyUnread, view.KeepImportantUnread })
+        foreach (CheckBox option in new[]
+        {
+            view.ShowComposer,
+            view.ComposerMedal,
+            view.ComposerCounter,
+            view.ComposerTranslation,
+            view.ComposerStyle,
+            view.ComposerEmoji,
+            view.ComposerLike,
+            view.OnlyUnread,
+            view.KeepImportantUnread
+        })
         {
             TextBlock label = new()
             { Text = (string)option.Content, FontSize = option.FontSize, FontFamily = option.FontFamily };

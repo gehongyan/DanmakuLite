@@ -7,14 +7,11 @@ namespace DanmakuLite.Desktop.Rendering;
 internal static class MessageContent
 {
     internal static MessageParagraph Compose(ChatLine line, FeedTypography font, ImageCache images,
-        Action repaint, WealthRun? wealth, TitleRun? title = null)
+        Action repaint, WealthRun? wealth, TitleRun? title = null, bool senderOnly = false,
+        Control? owner = null)
     {
         MessageParagraph main = new(font.Body);
         ChatViewModel show = font.Display;
-        if (line.IsAnchor)
-        {
-            main.Add(new BadgeRun(font, "主播", 11, font.Colors.OnMint, font.Colors.Mint));
-        }
         if (line.Kind == MessageKind.Interaction)
         {
             bool guard = line.Event is LiveEventKind.Guard or LiveEventKind.GuardRenew or LiveEventKind.GuardEntry;
@@ -29,6 +26,10 @@ internal static class MessageContent
         {
             main.Add(new BadgeRun(medal, font, images, repaint));
         }
+        if (line.IsAnchor)
+        {
+            main.Add(new BadgeRun(font, "主播", 11, font.Colors.OnMint, font.Colors.Mint));
+        }
         if (show.ShowRoomAdmin && line.IsRoomAdmin)
         {
             main.Add(BadgeRun.RoomAdmin(font));
@@ -41,7 +42,8 @@ internal static class MessageContent
         {
             if (line.GiftIconUrl is { } url)
             {
-                main.Add(new EmoteRun(images, url, "🎁", font, 20, repaint, fallbackSize: 14, title: line.Text));
+                main.Add(new EmoteRun(images, url, "🎁", font, 20, repaint, fallbackSize: 14,
+                    title: line.Text, owner: owner, animation: line.GiftAnimationUrl));
             }
             else
             {
@@ -67,7 +69,7 @@ internal static class MessageContent
             {
                 main.Add("\u00A0送出\u00A0");
             }
-            else if (line.Kind != MessageKind.SuperChat)
+            else if (!senderOnly && line.Kind != MessageKind.SuperChat)
             {
                 main.Add("\u00A0\u00A0");
             }
@@ -82,7 +84,7 @@ internal static class MessageContent
         {
             main.Add(line.Text, font.Gift);
         }
-        else if (line.Kind != MessageKind.SuperChat)
+        else if (!senderOnly && line.Kind != MessageKind.SuperChat)
         {
             if (line.Translation == null || line.ShowOriginal)
             {

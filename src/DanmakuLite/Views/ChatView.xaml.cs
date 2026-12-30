@@ -4,6 +4,7 @@ using DanmakuLite.Effects;
 using DanmakuLite.Models;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.Shell;
 using DanmakuLite.Translation;
 using DanmakuLite.ViewModels;
@@ -187,6 +188,7 @@ public partial class ChatView : IRoomChat
         Workspace.AudienceList.ShowNames(Model.ShowNickname);
         Workspace.MemberList.ShowNames(Model.ShowNickname);
         _showComposer = settings.ShowComposer;
+        Composer.ApplyOptions(settings.Composer);
 
         // 更新顺序很重要。重排会同步刷新列表，必须先应用当前订阅、路由和样式。
         Workspace.Commands.Settings = settings;
@@ -312,6 +314,8 @@ public partial class ChatView : IRoomChat
         Alert.Visibility = _inputOnly || string.IsNullOrEmpty(AlertText.Text)
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+    void IRoomChat.BindComposer(ComposerSession? session) => Composer.BindSession(session);
 
     /// <summary>锁定发送操作，保留文本编辑和输入法焦点。</summary>
     /// <param name="emoticon">此次是否发送独立表情。</param>
@@ -579,14 +583,13 @@ public partial class ChatView : IRoomChat
         {
             _entryBadges = (anchor, wealth);
             EntryBadges.Children.Clear();
-            if (anchor)
-            {
-                EntryBadges.Children.Add(MessageBadge.Anchor());
-            }
-
             if (wealth > 0)
             {
                 EntryBadges.Children.Add(MessageBadge.Wealth(wealth));
+            }
+            if (anchor)
+            {
+                EntryBadges.Children.Add(MessageBadge.Anchor());
             }
         }
         else if (EntryBar.Visibility == Visibility.Visible && EntryName.Text == name && EntryAction.Text == action)

@@ -128,6 +128,44 @@ public sealed class ChatBodyTests(WpfTestHost host)
         Assert.NotNull(VisualTreeProbe.Find<MedalBadge>(body));
     });
 
+    [Theory]
+    [InlineData(330, "小舟")]
+    [InlineData(161, "模拟昵称需要反复换行")]
+    [InlineData(118, "小舟")]
+    public Task SingleStickerKeepsItsOwnColumnBesideTheCompleteSender(int width, string name) =>
+        host.RunAsync(() =>
+        {
+            LiveMessage message = Chat with
+            {
+                Text = "[花]",
+                Nickname = name,
+                TextWithoutNames = null,
+                Emoticons = [new ChatEmoticon("[花]", "https://i0.hdslb.com/flower.png")]
+            };
+            ChatBody body = Create(Line(message));
+            Render(body, width);
+            MessageText sender = Assert.Single(body.Children.OfType<MessageText>());
+            Assert.True(sender.SenderOnly);
+            EmoticonImage sticker = Assert.Single(body.Children.OfType<EmoticonImage>());
+            Assert.IsType<EmoticonPreview>(sticker.ToolTip);
+            Point image = sticker.TranslatePoint(default, body);
+            Point left = sender.TranslatePoint(default, body);
+            Assert.InRange(image.X - left.X - sender.ActualWidth, 5, 7);
+            Assert.InRange(image.X + sticker.ActualWidth, 32, width + 1);
+            Assert.InRange(Math.Abs(image.Y + sticker.ActualHeight / 2
+                - left.Y - sender.ActualHeight / 2), 0, 1);
+            Assert.Equal(width < 180, sender.ActualHeight > 30);
+            Assert.DoesNotContain(sender.Inlines.OfType<InlineUIContainer>(), x => x.Child is EmoticonImage);
+
+            body.DataContext = Line(message with { Text = "[花]混排" });
+            Render(body, width);
+            Assert.Empty(body.Children.OfType<EmoticonImage>());
+            Assert.NotNull(VisualTreeProbe.Find<EmoticonImage>(body));
+            body.DataContext = Line(message);
+            Render(body, width);
+            Assert.Single(body.Children.OfType<EmoticonImage>());
+        });
+
     [Fact]
     public Task RichContentUsesTheOriginalControlsWithoutHidingText() => host.RunAsync(() =>
     {

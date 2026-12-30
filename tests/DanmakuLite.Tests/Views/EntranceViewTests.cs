@@ -217,7 +217,7 @@ public sealed class EntranceViewTests(WpfTestHost host)
         Assert.Empty(view.EntryBadges.Children);
         Assert.Equal([true, false, false], view.Feed.Items.Cast<ChatLine>().Select(line => line.IsAnchor));
         Assert.Collection(Elements<MessageText>(view.Feed),
-            first => Assert.Equal(["主播", "进场", "消费等级 25 级"], Labels(first)),
+            first => Assert.Equal(["进场", "消费等级 25 级", "主播"], Labels(first)),
             second => Assert.Equal(["进场", "消费等级 12 级"], Labels(second)),
             anonymous => Assert.Equal(["进场"], Labels(anonymous)));
     });

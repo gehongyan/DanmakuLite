@@ -461,19 +461,8 @@
                         </UniformGrid>
                     </Border>
                 </DockPanel>
-                <UniformGrid Columns="2" TextElement.FontSize="12">
-                    <CheckBox x:Name="ShowComposer"
-                        Content="发送框"
-                        Height="32"
-                        Margin="0,0,6,0"
-                        Click="PresetOptionChanged"/>
-                    <CheckBox x:Name="ShowMessagePins"
-                        Content="消息置顶"
-                        Height="32"
-                        Margin="6,0,0,0"
-                        Click="PresetOptionChanged"
-                        ToolTip="点击消息旁的图钉置顶。隐藏置顶区会保留当前房间的置顶记录。"/>
-                </UniformGrid>
+                <CheckBox x:Name="ShowMessagePins" Content="消息置顶" Height="32" Click="PresetOptionChanged"
+                          ToolTip="点击消息旁的图钉置顶。隐藏置顶区会保留当前房间的置顶记录。"/>
                 <CheckBox x:Name="MaintainPresence" Content="以账号进入并保持在线" Height="32" Click="CheckChanged">
                     <CheckBox.ToolTip>
                         <TextBlock TextWrapping="Wrap" MaxWidth="280"
@@ -486,6 +475,31 @@
                         Converter={StaticResource Visibility}}">
                     <TextBlock x:Name="PresenceStatus" Text="登录后进入直播间生效" TextWrapping="Wrap" FontSize="12"
                                Foreground="{DynamicResource Muted}" Margin="0,1,0,2"/>
+                </StackPanel>
+                <ToggleButton x:Name="ComposerToggle" Style="{StaticResource SettingsSection}" Content="弹幕输入"
+                              Tag="发送框、灯牌、表情等" AutomationProperties.Name="弹幕输入"/>
+                <StackPanel ButtonBase.Click="PresetOptionChanged"
+                            Visibility="{Binding IsChecked, ElementName=ComposerToggle,
+                                Converter={StaticResource Visibility}}">
+                    <CheckBox x:Name="ShowComposer" Content="发送框" Height="32"
+                              ToolTip="控制普通窗口底部的发送框。迷你模式仍可输入，以下组件设置也会生效。"/>
+                    <UniformGrid x:Name="ComposerOptionsGrid" Columns="2" Margin="-12,0,-12,6">
+                        <UniformGrid.Resources>
+                            <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                <Setter Property="Margin" Value="12,0"/>
+                                <Setter Property="Height" Value="32"/>
+                            </Style>
+                        </UniformGrid.Resources>
+                        <CheckBox x:Name="ComposerMedal" Content="粉丝灯牌"
+                                  ToolTip="显示本房灯牌，允许切换时可点击选择。"/>
+                        <CheckBox x:Name="ComposerCounter" Content="实时计数"
+                                  ToolTip="关闭计数后仍检查长度，超限时禁止发送。"/>
+                        <CheckBox x:Name="ComposerTranslation" Content="草稿翻译"
+                                  ToolTip="在左侧配置发送弹幕翻译后显示入口。"/>
+                        <CheckBox x:Name="ComposerStyle" Content="弹幕样式"/>
+                        <CheckBox x:Name="ComposerEmoji" Content="表情按钮"/>
+                        <CheckBox x:Name="ComposerLike" Content="点赞按钮"/>
+                    </UniformGrid>
                 </StackPanel>
                 <toolbar:ToolbarSettingsView x:Name="Shortcuts"/>
                 <TextBlock Text="消息与提醒" Style="{StaticResource SettingsTitle}" Margin="0,12,0,4"/>

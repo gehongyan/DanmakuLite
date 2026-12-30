@@ -13,7 +13,7 @@ internal sealed class RoomPresence(
     AccountApi account,
     long roomId,
     long userId,
-    IProgress<int?>? limit)
+    Action<ComposerProfile>? profile)
 {
     private const string RoomApi = BilibiliTransport.LiveApi + "/xlive/web-room/v1/index/";
     internal const string HeartbeatPath = "/xlive/rdata-interface/v1/heartbeat/webHeartBeat";
@@ -65,10 +65,10 @@ internal sealed class RoomPresence(
     {
         RequireLogin(ct);
         // 网页先初始化当前用户在房间内的身份。这一步也可能触发进场，不能放进心跳循环。
-        int? units = await ReadLimitAsync(transport, account, _session, roomId, userId, ct, signer)
+        ComposerProfile info = await ReadProfileAsync(transport, account, _session, roomId, userId, ct, signer)
             .ConfigureAwait(false);
         string csrf = RequireLogin(ct);
-        limit?.Report(units);
+        profile?.Invoke(info);
 
         // 初始化可能更新 Cookie。使用最新的令牌，房号按网页请求的数字类型发送。
         string entryQuery = signer.Sign(("csrf", csrf));

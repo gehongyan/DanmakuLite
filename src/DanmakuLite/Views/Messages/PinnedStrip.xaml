@@ -72,6 +72,8 @@
                                     RelativeSource={RelativeSource AncestorType=messages:PinnedStrip}}"
                                 Value="True">
                                 <Setter TargetName="GiftIcon" Property="Url" Value="{Binding GiftIconUrl}"/>
+                                <Setter TargetName="GiftIcon" Property="AnimationUrl"
+                                        Value="{Binding GiftAnimationUrl}"/>
                             </DataTrigger>
                             <Trigger SourceName="GiftIcon" Property="Url" Value="{x:Null}">
                                 <Setter TargetName="GiftIcon" Property="Visibility" Value="Collapsed"/>

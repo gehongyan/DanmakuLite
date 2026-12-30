@@ -95,6 +95,27 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 3. 单栏、分栏和浮窗通过事件筛选读取同一时间线。新事件应同时检查解析、订阅默认值、阅读策略和分类归属。
    新增显示模板时检查虚拟化复用、窄窗、重置和主题切换。避免为每条消息创建独立计时器或动效。
 
+## 发送框与账号状态
+
+[发送框会话](../src/DanmakuLite.Core/Services/Rooms/Composer/ComposerSession.cs) 由房间协调器创建。
+每次选房、换号或断开时，解除窗口绑定并取消旧会话。两个客户端共用相同的权限判断、搜索分页、保存和点赞逻辑。
+[房间用户信息](../src/DanmakuLite.Bilibili/Api/RoomUserInfo.cs) 一次解析长度、样式、房间展示灯牌和账号佩戴状态。
+单独查询与进房共用解析路径。新请求返回时，按字段保留请求期间已确认的手动修改。
+
+[操作接口](../src/DanmakuLite.Bilibili/Api/Composer/ComposerApi.cs) 分别按需读取灯牌列表和可选样式。
+灯牌面板使用 `fansMedal/panel`，每批请求 50 枚，合并置前项并根据总页数、总数和下一页游标判断结束。
+两端都用虚拟化列表，搜索先匹配已加载的记录，不够一屏时按顺序续取。
+佩戴操作区分本房展示与账号佩戴，写入后用静默房间资料核对两者，不触发额外的进场上报。
+点赞优先复用公开统计页返回的房间配置，只有手动点击才建立待提交批次。写操作失败后不自动重试。
+验证涉及账号的写入时，接口层使用模拟 HTTP 处理器，两个界面项目共用 [离线账号](../tests/Shared/ComposerStub.cs)。
+
+## 礼物图片
+
+[礼物消息](../src/DanmakuLite.Bilibili/Messages/Gifts/GiftImages.cs) 保留静态图和动图两个地址。
+WPF 用 Imazen.WebP 和系统 GIF 解码器，Avalonia 复用 SkiaSharp。下载与解码复用已有 CDN 校验、磁盘缓存和并发限制。
+[播放缓存](../src/DanmakuLite.Core/Services/Images/Gifts/GiftAnimationCache.cs) 按 URL 共享缩略帧，在 UI 线程按时间戳取帧。
+可见列表和置顶区共用一个计时器，最后一个播放订阅离开后停表。自动化测试使用自制的两帧色块，无需连接直播间。
+
 ## 数据和测试边界
 
 桌面程序集的直接系统调用限定在 System32。语音识别运行库由语音模块单独校验并按绝对路径加载。

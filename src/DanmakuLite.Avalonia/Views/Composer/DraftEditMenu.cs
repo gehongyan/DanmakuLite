@@ -5,10 +5,10 @@ namespace DanmakuLite.Desktop.Views.Composer;
 
 internal static class DraftEditMenu
 {
-    internal static ContextMenu Create(TextBox input)
+    internal static ContextMenu Create(TextBox input, string name = "编辑弹幕")
     {
         ContextMenu menu = new();
-        AutomationProperties.SetName(menu, "编辑弹幕");
+        AutomationProperties.SetName(menu, name);
         MenuItem undo = Item(DraftEdit.Undo, input.Undo);
         MenuItem redo = Item(DraftEdit.Redo, input.Redo);
         MenuItem cut = Item(DraftEdit.Cut, input.Cut);

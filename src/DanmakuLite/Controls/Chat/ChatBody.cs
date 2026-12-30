@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Automation;
 using System.Windows.Data;
 using System.Windows.Documents;
 using DanmakuLite.Presentation;
@@ -11,7 +12,11 @@ internal sealed class ChatBody : Panel
 {
     private ChatViewModel? _options;
     private ChatTextDrawing? _drawing;
-    internal double FirstLineCenter => _rich?.FirstLineCenter ?? (_drawing?.FirstHeight ?? 0) / 2;
+    private EmoticonImage? _sticker;
+    private double _senderTop;
+
+    internal double FirstLineCenter => _sticker != null && _rich?.Inlines.Count == 0
+        ? RenderSize.Height / 2 : _senderTop + (_rich?.FirstLineCenter ?? (_drawing?.FirstHeight ?? 0) / 2);
 
     private MessageText? _rich;
     private WealthBadge? _wealth;
@@ -128,7 +133,7 @@ internal sealed class ChatBody : Panel
             || line.Text.Length > 4096 || line.Nickname.Length > 256 || line.Text.AsSpan().ContainsAny('\n', '\r')
             || line.Nickname.AsSpan().ContainsAny('\n', '\r'))
         {
-            return MeasureRich(availableSize);
+            return MeasureRich(availableSize, line.StandaloneSticker(options));
         }
 
         if (_rich != null)
@@ -244,19 +249,47 @@ internal sealed class ChatBody : Panel
         }
     }
 
-    private Size MeasureRich(Size availableSize)
+    private Size MeasureRich(Size availableSize, ChatEmoticon? sticker = null)
     {
-        if (_rich == null)
+        if (_rich == null || _sticker?.Url != sticker?.Url || _sticker?.Label != sticker?.Label)
         {
             ClearContent();
-            _rich = new MessageText { Style = RichStyle };
+            _rich = new MessageText { SenderOnly = sticker != null, Style = RichStyle };
             _rich.SetBinding(MessageText.TranslationProperty, new Binding(nameof(ChatLine.Translation)));
             Children.Add(_rich);
+            if (sticker != null)
+            {
+                _sticker = new EmoticonImage
+                {
+                    Label = sticker.Label,
+                    Url = sticker.Url,
+                    Width = MessageMetrics.StickerSide,
+                    Height = MessageMetrics.StickerSide
+                };
+                _sticker.EnablePreview();
+                AutomationProperties.SetName(_sticker, sticker.Label);
+                Children.Add(_sticker);
+            }
         }
+
         _width = availableSize.Width;
         _dirty = false;
-        _rich.Measure(availableSize);
-        return _rich.DesiredSize;
+        if (_sticker == null)
+        {
+            _rich.Measure(availableSize);
+            return _rich.DesiredSize;
+        }
+
+        _sticker.Measure(availableSize);
+        Size image = _sticker.DesiredSize;
+        if (_rich.Inlines.Count == 0)
+        {
+            return image;
+        }
+
+        double reserved = image.Width + MessageMetrics.StickerGap;
+        _rich.Measure(new Size(Math.Max(0, availableSize.Width - reserved), availableSize.Height));
+        return new Size(_rich.DesiredSize.Width + reserved, Math.Max(_rich.DesiredSize.Height, image.Height));
     }
 
     private void ClearContent()
@@ -264,6 +297,8 @@ internal sealed class ChatBody : Panel
         Children.Clear();
         _drawing = null;
         _rich = null;
+        _sticker = null;
+        _senderTop = 0;
         _wealth = null;
         _medal = null;
         _admin = null;
@@ -273,7 +308,16 @@ internal sealed class ChatBody : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (_rich != null)
+        if (_rich != null && _sticker != null)
+        {
+            Size sender = _rich.Inlines.Count == 0 ? default : _rich.DesiredSize;
+            Size image = _sticker.DesiredSize;
+            _senderTop = (finalSize.Height - sender.Height) / 2;
+            double x = sender.Width > 0 ? sender.Width + MessageMetrics.StickerGap : 0;
+            _rich.Arrange(new Rect(new Point(0, _senderTop), sender));
+            _sticker.Arrange(new Rect(new Point(x, (finalSize.Height - image.Height) / 2), image));
+        }
+        else if (_rich != null)
         {
             _rich.Arrange(new Rect(finalSize));
         }

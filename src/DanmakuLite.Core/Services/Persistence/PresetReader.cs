@@ -13,6 +13,14 @@ internal static class PresetReader
         bool streamer = mode == DisplayPreset.Streamer;
         SanitizeScalars(json, includesShared ? typeof(AppSettings) : typeof(DisplayPreset));
         json[nameof(DisplayPreset.ShowMessagePins)] ??= streamer;
+        if (json[nameof(DisplayPreset.Composer)] is JsonObject composer)
+        {
+            SanitizeScalars(composer, typeof(ComposerOptions));
+        }
+        else
+        {
+            json.Remove(nameof(DisplayPreset.Composer));
+        }
         SanitizeToolbar(json, mode);
         LayoutReader.Sanitize(json, streamer);
         SanitizeEvents(json, nameof(DisplayPreset.EventReadModes), ValidReadMode);

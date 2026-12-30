@@ -79,10 +79,10 @@ public partial class MainWindow
         _updates = new UpdateCoordinator(this, _settings);
         _shortcuts = new ShortcutCoordinator(this, _settings, _captions, _updates);
         stream ??= new BilibiliRoomStream(_client);
-        DanmakuLimitMonitor limits = new(stream.GetDanmakuLimitAsync, Chat.Composer.SetLengthLimit);
+        DanmakuLimitMonitor limits = new(stream.GetComposerProfileAsync, Chat.Composer.SetLengthLimit);
         Chat.Composer.LimitRequested += limits.Request;
         PresenceMonitor presence = new(
-            (room, user, status, ct) => _client.MaintainPresenceAsync(
+            (room, user, status, ct) => _client.MaintainPresenceWithProfileAsync(
                 room, user, status, limits.ObservePresence(ct), ct),
             Settings.ShowPresence,
             Settings.ShowEntrance);

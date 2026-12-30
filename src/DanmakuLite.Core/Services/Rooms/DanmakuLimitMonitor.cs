@@ -5,13 +5,14 @@ namespace DanmakuLite.Services.Rooms;
 
 // 由窗口线程管理。进入房间时优先复用账号进房结果，其余情况单独预取一次。
 internal sealed class DanmakuLimitMonitor(
-    Func<long, long, CancellationToken, Task<int?>> load,
+    Func<long, long, CancellationToken, Task<ComposerProfile>> load,
     Action<int?> display,
     TimeProvider? clock = null)
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private CancellationTokenSource? _request;
     private CancellationToken? _presence;
+    private ComposerSession? _composer;
     private long? _attempt;
     private long _roomId;
     private long _userId;
@@ -20,9 +21,10 @@ internal sealed class DanmakuLimitMonitor(
 
     internal int? Limit { get; private set; }
 
-    internal void Attach(long roomId, long userId)
+    internal void Attach(long roomId, long userId, ComposerSession? composer = null)
     {
         CancelRequest();
+        _composer = composer;
         _roomId = roomId;
         _userId = userId;
         _attempt = null;
@@ -42,17 +44,19 @@ internal sealed class DanmakuLimitMonitor(
         }
     }
 
-    internal IProgress<int?> ObservePresence(CancellationToken token)
+    internal IProgress<ComposerProfile> ObservePresence(CancellationToken token)
     {
         CancelRequest();
         _deferred = false;
         _presence = token;
         _attempt = _clock.GetTimestamp();
-        return new Progress<int?>(value =>
+        Action<ComposerProfile>? update = _composer?.ObserveProfile();
+        return new Progress<ComposerProfile>(value =>
         {
             if (!token.IsCancellationRequested && _presence == token)
             {
-                SetLimit(value);
+                SetLimit(value.Length);
+                update?.Invoke(value);
             }
         });
     }
@@ -84,10 +88,11 @@ internal sealed class DanmakuLimitMonitor(
     private async Task LoadAsync()
     {
         using CancellationTokenSource request = _request = new();
-        int? limit = null;
+        Action<ComposerProfile>? update = _composer?.ObserveProfile();
+        ComposerProfile? profile = null;
         try
         {
-            limit = await load(_roomId, _userId, request.Token);
+            profile = await load(_roomId, _userId, request.Token);
         }
         catch (Exception error) when (error is BilibiliException or HttpRequestException
             or IOException or OperationCanceledException or TimeoutException)
@@ -99,7 +104,11 @@ internal sealed class DanmakuLimitMonitor(
             if (_request == request)
             {
                 _request = null;
-                SetLimit(limit);
+                SetLimit(profile?.Length);
+                if (profile != null)
+                {
+                    update?.Invoke(profile);
+                }
             }
         }
     }

@@ -14,6 +14,7 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
     private readonly BilibiliTransport _transport;
     private readonly AccountApi _account;
     private readonly DanmakuApi _danmaku;
+    private readonly ComposerApi _composer;
     private readonly RoomApi _rooms;
     private readonly RoomRankApi _ranks;
     private readonly LiveVoice _voice;
@@ -24,12 +25,17 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
     internal BilibiliClient(HttpMessageHandler? handler, TimeProvider? timeProvider = null)
     {
         _transport = new BilibiliTransport(handler);
-        _account = new AccountApi(_transport, timeProvider ?? TimeProvider.System);
+        timeProvider ??= TimeProvider.System;
+        _account = new AccountApi(_transport, timeProvider);
+        _composer = new ComposerApi(_transport, _account, timeProvider);
         _danmaku = new DanmakuApi(_transport, _account);
         _rooms = new RoomApi(_transport);
         _ranks = new RoomRankApi(_transport, _account);
         _voice = new LiveVoice(handler);
     }
+
+    /// <summary>提供粉丝灯牌、弹幕样式和手动点赞功能。</summary>
+    public IComposerApi Composer => _composer;
 
     /// <summary>导出当前登录状态，调用方须对保存的数据进行保护。</summary>
     /// <returns>包含会话凭据的序列化文本。</returns>
@@ -80,15 +86,20 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
     /// <returns>可以获取的统计项及其显示文本。</returns>
     public Task<IReadOnlyDictionary<LiveEventKind, string>> GetRoomStatisticsAsync(long roomId,
         IReadOnlyCollection<LiveEventKind> missing, CancellationToken ct) =>
-        RoomStatisticsApi.FetchAsync(_transport, roomId, missing, ct);
+        RoomStatisticsApi.FetchAsync(_transport, roomId, missing, ct,
+            policy => _composer.RememberPolicy(roomId, policy));
 
     /// <summary>读取当前账号在指定房间的文字弹幕长度上限，不上报观看状态。</summary>
     /// <param name="roomId">直播间的正式房号。</param>
     /// <param name="userId">实际发送弹幕的账号编号。</param>
     /// <param name="ct">用于取消本次查询的令牌。</param>
     /// <returns>按平台规则计算的长度单位上限，服务端未提供有效值时为空。</returns>
-    public Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken ct) =>
-        RoomUserInfo.ReadLimitAsync(_transport, _account, _account.Current, roomId, userId, ct);
+    public async Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken ct) =>
+        (await GetComposerProfileAsync(roomId, userId, ct).ConfigureAwait(false)).Length;
+
+    /// <summary>一次读取房间的弹幕上限、发言样式与灯牌，不触发进场。</summary>
+    public Task<ComposerProfile> GetComposerProfileAsync(long roomId, long userId, CancellationToken ct) =>
+        RoomUserInfo.ReadProfileAsync(_transport, _account, _account.Current, roomId, userId, ct);
 
     /// <summary>以当前账号向指定直播间上报观看状态。</summary>
     /// <param name="roomId">直播间编号。</param>
@@ -121,7 +132,14 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
         Func<TimeSpan, CancellationToken, Task> delay,
         CancellationToken ct,
         IProgress<int?>? limit = null) =>
-        new RoomPresence(_transport, _account, roomId, userId, limit).RunAsync(progress, delay, ct);
+        new RoomPresence(_transport, _account, roomId, userId, info => limit?.Report(info.Length))
+            .RunAsync(progress, delay, ct);
+
+    /// <summary>上报观看状态，复用进房响应初始化本房间的发送框。</summary>
+    public Task MaintainPresenceWithProfileAsync(long roomId, long userId, IProgress<string> progress,
+        IProgress<ComposerProfile> profile, CancellationToken ct) =>
+        new RoomPresence(_transport, _account, roomId, userId, profile.Report)
+            .RunAsync(progress, Task.Delay, ct);
 
     /// <inheritdoc/>
     public async Task<RoomPage> SearchRoomsAsync(string keyword, int page, CancellationToken ct)
@@ -223,17 +241,25 @@ public sealed class BilibiliClient : IRoomDirectory, IRoomRankSource, IDisposabl
     /// <param name="ct">用于取消本次操作的令牌。</param>
     /// <returns>发送完成时结束的任务。</returns>
     public Task SendAsync(long roomId, string message, CancellationToken ct) =>
-        _danmaku.SendAsync(roomId, message, null, ct);
+        SendAsync(roomId, message, DanmakuStyle.Default, ct);
+
+    /// <summary>用指定的颜色和位置发送文字弹幕。</summary>
+    public Task SendAsync(long roomId, string message, DanmakuStyle style, CancellationToken ct) =>
+        _danmaku.SendAsync(roomId, message, null, style, ct);
 
     /// <summary>发送当前会话在该房间取得的独立表情弹幕。</summary>
     /// <param name="roomId">直播间编号。</param>
     /// <param name="emoticon">已解锁的直播表情。</param>
     /// <param name="ct">用于取消本次操作的令牌。</param>
     /// <returns>发送完成时结束的任务。</returns>
-    public Task SendEmoticonAsync(long roomId, LiveEmoticon emoticon, CancellationToken ct)
+    public Task SendEmoticonAsync(long roomId, LiveEmoticon emoticon, CancellationToken ct) =>
+        SendEmoticonAsync(roomId, emoticon, DanmakuStyle.Default, ct);
+
+    /// <summary>用指定的颜色和位置发送本房间的表情弹幕。</summary>
+    public Task SendEmoticonAsync(long roomId, LiveEmoticon emoticon, DanmakuStyle style, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(emoticon);
-        return _danmaku.SendAsync(roomId, emoticon.Unique, emoticon, ct);
+        return _danmaku.SendAsync(roomId, emoticon.Unique, emoticon, style, ct);
     }
 
     /// <inheritdoc/>

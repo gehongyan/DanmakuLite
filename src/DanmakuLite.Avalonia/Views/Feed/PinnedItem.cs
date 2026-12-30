@@ -24,6 +24,7 @@ internal sealed class PinnedItem : UserControl
     private readonly Border _content;
     private ChatLine? _line;
     private string? _icon;
+    private string? _animation;
     private bool _attached;
     private bool _menu;
 
@@ -166,10 +167,11 @@ internal sealed class PinnedItem : UserControl
         _tip.Text = _heading.IsVisible ? $"{summary.Heading}\n{summary.Body}" : summary.Body;
         AutomationProperties.SetName(this, _tip.Text);
         _gift.IsVisible = summary.Icon != null;
-        if (_icon != summary.Icon)
+        if (_icon != summary.Icon || _animation != line.GiftAnimationUrl)
         {
             _icon = summary.Icon;
-            EmojiImage? image = _icon == null ? null : new EmojiImage(_rows.Images, "🎁", _icon);
+            _animation = line.GiftAnimationUrl;
+            EmojiImage? image = _icon == null ? null : new EmojiImage(_rows.Images, "🎁", _icon, animation: _animation);
             if (image != null)
             {
                 EmojiImage.Preview(image, _rows.Images, line.Text, _icon);

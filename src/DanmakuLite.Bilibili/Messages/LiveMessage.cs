@@ -52,6 +52,8 @@ public sealed record LiveMessage(
     };
     /// <summary>当前礼物的图标地址。</summary>
     public string? GiftIconUrl { get; init; }
+    /// <summary>礼物的动态 WebP 或 GIF 地址。静态图仍用于关闭动效和解码失败时回退。</summary>
+    public string? GiftAnimationUrl { get; init; }
     /// <summary>盲盒礼物对应的原始盒名。</summary>
     public string? BoxName { get; init; }
     /// <summary>单个盲盒的标价，单位为元。</summary>

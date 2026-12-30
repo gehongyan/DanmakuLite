@@ -6,6 +6,9 @@ namespace DanmakuLite.Tests.Services;
 
 internal sealed class TestRoomStream(Room current) : IRoomStream
 {
+    public IComposerApi? Composer { get; init; }
+    internal ComposerProfile? Profile { get; init; }
+    internal DanmakuStyle? LastStyle { get; private set; }
     internal Func<long, CancellationToken, Task<Room>>? Lookup { get; init; }
     internal Func<long, long, CancellationToken, Task<int?>>? LoadLimit { get; init; }
     internal Func<long, string, LiveEmoticon?, CancellationToken, Task> Send { get; init; } =
@@ -23,14 +26,20 @@ internal sealed class TestRoomStream(Room current) : IRoomStream
         return Lookup?.Invoke(roomId, token) ?? Task.FromResult(current);
     }
 
-    public Task<int?> GetDanmakuLimitAsync(long roomId, long userId, CancellationToken token) =>
-        LoadLimit?.Invoke(roomId, userId, token) ?? Task.FromResult<int?>(null);
+    public async Task<ComposerProfile> GetComposerProfileAsync(long roomId, long userId, CancellationToken token) =>
+        Profile ?? new ComposerProfile(LoadLimit == null ? null : await LoadLimit(roomId, userId, token));
 
-    public Task SendAsync(long roomId, string message, CancellationToken token) =>
-        Send(roomId, message, null, token);
+    public Task SendAsync(long roomId, string message, DanmakuStyle style, CancellationToken token)
+    {
+        LastStyle = style;
+        return Send(roomId, message, null, token);
+    }
 
-    public Task SendAsync(long roomId, LiveEmoticon emoticon, CancellationToken token) =>
-        Send(roomId, "", emoticon, token);
+    public Task SendAsync(long roomId, LiveEmoticon emoticon, DanmakuStyle style, CancellationToken token)
+    {
+        LastStyle = style;
+        return Send(roomId, "", emoticon, token);
+    }
 
     public Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token)
     {

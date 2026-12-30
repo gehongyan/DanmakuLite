@@ -7,8 +7,19 @@ namespace DanmakuLite.Bilibili.Messages.Gifts;
 internal sealed class GiftImages
 {
     [ProtoMember(1)] public string? Basic { get; set; }
+    [ProtoMember(2)] public string? WebP { get; set; }
     [ProtoMember(5)] public string? Gif { get; set; }
 
-    // 静态图优先，只有动图时由缩略图控件读取首帧。
-    internal string? Read() => ApiFields.ImageUrl(Basic ?? "") ?? ApiFields.ImageUrl(Gif ?? "");
+    // GiftMaterialSnapShot.webp 对应网页使用的礼物动画，旧消息也可能提供 GIF。
+    internal (string? Thumbnail, string? Animation) Resolve()
+    {
+        string? basic = ApiFields.ImageUrl(Basic ?? "");
+        string? animation = ApiFields.ImageUrl(WebP ?? "") ?? ApiFields.ImageUrl(Gif ?? "");
+        if (animation == null && basic != null && (basic.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
+            || basic.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)))
+        {
+            animation = basic;
+        }
+        return (basic ?? animation, animation);
+    }
 }

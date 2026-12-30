@@ -6,10 +6,10 @@ namespace DanmakuLite.Views.Messages;
 
 internal sealed class DraftEditMenu : ContextMenu
 {
-    internal DraftEditMenu(TextBox input)
+    internal DraftEditMenu(TextBox input, string name = "编辑弹幕")
     {
         SetResourceReference(StyleProperty, "ActionMenu");
-        AutomationProperties.SetName(this, "编辑弹幕");
+        AutomationProperties.SetName(this, name);
         Add(DraftEdit.Undo, ApplicationCommands.Undo);
         Add(DraftEdit.Redo, ApplicationCommands.Redo);
         Items.Add(new Separator());

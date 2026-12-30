@@ -49,14 +49,14 @@ internal sealed class ClientContext : IDisposable
     internal IRoomRankSource Rankings { get; }
     internal CancellationToken Lifetime => _lifetime.Token;
 
-    internal DanmakuLimitMonitor CreateLimits(Action<int?> display) => new(_stream.GetDanmakuLimitAsync, display);
+    internal DanmakuLimitMonitor CreateLimits(Action<int?> display) => new(_stream.GetComposerProfileAsync, display);
 
     internal RoomCoordinator CreateRoom(IRoomHost host, Action<string> status, DanmakuLimitMonitor limits)
     {
         PresenceMonitor presence = Client == null
             ? new PresenceMonitor(static (_, _, _, _) => Task.CompletedTask, status)
             : new PresenceMonitor((room, user, update, ct) =>
-                Client.MaintainPresenceAsync(room, user, update, limits.ObservePresence(ct), ct), status);
+                Client.MaintainPresenceWithProfileAsync(room, user, update, limits.ObservePresence(ct), ct), status);
         return new RoomCoordinator(host, Settings, Accounts, _stream, presence, limits);
     }
 

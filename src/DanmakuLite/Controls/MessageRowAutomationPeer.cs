@@ -61,11 +61,6 @@ internal sealed class MessageRowAutomationPeer(object item, MessageListAutomatio
             text.Append("已置顶 ");
         }
 
-        if (line.IsAnchor)
-        {
-            text.Append("主播 ");
-        }
-
         if (line.Kind == MessageKind.Interaction)
         {
             text.Append(line.EventLabel).Append(' ');
@@ -88,6 +83,11 @@ internal sealed class MessageRowAutomationPeer(object item, MessageListAutomatio
             {
                 text.Append(medal.Level).Append(" 级 ");
             }
+        }
+
+        if (line.IsAnchor)
+        {
+            text.Append("主播 ");
         }
 
         if (options.ShowRoomAdmin && line.IsRoomAdmin)

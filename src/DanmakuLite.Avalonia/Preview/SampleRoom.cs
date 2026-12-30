@@ -50,7 +50,7 @@ internal sealed class SampleRoom(bool play) : IRoomStream, IRoomDirectory, IRoom
         return Task.FromResult(new RoomRankPage(entries, entries.Length, false));
     }
 
-    public Task SendAsync(long roomId, string message, CancellationToken token)
+    public Task SendAsync(long roomId, string message, DanmakuStyle style, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         _receive?.Invoke(new LiveMessage(MessageKind.Chat, Current.Name, message, DateTimeOffset.Now)
@@ -60,8 +60,8 @@ internal sealed class SampleRoom(bool play) : IRoomStream, IRoomDirectory, IRoom
         return Task.CompletedTask;
     }
 
-    public Task SendAsync(long roomId, LiveEmoticon emoticon, CancellationToken token) =>
-        SendAsync(roomId, emoticon.Name, token);
+    public Task SendAsync(long roomId, LiveEmoticon emoticon, DanmakuStyle style, CancellationToken token) =>
+        SendAsync(roomId, emoticon.Name, style, token);
 
     public async Task ListenAsync(long roomId, Action connected, Action<LiveMessage> receive, CancellationToken token)
     {

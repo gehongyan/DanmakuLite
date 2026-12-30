@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <Compile Include="../Shared/ComposerStub.cs" Link="Composer/ComposerStub.cs" />
+    <Compile Include="../Shared/GiftSamples.cs" Link="Controls/Images/GiftSamples.cs" />
     <ProjectReference Include="../../src/DanmakuLite.Avalonia/DanmakuLite.Avalonia.csproj" />
     <!-- 测试读取 WPF 色板作为基准。客户端不加载 WPF 资源或程序集。 -->
     <EmbeddedResource Include="../../src/DanmakuLite/Themes/Controls.xaml" LogicalName="Reference.Dark" />

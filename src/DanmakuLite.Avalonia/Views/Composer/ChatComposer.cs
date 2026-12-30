@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls.Presenters;
 using DanmakuLite.Desktop.Shell;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.ViewModels.Messages;
 
 namespace DanmakuLite.Desktop.Views.Composer;
@@ -17,6 +18,7 @@ internal sealed class ChatComposer : UserControl
     private readonly Button _login;
     private readonly Grid _controls;
     private readonly DraftCounter _counter;
+    private readonly ComposerToolbar _toolbar;
     private readonly DraftPreview _preview = new();
     private readonly DispatcherTimer _success = new() { Interval = TimeSpan.FromMilliseconds(1100) };
     private Func<string, CancellationToken, Task<string>>? _translator;
@@ -62,9 +64,11 @@ internal sealed class ChatComposer : UserControl
         _send.VerticalAlignment = VerticalAlignment.Center;
         Border field = new() { Classes = { "field" } };
         _counter = new DraftCounter(_input, field, _send);
-        field.Child = Ui.Row("*,Auto,Auto,Auto", _input, _counter.Label, _translate, _emoji);
+        _toolbar = new ComposerToolbar(context, model, _counter, _picker.Close, Compose);
+        field.Child = Ui.Row("Auto,*,Auto,Auto,Auto,Auto,Auto,Auto",
+            _toolbar.Medal, _input, _counter.Label, _translate, _toolbar.Style, _emoji, _toolbar.Like, _toolbar.More);
         _controls = Ui.Row("*,Auto", field, _send);
-        _controls.SizeChanged += (_, e) => _counter.Arrange(e.NewSize.Width);
+        _controls.SizeChanged += (_, e) => _toolbar.Arrange(e.NewSize.Width);
         _login = Ui.Button("", () => Login?.Invoke(), "link");
         _login.Content = Ui.Inline(5, Ui.Glyph("\uED14", 14), Ui.Text("扫码登录后发弹幕"));
         _login.HorizontalAlignment = HorizontalAlignment.Left;
@@ -185,7 +189,24 @@ internal sealed class ChatComposer : UserControl
         Refresh();
     }
 
-    private void Emoji() => _ = _picker.OpenAsync(_emoji);
+    internal void ApplyOptions(ComposerOptions options)
+    {
+        if (options == _toolbar.Options)
+        {
+            return;
+        }
+        HideOverlays();
+        _toolbar.SetOptions(options);
+        Refresh();
+    }
+
+    internal void BindSession(ComposerSession? session) => _toolbar.Bind(session);
+
+    private void Emoji()
+    {
+        _toolbar.Close();
+        _ = _picker.OpenAsync(_emoji);
+    }
 
     internal void Attach(long room, long anchor)
     {
@@ -205,6 +226,7 @@ internal sealed class ChatComposer : UserControl
         _login.IsVisible = !connected;
         if (!connected)
         {
+            _toolbar.Close();
             _input.ContextMenu?.Close();
             _counter.SetLimit(null);
             _picker.Reset(_drafts.RoomId);
@@ -224,6 +246,7 @@ internal sealed class ChatComposer : UserControl
 
     internal void HideOverlays()
     {
+        _toolbar.Close();
         _input.ContextMenu?.Close();
         _picker.Close();
         _preview.Close();
@@ -267,6 +290,7 @@ internal sealed class ChatComposer : UserControl
     {
         if (!_model.Sending && _input.IsVisible && !_preview.IsOpen && !_counter.Exceeded)
         {
+            _toolbar.Close();
             _picker.Close();
             if (_counter.HasText)
             {
@@ -318,16 +342,19 @@ internal sealed class ChatComposer : UserControl
     {
         bool ready = _input.IsVisible && !_model.Sending && !_preview.IsOpen;
         _send.IsEnabled = ready && !_counter.Exceeded;
-        _emoji.IsEnabled = ready;
-        _emoji.IsVisible = !_mini || _input.IsVisible;
-        _translate.IsVisible = _input.IsVisible && _translator != null;
-        _translate.IsEnabled = ready && _translator != null && _counter.HasText;
+        bool translate = _toolbar.Options.Translation && _translator != null;
+        _emoji.IsEnabled = ready && _toolbar.Options.Emoji;
+        _emoji.IsVisible = _toolbar.Options.Emoji && (!_mini || _input.IsVisible);
+        _translate.IsVisible = _input.IsVisible && translate;
+        _toolbar.SetState(_input.IsVisible, ready, translate);
+        _translate.IsEnabled = ready && translate && _counter.HasText;
     }
 
     private void Translate()
     {
         if (_translator != null && _translate.IsEnabled)
         {
+            _toolbar.Close();
             _picker.Close();
             _ = _preview.ShowAsync(_controls, _model.Draft, _translator, _google);
             Refresh();

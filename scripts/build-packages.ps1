@@ -22,9 +22,7 @@ function Copy-PackageNotices([string]$Project, [string]$Output, [bool]$Standalon
     $files = [Collections.Generic.List[string]]::new()
     $files.Add("$repo/THIRD-PARTY-NOTICES.txt")
     $files.Add("$repo/src/DanmakuLite.Speech/THIRD-PARTY-NOTICES.txt")
-    if ($Project -eq 'DanmakuLite.Avalonia') {
-        $files.Add("$repo/src/$Project/THIRD-PARTY-NOTICES.txt")
-    }
+    $files.Add("$repo/src/$Project/THIRD-PARTY-NOTICES.txt")
     $assets = Get-Content -LiteralPath "$repo/src/$Project/obj/project.assets.json" -Raw |
         ConvertFrom-Json -AsHashtable -Depth 100
     foreach ($entry in ($assets.libraries.Keys | Sort-Object)) {

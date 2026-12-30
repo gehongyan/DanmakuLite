@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using DanmakuLite.Desktop.Controls.Images;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.ViewModels.Settings;
@@ -131,15 +132,16 @@ internal sealed class SettingsPage : UserControl
         reset.FontSize = 12;
         Grid title = Ui.Row("*,Auto", Fields.Title("模式", 0, 0), reset);
         title.Margin = new Thickness(0, 0, 0, 5);
-        _composer = Toggle("发送框", Settings.ShowComposer, value => Settings.ShowComposer = value);
+        CheckBox composer = Toggle("发送框", Settings.ShowComposer, value => Settings.ShowComposer = value);
         CheckBox pins = Toggle("消息置顶", Settings.ShowMessagePins, value => Settings.ShowMessagePins = value);
-        Grid toggles = Ui.Row("*,*", _composer, pins);
-        toggles.ColumnSpacing = 12;
+        _composer = composer;
+        ToolTip.SetTip(composer, "控制普通窗口底部的发送框。迷你模式仍可输入，以下组件设置也会生效。");
+        Disclosure input = new("弹幕输入", () => ComposerSettings(composer)) { Summary = "发送框、灯牌、表情等" };
         CheckBox presence = Toggle("以账号进入并保持在线", Settings.MaintainPresence,
             value => Settings.MaintainPresence = value);
         ToolTip.SetTip(presence, "登录后向正在直播的房间上报，隐藏窗口仍保持。其他人是否看到进场取决于 B 站。");
         _toolbar = new ToolbarEditor(_shell);
-        _right.Children.AddRange([title, modes, LayoutChoices(), toggles, presence, _presence,
+        _right.Children.AddRange([title, modes, LayoutChoices(), pins, presence, _presence, input,
             _toolbar.Section, Fields.Rule(), Fields.Title("消息与提醒", 12, 4)]);
         _right.Children.Add(new EventPreferences(_shell).Build());
         _onlyUnread = Toggle("仅看未读", Settings.OnlyUnread, value => Settings.OnlyUnread = value);
@@ -151,6 +153,40 @@ internal sealed class SettingsPage : UserControl
         _right.Children.Add(_unread);
         UpdateCommands();
         UpdatePresence();
+    }
+
+    private Control ComposerSettings(CheckBox composer)
+    {
+        UniformGrid grid = new() { Columns = 2, Margin = new Thickness(-12, 0, -12, 6) };
+        grid.SizeChanged += (_, e) => grid.Columns = e.NewSize.Width < 334 ? 1 : 2;
+        ComposerOptions options = Settings.Composer;
+        grid.Children.AddRange([
+            Item("粉丝灯牌", options.Medal, (o, value) => o with { Medal = value },
+                "显示本房灯牌，允许切换时可点击选择。"),
+            Item("实时计数", options.Counter, (o, value) => o with { Counter = value },
+                "关闭计数后仍检查长度，超限时禁止发送。"),
+            Item("草稿翻译", options.Translation, (o, value) => o with { Translation = value },
+                "在左侧配置发送弹幕翻译后显示入口。"),
+            Item("弹幕样式", options.Style, (o, value) => o with { Style = value }),
+            Item("表情按钮", options.Emoji, (o, value) => o with { Emoji = value }),
+            Item("点赞按钮", options.Like, (o, value) => o with { Like = value })
+        ]);
+        foreach (Control box in grid.Children)
+        {
+            box.Margin = new Thickness(12, 0);
+        }
+        return Ui.Stack(0, composer, grid);
+
+        CheckBox Item(string label, bool value, Func<ComposerOptions, bool, ComposerOptions> change,
+            string? hint = null)
+        {
+            CheckBox box = Toggle(label, value, next => Settings.Composer = change(Settings.Composer, next));
+            if (hint != null)
+            {
+                ToolTip.SetTip(box, hint);
+            }
+            return box;
+        }
     }
 
     private Control LayoutChoices()

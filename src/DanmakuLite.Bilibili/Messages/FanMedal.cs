@@ -84,7 +84,7 @@ public sealed record FanMedal(string Name, int Level, int GuardLevel = 0, string
             end: At(9), border: At(7));
     }
 
-    private static FanMedal? ReadObject(JsonElement medal, string prefix)
+    internal static FanMedal? ReadObject(JsonElement medal, string prefix)
     {
         if (medal.ValueKind != JsonValueKind.Object)
         {

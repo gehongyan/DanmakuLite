@@ -9,9 +9,10 @@ internal sealed class EmojiImage : UserControl
     internal const int ShowDelay = 1000;
     internal const int BetweenShowDelay = 100;
 
-    private ImageHandle? _handle;
+    private IImageHandle? _handle;
 
-    internal EmojiImage(ImageCache images, string label, string? url, bool preview = false)
+    internal EmojiImage(ImageCache images, string label, string? url, bool preview = false,
+        string? animation = null)
     {
         TextBlock text = Ui.Text(label, null, true);
         text.TextAlignment = TextAlignment.Center;
@@ -38,7 +39,7 @@ internal sealed class EmojiImage : UserControl
 
         AttachedToVisualTree += (_, _) =>
         {
-            _handle = images.Acquire(url, Update, preview);
+            _handle = images.AcquireInline(url, Update, this, animation, preview);
             Update();
         };
         DetachedFromVisualTree += (_, _) =>

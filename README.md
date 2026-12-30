@@ -2,7 +2,7 @@
 
 一个可以置顶的 Windows 桌面弹幕姬。把直播间的弹幕、礼物和醒目留言（SC）放在手边，缩成迷你模式也能发弹幕、选表情和回看字幕。
 
-**[下载浮幕 v0.4.1 · Windows x64](#开始使用)** · [GitHub 最新版][releases]
+**[下载浮幕 v0.4.2 · Windows x64](#开始使用)** · [GitHub 最新版][releases]
 
 [使用指南](docs/usage.md) · [构建与发布](docs/release.md) · [MIT 许可](LICENSE)
 
@@ -17,7 +17,7 @@
 
 选择一个 Windows x64 安装包。两款客户端共用账号和设置，可在「设置 → 更新与关于 → 更新设置」切换。
 
-| v0.4.1 国内镜像 | 依赖框架版 | 自包含版 |
+| v0.4.2 国内镜像 | 依赖框架版 | 自包含版 |
 | --- | --- | --- |
 | WPF | [下载 WPF 依赖框架版][wpf-fdd] | [下载 WPF 自包含版][wpf-scd] |
 | Avalonia | [下载 Avalonia 依赖框架版][avalonia-fdd] | [下载 Avalonia 自包含版][avalonia-scd] |
@@ -44,6 +44,7 @@
 - **查看统计时**，在「设置 → 直播间统计」选择指标。主播模式默认开启 7 项统计，观众模式默认关闭。进房或中途开启时，浮幕会尝试补取点赞数、看过、粉丝数和粉丝团人数的初始值。
 - **账号进房**　「以账号进入并保持在线」在**观众模式默认开启，主播模式默认关闭**。登录并连上正在直播的房间后，开启此项会向 B 站提交进房请求并上报观看心跳。设置中可分模式关闭，也可查看请求结果和观看心跳。其他观众能否看到提示由 B 站决定。[查看在线状态和停止方式](docs/usage.md#账号进房与观看心跳-可选)
 - **只想发弹幕时**，点键盘图标或右击标题栏选择「迷你模式」，按 Enter 发送。收起浮窗和字幕列表后，按 Esc 还原窗口。登录后未开播时也可以提交弹幕。普通窗口和迷你模式都能点选表情直接发送，输入框里的文字草稿会保留。
+- **发言和点赞时**，点输入框左侧的灯牌，可搜索主播并切换佩戴。右侧依次是弹幕样式、表情和点赞，点带色条的 A 选择颜色和位置，点大拇指为主播点赞。窄窗里收起的操作可从「更多」打开。[查看灯牌、样式和点赞说明](docs/usage.md#灯牌弹幕样式和点赞)
 - **没听清上一句时**，在字幕条上滚动逐句回看，或点右侧箭头展开最近 200 句字幕。上滚时转写照常进行，点「回到实时」继续跟随。
 
 ## 观众和主播模式
@@ -176,8 +177,8 @@ WPF 单文件程序位于 `artifacts/win-x64/DanmakuLite.exe`。
 
 平台标识、表情和大航海图标等第三方素材的权利归各自权利人所有。
 
-[wpf-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-win-x64-Setup.exe
-[wpf-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-wpf-scd-win-x64-Setup.exe
-[avalonia-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-avalonia-fdd-win-x64-Setup.exe
-[avalonia-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.1-avalonia-scd-win-x64-Setup.exe
+[wpf-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.2-win-x64-Setup.exe
+[wpf-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.2-wpf-scd-win-x64-Setup.exe
+[avalonia-fdd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.2-avalonia-fdd-win-x64-Setup.exe
+[avalonia-scd]: https://gexiaohe.oss-cn-beijing.aliyuncs.com/danmaku-lite/updates/windows/x64/release/DanmakuLite-0.4.2-avalonia-scd-win-x64-Setup.exe
 [releases]: https://github.com/gehongyan/DanmakuLite/releases/latest

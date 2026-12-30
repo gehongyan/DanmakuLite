@@ -72,6 +72,7 @@ internal sealed class AppSettings
     [JsonInclude] internal DisplayPreset? AlternateLayout { get; private set; }
 
     public bool ShowComposer { get => _active.ShowComposer; set => _active.ShowComposer = value; }
+    public ComposerOptions Composer { get => _active.Composer; set => _active.Composer = value; }
     public bool ShowMessagePins { get => _active.ShowMessagePins; set => _active.ShowMessagePins = value; }
     public ChatLayout ChatLayout { get => _active.ChatLayout; set => _active.ChatLayout = value; }
     public ToolbarItem[] Toolbar { get => _active.Toolbar; set => _active.Toolbar = value; }

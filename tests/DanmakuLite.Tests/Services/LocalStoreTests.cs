@@ -434,6 +434,26 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public void ComposerToolsFollowTheirModeAndResetIndependently()
+    {
+        LocalStore store = new(_folder);
+        AppSettings settings = new();
+        settings.Composer = settings.Composer with { Medal = false, Like = false, Counter = false };
+        settings.SwitchPreset("主播");
+        Assert.True(settings.Composer.Medal && settings.Composer.Like && settings.Composer.Counter);
+        settings.Composer = settings.Composer with { Style = false, Emoji = false, Translation = false };
+        store.SaveSettings(settings);
+
+        AppSettings saved = store.ReadSettings();
+        Assert.False(saved.Composer.Style || saved.Composer.Emoji || saved.Composer.Translation);
+        saved.ResetPreset();
+        Assert.True(saved.Composer.Style && saved.Composer.Emoji && saved.Composer.Translation);
+        saved.SwitchPreset("观众");
+        Assert.False(saved.Composer.Medal || saved.Composer.Like || saved.Composer.Counter);
+        Assert.True(saved.Composer.Emoji);
+    }
+
+    [Fact]
     public void BothModesSurviveRestartsAndResetOnlyAffectsTheSelectedMode()
     {
         LocalStore store = new(_folder);

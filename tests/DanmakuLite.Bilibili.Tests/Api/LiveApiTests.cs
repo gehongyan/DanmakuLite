@@ -225,6 +225,60 @@ public sealed class LiveApiTests
     }
 
     [Fact]
+    public async Task BothTextAndEmoticonPostsUseTheConfirmedRoomStyle()
+    {
+        ApiHandler handler = new();
+        handler.Queue(EmoticonList);
+        handler.Queue(Navigation);
+        for (int i = 0; i < 2; i++)
+        {
+            handler.Queue(async (request, ct) =>
+            {
+                Assert.NotNull(request.Content);
+                string body = await request.Content.ReadAsStringAsync(ct);
+                Assert.Contains("mode=4", body.Split('&'));
+                Assert.Contains("color=66051", body.Split('&'));
+                return ApiHandler.Reply("""{"code":0}""");
+            });
+        }
+
+        using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
+        LiveEmoticon item = Assert.Single(await client.GetEmoticonsAsync(321, default));
+        DanmakuStyle style = new(0x010203, 4);
+        await client.SendAsync(321, "你好", style, default);
+        await client.SendEmoticonAsync(321, item, style, default);
+
+        Assert.Equal(4, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task LikeReportsTheActualNumberOfClicksWithTheSignedInSession()
+    {
+        ApiHandler handler = new();
+        handler.Queue(Navigation);
+        handler.Queue(async (request, ct) =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.NotNull(request.RequestUri);
+            Assert.Equal("/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3", request.RequestUri.AbsolutePath);
+            Assert.Equal(SendQuery, request.RequestUri.Query);
+            Assert.NotNull(request.Content);
+            string[] fields = (await request.Content.ReadAsStringAsync(ct)).Split('&');
+            Assert.Contains("room_id=321", fields);
+            Assert.Contains("uid=789", fields);
+            Assert.Contains("anchor_id=456", fields);
+            Assert.Contains("click_time=3", fields);
+            Assert.Contains("csrf=test-csrf", fields);
+            Assert.Contains("csrf_token=test-csrf", fields);
+            return ApiHandler.Reply("""{"code":0}""");
+        });
+        using BilibiliClient client = handler.SignedIn(new MessageClock(Timestamp));
+        await client.Composer.LikeAsync(new ComposerTarget(321, 456, 789), 3, default);
+
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task EmoticonCannotBeReusedInAnotherRoomOrSession()
     {
         ApiHandler handler = new();

@@ -7,6 +7,8 @@ internal static class MessageMetrics
     internal const double ActionSlide = 9;
     internal const int TransitionMilliseconds = 110;
 
+    internal const double StickerSide = 32;
+    internal const double StickerGap = 6;
     internal const double TimeGap = 6;
     internal const double TimeLineGap = 2;
     internal const double MinimumBodyWidth = 88;

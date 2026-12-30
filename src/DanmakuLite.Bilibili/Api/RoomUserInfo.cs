@@ -10,7 +10,7 @@ internal static class RoomUserInfo
 {
     private const string Endpoint = BilibiliTransport.LiveApi + "/xlive/web-room/v1/index/getInfoByUser?";
 
-    internal static async Task<int?> ReadLimitAsync(
+    internal static async Task<ComposerProfile> ReadProfileAsync(
         BilibiliTransport transport,
         AccountApi account,
         LoginSession session,
@@ -22,7 +22,7 @@ internal static class RoomUserInfo
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         CheckSession();
         string room = roomId.ToString(CultureInfo.InvariantCulture);
-        // 两条路径都携带登录态。单独查询上限时请求抑制进场效果，主动进房时才允许触发。
+        // 两条路径都携带登录态。单独读取发送框配置时请求抑制进场效果，主动进房时才允许触发。
         string query = entrySigner == null
             ? $"room_id={room}&not_mock_enter_effect=1"
             : entrySigner.Sign(("room_id", room), ("from", "0"), ("not_mock_enter_effect", "0"),
@@ -42,7 +42,10 @@ internal static class RoomUserInfo
         }
 
         JsonElement danmu = Field(Field(data, "property"), "danmu");
-        return Number(danmu, "length") is > 0 and <= int.MaxValue and var limit ? (int)limit : null;
+        int? length = Number(danmu, "length") is > 0 and <= int.MaxValue and var limit ? (int)limit : null;
+        RoomMedals? medals = Field(data, "medal") is { ValueKind: JsonValueKind.Object } medal
+            ? MedalReader.ReadRoom(medal) : null;
+        return new ComposerProfile(length, DanmakuOptionsReader.ReadStyle(danmu, roomId), medals);
 
         void CheckSession()
         {

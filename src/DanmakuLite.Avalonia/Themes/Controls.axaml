@@ -5,6 +5,24 @@
     <Style Selector="Border">
         <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
     </Style>
+    <Style Selector="ListBoxItem.license-component">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Border.license-card">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBoxItem.license-component:pointerover Border.license-card">
+        <Setter Property="Background" Value="{DynamicResource Input}" />
+    </Style>
+    <Style Selector="ListBoxItem.license-component:selected">
+        <Setter Property="Foreground" Value="{DynamicResource Mint}" />
+    </Style>
+    <Style Selector="ListBoxItem.license-component:selected Border.license-card">
+        <Setter Property="Background" Value="{DynamicResource AccentPanel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}" />
+    </Style>
     <Style Selector="TextBlock.subtle">
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FontSize" Value="12" />
@@ -90,7 +108,8 @@
     <Style Selector="Button.read-action:disabled">
         <Setter Property="Foreground" Value="{DynamicResource InactiveRead}" />
     </Style>
-    <Style Selector="Button.read-action:disabled /template/ Border#Body">
+    <Style Selector="Button.read-action:disabled /template/ Border#Body,
+                     Button.composer-medal:disabled /template/ Border#Body">
         <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.favorite">

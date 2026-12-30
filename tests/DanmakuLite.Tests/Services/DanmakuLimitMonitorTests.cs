@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Windows.Threading;
+using DanmakuLite.Bilibili.Api;
 using DanmakuLite.Services.Rooms;
 using DanmakuLite.Tests.Views;
 
@@ -14,7 +15,8 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
         ManualClock time = new();
         int queries = 0;
         List<int?> results = [];
-        DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult<int?>(40 * ++queries), results.Add, time);
+        DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult(new ComposerProfile(40 * ++queries)),
+            results.Add, time);
 
         monitor.Request();
         monitor.Attach(101, 0);
@@ -50,9 +52,9 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
         List<int?> results = [];
         DanmakuLimitMonitor monitor = new((_, _, _) => ++queries switch
         {
-            1 => Task.FromResult<int?>(40),
-            2 => Task.FromException<int?>(new HttpRequestException()),
-            _ => Task.FromResult<int?>(80)
+            1 => Task.FromResult(new ComposerProfile(40)),
+            2 => Task.FromException<ComposerProfile>(new HttpRequestException()),
+            _ => Task.FromResult(new ComposerProfile(80))
         }, results.Add, time);
         monitor.Attach(101, 71);
         monitor.Request();
@@ -73,13 +75,13 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
     public Task AChangedRoomOrLoginRejectsLateResultsEvenIfTheServerIgnoresCancellation() =>
         host.RunTaskAsync(async () =>
         {
-            TaskCompletionSource<int?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<ComposerProfile> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
             List<(long Room, long User, CancellationToken Token)> calls = [];
             List<int?> results = [];
             DanmakuLimitMonitor monitor = new((room, user, token) =>
             {
                 calls.Add((room, user, token));
-                return calls.Count == 1 ? pending.Task : Task.FromResult<int?>(60);
+                return calls.Count == 1 ? pending.Task : Task.FromResult(new ComposerProfile(60));
             }, results.Add);
 
             monitor.Attach(101, 71);
@@ -90,7 +92,7 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
             Assert.True(calls[0].Token.IsCancellationRequested);
             monitor.UpdateConnection(waitingForPresence: false);
             Assert.Equal((102L, 72L), (calls[1].Room, calls[1].User));
-            pending.SetResult(20);
+            pending.SetResult(new ComposerProfile(20));
             await Dispatcher.Yield(DispatcherPriority.Background);
             Assert.Equal(60, monitor.Limit);
             Assert.Equal([60], results);
@@ -101,19 +103,19 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
     {
         int queries = 0;
         List<int?> results = [];
-        DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult<int?>(++queries), results.Add);
+        DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult(new ComposerProfile(++queries)), results.Add);
         monitor.Attach(101, 71);
         monitor.UpdateConnection(waitingForPresence: true);
         monitor.Request();
         using CancellationTokenSource connection = new();
-        IProgress<int?> info = monitor.ObservePresence(connection.Token);
+        IProgress<ComposerProfile> info = monitor.ObservePresence(connection.Token);
         monitor.UpdateConnection(waitingForPresence: false);
         monitor.Request();
-        info.Report(80);
+        info.Report(new ComposerProfile(80));
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Equal(80, monitor.Limit);
         Assert.Equal(0, queries);
-        info.Report(20);
+        info.Report(new ComposerProfile(20));
         monitor.Attach(102, 71);
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Null(monitor.Limit);
@@ -123,7 +125,7 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
     [Fact]
     public Task StartingPresenceCancelsThePrefetchAndIgnoresItsLateResponse() => host.RunTaskAsync(async () =>
     {
-        TaskCompletionSource<int?> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<ComposerProfile> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken lookup = default;
         List<int?> results = [];
         DanmakuLimitMonitor monitor = new((_, _, token) =>
@@ -135,10 +137,10 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
         monitor.Attach(101, 71);
         monitor.UpdateConnection(waitingForPresence: false);
         using CancellationTokenSource connection = new();
-        IProgress<int?> entry = monitor.ObservePresence(connection.Token);
+        IProgress<ComposerProfile> entry = monitor.ObservePresence(connection.Token);
         Assert.True(lookup.IsCancellationRequested);
-        entry.Report(80);
-        pending.SetResult(20);
+        entry.Report(new ComposerProfile(80));
+        pending.SetResult(new ComposerProfile(20));
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Equal([80], results);
         Assert.Equal(80, monitor.Limit);
@@ -150,7 +152,7 @@ public sealed class DanmakuLimitMonitorTests(WpfTestHost host)
     public void AnUnsuccessfulConnectionFallsBackOnceEvenWithNoDraft(bool editWhileConnecting)
     {
         int queries = 0;
-        DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult<int?>(++queries), _ => { });
+        DanmakuLimitMonitor monitor = new((_, _, _) => Task.FromResult(new ComposerProfile(++queries)), _ => { });
         monitor.Attach(101, 71);
         monitor.UpdateConnection(waitingForPresence: true);
         if (editWhileConnecting)

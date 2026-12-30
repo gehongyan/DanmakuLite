@@ -6,7 +6,7 @@ namespace DanmakuLite.Desktop.Themes;
 /// <summary>动效只改变渲染属性，完成、隐藏或被下一次操作替代后停止请求帧。</summary>
 internal sealed class Motion : AvaloniaObject
 {
-    private static readonly AttachedProperty<bool> EnabledProperty =
+    internal static readonly AttachedProperty<bool> EnabledProperty =
         AvaloniaProperty.RegisterAttached<Motion, Visual, bool>("Enabled", inherits: true);
 
     public static readonly AttachedProperty<double> ScaleProperty =

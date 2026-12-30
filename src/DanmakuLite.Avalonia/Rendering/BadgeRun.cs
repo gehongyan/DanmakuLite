@@ -55,7 +55,8 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
 
     internal static BadgeRun RoomAdmin(FeedTypography font) => new(font);
 
-    internal BadgeRun(FanMedal medal, FeedTypography font, ImageCache images, Action repaint)
+    internal BadgeRun(FanMedal medal, FeedTypography font, ImageCache images, Action repaint,
+        bool fullMedal = false)
     {
         Properties = font.Body;
         Palette palette = font.Colors;
@@ -74,14 +75,14 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
         }
 
         _labelLeft = 7;
-        if (font.Display.ShowGuardIcon && medal.GuardLevel is >= 1 and <= 3)
+        if ((fullMedal || font.Display.ShowGuardIcon) && medal.GuardLevel is >= 1 and <= 3)
         {
             _guard = images.Acquire(medal.GuardIcon, repaint);
             string role = medal.GuardLevel switch { 1 => "总督", 2 => "提督", _ => "舰长" };
             _role = font.Label(role, _guard == null ? size : 10, text);
             _labelLeft = _guard == null ? 10 + _role.Width : MessageMetrics.GuardNameLeft;
         }
-        if (font.Display.ShowMedalLevel)
+        if (fullMedal || font.Display.ShowMedalLevel)
         {
             _level = font.Label($"{medal.Level}", size, Brushes.White);
             _levelWidth = Math.Max(16, _level.Width + 8);
@@ -92,6 +93,7 @@ internal sealed class BadgeRun : DrawableTextRun, IOutlinedRun, IDisposable
 
     public override TextRunProperties Properties { get; }
     public override int Length => 1;
+    internal double ContentWidth => _width;
     public override Size Size => new(_width + _trailing, _height);
     public override double Baseline => _height / 2 + _label.Baseline - _label.Height / 2;
 

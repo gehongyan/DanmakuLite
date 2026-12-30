@@ -5,6 +5,10 @@ PenImc_cor3.dll
 PresentationNative_cor3.dll
 vcruntime140_cor3.dll
 wpfgfx_cor3.dll
+libsharpyuv.dll
+libwebp.dll
+libwebpdemux.dll
+libwebpmux.dll
 av_libglesv2.dll
 libHarfBuzzSharp.dll
 libSkiaSharp.dll

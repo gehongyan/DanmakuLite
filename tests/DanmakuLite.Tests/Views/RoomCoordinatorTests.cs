@@ -9,6 +9,7 @@ using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Persistence;
 using DanmakuLite.Services.Rooms;
 using DanmakuLite.Tests.Services;
+using DanmakuLite.Tests.Shared;
 
 namespace DanmakuLite.Tests.Views;
 
@@ -203,6 +204,32 @@ public sealed class RoomCoordinatorTests(WpfTestHost host)
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             Assert.Equal("4/40", window.Chat.Composer.LengthLabel.Text);
             Assert.Single(queries);
+        });
+    }
+
+    [Fact]
+    public Task OfflineRoomUsesTheSameProfileForTheBadgeAndBothKindsOfPosts()
+    {
+        ComposerStub api = new();
+        TestRoomStream stream = new(First)
+        {
+            Composer = api,
+            Profile = api.Profile,
+            Send = (_, _, _, _) => Task.CompletedTask
+        };
+        return WithWindowAsync(stream, async window =>
+        {
+            await EnterAndSignInAsync(window);
+            Assert.False(window.Chat.Composer.LikeButton.IsEnabled);
+            Assert.Contains("星光", Assert.IsType<string>(window.Chat.Composer.MedalButton.ToolTip));
+            window.Chat.Composer.Input.Text = "晚上好";
+            await window.RoomConnection.SendAsync(null);
+            Assert.Equal(api.Profile.Style, stream.LastStyle);
+            await window.RoomConnection.SendAsync(new LiveEmoticon("模拟表情", "微笑", "test-face", null));
+            Assert.Equal(api.Profile.Style, stream.LastStyle);
+            Assert.Equal(0, api.PolicyRequests);
+            Assert.Equal(0, api.WallRequests);
+            Assert.Equal(0, api.OptionRequests);
         });
     }
 

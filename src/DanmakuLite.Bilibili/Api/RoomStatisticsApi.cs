@@ -8,7 +8,8 @@ namespace DanmakuLite.Bilibili.Api;
 internal static class RoomStatisticsApi
 {
     internal static async Task<IReadOnlyDictionary<LiveEventKind, string>> FetchAsync(BilibiliTransport transport,
-        long roomId, IReadOnlyCollection<LiveEventKind> missing, CancellationToken ct)
+        long roomId, IReadOnlyCollection<LiveEventKind> missing, CancellationToken ct,
+        Action<LikePolicy>? likesLoaded = null)
     {
         ct.ThrowIfCancellationRequested();
         Dictionary<LiveEventKind, string> values = [];
@@ -33,6 +34,10 @@ internal static class RoomStatisticsApi
 
             // room_info.online 是人气值，贡献榜人数也不能直接当作在线人数或高能人数。
             JsonElement likes = Field(data, "like_info_v3");
+            if (likesLoaded != null && ReadLikePolicy(likes) is { } policy)
+            {
+                likesLoaded(policy);
+            }
             if (Field(likes, "count_block").ValueKind != JsonValueKind.True)
             {
                 Add(LiveEventKind.LikeCount, Number(likes, "total_likes"));
@@ -61,6 +66,23 @@ internal static class RoomStatisticsApi
                 values[kind] = count.Value.ToString(CultureInfo.InvariantCulture);
             }
         }
+    }
+
+    private static LikePolicy? ReadLikePolicy(JsonElement likes)
+    {
+        JsonElement flag = Field(likes, "click_block");
+        if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+            && Number(likes, "click_block") is not (0 or 1))
+        {
+            return null;
+        }
+
+        bool blocked = flag.ValueKind == JsonValueKind.True || Number(likes, "click_block") == 1;
+        double cooldown = double.TryParse(Field(likes, "cooldown").ToString(), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out double value) && value is > 0 and <= 60 ? value : 0.5;
+        long interval = Number(likes, "report_time_min") is > 0 and <= 60 and var seconds ? seconds : 5;
+        int batch = Number(likes, "report_click_limit") is > 0 and var max ? (int)Math.Min(max, 15) : 10;
+        return new LikePolicy(blocked, TimeSpan.FromSeconds(cooldown), TimeSpan.FromSeconds(interval), batch);
     }
 
     private static JsonDocument ReadRoomData(ReadOnlySpan<byte> page)

@@ -114,7 +114,7 @@ public sealed class MessageTextTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task HostAndWealthPrecedeTheMedalAndAreIndependentOfNameVisibility() => host.RunAsync(() =>
+    public Task HostFollowsTheMedalAndRemainsVisibleWithoutANickname() => host.RunAsync(() =>
     {
         LiveMessage message = new(MessageKind.Chat, "小夏", "大家晚上好", DateTimeOffset.UnixEpoch, UserId: 18)
         { Medal = new FanMedal("晚间", 12), WealthLevel = 36 };
@@ -123,11 +123,11 @@ public sealed class MessageTextTests(WpfTestHost host)
         IEnumerable<string> Badges() => block.Inlines.OfType<InlineUIContainer>()
             .Where(container => container.Child is not TextBlock)
             .Select(container => AutomationProperties.GetName(container.Child));
-        Assert.Equal(["主播", "晚间 · 12 级"], Badges());
+        Assert.Equal(["晚间 · 12 级", "主播"], Badges());
         block.ShowWealthLevel = true;
-        Assert.Equal(["主播", "消费等级 36 级", "晚间 · 12 级"], Badges());
+        Assert.Equal(["消费等级 36 级", "晚间 · 12 级", "主播"], Badges());
         block.ShowMedals = block.ShowNickname = false;
-        Assert.Equal(["主播", "消费等级 36 级"], Badges());
+        Assert.Equal(["消费等级 36 级", "主播"], Badges());
         Assert.Equal(["大家晚上好"], Runs(block));
         block.DataContext = new ChatLine(new TimelineEntry(2, message), 19);
         Assert.Equal(["消费等级 36 级"], Badges());
@@ -149,7 +149,7 @@ public sealed class MessageTextTests(WpfTestHost host)
             .Where(container => container.Child is not TextBlock)
             .Select(container => AutomationProperties.GetName(container.Child));
         Show(message);
-        Assert.Equal(["主播", "红包", "消费等级 25 级"], Badges());
+        Assert.Equal(["红包", "消费等级 25 级", "主播"], Badges());
         Show(message with { Event = LiveEventKind.LotteryAward, WealthLevel = 0 });
         Assert.Equal(["天选"], Badges());
         Show(message with { Kind = MessageKind.SuperChat, Event = null, UserId = 19 });

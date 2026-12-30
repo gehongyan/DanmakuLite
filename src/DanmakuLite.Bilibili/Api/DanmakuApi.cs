@@ -91,10 +91,12 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
         return items;
     }
 
-    internal async Task SendAsync(long roomId, string message, LiveEmoticon? emoticon, CancellationToken ct)
+    internal async Task SendAsync(long roomId, string message, LiveEmoticon? emoticon, DanmakuStyle style,
+        CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(roomId);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        ArgumentNullException.ThrowIfNull(style);
         LoginSession session = account.Current;
         if (!session.IsSignedIn || string.IsNullOrWhiteSpace(session.Get("bili_jct")))
         {
@@ -122,8 +124,8 @@ internal sealed class DanmakuApi(BilibiliTransport transport, AccountApi account
             ["msg"] = message,
             ["rnd"] = timestamp.ToString(CultureInfo.InvariantCulture),
             ["fontsize"] = "25",
-            ["color"] = "16777215",
-            ["mode"] = "1",
+            ["color"] = style.Color.ToString(CultureInfo.InvariantCulture),
+            ["mode"] = style.Mode.ToString(CultureInfo.InvariantCulture),
             ["bubble"] = "0",
             ["csrf"] = csrf,
             ["csrf_token"] = csrf

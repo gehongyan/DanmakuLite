@@ -92,6 +92,41 @@ public sealed class RoomPresenceTests
     }
 
     [Fact]
+    public async Task EntryInitializesTheFullComposerWithoutQueryingAgain()
+    {
+        ApiHandler handler = new();
+        handler.Queue(Navigation);
+        handler.Queue("""
+            {"code":0,"data":{"info":{"uid":789},"property":{"danmu":{"length":80,"mode":4,"color":66051}},
+              "medal":{"curr_show":{"id":17,"name":"夜航","level":9},"is_weared":false}}}
+            """);
+        handler.Queue(EntryAccepted);
+        using BilibiliClient client = handler.SignedIn();
+        using CancellationTokenSource stop = new();
+        TaskCompletionSource<ComposerProfile> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Progress<ComposerProfile> profile = new(value => received.TrySetResult(value));
+        Progress<string> status = new(_ => entered.TrySetResult());
+        Task presence = client.MaintainPresenceWithProfileAsync(RoomId, 789, status, profile, stop.Token);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            ComposerProfile result = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(80, result.Length);
+            Assert.Equal(new DanmakuStyle(66051, 4), result.Style);
+            Assert.Equal("夜航", result.Medals?.Display?.Name);
+            Assert.Equal(0, result.Medals?.WornId);
+            Assert.Equal(3, handler.RequestCount);
+            Assert.Single(handler.Requests, call => call.Uri.AbsolutePath.EndsWith("/getInfoByUser"));
+        }
+        finally
+        {
+            stop.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => presence);
+        }
+    }
+
+    [Fact]
     public async Task EntryReusesDanmakuSignerAndReadsLatestCsrfAfterUserInfo()
     {
         ApiHandler handler = new();

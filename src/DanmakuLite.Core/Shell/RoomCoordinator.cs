@@ -13,6 +13,7 @@ internal sealed class RoomCoordinator(
     PresenceMonitor presence,
     DanmakuLimitMonitor? limits = null)
 {
+    private ComposerSession? _composer;
     private CancellationTokenSource? _selection;
     private CancellationTokenSource? _connection;
 
@@ -138,17 +139,24 @@ internal sealed class RoomCoordinator(
             return;
         }
 
+        if (_composer is { Saving: true })
+        {
+            window.Toast("正在保存灯牌或弹幕样式，请稍后再发");
+            return;
+        }
+
+        DanmakuStyle style = _composer?.Styles.Current ?? DanmakuStyle.Default;
         window.Chat.BeginSend(emoticon != null);
         try
         {
             long roomId = session.Room.RoomId;
             if (emoticon == null)
             {
-                await stream.SendAsync(roomId, text, window.Lifetime);
+                await stream.SendAsync(roomId, text, style, window.Lifetime);
             }
             else
             {
-                await stream.SendAsync(roomId, emoticon, window.Lifetime);
+                await stream.SendAsync(roomId, emoticon, style, window.Lifetime);
             }
         }
         catch (Exception error)
@@ -229,6 +237,9 @@ internal sealed class RoomCoordinator(
     {
         presence.Stop();
         limits?.Attach(0, 0);
+        window.Chat.BindComposer(null);
+        _composer?.Dispose();
+        _composer = null;
         CancellationTokenSource? previous = _connection;
         _connection = null;
         previous?.Cancel();
@@ -239,7 +250,16 @@ internal sealed class RoomCoordinator(
     {
         using CancellationTokenSource connection = new();
         _connection = connection;
-        limits?.Attach(session.Room.RoomId, accounts.Current?.UserId ?? 0);
+        long userId = accounts.Current?.UserId ?? 0;
+        if (stream.Composer is { } api && userId > 0 && session.Room.UserId > 0)
+        {
+            ComposerTarget target = new(session.Room.RoomId, session.Room.UserId, userId);
+            _composer = new ComposerSession(api, target, window.Toast, window.SessionExpired);
+            _composer.Likes.SetLive(session.Room.IsLive);
+            window.Chat.BindComposer(_composer);
+        }
+
+        limits?.Attach(session.Room.RoomId, userId, _composer);
         CancellationToken token = connection.Token;
         try
         {
@@ -316,6 +336,7 @@ internal sealed class RoomCoordinator(
         bool connecting = false)
     {
         Room room = session.Room;
+        _composer?.Likes.SetLive(room.IsLive);
         window.UpdateHeader(room);
         window.ShowConnection(label, session.IsConnected && _connection != null);
         UpdatePresence();

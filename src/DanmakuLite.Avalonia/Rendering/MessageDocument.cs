@@ -8,6 +8,8 @@ internal sealed class MessageDocument : IDisposable
 {
     private const double Gap = 6;
     private readonly MessageParagraph _main;
+    private readonly EmoteRun? _sticker;
+    private Point _stickerPosition;
     private readonly WealthRun? _wealth;
     private readonly TitleRun? _title;
     private readonly BubbleDrawing? _bubble;
@@ -36,9 +38,11 @@ internal sealed class MessageDocument : IDisposable
         _bubble?.SetRepaint(repaint);
     }
 
-    internal EmoteRun? ImageAt(Point position) => _main.ImageAt(position);
+    internal EmoteRun? ImageAt(Point position) =>
+        _sticker?.Bounds.Contains(position) == true ? _sticker : _main.ImageAt(position);
 
-    internal MessageDocument(ChatLine line, FeedTypography font, ImageCache images, Action repaint)
+    internal MessageDocument(ChatLine line, FeedTypography font, ImageCache images, Action repaint,
+        Control? owner = null)
     {
         Line = line;
         Reusable = line.Translation == null && line.Text.Length <= 512 && line.Nickname.Length <= 64
@@ -57,7 +61,12 @@ internal sealed class MessageDocument : IDisposable
         {
             _bubble = new BubbleDrawing(art, images, repaint);
         }
-        _main = MessageContent.Compose(line, font, images, repaint, _wealth, _title);
+        if (line.StandaloneSticker(show) is { } sticker)
+        {
+            _sticker = new EmoteRun(images, sticker.Url, sticker.Label, font, MessageMetrics.StickerSide, repaint);
+        }
+        _main = MessageContent.Compose(line, font, images, repaint, _wealth, _title,
+            senderOnly: _sticker != null, owner: owner);
         if (show.ShowTime)
         {
             _time = new MessageParagraph(font.Timestamp);
@@ -129,11 +138,25 @@ internal sealed class MessageDocument : IDisposable
         _time?.Measure(width);
         double timeWidth = _time?.Width ?? 0;
         double timeHeight = _time?.Height ?? 0;
-        double indent = _time == null || _main.Empty ? 0 : timeWidth + MessageMetrics.TimeGap;
+        double indent = _time == null || _main.Empty && _sticker == null ? 0 : timeWidth + MessageMetrics.TimeGap;
         bool stacked = indent > 0 && width - indent < MessageMetrics.MinimumBodyWidth;
         if (stacked)
         {
             indent = 0;
+        }
+        double gap = _main.Empty ? 0 : MessageMetrics.StickerGap;
+        if (_sticker != null)
+        {
+            // 只缩窄左侧发送者的段落，图片独立占据右侧，换行不改变图片所在的列。
+            _main.Measure(width - indent - gap - MessageMetrics.StickerSide);
+            double rowHeight = Math.Max(_main.Height, MessageMetrics.StickerSide);
+            double rowTop = stacked ? timeHeight + MessageMetrics.TimeLineGap : 0;
+            _sender = new Point(indent, rowTop + (rowHeight - _main.Height) / 2);
+            _stickerPosition = new Point(indent + _main.Width + gap,
+                rowTop + (rowHeight - MessageMetrics.StickerSide) / 2);
+            double center = _main.Empty ? rowHeight / 2 : _sender.Y + _main.FirstLineCenter;
+            _timestamp = new Point(0, stacked || _time == null ? 0 : Math.Max(0, center - timeHeight / 2));
+            return new Size(Math.Max(timeWidth, _stickerPosition.X + MessageMetrics.StickerSide), rowTop + rowHeight);
         }
         _main.Measure(width - indent);
         double height = stacked ? timeHeight + MessageMetrics.TimeLineGap + _main.Height
@@ -149,6 +172,7 @@ internal sealed class MessageDocument : IDisposable
     {
         Vector offset = new(left, top);
         _sender += offset;
+        _stickerPosition += offset;
         _timestamp += offset;
     }
 
@@ -252,6 +276,14 @@ internal sealed class MessageDocument : IDisposable
         _time?.Draw(context, _timestamp, outline);
         _tag?.Draw(context, _label, outline);
         _main.Draw(context, _sender, outline);
+        if (_sticker != null)
+        {
+            if (outline != null)
+            {
+                _sticker.DrawOutline(outline, context, _stickerPosition);
+            }
+            _sticker.Draw(context, _stickerPosition);
+        }
         _body?.Draw(context, _detail, outline);
         _price?.Draw(context, _amount, outline);
         _unitPrice?.Draw(context, _unit, outline);
@@ -261,6 +293,7 @@ internal sealed class MessageDocument : IDisposable
     {
         _bubble?.Dispose();
         _main.Dispose();
+        _sticker?.Dispose();
         _tag?.Dispose();
         _body?.Dispose();
         _time?.Dispose();

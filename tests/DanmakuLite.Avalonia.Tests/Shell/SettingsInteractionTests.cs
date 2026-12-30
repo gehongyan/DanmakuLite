@@ -290,7 +290,15 @@ public sealed class SettingsInteractionTests(UiHost ui)
             shell.Commands.Invoke(ToolbarAction.Composer, shell.Header);
             shell.Commands.Invoke(ToolbarAction.OnlyUnread, shell.Header);
             Assert.False(Find("窗口置顶").IsChecked);
+            var input = window.GetVisualDescendants().OfType<Disclosure>()
+                .Single(section => section.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "弹幕输入"));
+            input.Toggle();
             Assert.False(Find("发送框").IsChecked);
+            Find("点赞按钮").IsChecked = false;
+            Find("粉丝灯牌").IsChecked = false;
+            Assert.False(shell.Settings.Composer.Like);
+            Assert.False(shell.Settings.Composer.Medal);
+            Assert.True(shell.Settings.Composer.Style);
             Assert.True(Find("仅看未读").IsChecked);
 
             Click(window, "单栏");

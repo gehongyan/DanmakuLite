@@ -46,6 +46,14 @@ public abstract class CdnThumbnail : FrameworkElement
 
     private protected virtual void OnThumbnailReady() { }
 
+    private protected virtual void OnThumbnailReset() { }
+
+    private protected async void ReloadThumbnail()
+    {
+        Reset();
+        await RefreshAsync();
+    }
+
     private protected CdnThumbnail(Stretch stretch, bool upgradeHttp = false, bool highResolution = false)
     {
         _stretch = stretch;
@@ -83,6 +91,7 @@ public abstract class CdnThumbnail : FrameworkElement
         _request?.Cancel();
         _request = null;
         Thumbnail = null;
+        OnThumbnailReset();
         InvalidateVisual();
     }
 

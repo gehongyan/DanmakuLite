@@ -11,6 +11,7 @@
     </ResourceDictionary.MergedDictionaries>
     <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarWidthKey}">5</sys:Double>
     <FontFamily x:Key="UiFontFamily">Segoe UI, Microsoft YaHei UI, Noto Sans SC</FontFamily>
+    <sys:Double x:Key="DisabledButtonOpacity">0.54</sys:Double>
     <sys:Double x:Key="IconFontSize">16</sys:Double>
     <DrawingImage x:Key="Logo">
         <DrawingImage.Drawing>
@@ -138,7 +139,8 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Body" Property="BorderBrush" Value="Transparent"/>
-                            <Setter TargetName="Body" Property="Opacity" Value=".54"/>
+                            <Setter TargetName="Body" Property="Opacity"
+                                    Value="{DynamicResource DisabledButtonOpacity}"/>
                             <Setter Property="Cursor" Value="Arrow"/>
                         </Trigger>
                     </ControlTemplate.Triggers>

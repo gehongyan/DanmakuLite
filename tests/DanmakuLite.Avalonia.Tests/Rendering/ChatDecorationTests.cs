@@ -19,6 +19,30 @@ public sealed class ChatDecorationTests(UiHost ui)
         Decoration = new ChatDecoration(true, "title-1275-1", 175)
     };
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task AnchorSitsAfterTheVisibleMedalAndBeforeTheName(bool medals) => ui.Run(() =>
+    {
+        using ImageCache images = new(true);
+        ChatViewModel display = new();
+        display.ApplyDisplay(new AppSettings { ShowMedals = medals, ShowNickname = true }, false);
+        FeedTypography font = new(display, Palette.Current);
+        ChatLine line = new(new TimelineEntry(1, Chat with { Decoration = null }), Chat.UserId);
+        using MessageParagraph paragraph = MessageContent.Compose(line, font, images, static () => { }, null);
+        int index = medals ? 1 : 0;
+        using BadgeRun expected = new(font, "主播", 11, font.Colors.OnMint, font.Colors.Mint);
+        BadgeRun anchor = Assert.IsType<BadgeRun>(paragraph.GetTextRun(index));
+        Assert.Equal(expected.Size, anchor.Size);
+        if (medals)
+        {
+            Assert.True(Assert.IsType<BadgeRun>(paragraph.GetTextRun(0)).Size.Width > anchor.Size.Width);
+        }
+        Assert.Equal(Chat.Nickname, Assert.IsType<TextCharacters>(paragraph.GetTextRun(index + 1)).Text.ToString());
+        paragraph.Measure(74);
+        Assert.True(paragraph.Multiline);
+    });
+
     [Fact]
     public Task ALineCanEndAfterAnyBadgeAndWidthChangesRestoreTheName() => ui.Run(() =>
     {
@@ -123,6 +147,47 @@ public sealed class ChatDecorationTests(UiHost ui)
             }
         }
     });
+
+    [Theory]
+    [InlineData(350, "小舟")]
+    [InlineData(166, "模拟昵称需要反复换行")]
+    [InlineData(122, "小舟")]
+    public Task SingleStickerIsCenteredBesideTheSenderAndRespondsAtItsDrawnPosition(int width, string name) =>
+        ui.Run(() =>
+        {
+            using ImageCache images = new(true);
+            ChatViewModel display = new();
+            display.ApplyDisplay(new AppSettings { ShowTime = false, ShowWealthLevel = true, FontSize = 14 }, false);
+            FeedTypography font = new(display, Palette.Current);
+            LiveMessage message = Chat with
+            {
+                Text = "[花]",
+                Nickname = name,
+                Decoration = null,
+                Emoticons = [new ChatEmoticon("[花]", "offline:smile")]
+            };
+            ChatLine line = new(new TimelineEntry(1, message));
+            using MessageDocument document = new(line, font, images, static () => { });
+            double height = document.Measure(width);
+            using RenderTargetBitmap bitmap = new(new PixelSize(width, (int)height));
+            using (DrawingContext drawing = bitmap.CreateDrawingContext())
+            {
+                drawing.DrawRectangle(Palette.Current.Surface, null, new Rect(0, 0, width, height));
+                document.Draw(drawing, default, null);
+            }
+            EmoteRun image = Assert.Single(Enumerable.Range(0, width)
+                .Select(x => document.ImageAt(new Point(x, height / 2))).OfType<EmoteRun>().Distinct());
+            Assert.Equal("[花]", image.Title);
+            Assert.InRange(image.Bounds.Left, 42, width - MessageMetrics.StickerSide);
+            Assert.InRange(Math.Abs(height / 2 - image.Bounds.Center.Y), 0, 1);
+            Assert.Equal(width < 180, height > 38);
+            Assert.Null(document.ImageAt(new Point(image.Bounds.Left - 1, height / 2)));
+            if (Environment.GetEnvironmentVariable("DANMAKU_TEST_IMAGES") is { Length: > 0 } path)
+            {
+                Directory.CreateDirectory(path);
+                bitmap.Save(Path.Combine(path, $"ava-sticker-{width}.png"), new PngBitmapEncoderOptions());
+            }
+        });
 
     [Fact]
     public Task RepeatedResizingMatchesFreshLayoutWithALongNameAndEmotes() => ui.Run(() =>

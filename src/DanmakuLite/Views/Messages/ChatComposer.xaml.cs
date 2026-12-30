@@ -1,5 +1,7 @@
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Rooms;
 using DanmakuLite.ViewModels;
 using DanmakuLite.ViewModels.Messages;
 
@@ -9,6 +11,7 @@ internal partial class ChatComposer
 {
     private readonly RoomDrafts _drafts = new();
     private readonly DraftCounter _counter;
+    private readonly ComposerToolbar _toolbar;
     private ChatViewModel Model => (ChatViewModel)DataContext;
     private bool _loggedIn;
     private bool _inputOnly;
@@ -28,6 +31,8 @@ internal partial class ChatComposer
         EditMenu = new DraftEditMenu(Input);
         Input.ContextMenu = EditMenu;
         _counter = new DraftCounter(this);
+        _toolbar = new ComposerToolbar(this, _counter);
+        Unloaded += (_, _) => _toolbar.Close();
         DataContextChanged += BindDraft;
         EmojiPopup.CustomPopupPlacementCallback = PlacePicker;
         EmojiPanel.Selected += SelectEmoticon;
@@ -60,7 +65,20 @@ internal partial class ChatComposer
         ];
     }
 
-    private void EditorSizeChanged(object sender, SizeChangedEventArgs e) => _counter.Arrange(e.NewSize.Width);
+    internal void ApplyOptions(ComposerOptions options)
+    {
+        if (options == _toolbar.Options)
+        {
+            return;
+        }
+        ClosePicker();
+        _toolbar.SetOptions(options);
+        UpdateComposerActions();
+    }
+
+    internal void BindSession(ComposerSession? session) => _toolbar.Bind(session);
+
+    private void EditorSizeChanged(object sender, SizeChangedEventArgs e) => _toolbar.Arrange(e.NewSize.Width);
 
     private void RequestLimit()
     {
@@ -185,11 +203,14 @@ internal partial class ChatComposer
     private void UpdateComposerActions()
     {
         bool canAct = _loggedIn && !Model.Sending && DraftPreview.Visibility != Visibility.Visible;
-        EmojiButton.IsEnabled = canAct;
-        EmojiButton.Visibility = _inputOnly && !_loggedIn ? Visibility.Collapsed : Visibility.Visible;
+        bool translate = _toolbar.Options.Translation && _translateDraft != null;
+        EmojiButton.IsEnabled = canAct && _toolbar.Options.Emoji;
+        EmojiButton.Visibility = _toolbar.Options.Emoji && (!_inputOnly || _loggedIn)
+            ? Visibility.Visible : Visibility.Collapsed;
         Send.IsEnabled = canAct && !_counter.Exceeded;
-        TranslateDraft.Visibility = _loggedIn && _translateDraft != null ? Visibility.Visible : Visibility.Collapsed;
-        TranslateDraft.IsEnabled = canAct && _translateDraft != null && !string.IsNullOrWhiteSpace(Input.Text);
+        TranslateDraft.Visibility = _loggedIn && translate ? Visibility.Visible : Visibility.Collapsed;
+        _toolbar.SetState(_loggedIn, canAct, translate);
+        TranslateDraft.IsEnabled = canAct && translate && !string.IsNullOrWhiteSpace(Input.Text);
     }
 
     private async void TranslateDraftClick(object sender, RoutedEventArgs e) => await PreviewDraftAsync();
@@ -326,7 +347,7 @@ internal partial class ChatComposer
 
     internal bool CloseComposer()
     {
-        if (!EditMenu.IsOpen && EmojiPanel.Visibility != Visibility.Visible
+        if (!EditMenu.IsOpen && !ToolsPopup.IsOpen && EmojiPanel.Visibility != Visibility.Visible
             && DraftPreview.Visibility != Visibility.Visible)
         {
             return false;
@@ -339,6 +360,7 @@ internal partial class ChatComposer
     internal void ClosePicker()
     {
         EditMenu.IsOpen = false;
+        _toolbar.Close();
         CloseDraftPreview();
         if (EmojiPanel.Visibility != Visibility.Visible)
         {
@@ -432,6 +454,7 @@ internal partial class ChatComposer
             ClosePicker();
             return;
         }
+        _toolbar.Close();
         EmojiPanel.Visibility = Visibility.Visible;
         EmojiPopup.IsOpen = IsVisible;
         await EmojiPanel.LoadAsync(_drafts.RoomId);

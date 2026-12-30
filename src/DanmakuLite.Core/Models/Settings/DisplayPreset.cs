@@ -8,6 +8,7 @@ internal sealed record DisplayPreset
     internal const string Streamer = "主播";
 
     public bool ShowComposer { get; set; } = true;
+    public ComposerOptions Composer { get; set; } = new();
     public bool ShowMessagePins { get; set; }
     public ChatLayout ChatLayout { get; set; } = new() { Columns = 1 };
     public ToolbarItem[] Toolbar { get; set; } = ToolbarItem.Defaults(Viewer);

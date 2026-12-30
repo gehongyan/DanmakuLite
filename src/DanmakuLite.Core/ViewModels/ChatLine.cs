@@ -101,6 +101,26 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     public FanMedal? Medal => entry.Message.Medal;
     /// <summary>可在消息正文中替换的表情。</summary>
     public IReadOnlyList<ChatEmoticon>? Emoticons => entry.Message.Emoticons;
+
+    // 独立表情和发送者并排，混排及双语消息保留原有行内排版。
+    internal ChatEmoticon? StandaloneSticker(ChatViewModel options)
+    {
+        if (Kind != MessageKind.Chat || !options.ShowEmoticons || Translation != null
+            || Emoticons is not { Count: > 0 } icons)
+        {
+            return null;
+        }
+
+        string text = options.ShowNickname ? Text : TextWithoutNames;
+        for (int i = 0; i < icons.Count; i++)
+        {
+            if (text.Length > 0 && text == icons[i].Label)
+            {
+                return icons[i];
+            }
+        }
+        return null;
+    }
     /// <summary>本地发送时间，各类事件统一精确到秒。</summary>
     public string Time => entry.Message.SentAt.ToLocalTime()
         .ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -108,6 +128,8 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     public string Price => $"¥ {entry.Message.Price:0.##}";
     /// <summary>事件附带的礼物图片地址。</summary>
     public string? GiftIconUrl => entry.Message.GiftIconUrl;
+    /// <summary>礼物动画，未提供时为空。</summary>
+    public string? GiftAnimationUrl => entry.Message.GiftAnimationUrl;
     /// <summary>礼物的显示价值，未提供正金额时为空。</summary>
     public string? GiftPrice => entry.Message.Price > 0 ? $"¥ {entry.Message.Price:0.###}" : null;
     /// <summary>礼物所属的盲盒说明。</summary>
