@@ -35,6 +35,11 @@ internal static class PerformanceCsv
 
     internal static async Task ExportAsync(Stream output, IEnumerable<PerformanceSample> samples)
     {
+        if (output.CanSeek)
+        {
+            output.SetLength(0);
+            output.Position = 0;
+        }
         await using StreamWriter writer = new(output, new UTF8Encoding(false), leaveOpen: true);
         await writer.WriteLineAsync(Header).ConfigureAwait(false);
         foreach (PerformanceSample sample in samples)

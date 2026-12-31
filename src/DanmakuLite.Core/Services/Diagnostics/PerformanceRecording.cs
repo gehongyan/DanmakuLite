@@ -49,25 +49,31 @@ internal sealed class PerformanceRecording
     private async Task WriteFilesAsync()
     {
         ChannelReader<PerformanceSample> reader = _samples.Reader;
+        string? pending = null;
         do
         {
             await using StreamWriter writer = _files.Create();
             await writer.WriteLineAsync(PerformanceCsv.Header).ConfigureAwait(false);
             await writer.FlushAsync().ConfigureAwait(false);
-            while (await reader.WaitToReadAsync().ConfigureAwait(false))
+            long headerSize = writer.BaseStream.Position;
+            while (pending != null || await reader.WaitToReadAsync().ConfigureAwait(false))
             {
-                if (writer.BaseStream.Position >= _files.FileLimit)
+                pending ??= PerformanceCsv.Format(await reader.ReadAsync().ConfigureAwait(false));
+                long bytes = writer.Encoding.GetByteCount(pending) + writer.Encoding.GetByteCount(writer.NewLine);
+                if (headerSize + bytes > _files.FileLimit)
+                {
+                    throw new IOException("一条性能记录超过单文件上限。");
+                }
+                if (writer.BaseStream.Position + bytes > _files.FileLimit)
                 {
                     break;
                 }
 
-                if (reader.TryRead(out PerformanceSample item))
-                {
-                    await writer.WriteLineAsync(PerformanceCsv.Format(item)).ConfigureAwait(false);
-                    await writer.FlushAsync().ConfigureAwait(false);
-                }
+                await writer.WriteLineAsync(pending).ConfigureAwait(false);
+                await writer.FlushAsync().ConfigureAwait(false);
+                pending = null;
             }
         }
-        while (await reader.WaitToReadAsync().ConfigureAwait(false));
+        while (pending != null);
     }
 }

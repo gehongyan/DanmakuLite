@@ -25,8 +25,9 @@ internal sealed class PerformanceMonitor : IDisposable
     private double _delay;
     private double _recordDelay;
     private int _ticks;
+    private int _inspectionTicks;
     private bool _observing;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     internal PerformanceMonitor(
         FeedCounters feed, Func<long> imageBytes, Action<Action> post, string? dataFolder, ImageDiskCache? disk)
@@ -110,7 +111,7 @@ internal sealed class PerformanceMonitor : IDisposable
     private async Task WatchAsync(PerformanceRecording recording)
     {
         string? error = await recording.Completion.ConfigureAwait(false);
-        if (error != null)
+        if (error != null && !_disposed)
         {
             _post(() =>
             {
@@ -178,6 +179,7 @@ internal sealed class PerformanceMonitor : IDisposable
                 _previous = PerformanceReading.Capture(_meter, _process);
                 _delay = 0;
                 _posted = 0;
+                _inspectionTicks = 0;
                 _inspection = new CancellationTokenSource();
                 _ = _meter.RefreshDiskAsync(_inspection.Token);
                 _timer = new Timer(Tick, _inspection, 1000, 1000);
@@ -236,7 +238,7 @@ internal sealed class PerformanceMonitor : IDisposable
                 AppendRecording(_recording, now);
             }
 
-            if (_history.Count == HistorySeconds && ++_inspectionTicks % HistorySeconds == 1)
+            if (++_inspectionTicks % HistorySeconds == 0)
             {
                 _ = _meter.RefreshDiskAsync(_inspection.Token);
             }
@@ -248,8 +250,6 @@ internal sealed class PerformanceMonitor : IDisposable
         }
         _post(() => Delivered(posted));
     }
-
-    private int _inspectionTicks;
 
     private void Delivered(long posted)
     {

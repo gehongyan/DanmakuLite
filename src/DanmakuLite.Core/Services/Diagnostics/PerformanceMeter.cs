@@ -51,7 +51,14 @@ internal sealed class PerformanceMeter : IDisposable
     internal DurationSummary TakeLayout(bool recording) => _layout.Take(recording);
     internal DurationSummary TakeRender(bool recording) => _render.Take(recording);
 
-    internal ImageTotals Images => new(_imageBytes(), _disk?.LastSize ?? -1, _disk?.Hits ?? 0, _disk?.Reads ?? 0);
+    internal ImageTotals Images
+    {
+        get
+        {
+            long hits = _disk?.Hits ?? 0;
+            return new ImageTotals(_imageBytes(), _disk?.LastSize ?? -1, hits, hits + (_disk?.Misses ?? 0));
+        }
+    }
 
     internal void Enable(bool sampling, bool recording)
     {

@@ -32,6 +32,8 @@ public sealed class PerformanceRecordingTests : IDisposable
         Assert.Equal(2.6, interval.ReceivedPerSecond);
         Assert.Equal(50, interval.DiskHitRate);
         using MemoryStream export = new();
+        export.SetLength(2048);
+        export.Position = 100;
         CultureInfo previous = CultureInfo.CurrentCulture;
         try
         {
@@ -55,7 +57,9 @@ public sealed class PerformanceRecordingTests : IDisposable
     [Fact]
     public async Task RotationOnlyDeletesManagedFiles()
     {
-        PerformanceFiles files = new(_folder, PerformanceCsv.Header.Length + 12);
+        PerformanceSample sample = new() { Seconds = 5, Time = DateTimeOffset.UtcNow };
+        int size = PerformanceCsv.Header.Length + PerformanceCsv.Format(sample).Length + 2 * Environment.NewLine.Length;
+        PerformanceFiles files = new(_folder, size);
         Directory.CreateDirectory(files.DirectoryPath);
         string keep = Path.Combine(files.DirectoryPath, "performance-personal.csv");
         File.WriteAllText(keep, "keep");
@@ -65,7 +69,7 @@ public sealed class PerformanceRecordingTests : IDisposable
         PerformanceRecording recording = new(files);
         for (int i = 0; i < 9; i++)
         {
-            recording.Append(new PerformanceSample { Seconds = 5, Time = DateTimeOffset.UtcNow });
+            recording.Append(sample);
         }
         recording.Finish();
         Assert.Null(await recording.Completion);
@@ -77,7 +81,19 @@ public sealed class PerformanceRecordingTests : IDisposable
         {
             Assert.True(PerformanceFiles.IsRecording(Path.GetFileName(path)));
             Assert.Equal(2, File.ReadAllLines(path).Length);
+            Assert.Equal(size, new FileInfo(path).Length);
         }
+    }
+
+    [Fact]
+    public async Task InsufficientSpaceForOneRowFailsWithoutCreatingMoreFiles()
+    {
+        PerformanceFiles files = new(_folder, PerformanceCsv.Header.Length + 10);
+        PerformanceRecording recording = new(files);
+        recording.Append(new PerformanceSample { Seconds = 5 });
+        recording.Finish();
+        Assert.NotNull(await recording.Completion.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Single(Directory.GetFiles(files.DirectoryPath));
     }
 
     [Fact]
