@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Views.Diagnostics;
 using DanmakuLite.Services.Diagnostics;
@@ -54,12 +55,13 @@ public sealed class PerformanceWindowTests(UiHost ui)
             Assert.Contains(interval.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "2 秒均值");
             UiHost.Render(monitor, "ava-metrics");
             Assert.True(Find(monitor, "导出报告").IsEnabled);
-            interval.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ClickAt(monitor, interval);
             await Flush(monitor);
             MenuItem choice = monitor.GetVisualDescendants().OfType<MenuItem>()
                 .Single(item => Equals(item.Header, "5 秒均值"));
-            choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            ClickAt(monitor, choice);
             await Flush(monitor);
+            Assert.DoesNotContain(choice, monitor.GetVisualDescendants());
             Assert.Equal(5, shell.Settings.MessageRateSeconds);
             Assert.Contains(interval.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "5 秒均值");
             Click(monitor, "排版");
@@ -120,6 +122,15 @@ public sealed class PerformanceWindowTests(UiHost ui)
             folder.Delete(recursive: true);
         }
     });
+
+    private static void ClickAt(Window window, Control control)
+    {
+        Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2),
+            window)!.Value;
+        window.MouseMove(center);
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+    }
 
     private static void Click(Window window, string name) =>
         Find(window, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
