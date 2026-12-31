@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Views.Diagnostics;
 using DanmakuLite.Services.Diagnostics;
@@ -47,9 +48,22 @@ public sealed class PerformanceWindowTests(UiHost ui)
                 await Task.Delay(100);
             }
             await Flush(monitor);
+            Button interval = monitor.GetVisualDescendants().OfType<Button>()
+                .Single(item => AutomationProperties.GetName(item) == "消息统计粒度");
+            Assert.True(interval.IsVisible);
+            Assert.Contains(interval.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "2 秒均值");
             UiHost.Render(monitor, "ava-metrics");
             Assert.True(Find(monitor, "导出报告").IsEnabled);
+            interval.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Flush(monitor);
+            MenuItem choice = monitor.GetVisualDescendants().OfType<MenuItem>()
+                .Single(item => Equals(item.Header, "5 秒均值"));
+            choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await Flush(monitor);
+            Assert.Equal(5, shell.Settings.MessageRateSeconds);
+            Assert.Contains(interval.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "5 秒均值");
             Click(monitor, "排版");
+            Assert.False(interval.IsVisible);
             UiHost.Render(monitor, "ava-metrics-layout");
             Click(monitor, "内存");
             monitor.Width = monitor.MinWidth;

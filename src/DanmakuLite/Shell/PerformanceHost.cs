@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using DanmakuLite.Controls;
+using DanmakuLite.Models;
 using DanmakuLite.Services.Diagnostics;
 using DanmakuLite.Services.Images;
 using DanmakuLite.Views.Diagnostics;
@@ -10,12 +11,14 @@ internal sealed class PerformanceHost : IDisposable
 {
     private readonly MainWindow _owner;
     private readonly PerformanceMonitor _monitor;
+    private readonly AppSettings _settings;
     private bool _listening;
     private TimeSpan _lastFrame = TimeSpan.MinValue;
 
-    internal PerformanceHost(MainWindow owner, string dataFolder)
+    internal PerformanceHost(MainWindow owner, string dataFolder, AppSettings settings)
     {
         _owner = owner;
+        _settings = settings;
         _monitor = new PerformanceMonitor(owner.Chat.Counters, static () => CdnThumbnail.CachedBytes,
             action => owner.Dispatcher.BeginInvoke(DispatcherPriority.Background, action), dataFolder, CdnImages.Disk);
         _monitor.Frames.Changed += SetFrames;
@@ -28,7 +31,7 @@ internal sealed class PerformanceHost : IDisposable
     {
         if (Window == null)
         {
-            Window = new PerformanceWindow(_monitor) { Owner = _owner };
+            Window = new PerformanceWindow(_monitor, _settings, _owner.ScheduleSave) { Owner = _owner };
             Window.Closed += (_, _) => Window = null;
         }
         if (!Window.IsVisible)

@@ -73,7 +73,7 @@ public partial class MainWindow
         _backdrop = new BackdropMonitor(this);
         _backdrop.Changed += ApplyAppearance;
         InitializeComponent();
-        Diagnostics = new PerformanceHost(this, _store.DataFolder);
+        Diagnostics = new PerformanceHost(this, _store.DataFolder, _settings);
         HeaderActions.DiagnosticsRequested += OpenDiagnostics;
         _captions = new CaptionSetup(this, _settings, _client);
         _captions.PreparationChanged += UpdateSpeech;

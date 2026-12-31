@@ -44,7 +44,7 @@ internal sealed class PerformanceHost : IDisposable
         }
         if (Window == null)
         {
-            Window = new PerformanceWindow(_monitor);
+            Window = new PerformanceWindow(_monitor, _shell.Settings, _shell.ScheduleSave);
             Window.Closed += (_, _) => Window = null;
             var screen = _shell.Window.Screens.ScreenFromWindow(_shell.Window) ?? _shell.Window.Screens.Primary;
             if (screen != null)

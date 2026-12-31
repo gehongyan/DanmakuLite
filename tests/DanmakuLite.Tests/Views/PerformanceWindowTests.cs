@@ -66,6 +66,8 @@ public sealed class PerformanceWindowTests(WpfTestHost host)
                 Assert.True(second.Export.IsEnabled);
                 Assert.Contains("接收", second.First.Text);
                 Assert.Equal("正在记录 · 关闭窗口后继续", second.Status.Text);
+                Assert.True(second.RateChoice.IsVisible);
+                Assert.Equal("2 秒均值", second.RateLabel.Text);
                 Save(second, "wpf-metrics");
                 second.Width = second.MinWidth;
                 second.Height = second.MinHeight;
@@ -75,6 +77,7 @@ public sealed class PerformanceWindowTests(WpfTestHost host)
                 Assert.InRange(second.Record.TranslatePoint(new Point(), second).Y, 0, second.ActualHeight - 32);
                 second.MemoryTrend.IsChecked = true;
                 second.MemoryTrend.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.False(second.RateChoice.IsVisible);
                 Assert.Contains("工作集", second.First.Text);
                 await monitor.StopRecordingAsync();
                 Assert.True(monitor.Sampling);

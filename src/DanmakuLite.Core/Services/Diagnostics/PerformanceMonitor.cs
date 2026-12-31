@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Images;
 
 namespace DanmakuLite.Services.Diagnostics;
@@ -7,11 +8,13 @@ namespace DanmakuLite.Services.Diagnostics;
 internal sealed class PerformanceMonitor : IDisposable
 {
     internal const int HistorySeconds = 60;
+    // 趋势左端也需要此前几秒的数据，否则同一秒的均值会随曲线左移而改变。
+    private const int SampleCapacity = HistorySeconds + MessageRateWindow.Maximum - 1;
     private readonly Lock _gate = new();
     private readonly PerformanceFiles? _files;
     private readonly Action<Action> _post;
     private readonly Process _process = Process.GetCurrentProcess();
-    private readonly Queue<PerformanceSample> _history = new(HistorySeconds);
+    private readonly Queue<PerformanceSample> _history = new(SampleCapacity);
     private readonly PerformanceMeter _meter;
     private readonly long _started = Stopwatch.GetTimestamp();
     private readonly TimeSpan _startup;
@@ -52,11 +55,12 @@ internal sealed class PerformanceMonitor : IDisposable
     internal FrameCounter Frames => _meter.Frames;
     internal void Frame() => Frames.Tick(Stopwatch.GetTimestamp());
 
-    internal PerformanceSample[] Samples()
+    internal PerformanceSample[] Samples(bool includeLeadIn = false)
     {
         lock (_gate)
         {
-            return _history.ToArray();
+            PerformanceSample[] samples = _history.ToArray();
+            return includeLeadIn || samples.Length <= HistorySeconds ? samples : samples[^HistorySeconds..];
         }
     }
 
@@ -226,7 +230,7 @@ internal sealed class PerformanceMonitor : IDisposable
             PerformanceSample sample = PerformanceSample.Between(_previous, now, _delay,
                 _meter.TakeLayout(false), _meter.TakeRender(false));
             _previous = now;
-            if (_history.Count >= HistorySeconds)
+            if (_history.Count >= SampleCapacity)
             {
                 _history.Dequeue();
             }

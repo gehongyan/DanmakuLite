@@ -49,6 +49,24 @@ public sealed class LocalStoreTests : IDisposable
     }
 
     [Fact]
+    public void MessageRateChoiceSurvivesModeChangesAndRestarts()
+    {
+        LocalStore store = new(_folder);
+        AppSettings settings = store.ReadSettings();
+        Assert.Equal(2, settings.MessageRateSeconds);
+        foreach (int seconds in MessageRateWindow.Choices)
+        {
+            settings.MessageRateSeconds = seconds;
+            settings.SwitchPreset(settings.AlternatePreset);
+            store.SaveSettings(settings);
+            settings = store.ReadSettings();
+            Assert.Equal(seconds, settings.MessageRateSeconds);
+        }
+        settings.MessageRateSeconds = -1;
+        Assert.Equal(2, settings.MessageRateSeconds);
+    }
+
+    [Fact]
     public void UpdateSourceIsSharedAcrossDisplayModesAndRestarts()
     {
         LocalStore store = new(_folder);

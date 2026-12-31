@@ -47,6 +47,12 @@ internal sealed class AppSettings
         set => field = HistoryLimits.Minimums.Contains(value) ? value : 50;
     } = 50;
 
+    public int MessageRateSeconds
+    {
+        get;
+        set => field = MessageRateWindow.Choices.Contains(value) ? value : MessageRateWindow.Default;
+    } = MessageRateWindow.Default;
+
     public bool CheckForUpdates { get; set; } = true;
     public UpdateSource UpdateSource { get; set; } = UpdateSource.GitHub;
     // 旧版在线开关沿用为观众的选择。重置模式只恢复当前模式的在线开关。

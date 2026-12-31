@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Diagnostics;
 
 namespace DanmakuLite.ViewModels.Diagnostics;
@@ -11,7 +13,10 @@ internal sealed class PerformanceDashboard : IDisposable
     internal const string Title = "性能与诊断";
     internal const string RecordingHint = "每 5 秒汇总到本机 CSV。关窗后继续记录，退出浮幕自动保存。";
     internal const string ExportHint = "导出最近 60 秒的逐秒统计，不包含消息内容或身份信息。";
+    internal const string RateHint = "调整消息曲线和峰值的统计时长。下方明细和导出报告始终按秒显示。";
     private readonly PerformanceMonitor _monitor;
+    private readonly AppSettings _settings;
+    private readonly Action? _scheduleSave;
     private PerformanceSample[] _samples = [];
     private int _series;
     private string? _status;
@@ -19,15 +24,19 @@ internal sealed class PerformanceDashboard : IDisposable
     private bool _saving;
     private bool _disposed;
 
-    internal PerformanceDashboard(PerformanceMonitor monitor)
+    internal PerformanceDashboard(PerformanceMonitor monitor, AppSettings? settings = null, Action? scheduleSave = null)
     {
         _monitor = monitor;
+        _settings = settings ?? new AppSettings();
+        _scheduleSave = scheduleSave;
         _monitor.Updated += Refresh;
         Refresh();
     }
 
     internal event Action? Changed;
     internal MetricTrend Trend { get; } = new();
+    internal bool ShowRateWindow => _series == 0;
+    internal int RateSeconds => _settings.MessageRateSeconds;
     internal bool CanRecord => _monitor.CanRecord && !_monitor.Saving;
     internal bool CanExport => _samples.Length != 0 && !_saving;
     internal bool IsRecording => _monitor.Recording;
@@ -39,8 +48,9 @@ internal sealed class PerformanceDashboard : IDisposable
 
     internal MetricCell[] Messages { get; } =
     [
-        new("接收", "送入时间线的事件，含统计、筛选前与去重前事件。", s => $"{s.ReceivedPerSecond:0.#} 条/s"),
-        new("展示", "首次进入可见且未暂停的消息列表，跨面板去重。不代表逐条实际绘制。", s => $"{s.DisplayedPerSecond:0.#} 条/s"),
+        new("即时接收", "上一秒送入时间线的事件，含统计、筛选前与去重前事件。", s => $"{s.ReceivedPerSecond:0.#} 条/s"),
+        new("即时展示", "上一秒首次进入可见且未暂停的消息列表，跨面板去重。不代表逐条实际绘制。",
+            s => $"{s.DisplayedPerSecond:0.#} 条/s"),
         new("待同步", "最近记录中尚未同步至界面快照的估计条数，不包含主动暂停的等待数。", s => $"{s.Feed.Pending:N0} 条"),
         new("历史", "最近记录数与总上限。额外保护的置顶和重要未读不计入。", s => $"{s.Feed.History:N0} / {s.Feed.Limit:N0}"),
         new("淘汰", "因超过历史上限而离开普通回看范围的消息。", s => $"{s.Feed.Evicted / s.Seconds:0.#} 条/s"),
@@ -73,8 +83,19 @@ internal sealed class PerformanceDashboard : IDisposable
     internal void SetSeries(int index)
     {
         _series = index;
-        Trend.Update(_samples, _series);
+        Trend.Update(_samples, _series, RateSeconds);
         Changed?.Invoke();
+    }
+
+    internal void SetRateWindow(int seconds)
+    {
+        if (seconds == RateSeconds || !MessageRateWindow.Choices.Contains(seconds))
+        {
+            return;
+        }
+        _settings.MessageRateSeconds = seconds;
+        _scheduleSave?.Invoke();
+        SetSeries(_series);
     }
 
     internal void Reset()
@@ -124,7 +145,8 @@ internal sealed class PerformanceDashboard : IDisposable
         }
         _saving = true;
         Changed?.Invoke();
-        PerformanceSample[] report = _samples;
+        PerformanceSample[] report = _samples.Length <= MetricTrend.Capacity
+            ? _samples : _samples[^MetricTrend.Capacity..];
         try
         {
             await using Stream? output = await open();
@@ -165,7 +187,7 @@ internal sealed class PerformanceDashboard : IDisposable
         {
             _status = null;
         }
-        _samples = _monitor.Samples();
+        _samples = _monitor.Samples(includeLeadIn: true);
         PerformanceSample? latest = _samples.Length == 0 ? null : _samples[^1];
         foreach (MetricCell cell in Messages)
         {

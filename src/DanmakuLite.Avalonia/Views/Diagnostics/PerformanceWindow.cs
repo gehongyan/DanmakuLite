@@ -17,6 +17,8 @@ internal sealed class PerformanceWindow : Window
     private readonly TextBlock _first = Ui.Text("", "mint");
     private readonly TextBlock _second = Ui.Text("");
     private readonly TextBlock _scale = Ui.Text("", "subtle", true);
+    private readonly Button _rateChoice = new();
+    private readonly TextBlock _rateLabel = Ui.Text("");
     private readonly Button _record;
     private readonly Button _export;
     private readonly TrendPlot _plot;
@@ -25,17 +27,17 @@ internal sealed class PerformanceWindow : Window
     static PerformanceWindow()
     {
         WidthProperty.OverrideDefaultValue<PerformanceWindow>(448);
-        HeightProperty.OverrideDefaultValue<PerformanceWindow>(600);
+        HeightProperty.OverrideDefaultValue<PerformanceWindow>(612);
         MinWidthProperty.OverrideDefaultValue<PerformanceWindow>(372);
         MinHeightProperty.OverrideDefaultValue<PerformanceWindow>(320);
         WindowStartupLocationProperty.OverrideDefaultValue<PerformanceWindow>(WindowStartupLocation.CenterOwner);
         ShowInTaskbarProperty.OverrideDefaultValue<PerformanceWindow>(false);
     }
 
-    internal PerformanceWindow(PerformanceMonitor monitor)
+    internal PerformanceWindow(PerformanceMonitor monitor, AppSettings? settings = null, Action? scheduleSave = null)
     {
         _monitor = monitor;
-        _dashboard = new(monitor);
+        _dashboard = new(monitor, settings, scheduleSave);
         _plot = new TrendPlot(_dashboard.Trend) { Height = 78, Margin = new Thickness(2, 10, 2, 8) };
         Title = $"浮幕 · {PerformanceDashboard.Title}";
         Palette.SetTextRendering(this);
@@ -87,9 +89,20 @@ internal sealed class PerformanceWindow : Window
         _first.FontWeight = _second.FontWeight = FontWeight.SemiBold;
         _second.TextAlignment = TextAlignment.Right;
         _second.Bind(TextBlock.ForegroundProperty, _second.GetResourceObservable("Gold"));
+        _rateLabel.FontSize = 12;
+        _rateChoice.Content = Ui.Inline(6, _rateLabel, Ui.Glyph("\uE70D", 10));
+        _rateChoice.MinHeight = 24;
+        _rateChoice.Padding = new Thickness(6, 0);
+        AutomationProperties.SetName(_rateChoice, "消息统计粒度");
+        ToolTip.SetTip(_rateChoice, PerformanceDashboard.RateHint);
+        _rateChoice.Click += (_, _) => Ui.OpenMenu(_rateChoice, MessageRateWindow.Choices.Select(seconds =>
+            Ui.Menu(MessageRateWindow.Label(seconds), () => _dashboard.SetRateWindow(seconds),
+                _dashboard.RateSeconds == seconds ? "\uE73E" : null)), true);
+        Grid legend = Ui.Row("*,Auto,*", _first, _rateChoice, _second);
+        legend.Height = 24;
         Border chart = new()
         {
-            Child = Ui.Stack(0, Ui.Row("Auto,*", choices, _scale), _plot, Ui.Row("*,*", _first, _second)),
+            Child = Ui.Stack(0, Ui.Row("Auto,*", choices, _scale), _plot, legend),
             Margin = new Thickness(0, 0, 0, 8),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(12, 10)
@@ -149,6 +162,8 @@ internal sealed class PerformanceWindow : Window
         _export.IsEnabled = _dashboard.CanExport;
         _status.Text = _dashboard.Status;
         _status.Foreground = _dashboard.IsRecording ? Palette.Current.Gold : Palette.Current.Muted;
+        _rateChoice.IsVisible = _dashboard.ShowRateWindow;
+        _rateLabel.Text = MessageRateWindow.Label(_dashboard.RateSeconds);
         _first.Text = _dashboard.Trend.First;
         _second.Text = _dashboard.Trend.Second;
         _scale.Text = _dashboard.Trend.Scale;

@@ -1,4 +1,5 @@
 using System.IO;
+using DanmakuLite.Models;
 using DanmakuLite.Services.Diagnostics;
 using DanmakuLite.ViewModels.Diagnostics;
 
@@ -31,6 +32,53 @@ public sealed class PerformanceDashboardTests
         Assert.Contains("MiB", trend.Second);
         trend.Update([], 2);
         Assert.Equal(0, trend.Count);
+    }
+
+    [Fact]
+    public void MessageWindowUsesElapsedTimeAndRetainsTheLeadInAtTheLeftEdge()
+    {
+        MetricTrend trend = new();
+        PerformanceSample low = new() { Seconds = 0.75, Feed = new FeedTotals(12, 10, 0, 0, 12, 500) };
+        PerformanceSample high = new() { Seconds = 1.25, Feed = new FeedTotals(36, 38, 0, 0, 48, 500) };
+        PerformanceSample[] data = Enumerable.Range(0, 69).Select(i => i % 2 == 0 ? low : high).ToArray();
+        trend.Update(data, 0, 1);
+        Assert.Equal(60, trend.Count);
+        Assert.True(trend.Primary[0] > trend.Primary[1]);
+        Assert.Contains("16 条/s", trend.First);
+        trend.Update(data, 0, 2);
+        Assert.All(trend.Primary, point => Assert.Equal(1, point));
+        Assert.All(trend.Secondary, point => Assert.Equal(1, point));
+        Assert.Contains("24 条/s", trend.First);
+        trend.Update(data, 0, 10);
+        Assert.All(trend.Primary, point => Assert.Equal(1, point));
+        Assert.All(trend.Secondary, point => Assert.Equal(1, point));
+        trend.Update([high], 0, 5);
+        Assert.Contains("28.8 条/s", trend.First);
+        trend.Update(data, 2, 10);
+        Assert.Equal(60, trend.Count);
+        Assert.Contains("MiB", trend.First);
+    }
+
+    [Fact]
+    public void SelectingTheRateWindowOnlySavesAChangedValidChoice()
+    {
+        AppSettings settings = new();
+        int saves = 0;
+        using PerformanceMonitor monitor = new(new(), () => 0, action => action(), null, null);
+        using PerformanceDashboard dashboard = new(monitor, settings, () => saves++);
+        Assert.True(dashboard.ShowRateWindow);
+        Assert.Equal(2, dashboard.RateSeconds);
+        dashboard.SetRateWindow(0);
+        dashboard.SetRateWindow(2);
+        Assert.Equal(0, saves);
+        dashboard.SetRateWindow(5);
+        Assert.Equal(1, saves);
+        Assert.Equal(5, settings.MessageRateSeconds);
+        dashboard.SetSeries(1);
+        Assert.False(dashboard.ShowRateWindow);
+        dashboard.SetSeries(0);
+        Assert.Equal(5, dashboard.RateSeconds);
+        Assert.False(monitor.Sampling);
     }
 
     [Fact]

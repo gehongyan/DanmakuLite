@@ -13,19 +13,20 @@ internal sealed class MetricTrend
     internal double[] Primary { get; } = new double[Capacity];
     internal double[] Secondary { get; } = new double[Capacity];
 
-    internal void Update(PerformanceSample[] samples, int series)
+    internal void Update(ReadOnlySpan<PerformanceSample> samples, int series, int window = 1)
     {
-        Count = samples.Length;
+        Count = Math.Min(Capacity, samples.Length);
+        int offset = samples.Length - Count;
         double peak = 0;
         for (int i = 0; i < Count; i++)
         {
-            PerformanceSample item = samples[i];
+            ref readonly PerformanceSample item = ref samples[offset + i];
             (double first, double second) = series switch
             {
                 1 when item.Layout.Count == 0 => (double.NaN, double.NaN),
                 1 => (item.Layout.MeanMs, item.Layout.P99Ms),
                 2 => (item.WorkingSet / 1048576d, item.Heap / 1048576d),
-                _ => (item.ReceivedPerSecond, item.DisplayedPerSecond)
+                _ => Rates(samples[..(offset + i + 1)], window)
             };
             Primary[i] = first;
             Secondary[i] = second;
@@ -56,5 +57,20 @@ internal sealed class MetricTrend
         string Latest(double[] seriesValues) => Count == 0 || !double.IsFinite(seriesValues[Count - 1])
             ? "—" : $"{Number(seriesValues[Count - 1])} {unit}";
         string Number(double value) => value.ToString(series == 1 ? "0.00" : "0.#");
+    }
+
+    private static (double Received, double Displayed) Rates(ReadOnlySpan<PerformanceSample> history, int window)
+    {
+        // 计时器有抖动。按总量除以实际经过的时间，不能直接对几个瞬时速率求算术平均。
+        double seconds = 0;
+        long received = 0;
+        long displayed = 0;
+        foreach (ref readonly PerformanceSample item in history[Math.Max(0, history.Length - window)..])
+        {
+            seconds += item.Seconds;
+            received += item.Feed.Received;
+            displayed += item.Feed.Displayed;
+        }
+        return (received / seconds, displayed / seconds);
     }
 }

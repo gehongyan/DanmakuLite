@@ -463,7 +463,8 @@
                         </DockPanel>
                     </StackPanel>
                 </StackPanel>
-                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0,4,0,0">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
+                        Padding="0,4,0,0" Margin="0,4,0,0">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="退出浮幕" Click="ExitClick"/>
                         <Button Style="{StaticResource Link}" Content="恢复默认尺寸和位置" Click="ResetClick"
