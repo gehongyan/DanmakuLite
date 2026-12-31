@@ -25,6 +25,7 @@ public sealed class MessageTimeline
     private long _evicted;
     private HashSet<LiveEventKind>? _visible;
     private bool? _live;
+    private long _received;
     private long _sequence;
     private long _revision;
     private long _nonEntranceRevision;
@@ -63,6 +64,18 @@ public sealed class MessageTimeline
                 }
                 Changed();
             }
+        }
+    }
+
+    /// <summary>最近一次分配的记录序号，供界面标记同步进度。</summary>
+    public long LastSequence => Volatile.Read(ref _sequence);
+
+    /// <summary>读取同一时刻的历史和流量计数，不遍历或复制消息。</summary>
+    public TimelineActivity ReadActivity()
+    {
+        lock (_gate)
+        {
+            return new TimelineActivity(_received, _sequence, _evicted, _rows.Count, _capacity);
         }
     }
 
@@ -341,6 +354,7 @@ public sealed class MessageTimeline
 
         lock (_gate)
         {
+            _received++;
             if (!AcceptLiveState(message.Event))
             {
                 return;

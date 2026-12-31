@@ -3,7 +3,7 @@ namespace DanmakuLite.Services.Images;
 internal static class CdnImages
 {
     internal const int MaxBytes = 2 * 1024 * 1024;
-    private static readonly ImageDiskCache Disk = new(Path.Combine(
+    internal static readonly ImageDiskCache Disk = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DanmakuLite"));
     private static readonly HttpClient Client = new(new SocketsHttpHandler
     {

@@ -32,6 +32,7 @@ internal sealed class FeedController
     internal ChatViewModel Model { get; } = new();
     internal RowHost Rows { get; }
     internal FeedSubscriptions Subscriptions => _projection.Subscriptions;
+    internal Services.Diagnostics.FeedCounters Counters => _projection.Counters;
     internal MessageTimeline Timeline => _projection.Timeline;
     internal long AnchorId => _projection.AnchorId;
     internal bool Paused => Array.Exists(_panes, static pane => pane.Paused);

@@ -95,6 +95,7 @@ class UninstallTests(unittest.TestCase):
         self.seed(
             "settings.json", "session.dat", "translation.dat",
             f"session.dat.{GUID}.tmp", f"settings.json.{GUID}.tmp", f"translation.dat.{GUID}.tmp",
+            "Diagnostics/performance-20261231-201509-0123abcd.csv",
             f"ImageCache/{HASH}.face", f"ImageCache/{HASH}.img", f"ImageCache/{GUID}.part",
             f"Updates/{PACKAGE}", f"Updates/{PACKAGE}.{GUID}.tmp",
             "Updates/DanmakuLite-65535.0.65535-win-x64-Setup.exe",
@@ -121,6 +122,8 @@ class UninstallTests(unittest.TestCase):
         self.build_fixture()
         keep = [
             "settings.json.bak", "translation.dat.tmp", f"session.dat.{'x' * 32}.tmp",
+            "Diagnostics/report.csv", "Diagnostics/performance-20261231-201509-0123abcd.csv.bak",
+            "Diagnostics/performance-20261231-201509-0123ABCD.csv", "Diagnostics/performance-notes.csv",
             "ImageCache/local.img", f"ImageCache/{HASH}.png", f"ImageCache/{'z' * 64}.img",
             f"ImageCache/{HASH.upper()}.face", f"ImageCache/{HASH[1:]}.face", f"ImageCache/{HASH}1.img",
             f"ImageCache/{GUID.upper()}.part", f"ImageCache/{GUID}.img", f"ImageCache/{HASH}.part",

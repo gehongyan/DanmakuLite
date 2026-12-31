@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using DanmakuLite.Desktop.Controls.Virtualization;
 using DanmakuLite.Desktop.Rendering;
 
+using DanmakuLite.Services.Diagnostics;
+
 namespace DanmakuLite.Desktop.Views.Feed;
 
 // 正文只有一个绘制面。需要交互的记录才创建标准按钮，保留键盘操作和辅助功能。
@@ -299,6 +301,7 @@ internal sealed class MessageRow : ListBoxItem, IRecyclableRow
 
     public override void Render(DrawingContext context)
     {
+        using DurationScope measurement = PerformanceMeter.Render();
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         if (_line == null || _document == null)
         {

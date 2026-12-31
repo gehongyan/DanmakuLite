@@ -10,6 +10,15 @@ internal sealed class ImageDiskCache(
     private readonly ImageCacheDirectory _directory = new(appFolder, capacity, maxFiles);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private long _generation;
+    private long _reads;
+    private long _hits;
+    private long _lastSize = -1;
+    private volatile bool _dirty = true;
+
+    internal long Reads => Volatile.Read(ref _reads);
+    internal long Hits => Volatile.Read(ref _hits);
+    internal long LastSize => Volatile.Read(ref _lastSize);
+    internal bool NeedsInspection => _dirty;
 
     internal long Generation => Interlocked.Read(ref _generation);
 
@@ -29,7 +38,10 @@ internal sealed class ImageDiskCache(
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            return _directory.Inspect(clear, token);
+            long size = _directory.Inspect(clear, token);
+            Volatile.Write(ref _lastSize, size);
+            _dirty = false;
+            return size;
         }
         finally
         {
@@ -43,6 +55,7 @@ internal sealed class ImageDiskCache(
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            Interlocked.Increment(ref _reads);
             if (generation != Generation || !_directory.Open(create: false))
             {
                 return null;
@@ -57,6 +70,7 @@ internal sealed class ImageDiskCache(
             DateTime now = DateTime.UtcNow;
             if (!ImageCacheKey.IsFresh(file, now))
             {
+                _dirty = true;
                 ImageCacheDirectory.TryDelete(file);
                 return null;
             }
@@ -70,6 +84,7 @@ internal sealed class ImageDiskCache(
 
             byte[] bytes = new byte[input.Length];
             await input.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+            Interlocked.Increment(ref _hits);
             return bytes;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -113,6 +128,7 @@ internal sealed class ImageDiskCache(
                 if (generation == Generation)
                 {
                     File.Move(staging.FullName, target, overwrite: true);
+                    _dirty = true;
                     committed = true;
                 }
             }

@@ -7,6 +7,8 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using DanmakuLite.Presentation.Virtualization;
 
+using DanmakuLite.Services.Diagnostics;
+
 namespace DanmakuLite.Desktop.Controls.Virtualization;
 
 /// <summary>按实际可见范围复用 ListBoxItem。追加时保留仍处于视口中的容器及其文字布局。</summary>
@@ -181,6 +183,7 @@ internal sealed class FeedPanel : VirtualizingPanel, ILogicalScrollable
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        using DurationScope measurement = PerformanceMeter.Layout();
         // 模板首次测量可能还没有切换到逻辑滚动。让 ScrollViewer 取得有限视口后重新测量。
         if (!double.IsFinite(availableSize.Width) || !double.IsFinite(availableSize.Height))
         {

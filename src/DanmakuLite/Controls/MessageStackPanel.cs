@@ -1,6 +1,8 @@
 using DanmakuLite.Effects;
 using DanmakuLite.ViewModels;
 
+using DanmakuLite.Services.Diagnostics;
+
 namespace DanmakuLite.Controls;
 
 // 首次打开已有历史的标签时，先取得一条记录的高度，再从末尾生成实际视口。
@@ -87,6 +89,7 @@ internal sealed class MessageStackPanel : VirtualizingStackPanel
 
     protected override Size MeasureOverride(Size constraint)
     {
+        using DurationScope measurement = PerformanceMeter.Layout();
         if (!_initialized && ScrollOwner != null && IsVisible && constraint.Height > 1)
         {
             _initialized = true;

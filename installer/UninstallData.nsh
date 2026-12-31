@@ -92,11 +92,46 @@ Function ${PREFIX}ClearAppData
     ${EndIf}
   !insertmacro EndDataNames
 
+  Call ${PREFIX}ClearDiagnostics
   Call ${PREFIX}ClearImages
   Call ${PREFIX}ClearUpdates
   Call ${PREFIX}ClearSpeech
   Call ${PREFIX}ClearPortableFfmpeg
   RMDir "$R0"
+FunctionEnd
+
+; Only managed performance-yyyyMMdd-HHmmss-xxxxxxxx.csv recordings, never exported reports.
+Function ${PREFIX}ClearDiagnostics
+  StrCpy $R1 "$R0\Diagnostics"
+  !insertmacro DataAttributes "$R1"
+  ${If} $8 != 16
+    Return
+  ${EndIf}
+  !insertmacro DataNames "$R1"
+    StrLen $2 $1
+    StrCpy $3 $1 12
+    StrCpy $4 $1 1 20
+    StrCpy $5 $1 1 27
+    StrCpy $6 $1 4 36
+    ${If} $2 == 40
+    ${AndIf} $3 S== "performance-"
+    ${AndIf} $4 == "-"
+    ${AndIf} $5 == "-"
+    ${AndIf} $6 S== ".csv"
+      StrCpy $2 $1 8 12
+      StrCpy $3 $1 6 21
+      StrCpy $4 $1 8 28
+      System::Call 'shlwapi::StrSpnW(w r2, w "0123456789") i.r5'
+      System::Call 'shlwapi::StrSpnW(w r3, w "0123456789") i.r6'
+      System::Call 'shlwapi::StrSpnW(w r4, w "0123456789abcdef") i.r7'
+      ${If} $5 == 8
+      ${AndIf} $6 == 6
+      ${AndIf} $7 == 8
+        !insertmacro DeleteDataFile "$R1\$1"
+      ${EndIf}
+    ${EndIf}
+  !insertmacro EndDataNames
+  RMDir "$R1"
 FunctionEnd
 
 Function ${PREFIX}ClearImages

@@ -27,6 +27,7 @@ internal sealed class LocalStore
 
     internal LocalStore(string folder) => _folder = folder;
 
+    internal string DataFolder => _folder;
     private string SessionPath => Path.Combine(_folder, "session.dat");
     private string SettingsPath => Path.Combine(_folder, "settings.json");
     private string TranslationPath => Path.Combine(_folder, "translation.dat");

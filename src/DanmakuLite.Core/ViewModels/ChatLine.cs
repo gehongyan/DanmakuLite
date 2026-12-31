@@ -51,6 +51,7 @@ public sealed class ChatLine(TimelineEntry entry, long anchorId = 0) : Observabl
     internal void NotifyPinChanged() => OnPropertyChanged(nameof(IsPinned));
 
     internal bool Seen { get; set; }
+    internal bool WasDisplayed { get; set; }
 
     // 只比较当前房间的主播与消息发送者，房管、中奖人和禁言对象都不是发起人。
     internal static bool IsFromAnchor(LiveMessage message, long anchorId) =>

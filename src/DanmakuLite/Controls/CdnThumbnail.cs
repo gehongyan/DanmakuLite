@@ -16,6 +16,8 @@ public abstract class CdnThumbnail : FrameworkElement
     private const int PreviewSize = ImageCacheLimits.PreviewSize;
     private protected static readonly ThumbnailCache Images = new();
 
+    internal static long CachedBytes => Images.Bytes;
+
     static CdnThumbnail() => CdnImages.CacheCleared += Images.Clear;
 
     private readonly Stretch _stretch;

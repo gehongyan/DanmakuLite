@@ -5,6 +5,8 @@ using System.Windows.Documents;
 using DanmakuLite.Presentation;
 using DanmakuLite.ViewModels;
 
+using DanmakuLite.Services.Diagnostics;
+
 namespace DanmakuLite.Controls;
 
 // 弹幕正文由 WPF 字体排版器直接绘制。交互仍由原来的列表行、灯牌和消息菜单处理。
@@ -337,6 +339,7 @@ internal sealed class ChatBody : Panel
 
     protected override void OnRender(DrawingContext context)
     {
+        using DurationScope measurement = PerformanceMeter.Render();
         base.OnRender(context);
         _drawing?.Draw(context);
     }

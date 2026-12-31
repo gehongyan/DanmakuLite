@@ -14,6 +14,7 @@ internal sealed class ThumbnailCache
     private long _bytes;
     private int _generation;
 
+    internal long Bytes => Volatile.Read(ref _bytes);
     internal int Generation => Volatile.Read(ref _generation);
 
     internal BitmapSource? Find(Uri uri, int size)

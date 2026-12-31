@@ -37,6 +37,7 @@ public partial class ChatView : IRoomChat
     };
     private ChatViewModel Model { get; }
 
+    internal Services.Diagnostics.FeedCounters Counters => _feed.Counters;
     private MessageTimeline Timeline => _feed.Timeline;
     private FeedSubscriptions Subscriptions => _feed.Subscriptions;
 

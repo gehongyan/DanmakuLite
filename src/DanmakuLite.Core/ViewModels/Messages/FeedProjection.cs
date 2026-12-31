@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using DanmakuLite.Models.Layout;
 using DanmakuLite.Models.Settings;
+using DanmakuLite.Services.Diagnostics;
 
 namespace DanmakuLite.ViewModels.Messages;
 
@@ -13,7 +14,8 @@ internal sealed class FeedProjection
     private readonly int[] _counts = new int[32];
     private long _revision = -1;
 
-    internal MessageTimeline Timeline { get; private set; } = new();
+    internal FeedCounters Counters { get; } = new();
+    internal MessageTimeline Timeline => Counters.Timeline;
     internal FeedSubscriptions Subscriptions { get; } = new();
     internal long AnchorId { get; private set; }
     internal FeedGroup? Filter { get; set; }
@@ -23,7 +25,7 @@ internal sealed class FeedProjection
     internal void Attach(MessageTimeline timeline, long anchorId)
     {
         AnchorId = anchorId;
-        Timeline = timeline;
+        Counters.Attach(timeline);
         Subscriptions.Attach(timeline);
         _lines.Clear();
         Invalidate();
@@ -135,10 +137,13 @@ internal sealed class FeedProjection
 
     internal bool Refresh(PaneFeed[] panes, bool split, LiveMessage? preview, bool displaying)
     {
+        // 在读取版本之前取水位，不能把快照完成后才到达的消息也计为已同步。
+        long sequence = Timeline.LastSequence;
         bool showPreview = !split && Filter == null;
         long revision = showPreview && Subscriptions.SilentEntrances ? Timeline.NonEntranceRevision : Timeline.Revision;
         if (revision == _revision)
         {
+            Counters.Synchronized(sequence, 0);
             return false;
         }
 
@@ -152,6 +157,7 @@ internal sealed class FeedProjection
         Array.Clear(_counts);
         TotalUnread = Waiting = 0;
         Timeline.CopyVisibleTo(_snapshot, Subscriptions.ShowPins);
+        int displayed = 0;
         FeedGroup selected = Filter ?? FeedGroup.Messages;
         foreach (TimelineEntry entry in _snapshot)
         {
@@ -170,7 +176,12 @@ internal sealed class FeedProjection
                     line.Seen = true;
                 }
 
-                Distribute(panes, route, line, previewOnly, displaying);
+                bool shown = Distribute(panes, route, line, previewOnly, displaying);
+                if (shown && !line.WasDisplayed)
+                {
+                    line.WasDisplayed = true;
+                    displayed++;
+                }
             }
 
             if (IsPending(line))
@@ -180,11 +191,13 @@ internal sealed class FeedProjection
         }
 
         _snapshot.Clear();
+        Counters.Synchronized(sequence, displayed);
         return true;
     }
 
-    private void Distribute(PaneFeed[] panes, FeedGroup route, ChatLine line, bool previewOnly, bool displaying)
+    private bool Distribute(PaneFeed[] panes, FeedGroup route, ChatLine line, bool previewOnly, bool displaying)
     {
+        bool shown = false;
         bool waiting = false;
         bool pinned = Subscriptions.ShowPins && line.IsPinned;
         bool include = !previewOnly && (!Subscriptions.OnlyUnread || IsPending(line));
@@ -205,6 +218,7 @@ internal sealed class FeedProjection
                 continue;
             }
 
+            shown |= displaying && !pane.Paused;
             pane.Snapshot.Add(line);
             waiting |= pane.IsWaiting(line);
             if (!Subscriptions.OnlyUnread && displaying && !pane.Paused)
@@ -221,7 +235,7 @@ internal sealed class FeedProjection
 
         if (!IsPending(line))
         {
-            return;
+            return shown;
         }
 
         foreach (PaneFeed pane in panes)
@@ -231,6 +245,7 @@ internal sealed class FeedProjection
                 pane.UnreadCount++;
             }
         }
+        return shown;
     }
 
     private void CountUnread(FeedGroup route)

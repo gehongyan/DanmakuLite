@@ -14,6 +14,7 @@ internal sealed class ImageCache : IDisposable
     private long _bytes;
     private bool _disposed;
 
+    internal long Bytes => Volatile.Read(ref _bytes);
     internal GiftAnimationCache<Bitmap> Animations { get; }
 
     internal ImageCache(bool offline,
