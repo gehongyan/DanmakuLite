@@ -51,7 +51,7 @@ internal sealed class AboutSection(DesktopShell shell)
         }
 
         Refresh();
-        return Ui.Stack(0, title, links, status, retry, picker, ImageCacheRow(imageCache));
+        return Ui.Stack(0, title, links, status, retry, picker, HistoryRow(), ImageCacheRow(imageCache));
 
         void Refresh()
         {
@@ -63,6 +63,24 @@ internal sealed class AboutSection(DesktopShell shell)
             status.Text = workflow?.Status;
             status.IsVisible = !string.IsNullOrEmpty(status.Text);
         }
+    }
+
+    private Grid HistoryRow()
+    {
+        int[] values = HistoryLimits.Choices.ToArray();
+        ComboBox history = Fields.Choose(Array.ConvertAll(values, HistoryLimits.Label),
+            Array.IndexOf(values, shell.Settings.HistoryLimit), index =>
+            {
+                shell.Settings.HistoryLimit = values[index];
+                shell.ApplySettings();
+            });
+        AutomationProperties.SetName(history, "消息历史上限");
+        ToolTip.SetTip(history, HistoryLimits.Hint);
+        history.HorizontalAlignment = HorizontalAlignment.Left;
+        Grid row = Ui.Row("Auto,*", Ui.Text("历史上限"), history);
+        row.ColumnSpacing = 8;
+        row.Margin = new Thickness(0, 2);
+        return row;
     }
 
     internal static Control SourceRetry(UpdateWorkflow? workflow, CancellationToken token)

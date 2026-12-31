@@ -9,6 +9,9 @@ public sealed class MessageTimeline
     /// <summary>单个房间最多同时置顶的记录数。</summary>
     public const int PinLimit = 50;
 
+    /// <summary>不指定容量时保留的最近消息条数。</summary>
+    public const int DefaultCapacity = 500;
+
     private readonly Lock _gate = new();
     private readonly object _timelineKey = new();
     private readonly LinkedList<TimelineEntry> _rows = [];
@@ -18,7 +21,8 @@ public sealed class MessageTimeline
     private readonly TimelineIdentifiers _identifiers;
     private readonly EntranceTracker _entrances;
     private readonly string?[] _guardIcons = new string?[4];
-    private readonly int _capacity;
+    private int _capacity;
+    private long _evicted;
     private HashSet<LiveEventKind>? _visible;
     private bool? _live;
     private long _sequence;
@@ -29,12 +33,37 @@ public sealed class MessageTimeline
     /// <param name="capacity">最近记录的容量，不含额外保留的置顶和重要未读。</param>
     /// <param name="timeProvider">进场配对和短时提示使用的时钟，默认使用系统时钟。</param>
     /// <exception cref="ArgumentOutOfRangeException">容量必须为正数。</exception>
-    public MessageTimeline(int capacity = 500, TimeProvider? timeProvider = null)
+    public MessageTimeline(int capacity = DefaultCapacity, TimeProvider? timeProvider = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         _capacity = capacity;
         _identifiers = new TimelineIdentifiers(capacity);
         _entrances = new EntranceTracker(timeProvider ?? TimeProvider.System);
+    }
+
+    /// <summary>设置当前房间的回看容量，缩小时只淘汰最早的普通历史引用。</summary>
+    public void Resize(int capacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        lock (_gate)
+        {
+            if (_capacity == capacity)
+            {
+                return;
+            }
+
+            _capacity = capacity;
+            _identifiers.Resize(capacity);
+            if (_rows.Count > capacity)
+            {
+                _evicted += _rows.Count - capacity;
+                while (_rows.Count > capacity)
+                {
+                    _rows.RemoveFirst();
+                }
+                Changed();
+            }
+        }
     }
 
     /// <summary>消息或可见性变化的版本号，供界面跳过无变化的刷新。</summary>
@@ -636,6 +665,7 @@ public sealed class MessageTimeline
         // 只复用内部链表节点。已交给界面、未读保留区或置顶区的旧记录仍是独立对象。
         bool removedNonEntrance = !oldest.Value.IsEntrance;
         _rows.RemoveFirst();
+        _evicted++;
         oldest.Value = entry;
         _rows.AddLast(oldest);
         return removedNonEntrance;

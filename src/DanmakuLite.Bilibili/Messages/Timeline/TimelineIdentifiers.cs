@@ -3,7 +3,7 @@ namespace DanmakuLite.Bilibili.Messages.Timeline;
 // 回看与撤回分别限长，避免大量普通弹幕挤掉刚到达的撤回通知。
 internal sealed class TimelineIdentifiers(int historyCapacity)
 {
-    private readonly int _limit = (int)Math.Min((long)historyCapacity * 4, int.MaxValue);
+    private int _limit = Limit(historyCapacity);
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
     private readonly Queue<string> _recent = new();
     private readonly HashSet<string> _recalled = new(StringComparer.Ordinal);
@@ -11,6 +11,15 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
     // 购买项可能比编号更早离开回看窗口。弱引用只用于让暂停中的旧行失效。
     private readonly Dictionary<string, (WeakReference<TimelineEntry> Entry, bool Read)> _purchases =
         new(StringComparer.Ordinal);
+
+    private static int Limit(int capacity) => (int)Math.Min((long)capacity * 4, int.MaxValue);
+
+    internal void Resize(int historyCapacity)
+    {
+        _limit = Limit(historyCapacity);
+        TrimIds();
+        TrimRecalls();
+    }
 
     internal bool IsRecalled(string? id) => id != null && _recalled.Contains(id);
 
@@ -24,12 +33,16 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
         }
 
         _recentRecalls.Enqueue(id);
-        if (_recentRecalls.Count > _limit)
+        TrimRecalls();
+        return true;
+    }
+
+    private void TrimRecalls()
+    {
+        while (_recentRecalls.Count > _limit)
         {
             _recalled.Remove(_recentRecalls.Dequeue());
         }
-
-        return true;
     }
 
     internal bool Remember(string id)
@@ -40,7 +53,13 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
         }
 
         _recent.Enqueue(id);
-        if (_recent.Count > _limit)
+        TrimIds();
+        return true;
+    }
+
+    private void TrimIds()
+    {
+        while (_recent.Count > _limit)
         {
             string expired = _recent.Dequeue();
             _ids.Remove(expired);
@@ -49,7 +68,6 @@ internal sealed class TimelineIdentifiers(int historyCapacity)
                 _purchases.Remove(expired);
             }
         }
-        return true;
     }
 
     internal void TrackPurchase(string id, TimelineEntry entry) =>

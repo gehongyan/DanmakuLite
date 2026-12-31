@@ -21,8 +21,8 @@
         <ScrollViewer x:Name="SettingsScroll"
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="Primary" Margin="18,10,18,10">
-                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,9">
+            <StackPanel x:Name="Primary" Margin="18,7,18,7">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
                     <DockPanel>
                         <controls:Avatar x:Name="Face" Width="40" Height="40" Margin="0,0,10,0"/>
                         <Button x:Name="AccountAction"
@@ -35,14 +35,14 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <DockPanel Margin="0,8,0,4">
+                <DockPanel Margin="0,5,0,3">
                     <TextBlock Text="外观" Style="{StaticResource SettingsTitle}" Margin="0" VerticalAlignment="Center"/>
                     <Button x:Name="EditColors" Style="{StaticResource Link}" Margin="9,0,0,0" Content="自定义配色"
                             FontSize="12" Click="EditColorsClick" ToolTip="分别编辑深色和浅色。跟随系统或背景时自动切换两套配色。"/>
                     <CheckBox x:Name="OnTop" Content="窗口置顶" Width="100" Height="28"
                               FontSize="12" HorizontalAlignment="Right" Click="CheckChanged"/>
                 </DockPanel>
-                <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" Margin="0,0,0,6">
+                <Border Background="{DynamicResource Input}" CornerRadius="8" Padding="2" Margin="0,0,0,3">
                     <UniformGrid x:Name="ThemeChoices" Columns="4">
                         <RadioButton x:Name="DarkMode"
                             Height="28"
@@ -75,9 +75,9 @@
                         <ColumnDefinition Width="50"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="31"/>
-                        <RowDefinition Height="31"/>
-                        <RowDefinition Height="31"/>
+                        <RowDefinition Height="29"/>
+                        <RowDefinition Height="29"/>
+                        <RowDefinition Height="29"/>
                     </Grid.RowDefinitions>
                     <Grid.Resources>
                         <Style TargetType="TextBlock">
@@ -125,7 +125,7 @@
                         Foreground="{DynamicResource Mint}"
                         HorizontalAlignment="Right"/>
                 </Grid>
-                <Grid Height="32" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
+                <Grid Height="30" Margin="0,0,0,2" ToolTip="深色模式加黑边，浅色模式加白边。文字、图标和描边都跟随前景不透明度。">
                     <TextBlock Text="高对比文字" VerticalAlignment="Center"/>
                     <Border CornerRadius="5" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="9,3">
                         <Border.Background>
@@ -164,7 +164,7 @@
                     </Border>
                 </Grid>
                 <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,2,0,0"/>
-                <Border x:Name="BossKeyRow" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="38">
+                <Border x:Name="BossKeyRow" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="36">
                     <DockPanel>
                         <TextBlock Text="老板键" VerticalAlignment="Center"/>
                         <Button x:Name="ClearKey"
@@ -195,7 +195,7 @@
                     Foreground="{DynamicResource Gold}"
                     TextWrapping="Wrap"
                     FontSize="12"/>
-                <TextBlock Text="字幕" Style="{StaticResource SettingsTitle}" Margin="0,8,0,5"/>
+                <TextBlock Text="字幕" Style="{StaticResource SettingsTitle}" Margin="0,5,0,4"/>
                 <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,0,0,6">
                     <StackPanel>
                         <StackPanel x:Name="SpeechChoices" Margin="0,0,0,6">
@@ -417,6 +417,18 @@
                                        VerticalAlignment="Center" FontSize="11" TextWrapping="Wrap"/>
                         </DockPanel>
                     </StackPanel>
+                    <DockPanel Margin="0,2" x:Name="HistoryRow" LastChildFill="False">
+                        <TextBlock Text="历史上限" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Button x:Name="HistoryChoice" Width="100" Height="28" HorizontalAlignment="Left"
+                                AutomationProperties.Name="消息历史上限" Click="HistoryClick"
+                                Background="{DynamicResource Input}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="HistoryValue" FontSize="12" VerticalAlignment="Center"/>
+                                <Path Data="M0 0 L4 4 L8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
+                                      Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
                     <DockPanel>
                         <TextBlock Text="图片缓存" VerticalAlignment="Center"/>
                         <Button x:Name="ClearImageCache" DockPanel.Dock="Right" Style="{StaticResource Link}"

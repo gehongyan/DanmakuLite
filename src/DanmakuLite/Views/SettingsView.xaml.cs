@@ -56,6 +56,7 @@ public partial class SettingsView
     {
         InitializeComponent();
         _imageCache = imageCache;
+        HistoryChoice.ToolTip = HistoryLimits.Hint;
         _imageCache.Changed += ShowImageCache;
         ClearImageCache.ToolTip = ImageCacheViewModel.Help;
         ShowImageCache();
@@ -113,6 +114,30 @@ public partial class SettingsView
         EndRecording();
     }
 
+    private void HistoryClick(object sender, RoutedEventArgs e)
+    {
+        ContextMenu menu = new()
+        {
+            PlacementTarget = HistoryChoice,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+        foreach (int limit in HistoryLimits.Choices)
+        {
+            MenuItem item = new() { Header = HistoryLimits.Label(limit), IsChecked = _settings?.HistoryLimit == limit };
+            item.Click += (_, _) =>
+            {
+                if (_settings != null && _settings.HistoryLimit != limit)
+                {
+                    _settings.HistoryLimit = limit;
+                    HistoryValue.Text = HistoryLimits.Label(limit);
+                    Changed?.Invoke();
+                }
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     private void PresetChanged()
     {
         if (_settings == null)
@@ -138,6 +163,7 @@ public partial class SettingsView
         AnimationOff.IsChecked = settings.AnimationMode == AnimationMode.Off;
         AnimationAuto.IsChecked = settings.AnimationMode == AnimationMode.Automatic;
         AnimationAlways.IsChecked = settings.AnimationMode == AnimationMode.Always;
+        HistoryValue.Text = HistoryLimits.Label(settings.HistoryLimit);
         FontSlider.Value = settings.FontSize;
         OnTop.IsChecked = settings.OnTop;
     }

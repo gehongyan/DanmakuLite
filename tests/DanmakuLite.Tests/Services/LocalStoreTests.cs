@@ -16,6 +16,25 @@ public sealed class LocalStoreTests : IDisposable
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public void HistoryLimitIsSharedAcrossModesAndRestarts()
+    {
+        LocalStore store = new(_folder);
+        AppSettings settings = store.ReadSettings();
+        Assert.Equal(500, settings.HistoryLimit);
+        foreach (int limit in HistoryLimits.Choices)
+        {
+            settings.HistoryLimit = limit;
+            settings.SwitchPreset(settings.AlternatePreset);
+            store.SaveSettings(settings);
+            settings = store.ReadSettings();
+            Assert.Equal(limit, settings.HistoryLimit);
+        }
+
+        settings.HistoryLimit = int.MaxValue;
+        Assert.Equal(500, settings.HistoryLimit);
+    }
+
+    [Fact]
     public void UpdateSourceIsSharedAcrossDisplayModesAndRestarts()
     {
         LocalStore store = new(_folder);

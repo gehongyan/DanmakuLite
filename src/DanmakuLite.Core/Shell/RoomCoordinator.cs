@@ -98,7 +98,7 @@ internal sealed class RoomCoordinator(
 
         StopConnection();
 
-        RoomSession session = new(stream, room, Task.Delay, history);
+        RoomSession session = new(stream, room, Task.Delay, history ?? new MessageTimeline(settings.HistoryLimit));
         Session = session;
         if (history == null)
         {

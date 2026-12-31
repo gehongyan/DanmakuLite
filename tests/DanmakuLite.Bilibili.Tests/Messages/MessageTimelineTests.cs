@@ -8,6 +8,33 @@ public class MessageTimelineTests
         new(kind, "昵称", "内容", DateTimeOffset.UnixEpoch, id);
 
     [Fact]
+    public void ResizingKeepsNewestRowsPinsAndProtectedUnreadWithoutRecreatingThem()
+    {
+        MessageTimeline timeline = new();
+        timeline.SetRetainedEvents([LiveEventKind.Gift]);
+        timeline.Accept(Event(MessageKind.Gift, "gift"));
+        timeline.Accept(Event(MessageKind.Chat, "pin"));
+        timeline.Accept(Event(MessageKind.Chat, "old"));
+        timeline.Accept(Event(MessageKind.Chat, "new"));
+        TimelineEntry[] initial = timeline.Read();
+        Assert.True(timeline.SetPinned(initial[1], true));
+        long revision = timeline.Revision;
+
+        timeline.Resize(1);
+        Assert.True(timeline.Revision > revision);
+        Assert.Equal([initial[0], initial[3]], timeline.Read());
+        Assert.Same(initial[1], Assert.Single(timeline.ReadPinned()));
+        timeline.SetRead(initial[0], true);
+        Assert.Same(initial[3], Assert.Single(timeline.Read()));
+
+        timeline.Resize(10000);
+        timeline.Accept(Event(MessageKind.Chat, "new"));
+        timeline.Accept(Event(MessageKind.Chat, "another"));
+        Assert.Equal(["new", "another"], timeline.Read().Select(row => row.Message.Id));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.Resize(0));
+    }
+
+    [Fact]
     public void ReusingRecentSlotsDoesNotOverwritePausedOrPinnedRecords()
     {
         MessageTimeline timeline = new(capacity: 1);
