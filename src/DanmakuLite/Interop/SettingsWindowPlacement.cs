@@ -9,7 +9,7 @@ namespace DanmakuLite.Interop;
 // 设置和扫码共用主窗口。跨屏时，原点和工作区始终使用桌面物理像素，只有窗口尺寸使用 DIP。
 internal sealed record SettingsWindowPlacement(Rectangle Origin, DpiScale Dpi, double? StripWidth)
 {
-    internal static readonly Size Preferred = new(800, 820);
+    internal static readonly Size Preferred = new(800, 856);
     internal static readonly Size Default = new(AppSettings.DefaultWidth, AppSettings.DefaultHeight);
 
     internal static SettingsWindowPlacement Capture(Window window, bool strip)

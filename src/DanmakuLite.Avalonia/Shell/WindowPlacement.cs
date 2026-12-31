@@ -140,7 +140,7 @@ internal sealed class WindowPlacement(Window window, AppSettings settings)
             else if (page == Screen.Settings)
             {
                 width = Math.Max(826, width);
-                height = Math.Max(710, height);
+                height = Math.Max(880, height);
                 window.MinWidth = 338;
                 window.MinHeight = 298;
             }

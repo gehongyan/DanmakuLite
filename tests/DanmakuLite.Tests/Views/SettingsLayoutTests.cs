@@ -130,7 +130,22 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
         foreach (int width in new[] { 798, 680, 336, 288, 798 })
         {
             Layout(view, width, 769);
-            AssertOrder(view.Primary, view.UpdateAction, view.ClearImageCache);
+            AssertOrder(view.Primary, view.DraftAction, view.PerformanceSection, view.About);
+            AssertOrder(view.PerformanceSection, view.OpenDiagnostics, view.HistoryChoice, view.ClearImageCache);
+            AssertOrder(view.PerformanceSection, view.OpenDiagnostics, view.MinimumChoice, view.ClearImageCache);
+            Assert.InRange(Math.Abs(view.HistoryChoice.ActualWidth - view.MinimumChoice.ActualWidth), 0, 1);
+            Assert.True(view.HistoryChoice.ActualWidth >= 82);
+            Point offset = view.MinimumChoice.TranslatePoint(default, view.HistoryChoice);
+            if (width == 798)
+            {
+                Assert.True(offset.X > view.HistoryChoice.ActualWidth);
+                Assert.Equal(0, offset.Y);
+            }
+            if (width == 288)
+            {
+                Assert.Equal(0, offset.X);
+                Assert.True(offset.Y > view.HistoryChoice.ActualHeight);
+            }
             Assert.True(view.ImageCacheStatus.ActualWidth >= 90);
         }
 

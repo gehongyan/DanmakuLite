@@ -37,11 +37,46 @@ public sealed class SettingsInteractionTests(UiHost ui)
             shell.Navigate(Screen.Settings);
             await Flush(window);
             Button reserve = window.GetVisualDescendants().OfType<Button>()
-                .Single(button => AutomationProperties.GetName(button) == "每类保底");
+                .Single(button => AutomationProperties.GetName(button) == "每类保留");
             reserve.BringIntoView();
             await Flush(window);
             Assert.Contains(reserve.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "25 条");
             Assert.Equal(50, shell.Settings.HistoryMinimum);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task PerformanceControlsFormOneSectionAboveUpdatesAtBothWidths() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            window.Shell.Navigate(Screen.Settings);
+            foreach (int width in new[] { 826, 338, 826 })
+            {
+                window.Width = width;
+                await Flush(window);
+                PerformanceSection section = Assert.Single(window.GetVisualDescendants().OfType<PerformanceSection>());
+                Button[] buttons = section.GetVisualDescendants().OfType<Button>().ToArray();
+                Button open = buttons.Single(button => Equals(button.Content, "实时诊断"));
+                Button total = buttons.Single(button => AutomationProperties.GetName(button) == "消息历史上限");
+                Button minimum = buttons.Single(button => AutomationProperties.GetName(button) == "每类保留");
+                Button clear = buttons.Single(button => Equals(button.Content, "清除缓存"));
+                TextBlock update = window.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(text => text.Text == "更新与关于");
+                Assert.True(open.TranslatePoint(default, total)!.Value.Y < 0);
+                Assert.True(minimum.TranslatePoint(default, clear)!.Value.Y < 0);
+                Assert.True(clear.TranslatePoint(default, update)!.Value.Y < 0);
+                Point offset = minimum.TranslatePoint(default, total)!.Value;
+                Assert.InRange(Math.Abs(total.Bounds.Width - minimum.Bounds.Width), 0, 1);
+                Assert.True(width == 826 ? offset.X > total.Bounds.Width : offset.Y > total.Bounds.Height);
+            }
         }
         finally
         {
@@ -122,11 +157,11 @@ public sealed class SettingsInteractionTests(UiHost ui)
     [Fact]
     public Task ImageCacheActionUpdatesUsageAndStaysUnavailableInDemo() => ui.RunAsync(async () =>
     {
-        Grid demo = AboutSection.ImageCacheRow(null);
+        Grid demo = PerformanceSection.ImageCacheRow(null);
         Assert.False(Assert.Single(demo.Children.OfType<Button>()).IsEnabled);
 
         ImageCacheViewModel cache = new(_ => Task.FromResult(0L), _ => Task.FromResult(0L));
-        Grid row = AboutSection.ImageCacheRow(cache);
+        Grid row = PerformanceSection.ImageCacheRow(cache);
         await cache.RefreshAsync();
         Button clear = Assert.Single(row.Children.OfType<Button>());
         Assert.Equal("清除缓存", clear.Content);

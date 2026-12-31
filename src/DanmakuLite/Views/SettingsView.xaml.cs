@@ -248,6 +248,9 @@ public partial class SettingsView
         DetailsScroll.ScrollToTop();
     }
 
+    private void HistoryFieldsSizeChanged(object sender, SizeChangedEventArgs e) =>
+        HistoryFields.Columns = e.NewSize.Width < 316 ? 1 : 2;
+
     private void SettingsSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged || e.NewSize.Width <= 0)

@@ -10,10 +10,10 @@ namespace DanmakuLite.Tests.Interop;
 public sealed class SettingsWindowPlacementTests(WpfTestHost host)
 {
     [Theory]
-    [InlineData(1.0, 800, 820)]
-    [InlineData(1.25, 1000, 1025)]
-    [InlineData(1.5, 1200, 1230)]
-    [InlineData(2.0, 1600, 1640)]
+    [InlineData(1.0, 800, 856)]
+    [InlineData(1.25, 1000, 1070)]
+    [InlineData(1.5, 1200, 1284)]
+    [InlineData(2.0, 1600, 1712)]
     public void PreferredSizeIsCenteredInTheCurrentMonitorWorkArea(double scale, int width, int height)
     {
         Rectangle area = new(-2560, -1760, 2560, 1760);
@@ -28,7 +28,7 @@ public sealed class SettingsWindowPlacementTests(WpfTestHost host)
 
     [Theory]
     [InlineData(1366, 728, 800, 728)]
-    [InlineData(600, 960, 600, 820)]
+    [InlineData(600, 960, 600, 856)]
     [InlineData(240, 320, 240, 320)]
     public void OnlyTheConstrainedAxesShrink(int width, int height, int expectedWidth, int expectedHeight)
     {

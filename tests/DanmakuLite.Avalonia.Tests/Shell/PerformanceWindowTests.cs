@@ -21,10 +21,10 @@ public sealed class PerformanceWindowTests(UiHost ui)
             Size original = window.ClientSize;
             shell.Navigate(Screen.Settings);
             await Flush(window);
-            Find(window, "性能与诊断").BringIntoView();
+            Find(window, "实时诊断").BringIntoView();
             await Flush(window);
             UiHost.Render(window, "ava-metrics-settings");
-            Click(window, "性能与诊断");
+            Click(window, "实时诊断");
             await Flush(window);
             Assert.Equal(Screen.Chat, shell.Page);
             Assert.Equal(original, window.ClientSize);

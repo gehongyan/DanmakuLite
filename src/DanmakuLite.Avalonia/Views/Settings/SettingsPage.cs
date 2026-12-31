@@ -1,7 +1,6 @@
 using Avalonia.Controls.Primitives;
 using DanmakuLite.Desktop.Controls.Images;
 using DanmakuLite.Desktop.Shell;
-using DanmakuLite.ViewModels.Settings;
 
 namespace DanmakuLite.Desktop.Views.Settings;
 
@@ -13,7 +12,7 @@ internal sealed class SettingsPage : UserControl
     private readonly StackPanel _right = Ui.Stack(0);
     private readonly ScrollViewer _general;
     private readonly ScrollViewer _layout;
-    private readonly ImageCacheViewModel? _imageCache;
+    private readonly PerformanceSection _performance;
     private readonly Control _about;
     private readonly Border _accountSlot = new();
     private TextBlock _presence = Ui.Text("", "subtle", true);
@@ -31,8 +30,8 @@ internal sealed class SettingsPage : UserControl
     internal SettingsPage(DesktopShell shell)
     {
         _shell = shell;
-        _imageCache = shell.Context.Demo ? null : new ImageCacheViewModel();
-        _about = new AboutSection(shell).Build(_imageCache);
+        _performance = new PerformanceSection(shell);
+        _about = new AboutSection(shell).Build();
         Content = _columns;
         _general = Ui.Scroll(_left);
         _layout = Ui.Scroll(_right);
@@ -57,16 +56,14 @@ internal sealed class SettingsPage : UserControl
         _left.Children.Add(new HotKeyEditor(_shell).Build());
         _left.Children.Add(_captions.Build());
         _left.Children.Add(new TranslationPreferences(_shell).Build());
+        _left.Children.Add(_performance);
+        _performance.Open();
         _left.Children.Add(_about);
-        _ = _imageCache?.RefreshAsync();
         Button reset = Ui.Button("恢复默认尺寸和位置", _shell.Window.ResetPlacement, "link");
         reset.Margin = new Thickness(-7, 0, 0, 0);
         reset.HorizontalAlignment = HorizontalAlignment.Left;
         _left.Children.Add(Fields.Rule(4, 4));
-        WrapPanel actions = new();
-        actions.Children.Add(reset);
-        actions.Children.Add(Ui.Button("性能与诊断", _shell.Diagnostics.Open, "link"));
-        _left.Children.Add(Ui.Row("*,Auto", actions, Ui.Button("退出浮幕", _shell.Window.Close)));
+        _left.Children.Add(Ui.Row("*,Auto", reset, Ui.Button("退出浮幕", _shell.Window.Close)));
         UpdateSpeech();
         UpdateMode();
         _general.ScrollToHome();

@@ -2,13 +2,12 @@ using Avalonia.Automation;
 using DanmakuLite.Desktop.Controls;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Updates;
-using DanmakuLite.ViewModels.Settings;
 
 namespace DanmakuLite.Desktop.Views.Settings;
 
 internal sealed class AboutSection(DesktopShell shell)
 {
-    internal Control Build(ImageCacheViewModel? imageCache)
+    internal Control Build()
     {
         UpdateCoordinator? updates = shell.Updates;
         Button repository = Ui.Button("代码仓库", () => shell.Desktop.Open(AppVersion.RepositoryUrl), "link");
@@ -51,7 +50,7 @@ internal sealed class AboutSection(DesktopShell shell)
         }
 
         Refresh();
-        return Ui.Stack(0, title, links, status, retry, picker, HistoryRow(), ImageCacheRow(imageCache));
+        return Ui.Stack(0, title, links, status, retry, picker);
 
         void Refresh()
         {
@@ -62,65 +61,6 @@ internal sealed class AboutSection(DesktopShell shell)
             check.IsEnabled = picker.IsEnabled = channels.IsEnabled = workflow is { Busy: false };
             status.Text = workflow?.Status;
             status.IsVisible = !string.IsNullOrEmpty(status.Text);
-        }
-    }
-
-    private Control HistoryRow()
-    {
-        AppSettings settings = shell.Settings;
-        TextBlock limit = Ui.Text("");
-        TextBlock minimum = Ui.Text("");
-        Button total = new() { Width = 92 };
-        Button reserve = new() { Width = 78 };
-        Configure(total, "消息历史上限", limit, false);
-        Configure(reserve, "每类保底", minimum, true);
-        ToolTip.SetTip(total, HistoryLimits.Hint);
-        Refresh();
-        WrapPanel row = new() { Margin = new Thickness(0, 2) };
-        StackPanel first = Ui.Inline(6, Ui.Text("历史上限"), total);
-        first.Margin = new Thickness(0, 0, 14, 0);
-        row.Children.Add(first);
-        row.Children.Add(Ui.Inline(6, Ui.Text("每类保底"), reserve));
-        return row;
-
-        void Refresh()
-        {
-            int capacity = settings.HistoryLimit;
-            int count = settings.HistoryMinimum;
-            limit.Text = HistoryLimits.Label(capacity);
-            minimum.Text = HistoryLimits.Label(HistoryLimits.EffectiveMinimum(capacity, count));
-            ToolTip.SetTip(reserve, HistoryLimits.MinimumHint(capacity, count));
-        }
-
-        void Configure(Button button, string label, TextBlock value, bool grouped)
-        {
-            value.FontSize = 12;
-            button.Content = Ui.Inline(8, value, Ui.Glyph("\uE70D", 10));
-            button.Height = 28;
-            AutomationProperties.SetName(button, label);
-            button.Click += (_, _) =>
-            {
-                int current = grouped ? settings.HistoryMinimum : settings.HistoryLimit;
-                IEnumerable<int> choices = grouped ? HistoryLimits.Minimums : HistoryLimits.Choices;
-                Ui.OpenMenu(button, choices.Select(count =>
-                {
-                    string name = grouped ? HistoryLimits.OptionLabel(settings.HistoryLimit, count)
-                        : HistoryLimits.Label(count);
-                    return Ui.Menu(name, () =>
-                    {
-                        if (grouped)
-                        {
-                            settings.HistoryMinimum = count;
-                        }
-                        else
-                        {
-                            settings.HistoryLimit = count;
-                        }
-                        Refresh();
-                        shell.ApplySettings();
-                    }, current == count ? "\uE73E" : null);
-                }), true);
-            };
         }
     }
 
@@ -208,26 +148,5 @@ internal sealed class AboutSection(DesktopShell shell)
             change.IsEnabled = selected != current;
             hint.Text = selected == current ? $"当前使用 {current.Name}" : selected.Requirement;
         }
-    }
-
-    internal static Grid ImageCacheRow(ImageCacheViewModel? imageCache)
-    {
-        TextBlock status = Ui.Text(imageCache?.Status ?? "离线演示", "subtle");
-        ToolTip.SetTip(status, "图片缓存占用的磁盘空间");
-        Button clear = Ui.Button("清除缓存", () => _ = imageCache?.ClearAsync(), "link");
-        AutomationProperties.SetName(clear, "清除图片缓存");
-        ToolTip.SetTip(clear, ImageCacheViewModel.Help);
-        clear.IsEnabled = imageCache is { IsClearing: false };
-        if (imageCache != null)
-        {
-            imageCache.Changed += () =>
-            {
-                status.Text = imageCache.Status;
-                clear.IsEnabled = !imageCache.IsClearing;
-            };
-        }
-        Grid row = Ui.Row("Auto,*,Auto", Ui.Text("图片缓存"), status, clear);
-        row.ColumnSpacing = 8;
-        return row;
     }
 }

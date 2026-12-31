@@ -332,6 +332,51 @@
                         </DockPanel>
                     </StackPanel>
                 </Border>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,4">
+                    <StackPanel x:Name="PerformanceSection">
+                        <DockPanel>
+                            <TextBlock Text="性能与存储" Style="{StaticResource SettingsTitle}" Margin="0"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="OpenDiagnostics" Style="{StaticResource Link}" Content="实时诊断"
+                                    HorizontalAlignment="Right" Click="DiagnosticsClick"
+                                    ToolTip="在独立窗口查看实时性能、记录数据和导出报告"/>
+                        </DockPanel>
+                        <UniformGrid x:Name="HistoryFields" Columns="2" Margin="-7,0"
+                                     SizeChanged="HistoryFieldsSizeChanged">
+                            <DockPanel Margin="7,2">
+                                <TextBlock Text="历史上限" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button x:Name="HistoryChoice" FontSize="12" Background="{DynamicResource Input}"
+                                        AutomationProperties.Name="消息历史上限" Click="HistoryClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="HistoryValue" VerticalAlignment="Center"/>
+                                        <Path Data="M0 0 L4 4 L8 0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                              Stroke="{DynamicResource Muted}" StrokeThickness="1.5"/>
+                                    </StackPanel>
+                                </Button>
+                            </DockPanel>
+                            <DockPanel Margin="7,2">
+                                <TextBlock Text="每类保留" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button x:Name="MinimumChoice" FontSize="12" Background="{DynamicResource Input}"
+                                        AutomationProperties.Name="每类保留" Click="HistoryClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="MinimumValue" VerticalAlignment="Center"/>
+                                        <Path Data="M0 0 L4 4 L8 0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                              Stroke="{DynamicResource Muted}" StrokeThickness="1.5"/>
+                                    </StackPanel>
+                                </Button>
+                            </DockPanel>
+                        </UniformGrid>
+                        <DockPanel>
+                            <TextBlock Text="图片缓存" VerticalAlignment="Center"/>
+                            <Button x:Name="ClearImageCache" DockPanel.Dock="Right" Style="{StaticResource Link}"
+                                    Content="清除缓存" Click="ClearImageCacheClick"
+                                    AutomationProperties.Name="清除图片缓存"/>
+                            <TextBlock x:Name="ImageCacheStatus" Margin="8,0" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="图片缓存占用的磁盘空间" AutomationProperties.LiveSetting="Polite"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
                 <StackPanel x:Name="About">
                     <Grid Margin="0,5,0,0">
                         <Grid.ColumnDefinitions>
@@ -417,52 +462,14 @@
                                        VerticalAlignment="Center" FontSize="11" TextWrapping="Wrap"/>
                         </DockPanel>
                     </StackPanel>
-                    <WrapPanel Margin="0,2">
-                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                            <TextBlock Text="历史上限" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <Button x:Name="HistoryChoice" Width="92" Height="28" FontSize="12"
-                                    AutomationProperties.Name="消息历史上限" Click="HistoryClick"
-                                    Background="{DynamicResource Input}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="HistoryValue" VerticalAlignment="Center"/>
-                                    <Path Data="M0 0 L4 4 L8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
-                                          Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="每类保底" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <Button x:Name="MinimumChoice" Width="78" Height="28" FontSize="12"
-                                    AutomationProperties.Name="每类保底" Click="HistoryClick"
-                                    Background="{DynamicResource Input}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="MinimumValue" VerticalAlignment="Center"/>
-                                    <Path Data="M0 0 L4 4 L8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
-                                          Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </WrapPanel>
-                    <DockPanel>
-                        <TextBlock Text="图片缓存" VerticalAlignment="Center"/>
-                        <Button x:Name="ClearImageCache" DockPanel.Dock="Right" Style="{StaticResource Link}"
-                                Content="清除缓存" Click="ClearImageCacheClick" AutomationProperties.Name="清除图片缓存"/>
-                        <TextBlock x:Name="ImageCacheStatus" Margin="8,0" VerticalAlignment="Center" FontSize="12"
-                                   Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
-                                   ToolTip="图片缓存占用的磁盘空间" AutomationProperties.LiveSetting="Polite"/>
-                    </DockPanel>
-                    <Border
-                        BorderBrush="{DynamicResource Line}"
-                        BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0,4,0,0">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="退出浮幕" Click="ExitClick"/>
-                            <WrapPanel Margin="-7,0,0,0">
-                                <Button Style="{StaticResource Link}" Content="恢复默认尺寸和位置" Click="ResetClick"/>
-                                <Button Style="{StaticResource Link}" Content="性能与诊断" Click="DiagnosticsClick"/>
-                            </WrapPanel>
-                        </DockPanel>
-                    </Border>
                 </StackPanel>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0,4,0,0">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="退出浮幕" Click="ExitClick"/>
+                        <Button Style="{StaticResource Link}" Content="恢复默认尺寸和位置" Click="ResetClick"
+                                HorizontalAlignment="Left" Margin="-7,0,0,0"/>
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
         <Border x:Name="Divider" Grid.Column="1" Width="1" Background="{DynamicResource Line}" Margin="0,10,0,14"/>
