@@ -27,6 +27,7 @@ public partial class MainWindow
     private readonly LocalStore _store;
     private readonly AppSettings _settings;
     private readonly BilibiliClient _client = new();
+    internal PerformanceHost Diagnostics { get; }
     internal RoomCoordinator RoomConnection { get; }
     private readonly CaptionSetup _captions;
     private readonly TranslationCoordinator _translations;
@@ -72,6 +73,8 @@ public partial class MainWindow
         _backdrop = new BackdropMonitor(this);
         _backdrop.Changed += ApplyAppearance;
         InitializeComponent();
+        Diagnostics = new PerformanceHost(this, _store.DataFolder);
+        HeaderActions.DiagnosticsRequested += OpenDiagnostics;
         _captions = new CaptionSetup(this, _settings, _client);
         _captions.PreparationChanged += UpdateSpeech;
         _translations = new TranslationCoordinator(this, _store, Speech);
@@ -115,13 +118,31 @@ public partial class MainWindow
         MenuItem settings = new() { Header = "设置", Icon = "\uE713" };
         settings.Click += (_, _) => Navigate(Screen.Settings);
         menu.Items.Add(settings);
+        MenuItem diagnostics = new() { Header = "性能与诊断", Icon = "\uE9D9" };
+        diagnostics.Click += (_, _) => OpenDiagnostics();
+        menu.Items.Add(diagnostics);
         return menu;
+    }
+
+    internal void OpenDiagnostics()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+        if (_page == Screen.Settings)
+        {
+            Back();
+        }
+        Diagnostics.Open();
     }
 
     private void BindWindow()
     {
+        StateChanged += (_, _) => Diagnostics.VisibilityChanged();
         IsVisibleChanged += (_, _) =>
         {
+            Diagnostics.VisibilityChanged();
             UpdateSampling();
             UpdateHoverFrame();
         };
@@ -226,6 +247,7 @@ public partial class MainWindow
     {
         Settings.AccountRequested += AccountAction;
         Settings.Changed += ApplySettings;
+        Settings.DiagnosticsRequested += OpenDiagnostics;
         // 分类页总是单栏，换模式或重置后直接展示工作台。
         Settings.WorkspaceRequested += () => Chat.Tabs.SelectAll();
         Deactivated += (_, _) => Settings.CancelRecording();
@@ -639,6 +661,10 @@ public partial class MainWindow
         };
         ThemeColors colors = light ? _settings.LightColors : _settings.DarkColors;
         ThemePalette.Apply(this, light, colors);
+        if (Diagnostics.Window is { } monitor)
+        {
+            ThemePalette.ApplyFromOwner(monitor);
+        }
         ThemePalette.Apply(_roomMenu, light, colors);
         ThemePalette.Apply(_stripMenu, light, colors);
         ThemePalette.Apply(HeaderActions.Menu, light, colors);
@@ -1055,6 +1081,7 @@ public partial class MainWindow
         Chat.Workspace.Members?.Detach();
         Chat.Composer.ClosePicker();
         _lifetime.Cancel();
+        Diagnostics.Dispose();
         _updates.Dispose();
         Speech.CancelDownload();
         Speech.Stop();

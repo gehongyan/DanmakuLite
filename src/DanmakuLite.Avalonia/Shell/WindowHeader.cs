@@ -232,6 +232,7 @@ internal sealed class WindowHeader : UserControl
         {
             yield return Ui.Menu("还原窗口", _shell.Back, "\uE923");
         }
+        yield return Ui.Menu("性能与诊断", _shell.Diagnostics.Open, "\uE9D9");
     }
 
     private void Invoke(ToolbarAction action) => _commands.Invoke(action, _icons[action]);
@@ -254,6 +255,10 @@ internal sealed class WindowHeader : UserControl
             if (action == ToolbarAction.MarkCurrentRead && Chat && _shell.Timeline.Workspace.Split)
             {
                 continue;
+            }
+            if (action == ToolbarAction.Settings)
+            {
+                yield return Ui.Menu("性能与诊断", _shell.Diagnostics.Open, "\uE9D9");
             }
             bool enabled = _commands.Enabled(action)
                 && !(action == ToolbarAction.Settings && _shell.Page == Screen.Settings);

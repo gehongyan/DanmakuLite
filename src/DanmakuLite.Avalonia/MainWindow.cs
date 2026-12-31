@@ -145,6 +145,7 @@ internal sealed class MainWindow : Window
             if (_started && !_closing && (e.Property == IsVisibleProperty || e.Property == WindowStateProperty))
             {
                 Shell.UpdateVisibility();
+                Shell.Diagnostics.VisibilityChanged();
                 UpdateBackdrop();
             }
         };

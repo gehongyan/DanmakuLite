@@ -455,12 +455,11 @@
                         BorderBrush="{DynamicResource Line}"
                         BorderThickness="0,1,0,0" Padding="0,4,0,0" Margin="0,4,0,0">
                         <DockPanel>
-                            <Button
-                                Style="{StaticResource Link}"
-                                Margin="-7,0,0,0"
-                                Content="恢复默认尺寸和位置"
-                                Click="ResetClick"/>
-                            <Button Content="退出浮幕" Click="ExitClick" HorizontalAlignment="Right"/>
+                            <Button DockPanel.Dock="Right" Content="退出浮幕" Click="ExitClick"/>
+                            <WrapPanel Margin="-7,0,0,0">
+                                <Button Style="{StaticResource Link}" Content="恢复默认尺寸和位置" Click="ResetClick"/>
+                                <Button Style="{StaticResource Link}" Content="性能与诊断" Click="DiagnosticsClick"/>
+                            </WrapPanel>
                         </DockPanel>
                     </Border>
                 </StackPanel>

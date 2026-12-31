@@ -63,7 +63,10 @@ internal sealed class SettingsPage : UserControl
         reset.Margin = new Thickness(-7, 0, 0, 0);
         reset.HorizontalAlignment = HorizontalAlignment.Left;
         _left.Children.Add(Fields.Rule(4, 4));
-        _left.Children.Add(Ui.Row("*,Auto", reset, Ui.Button("退出浮幕", _shell.Window.Close)));
+        WrapPanel actions = new();
+        actions.Children.Add(reset);
+        actions.Children.Add(Ui.Button("性能与诊断", _shell.Diagnostics.Open, "link"));
+        _left.Children.Add(Ui.Row("*,Auto", actions, Ui.Button("退出浮幕", _shell.Window.Close)));
         UpdateSpeech();
         UpdateMode();
         _general.ScrollToHome();

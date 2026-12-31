@@ -27,6 +27,8 @@ internal sealed class DesktopShell : IRoomHost
         Picker = new RoomPicker(Context);
         Captions = new CaptionManager(window, Context, () => Session, Toast);
         Timeline = new ChatPage(window, Context, Desktop, Speech, Captions.Toggle, Toast);
+        HistoryLimits.Apply(Timeline.Feed.Timeline, Settings);
+        Diagnostics = new PerformanceHost(this);
         DanmakuLimitMonitor limits = Context.CreateLimits(Timeline.Composer.SetLengthLimit);
         Timeline.Composer.LimitRequested += limits.Request;
         _connection = Context.CreateRoom(this, ShowPresence, limits);
@@ -71,6 +73,7 @@ internal sealed class DesktopShell : IRoomHost
     }
 
     internal MainWindow Window { get; }
+    internal PerformanceHost Diagnostics { get; }
     internal WindowHeader Header { get; }
     internal WindowCommands Commands { get; }
     internal ClientContext Context => Window.Context;
@@ -400,6 +403,7 @@ internal sealed class DesktopShell : IRoomHost
     internal void Close()
     {
         ClosingDown = true;
+        Diagnostics.Dispose();
         Updates?.Dispose();
         Picker.Leave();
         _login.Login.Stop();

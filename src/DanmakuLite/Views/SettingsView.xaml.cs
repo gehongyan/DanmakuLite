@@ -26,6 +26,8 @@ public partial class SettingsView
     /// <summary>用户修改设置时通知主窗口应用并保存。</summary>
     public event Action? Changed;
     internal event Action? WorkspaceRequested;
+    internal event Action? DiagnosticsRequested;
+
     /// <summary>请求注册老板键，由宿主返回注册结果。</summary>
     public event Func<string, bool>? RegisterKey;
     /// <summary>用户请求登录或退出当前账号时触发。</summary>
@@ -142,7 +144,8 @@ public partial class SettingsView
         {
             MenuItem item = new()
             {
-                Header = reserve ? HistoryLimits.OptionLabel(_settings.HistoryLimit, value) : HistoryLimits.Label(value),
+                Header = reserve
+                    ? HistoryLimits.OptionLabel(_settings.HistoryLimit, value) : HistoryLimits.Label(value),
                 Icon = selected == value ? "\uE73E" : null
             };
             item.Click += (_, _) =>
@@ -798,5 +801,7 @@ public partial class SettingsView
                 : "下载中文 Zipformer 模型和本机推理组件，安装后可在语音直播间开启字幕";
     }
     private void ExitClick(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
+    private void DiagnosticsClick(object sender, RoutedEventArgs e) => DiagnosticsRequested?.Invoke();
+
     private void ResetClick(object sender, RoutedEventArgs e) => ResetRequested?.Invoke();
 }

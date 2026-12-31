@@ -1,3 +1,4 @@
+using DanmakuLite.Views.Diagnostics;
 using DanmakuLite.Views.Workspace;
 
 namespace DanmakuLite.Shell;
@@ -17,5 +18,5 @@ internal static class OwnedDialogs
         Enumerate(owner).FirstOrDefault(dialog => dialog.IsVisible)?.Activate();
 
     private static IEnumerable<Window> Enumerate(Window owner) =>
-        owner.OwnedWindows.OfType<Window>().Where(window => window is not FloatingFeedWindow);
+        owner.OwnedWindows.OfType<Window>().Where(window => window is not (FloatingFeedWindow or PerformanceWindow));
 }

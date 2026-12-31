@@ -33,6 +33,7 @@ internal sealed class ShortcutBar : ShortcutPanel
     internal ContextMenu Menu { get; } = new();
     internal ContextMenu PanelMenu { get; } = new();
     internal event Action<ToolbarAction>? ActionRequested;
+    internal event Action? DiagnosticsRequested;
 
     public ShortcutBar()
     {
@@ -179,6 +180,12 @@ internal sealed class ShortcutBar : ShortcutPanel
             Menu.Items.Clear();
             foreach (ToolbarItem item in order)
             {
+                if (item.Action == ToolbarAction.Settings && DiagnosticsRequested != null)
+                {
+                    MenuItem diagnostics = new() { Header = "性能与诊断", Icon = "\uE9D9" };
+                    diagnostics.Click += (_, _) => DiagnosticsRequested?.Invoke();
+                    Menu.Items.Add(diagnostics);
+                }
                 Menu.Items.Add(_commands[item.Action]);
             }
         }
