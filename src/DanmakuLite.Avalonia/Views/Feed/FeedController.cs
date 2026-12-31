@@ -43,7 +43,8 @@ internal sealed class FeedController
     internal event Action? Updated;
     internal event Action<LiveMessage?>? EntranceChanged;
 
-    internal int Unread(FeedGroup group) => group == FeedGroup.None ? TotalUnread : _projection.Unread(group);
+    internal int Unread(FeedGroup group) =>
+        group == FeedGroup.None ? _projection.AllTabUnread : _projection.Unread(group);
 
     internal void Attach(MessageTimeline timeline, long anchorId)
     {
@@ -168,6 +169,12 @@ internal sealed class FeedController
         {
             _incoming.Enqueue(line);
         }
+    }
+
+    internal void MarkAllRead()
+    {
+        _projection.MarkAllRead();
+        Invalidate();
     }
 
     internal void MarkRead(FeedGroup groups)

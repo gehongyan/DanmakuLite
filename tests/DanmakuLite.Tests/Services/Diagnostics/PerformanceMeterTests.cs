@@ -60,6 +60,7 @@ public sealed class PerformanceMeterTests
         Assert.Equal(1, values["danmakulite.messages.pending"]);
         Assert.Equal(1, values["danmakulite.history.count"]);
         Assert.Equal(500, values["danmakulite.history.capacity"]);
+        Assert.Equal(0, values["danmakulite.history.extra"]);
         Assert.Equal(256, values["danmakulite.images.memory"]);
         Assert.True(values["danmakulite.layout.duration"] >= 0);
         Assert.True(values["danmakulite.render.duration"] >= 0);

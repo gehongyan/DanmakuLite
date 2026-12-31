@@ -41,7 +41,7 @@ internal sealed class RetainedMessages
 
     private IEnumerable<TimelineEntry> Merge(LinkedList<TimelineEntry> recent)
     {
-        // 分类保底可能让旧记录长期留在最近列表中。以序号双路合并，补回中间被淘汰的未读。
+        // 分类回看可能让不连续的旧记录仍在列表中。以序号双路合并，补回中间被淘汰的未读。
         LinkedListNode<TimelineEntry>? node = recent.First;
         foreach ((long sequence, TimelineEntry entry) in _pending)
         {

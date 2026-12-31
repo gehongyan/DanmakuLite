@@ -94,14 +94,14 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     });
 
     [Fact]
-    public Task HistoryChoicesShowTheEffectiveFloorWithoutChangingTheSavedValue() => host.RunAsync(() =>
+    public Task HistoryChoicesKeepTheSingleCategoryLimitIndependent() => host.RunAsync(() =>
     {
         SettingsView view = Open();
         AppSettings settings = new() { HistoryLimit = 200, HistoryMinimum = 200 };
         view.Open(settings, null, true);
         Size size = SettingsWindowPlacement.Preferred;
         Layout(view, size.Width, size.Height);
-        Assert.Equal("25 条", view.MinimumValue.Text);
+        Assert.Equal("200 条", view.MinimumValue.Text);
         Assert.Equal(200, settings.HistoryMinimum);
         Assert.Equal("200 条", view.HistoryValue.Text);
 

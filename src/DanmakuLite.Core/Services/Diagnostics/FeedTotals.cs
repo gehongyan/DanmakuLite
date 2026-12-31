@@ -6,4 +6,5 @@ internal readonly record struct FeedTotals(
     long Evicted,
     long Pending,
     int History,
-    int Limit);
+    int Limit,
+    int ExtraHistory = 0);

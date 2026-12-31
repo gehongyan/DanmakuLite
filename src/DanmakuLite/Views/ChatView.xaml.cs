@@ -442,9 +442,23 @@ public partial class ChatView : IRoomChat
         RefreshPanes();
     }
 
-    internal void MarkCurrentRead() => MarkGroupRead(_feed.Filter ?? FeedGroup.Messages);
+    internal void MarkCurrentRead()
+    {
+        if (Workspace.IsSplit)
+        {
+            MarkAllRead();
+        }
+        else
+        {
+            MarkGroupRead(_feed.Filter ?? FeedGroup.Messages);
+        }
+    }
 
-    internal void MarkAllRead() => MarkGroupRead(FeedGroup.Messages);
+    internal void MarkAllRead()
+    {
+        _feed.MarkAllRead();
+        RefreshPanes();
+    }
 
     private void MarkGroupRead(FeedGroup groups)
     {

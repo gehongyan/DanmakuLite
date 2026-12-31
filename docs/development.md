@@ -97,17 +97,23 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 
 ### 历史保留
 
-[HistoryLimits](../src/DanmakuLite.Core/Models/Settings/HistoryLimits.cs) 根据事件的内置分类建立索引。
-时间线按到达序号维护一份历史，每个分类只引用原来的节点。实际保底取配置值和总容量除以分类数的较小值。
-满载时，[RecentHistory](../src/DanmakuLite.Bilibili/Messages/Timeline/RecentHistory.cs) 检查各分类的队首，
-优先移除保底范围外最老的一条，计入同类新消息即将占用的名额。单次淘汰工作量只取决于分类数。
-展示时再按序号合并重要未读和置顶。调整上限、撤回、续费订正及自定义分组都需要保持去重和时间顺序。
+[HistoryLimits](../src/DanmakuLite.Core/Models/Settings/HistoryLimits.cs) 将内置事件、用户分组和布局映射成分类位。
+[RecentHistory](../src/DanmakuLite.Bilibili/Messages/Timeline/RecentHistory.cs) 按到达顺序持有去重后的消息链表。
+「全部」占用链表末尾连续的 N 条。单类可保留最近 K 条，组合独立保留最近 N 条。
+[HistoryWindow](../src/DanmakuLite.Bilibili/Messages/Timeline/HistoryWindow.cs) 只索引匹配节点，队首移出时复用索引节点。
+只有当全部范围都不再需要一条消息时，才从链表和编号索引中移除它。
+
+- 按事件路由缓存命中的索引。收包只推进命中的队列，配置变化时从仍在内存中的记录重建。
+- 保存的组合包括独立浮窗和跨分类自定义标签。空间不足时额外匹配临时合并的面板，恢复布局后释放其独占记录。
+- 在同一把锁内复制去重快照和 [HistoryRanges](../src/DanmakuLite.Bilibili/Messages/HistoryRanges.cs)。
+  在界面线程先按路由筛选，再判断序号是否属于指定列表。角标和批量已读遵循相同范围，标题栏「全部已读」遍历所有列表的并集。
+- 普通历史的条数最多为 N ×（1 + 组合数）+ K × 单类数，重叠的记录只占一份。置顶和重要未读按序号合并，另计上限。
 
 ## 性能指标
 
 两个客户端共用 [PerformanceMeter](../src/DanmakuLite.Core/Services/Diagnostics/PerformanceMeter.cs)，
 通过 `System.Diagnostics.Metrics` 暴露名为 `DanmakuLite` 的 Meter。
-在允许附加 .NET 诊断工具的本机，用 `dotnet-counters ps` 查找客户端进程号。将下方的 `<PID>` 换为该进程号。
+在允许附加 .NET 诊断工具的本机，等主窗口打开后再用 `dotnet-counters ps` 查找客户端进程号。将下方的 `<PID>` 换为该进程号。
 
 ```powershell
 dotnet-counters monitor --process-id <PID> --counters DanmakuLite,System.Runtime
@@ -117,7 +123,8 @@ dotnet-counters collect --process-id <PID> --counters DanmakuLite --format csv -
 | 指标名，省略 `danmakulite.` | 含义 |
 | --- | --- |
 | `events.received`、`messages.displayed`、`history.evicted` | 进程内累计接收、首次进入可见列表、离开普通回看范围的数量。外部工具可按区间显示速率。 |
-| `messages.pending`、`history.count`、`history.capacity` | 当前房间待同步估算值、常规历史使用量和容量。 |
+| `messages.pending`、`history.count`、`history.capacity` | 当前房间待同步估算值、「全部」历史使用量和上限。 |
+| `history.extra` | 单类和组合在「全部」之外保留的去重记录数。CSV 对应 `history_extra`。 |
 | `layout.duration`、`render.duration` | 毫秒直方图。分别测量消息面板的测量方法和消息自绘方法。WPF 统计 ChatBody，Avalonia 统计 MessageRow，不含 GPU 合成。 |
 | `ui.delay`、`ui.frames` | 主线程调度延迟直方图和活跃帧回调计数。仅在打开诊断窗口或记录期间启用探针，消息区静止时停止请求帧。 |
 | `images.memory`、`images.disk.size` | 缩略图估算字节数和最近统计的磁盘图片字节数。磁盘大小为 -1 表示尚未统计。 |

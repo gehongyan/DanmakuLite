@@ -60,7 +60,7 @@ internal partial class MessageTabs
             tab.Unread = feed.Unread(id);
         }
 
-        All.Unread = feed.TotalUnread;
+        All.Unread = feed.AllTabUnread;
     }
 
     internal void SelectAll() => All.IsChecked = true;

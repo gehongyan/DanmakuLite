@@ -49,7 +49,8 @@ internal sealed class FeedCounters
                 _previousEvicted + current.Evicted,
                 Math.Min(current.Count, current.Appended - synchronized),
                 current.Count,
-                current.Capacity);
+                current.Capacity,
+                current.ExtraHistory);
         }
     }
 }

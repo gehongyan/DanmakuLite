@@ -2,53 +2,126 @@ using HistoryNode = System.Collections.Generic.LinkedListNode<DanmakuLite.Bilibi
 
 namespace DanmakuLite.Bilibili.Messages.Timeline;
 
-// 一份按时间排列的历史。分类链表只索引原节点，满载时检查各类队首，无需扫描整个窗口。
+// 全部记录始终是链表末尾连续的 Count 条。更早的行只由单类或组合索引持有，不能挤占全部列表。
 internal sealed class RecentHistory
 {
     private readonly Dictionary<string, HistoryNode> _ids = new(StringComparer.Ordinal);
+    private readonly Dictionary<uint, HistoryWindow[]> _routes = [];
     private HistoryCategories? _groups;
-    private LinkedList<HistoryNode>[] _categories = [];
-    private int _minimum;
+    private HistoryWindow[] _windows = [];
+    private HistoryNode? _first;
 
     internal LinkedList<TimelineEntry> Rows { get; } = [];
+    internal int Count { get; private set; }
     internal long Evicted { get; private set; }
+    private long First => _first?.Value.Sequence ?? long.MaxValue;
 
     internal HistoryNode? Find(string id) => _ids.GetValueOrDefault(id);
 
-    internal void Configure(int capacity, HistoryCategories? groups, int minimum)
+    internal void Configure(int capacity, HistoryCategories? groups, int minimum, ReadOnlySpan<uint> active)
     {
-        _minimum = groups == null ? 0 : Math.Min(minimum, capacity / groups.Count);
-        if (_minimum == 0)
+        while (Count > capacity)
         {
-            groups = null;
+            _first = _first!.Next;
+            Count--;
+            Evicted++;
         }
-        if (groups != _groups)
-        {
-            _groups = groups;
-            _categories = new LinkedList<HistoryNode>[groups?.Count ?? 0];
-            for (int i = 0; i < _categories.Length; i++)
-            {
-                _categories[i] = [];
-            }
 
-            if (groups != null)
+        _groups = groups;
+        _routes.Clear();
+        _windows = groups == null ? [] : groups.Limits(capacity, minimum, active)
+            .Select(pair => new HistoryWindow(pair.Key, pair.Value)).ToArray();
+
+        // 只在布局、订阅或容量变化时重建索引。先利用现存的行填充新组合，再释放已关闭列表的独占行。
+        for (HistoryNode? node = Rows.First; node != null; node = node.Next)
+        {
+            foreach (HistoryWindow window in Windows(node.Value))
             {
-                for (HistoryNode? node = Rows.First; node != null; node = node.Next)
-                {
-                    _categories[groups.Index(node.Value.Message)].AddLast(node);
-                }
+                window.Append(node);
             }
         }
 
-        while (Rows.Count > capacity)
+        HistoryNode? older = Rows.First;
+        while (older != null && older != _first)
         {
-            Evict(null);
+            HistoryNode? next = older.Next;
+            if (!Indexed(older))
+            {
+                Unlink(older);
+            }
+            older = next;
         }
+    }
+
+    internal void CopyRanges(HistoryRanges ranges)
+    {
+        ranges.Reset(First);
+        foreach (HistoryWindow window in _windows)
+        {
+            if (window.First < First)
+            {
+                ranges.Set(window.Key, window.First);
+            }
+        }
+    }
+
+    internal bool IsRecent(TimelineEntry entry) => entry.Sequence >= First;
+
+    private HistoryWindow[] Windows(TimelineEntry entry)
+    {
+        if (_windows.Length == 0)
+        {
+            return [];
+        }
+        uint route = _groups!.Route(entry.Message);
+        return _routes.TryGetValue(route, out HistoryWindow[]? matches) ? matches : Resolve(route);
+    }
+
+    private HistoryWindow[] Resolve(uint route)
+    {
+        HistoryWindow[] matches = Array.FindAll(_windows, window => (window.Key & route) != 0);
+        _routes.Add(route, matches);
+        return matches;
+    }
+
+    internal bool IsInCategory(TimelineEntry entry)
+    {
+        foreach (HistoryWindow window in Windows(entry))
+        {
+            if (_groups!.IsSingle(window.Key) && entry.Sequence >= window.First)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool Indexed(HistoryNode node)
+    {
+        foreach (HistoryWindow window in Windows(node.Value))
+        {
+            if (node.Value.Sequence >= window.First)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     internal void Remove(HistoryNode node)
     {
-        Category(node.Value)?.Remove(node);
+        if (IsRecent(node.Value))
+        {
+            if (_first == node)
+            {
+                _first = node.Next;
+            }
+            Count--;
+        }
+        foreach (HistoryWindow window in Windows(node.Value))
+        {
+            window.Remove(node);
+        }
         Unlink(node);
     }
 
@@ -61,25 +134,50 @@ internal sealed class RecentHistory
         Rows.Remove(node);
     }
 
-    private LinkedList<HistoryNode>? Category(TimelineEntry entry) =>
-        _groups == null ? null : _categories[_groups.Index(entry.Message)];
-
     internal bool Append(TimelineEntry entry, int capacity)
     {
-        LinkedList<HistoryNode>? incoming = Category(entry);
-        HistoryNode node;
+        HistoryNode? reusable = null;
         bool removedNonEntrance = false;
-        if (Rows.Count == capacity)
+        if (Count == capacity)
         {
-            node = Evict(incoming);
-            removedNonEntrance = !node.Value.IsEntrance;
+            HistoryNode oldest = _first!;
+            _first = oldest.Next;
+            removedNonEntrance = !oldest.Value.IsEntrance;
+            Evicted++;
+            if (!Indexed(oldest))
+            {
+                Unlink(oldest);
+                reusable = oldest;
+            }
+        }
+        else
+        {
+            Count++;
+        }
+
+        HistoryNode node;
+        if (reusable != null)
+        {
+            node = reusable;
             node.Value = entry;
             Rows.AddLast(node);
         }
         else
         {
             node = Rows.AddLast(entry);
-            incoming?.AddLast(node);
+        }
+        _first ??= node;
+        foreach (HistoryWindow window in Windows(entry))
+        {
+            HistoryNode? expired = window.Append(node);
+            if (expired != null && !IsRecent(expired.Value))
+            {
+                removedNonEntrance |= !expired.Value.IsEntrance;
+                if (!Indexed(expired))
+                {
+                    Unlink(expired);
+                }
+            }
         }
 
         if (entry.Message.Id is { Length: > 0 } id)
@@ -87,35 +185,5 @@ internal sealed class RecentHistory
             _ids.Add(id, node);
         }
         return removedNonEntrance;
-    }
-
-    private HistoryNode Evict(LinkedList<HistoryNode>? incoming)
-    {
-        HistoryNode oldest = Rows.First!;
-        if (_groups != null)
-        {
-            LinkedList<HistoryNode>? source = null;
-            foreach (LinkedList<HistoryNode> group in _categories)
-            {
-                // 同类新消息可以顶掉最老的一条。空闲名额由其他分类借用，按全局时间收回。
-                if (group.Count > _minimum || group == incoming && group.Count == _minimum)
-                {
-                    if (source == null || group.First!.Value.Value.Sequence < oldest.Value.Sequence)
-                    {
-                        source = group;
-                        oldest = group.First!.Value;
-                    }
-                }
-            }
-
-            // 保底总和不超过容量，缩容或加入新记录时必然存在可淘汰的队首。
-            LinkedListNode<HistoryNode> index = source!.First!;
-            source.RemoveFirst();
-            incoming?.AddLast(index);
-        }
-
-        Unlink(oldest);
-        Evicted++;
-        return oldest;
     }
 }

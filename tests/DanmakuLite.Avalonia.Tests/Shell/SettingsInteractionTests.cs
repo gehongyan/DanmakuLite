@@ -15,7 +15,7 @@ namespace DanmakuLite.Desktop.Tests.Shell;
 public sealed class SettingsInteractionTests(UiHost ui)
 {
     [Fact]
-    public Task HistoryShrinksImmediatelyAndShowsTheEffectiveFloorInSettings() => ui.RunAsync(async () =>
+    public Task HistoryShrinksImmediatelyAndKeepsThePerCategoryChoiceInSettings() => ui.RunAsync(async () =>
     {
         MainWindow window = new(true, false);
         try
@@ -40,7 +40,7 @@ public sealed class SettingsInteractionTests(UiHost ui)
                 .Single(button => AutomationProperties.GetName(button) == "每类保留");
             reserve.BringIntoView();
             await Flush(window);
-            Assert.Contains(reserve.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "25 条");
+            Assert.Contains(reserve.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "50 条");
             Assert.Equal(50, shell.Settings.HistoryMinimum);
         }
         finally

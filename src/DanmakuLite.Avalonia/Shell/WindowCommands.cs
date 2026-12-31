@@ -103,7 +103,7 @@ internal sealed class WindowCommands(DesktopShell shell)
                 shell.ScheduleSave();
                 break;
             case ToolbarAction.MarkRead:
-                Feed.MarkRead(FeedGroup.Messages);
+                Feed.MarkAllRead();
                 break;
             case ToolbarAction.MarkCurrentRead:
                 Feed.MarkRead(Scope);

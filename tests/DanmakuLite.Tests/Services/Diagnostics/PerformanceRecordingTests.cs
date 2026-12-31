@@ -25,7 +25,7 @@ public sealed class PerformanceRecordingTests : IDisposable
         {
             Timestamp = 5 * Stopwatch.Frequency,
             Time = new DateTimeOffset(2026, 12, 31, 21, 0, 0, TimeSpan.FromHours(8)),
-            Feed = new FeedTotals(13, 10, 3, 2, 10, 500),
+            Feed = new FeedTotals(13, 10, 3, 2, 10, 500, 51),
             Images = new ImageTotals(128, -1, 1, 2)
         };
         PerformanceSample interval = PerformanceSample.Between(start, end, 1.2, default, default);
@@ -50,7 +50,7 @@ public sealed class PerformanceRecordingTests : IDisposable
         string line = Assert.IsType<string>(await input.ReadLineAsync());
         Assert.Equal(PerformanceCsv.Header.Split(',').Length, line.Split(',').Length);
         Assert.StartsWith("2026-12-31T13:00:00.0000000Z,5.000,13,10,2.600,2.000,", line);
-        Assert.EndsWith(",128,,1,2", line);
+        Assert.EndsWith(",128,,1,2,51", line);
         Assert.Null(await input.ReadLineAsync());
     }
 

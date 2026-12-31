@@ -726,6 +726,7 @@ public partial class MainWindow
 
     private void SavePresetChange()
     {
+        HistoryLimits.Apply(Session?.Timeline ?? Chat.Counters.Timeline, _settings);
         if (_page == Screen.Settings)
         {
             Settings.LoadPreset(_settings);

@@ -59,6 +59,7 @@ public partial class SettingsView
         InitializeComponent();
         _imageCache = imageCache;
         HistoryChoice.ToolTip = HistoryLimits.Hint;
+        MinimumChoice.ToolTip = HistoryLimits.MinimumHint;
         _imageCache.Changed += ShowImageCache;
         ClearImageCache.ToolTip = ImageCacheViewModel.Help;
         ShowImageCache();
@@ -118,11 +119,8 @@ public partial class SettingsView
 
     private void ShowHistory(AppSettings settings)
     {
-        int limit = settings.HistoryLimit;
-        int minimum = settings.HistoryMinimum;
-        HistoryValue.Text = HistoryLimits.Label(limit);
-        MinimumValue.Text = HistoryLimits.Label(HistoryLimits.EffectiveMinimum(limit, minimum));
-        MinimumChoice.ToolTip = HistoryLimits.MinimumHint(limit, minimum);
+        HistoryValue.Text = HistoryLimits.Label(settings.HistoryLimit);
+        MinimumValue.Text = HistoryLimits.Label(settings.HistoryMinimum);
     }
 
     private void HistoryClick(object sender, RoutedEventArgs e)
@@ -144,8 +142,7 @@ public partial class SettingsView
         {
             MenuItem item = new()
             {
-                Header = reserve
-                    ? HistoryLimits.OptionLabel(_settings.HistoryLimit, value) : HistoryLimits.Label(value),
+                Header = HistoryLimits.Label(value),
                 Icon = selected == value ? "\uE73E" : null
             };
             item.Click += (_, _) =>

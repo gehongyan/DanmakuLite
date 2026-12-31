@@ -160,7 +160,8 @@ public sealed class PopupThemeTests(UiHost ui)
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             double singleLine = tip.Bounds.Height;
             Assert.True(singleLine > 0);
-            foreach (string message in new[] { HistoryLimits.Hint, "C:\\Models\\" + new string('A', 120) })
+            string[] hints = [HistoryLimits.Hint, HistoryLimits.MinimumHint, "C:\\Models\\" + new string('A', 120)];
+            foreach (string message in hints)
             {
                 tip.Content = message;
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);

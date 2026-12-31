@@ -52,8 +52,10 @@ internal sealed class PerformanceDashboard : IDisposable
         new("即时展示", "上一秒首次进入可见且未暂停的消息列表，跨面板去重。不代表逐条实际绘制。",
             s => $"{s.DisplayedPerSecond:0.#} 条/s"),
         new("待同步", "最近记录中尚未同步至界面快照的估计条数，不包含主动暂停的等待数。", s => $"{s.Feed.Pending:N0} 条"),
-        new("历史", "最近记录数与总上限。额外保护的置顶和重要未读不计入。", s => $"{s.Feed.History:N0} / {s.Feed.Limit:N0}"),
-        new("淘汰", "因超过历史上限而离开普通回看范围的消息。", s => $"{s.Feed.Evicted / s.Seconds:0.#} 条/s"),
+        new("历史", "全房间最近条数 / 上限。加号后为分类和组合另留的去重条数。单独保护的置顶和重要未读另计。", s =>
+            s.Feed.ExtraHistory > 0 ? $"{s.Feed.History}/{s.Feed.Limit}  +{s.Feed.ExtraHistory}"
+                : $"{s.Feed.History:N0} / {s.Feed.Limit:N0}"),
+        new("淘汰", "从「全部」移出的条数。单独分类或组合中可能仍可回看。", s => $"{s.Feed.Evicted / s.Seconds:0.#} 条/s"),
         new("磁盘命中", "图片磁盘读取成功次数占查询次数的比例。没有查询时留空。", s => Percent(s.DiskHitRate))
     ];
 

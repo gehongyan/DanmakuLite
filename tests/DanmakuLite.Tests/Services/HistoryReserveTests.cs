@@ -28,44 +28,53 @@ public sealed class HistoryReserveTests
     }
 
     [Fact]
-    public void AllEightGroupsBorrowFreeSlotsAndReclaimThemWithinTheCap()
+    public void EachCategoryKeepsItsLatestRowsWithoutDisplacingTheGlobalTail()
     {
         AppSettings settings = new() { HistoryLimit = 200 };
         MessageTimeline timeline = new();
         HistoryLimits.Apply(timeline, settings);
-        Assert.Equal(25, HistoryLimits.EffectiveMinimum(200, settings.HistoryMinimum));
-        Flood(timeline, 400);
-        Assert.Equal(200, timeline.Read().Length);
-        LiveEventKind[] kinds = Enum.GetValues<LiveEventKind>()
-            .Where(kind => LiveEventOptions.Feed(kind) != FeedGroup.None)
-            .Where(kind => LiveEventOptions.Feed(kind) != FeedGroup.Room || kind == LiveEventKind.Warning)
-            .DistinctBy(LiveEventOptions.Feed).ToArray();
-        Assert.Equal(8, kinds.Length);
+        LiveEventKind[] kinds = [LiveEventKind.Chat, LiveEventKind.Gift, LiveEventKind.SuperChat,
+            LiveEventKind.Guard, LiveEventKind.Enter, LiveEventKind.Follow, LiveEventKind.LotteryStart,
+            LiveEventKind.Warning];
         foreach (LiveEventKind kind in kinds)
         {
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 75; i++)
             {
-                timeline.Accept(Item(kind));
+                timeline.Accept(Item(kind, $"{kind}-{i}"));
             }
         }
         Flood(timeline, 2000);
 
-        TimelineEntry[] rows = timeline.Read();
-        Assert.Equal(200, rows.Length);
-        Assert.True(rows.Select(row => row.Sequence).SequenceEqual(rows.Select(row => row.Sequence).Order()));
-        foreach (LiveEventKind kind in kinds)
-        {
-            Assert.Equal(25, rows.Count(row => row.Message.Category == kind));
-        }
+        TimelineEntry[] recent = timeline.Read();
+        Assert.Equal(200, recent.Length);
+        Assert.All(recent, row => Assert.Equal(MessageKind.Chat, row.Message.Kind));
+        Assert.Equal(timeline.LastSequence - 199, recent[0].Sequence);
+        Assert.Equal(350, timeline.ReadActivity().ExtraHistory);
 
+        HistoryRanges ranges = new();
+        List<TimelineEntry> union = [];
+        timeline.CopyVisibleTo(union, false, ranges);
+        Assert.Equal(550, union.Count);
+        Assert.True(union.Select(row => row.Sequence).SequenceEqual(union.Select(row => row.Sequence).Order()));
+        foreach (LiveEventKind kind in kinds.Skip(1))
+        {
+            uint group = (uint)LiveEventOptions.Feed(kind);
+            TimelineEntry[] rows = union.Where(row => row.Message.Category == kind
+                && ranges.Includes(row.Sequence, group)).ToArray();
+            Assert.Equal(50, rows.Length);
+            Assert.Equal($"{kind}-25", rows[0].Message.Id);
+            Assert.All(rows, row => Assert.False(ranges.Includes(row.Sequence)));
+        }
         settings.HistoryMinimum = 0;
         HistoryLimits.Apply(timeline, settings);
-        Flood(timeline, 200);
-        Assert.All(timeline.Read(), row => Assert.Equal(LiveEventKind.Chat, row.Message.Category));
+        timeline.CopyVisibleTo(union, false, ranges);
+        Assert.Equal(recent, union);
+        Assert.Equal(0, timeline.ReadActivity().ExtraHistory);
+        Assert.Empty(timeline.Read(MessageKind.Gift));
     }
 
     [Fact]
-    public void ShrinkingPreservesEachLatestGroupAndMergesUnreadAcrossGaps()
+    public void ShrinkingKeepsOnlyProtectedExceptionsInAllAndNeverReinsertsOldRowsOnGrowth()
     {
         MessageTimeline timeline = new();
         AppSettings settings = new();
@@ -83,52 +92,119 @@ public sealed class HistoryReserveTests
         HistoryLimits.Apply(timeline, settings);
 
         Assert.Equal(200, timeline.ReadActivity().Count);
-        Assert.Equal("sc", timeline.Read()[0].Message.Id);
-        Assert.Same(gift, timeline.Read()[1]);
+        Assert.Equal("sc", Assert.Single(timeline.Read(MessageKind.SuperChat)).Message.Id);
+        Assert.Same(gift, timeline.Read()[0]);
         Assert.Equal(61, timeline.Read(MessageKind.Gift).Length);
         Assert.True(timeline.SetPinned(gift, true));
         timeline.SetRead(gift, true);
         Assert.DoesNotContain(gift, timeline.Read());
-        Assert.Same(gift, timeline.ReadWithPins()[1]);
+        Assert.Same(gift, timeline.ReadWithPins()[0]);
         Assert.Equal(1, timeline.ReadWithPins().Count(row => ReferenceEquals(row, gift)));
+        settings.HistoryLimit = 500;
+        HistoryLimits.Apply(timeline, settings);
+        Assert.Equal(200, timeline.ReadActivity().Count);
+        Assert.DoesNotContain(timeline.Read(), row => row.Message.Id == "sc");
     }
 
     [Fact]
-    public void MixedTrafficMatchesTheOldestUnprotectedRowPolicy()
+    public void MixedTrafficMatchesIndependentRollingWindowsWithSharedMessageIdentities()
     {
-        AppSettings settings = new() { HistoryLimit = 200 };
+        const int limit = 200;
+        AppSettings settings = new() { HistoryLimit = limit, HistoryMinimum = 20 };
+        const FeedGroup combined = FeedGroup.Gift | FeedGroup.SuperChat;
         MessageTimeline timeline = new();
-        LiveEventKind[] choices = [LiveEventKind.Chat, LiveEventKind.Gift, LiveEventKind.SuperChat,
-            LiveEventKind.Warning, LiveEventKind.Follow, LiveEventKind.GuardChat];
-        List<LiveMessage> expected = [];
-        for (int i = 0; i < 3000; i++)
+        HistoryLimits.Apply(timeline, settings);
+        timeline.SetActiveHistoryPanels([(uint)combined]);
+        LiveEventKind[] choices = [LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Warning,
+            LiveEventKind.Follow, LiveEventKind.GuardChat];
+        List<LiveMessage> messages = [];
+        List<TimelineEntry> snapshot = [];
+        HistoryRanges ranges = new();
+        for (int i = 0; i < 5000; i++)
         {
-            if (i % 250 == 0)
-            {
-                settings.HistoryLimit = i % 500 == 0 ? 200 : 500;
-                settings.HistoryMinimum = HistoryLimits.Minimums[i / 250 % HistoryLimits.Minimums.Count];
-                HistoryLimits.Apply(timeline, settings);
-                Trim();
-            }
-            LiveMessage item = Item(choices[(i + i / 17 + i / 211) % choices.Length], i.ToString());
+            LiveEventKind kind = i % 5 != 0 ? LiveEventKind.Chat : choices[(i / 5 + i / 211) % choices.Length];
+            LiveMessage item = Item(kind, i.ToString());
             timeline.Accept(item);
-            expected.Add(item);
-            Trim();
-            if (i % 100 == 99)
+            messages.Add(item);
+            if (i % 250 != 249)
             {
-                Assert.Equal(expected, timeline.Read().Select(row => row.Message));
+                continue;
             }
+
+            LiveMessage[] all = messages.TakeLast(limit).ToArray();
+            Assert.Equal(all, timeline.Read().Select(row => row.Message));
+            HashSet<LiveMessage> expected = [.. all];
+            timeline.CopyVisibleTo(snapshot, false, ranges);
+            foreach (FeedGroup scope in new[] { FeedGroup.Gift, FeedGroup.SuperChat, FeedGroup.Room,
+                FeedGroup.Interaction, FeedGroup.Chat, combined })
+            {
+                bool Matches(LiveMessage message) => (LiveEventOptions.Feed(message.Event!.Value) & scope) != 0;
+                int count = scope == combined ? limit : Math.Max(settings.HistoryMinimum, all.Count(Matches));
+                LiveMessage[] window = messages.Where(Matches).TakeLast(count).ToArray();
+                expected.UnionWith(window);
+                Assert.Equal(window, snapshot.Where(row => Matches(row.Message)
+                    && ranges.Includes(row.Sequence, (uint)scope)).Select(row => row.Message));
+            }
+            Assert.Equal(expected.Count, snapshot.Count);
+            Assert.Equal(expected.Count - limit, timeline.ReadActivity().ExtraHistory);
+            Assert.All(snapshot, row => Assert.Same(messages[(int)row.Sequence - 1], row.Message));
+        }
+    }
+
+    [Fact]
+    public void RepeatedRegroupingAndResizingRetainsOnlyTheUnionOfConfiguredLists()
+    {
+        const FeedGroup paid = FeedGroup.Gift | FeedGroup.SuperChat;
+        const FeedGroup members = FeedGroup.SuperChat | FeedGroup.Guard;
+        FeedGroup[][] layouts = [[paid], [paid, members], [members], []];
+        FeedGroup[] singles = [FeedGroup.Chat, FeedGroup.Gift, FeedGroup.SuperChat, FeedGroup.Guard];
+        LiveEventKind[] kinds = [LiveEventKind.Gift, LiveEventKind.SuperChat, LiveEventKind.Guard];
+        int[] minimums = [50, 0, 200];
+        MessageTimeline timeline = new();
+        AppSettings settings = new();
+        List<LiveMessage> recent = [];
+        List<LiveMessage> available = [];
+        List<TimelineEntry> snapshot = [];
+        HistoryRanges ranges = new();
+
+        for (int round = 0; round < 32; round++)
+        {
+            FeedGroup[] combined = layouts[round % layouts.Length];
+            settings.HistoryLimit = round % 3 == 0 ? 200 : 500;
+            settings.HistoryMinimum = minimums[round / 2 % minimums.Length];
+            HistoryLimits.Apply(timeline, settings);
+            recent = [.. recent.TakeLast(settings.HistoryLimit)];
+            // 先调整容量，再重排。前一步已释放的行不能由新组合补回。
+            available = Retain(available, round == 0 ? [] : layouts[(round - 1) % layouts.Length]);
+            timeline.SetActiveHistoryPanels(Array.ConvertAll(combined, group => (uint)group));
+            available = Retain(available, combined);
+
+            for (int i = 0; i < 370; i++)
+            {
+                LiveEventKind kind = i < 130 ? kinds[(i + round) % kinds.Length] : LiveEventKind.Chat;
+                LiveMessage message = Item(kind, $"{round}-{i}");
+                timeline.Accept(message);
+                recent.Add(message);
+                available.Add(message);
+            }
+            recent = [.. recent.TakeLast(settings.HistoryLimit)];
+            available = Retain(available, combined);
+            timeline.CopyVisibleTo(snapshot, false, ranges);
+            Assert.Equal(recent, timeline.Read().Select(entry => entry.Message));
+            Assert.Equal(available, snapshot.Select(entry => entry.Message));
+            Assert.Equal(available.Count - recent.Count, timeline.ReadActivity().ExtraHistory);
         }
 
-        void Trim()
+        List<LiveMessage> Retain(List<LiveMessage> rows, FeedGroup[] panels)
         {
-            int floor = HistoryLimits.EffectiveMinimum(settings.HistoryLimit, settings.HistoryMinimum);
-            while (expected.Count > settings.HistoryLimit)
+            HashSet<LiveMessage> retained = [.. recent];
+            foreach (FeedGroup group in singles.Concat(panels))
             {
-                Dictionary<FeedGroup, int> counts = expected.CountBy(msg => LiveEventOptions.Feed(msg.Event!.Value))
-                    .ToDictionary();
-                expected.RemoveAt(expected.FindIndex(msg => counts[LiveEventOptions.Feed(msg.Event!.Value)] > floor));
+                int limit = panels.Contains(group) ? settings.HistoryLimit : settings.HistoryMinimum;
+                retained.UnionWith(rows.Where(row => (LiveEventOptions.Feed(row.Event!.Value) & group) != 0)
+                    .TakeLast(limit));
             }
+            return rows.Where(retained.Contains).ToList();
         }
     }
 

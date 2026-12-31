@@ -25,6 +25,7 @@ internal sealed class PerformanceMeter : IDisposable
         _meter.CreateObservableCounter("danmakulite.history.evicted", () => Feed.Read().Evicted, "{message}");
         _meter.CreateObservableGauge("danmakulite.messages.pending", () => Feed.Read().Pending, "{message}");
         _meter.CreateObservableGauge("danmakulite.history.count", () => Feed.Read().History, "{message}");
+        _meter.CreateObservableGauge("danmakulite.history.extra", () => Feed.Read().ExtraHistory, "{message}");
         _meter.CreateObservableGauge("danmakulite.history.capacity", () => Feed.Read().Limit, "{message}");
         _meter.CreateObservableGauge("danmakulite.images.memory", _imageBytes, "By");
         if (disk != null)

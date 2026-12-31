@@ -24,6 +24,7 @@ internal sealed class PerformanceSection : StackPanel
         Configure(total, "消息历史上限", _limit, false);
         Configure(_reserve, "每类保留", _minimum, true);
         ToolTip.SetTip(total, HistoryLimits.Hint);
+        ToolTip.SetTip(_reserve, HistoryLimits.MinimumHint);
         UniformGrid fields = new()
         {
             Columns = 2,
@@ -44,11 +45,8 @@ internal sealed class PerformanceSection : StackPanel
 
     private void Refresh()
     {
-        int capacity = _shell.Settings.HistoryLimit;
-        int count = _shell.Settings.HistoryMinimum;
-        _limit.Text = HistoryLimits.Label(capacity);
-        _minimum.Text = HistoryLimits.Label(HistoryLimits.EffectiveMinimum(capacity, count));
-        ToolTip.SetTip(_reserve, HistoryLimits.MinimumHint(capacity, count));
+        _limit.Text = HistoryLimits.Label(_shell.Settings.HistoryLimit);
+        _minimum.Text = HistoryLimits.Label(_shell.Settings.HistoryMinimum);
     }
 
     private static Grid Field(string label, Button button)
@@ -73,9 +71,7 @@ internal sealed class PerformanceSection : StackPanel
             IEnumerable<int> choices = grouped ? HistoryLimits.Minimums : HistoryLimits.Choices;
             Ui.OpenMenu(button, choices.Select(count =>
             {
-                string name = grouped ? HistoryLimits.OptionLabel(settings.HistoryLimit, count)
-                    : HistoryLimits.Label(count);
-                return Ui.Menu(name, () =>
+                return Ui.Menu(HistoryLimits.Label(count), () =>
                 {
                     if (grouped)
                     {

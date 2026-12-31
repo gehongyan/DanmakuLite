@@ -39,7 +39,6 @@ public sealed class LocalStoreTests : IDisposable
             store.SaveSettings(settings);
             settings = store.ReadSettings();
             Assert.Equal(minimum, settings.HistoryMinimum);
-            Assert.Equal(Math.Min(minimum, 25), HistoryLimits.EffectiveMinimum(200, settings.HistoryMinimum));
         }
 
         settings.HistoryLimit = int.MaxValue;

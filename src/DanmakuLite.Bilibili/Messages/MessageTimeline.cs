@@ -25,6 +25,7 @@ public sealed class MessageTimeline
     private int _capacity;
     private HistoryCategories? _categories;
     private int _minimum;
+    private uint[] _activePanels = [];
     private HashSet<LiveEventKind>? _visible;
     private bool? _live;
     private long _received;
@@ -53,7 +54,7 @@ public sealed class MessageTimeline
         }
     }
 
-    /// <summary>调整回看策略。保底名额从总容量中划分，单类最多占用总量除以类别数。</summary>
+    /// <summary>调整全房间及组合列表的容量。单类可另外保留最近的若干条，所有列表共享原记录。</summary>
     public void ConfigureHistory(int capacity, HistoryCategories? categories, int minimum)
     {
         lock (_gate)
@@ -66,20 +67,39 @@ public sealed class MessageTimeline
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentOutOfRangeException.ThrowIfNegative(minimum);
-        if (_capacity == capacity && _categories == categories && _minimum == minimum)
+        bool sameGroups = categories?.Matches(_categories) ?? _categories == null;
+        if (_capacity == capacity && sameGroups && _minimum == minimum)
         {
             return;
         }
 
-        int count = Rows.Count;
         _capacity = capacity;
         _categories = categories;
         _minimum = minimum;
         _identifiers.Resize(capacity);
-        _history.Configure(capacity, categories, minimum);
-        if (Rows.Count != count)
+        _history.Configure(capacity, categories, minimum, _activePanels);
+        Changed();
+    }
+
+    /// <summary>随窗口实际分栏补充分组。临时收为单栏不应丢失保存布局中的组合历史。</summary>
+    public void SetActiveHistoryPanels(ReadOnlySpan<uint> panels)
+    {
+        lock (_gate)
         {
-            Changed();
+            if (_activePanels.AsSpan().SequenceEqual(panels))
+            {
+                return;
+            }
+
+            // 保存的分栏已被索引。仅改变面板的顺序、宽度或浮动状态时无需重扫历史。
+            bool rebuild = _categories != null
+                && (_categories.HasTemporaryPanels(_activePanels) || _categories.HasTemporaryPanels(panels));
+            _activePanels = panels.ToArray();
+            if (rebuild)
+            {
+                _history.Configure(_capacity, _categories, _minimum, _activePanels);
+                Changed();
+            }
         }
     }
 
@@ -91,7 +111,10 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            return new TimelineActivity(_received, _sequence, _history.Evicted, Rows.Count, _capacity);
+            return new TimelineActivity(_received, _sequence, _history.Evicted, _history.Count, _capacity)
+            {
+                ExtraHistory = Rows.Count - _history.Count
+            };
         }
     }
 
@@ -692,13 +715,15 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            if (kind == null && includeEntrances && _visible == null && !_retained.HasPending)
+            if (kind == null && includeEntrances && _visible == null && !_retained.HasPending
+                && Rows.Count == _history.Count)
             {
                 return Rows.ToArray();
             }
 
             return _retained.WithRecent(Rows).Where(e => (includeEntrances || !e.IsEntrance)
-                && (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)).ToArray();
+                && (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)
+                && (_history.IsRecent(e) || Protected(e, false) || kind != null && _history.IsInCategory(e))).ToArray();
         }
     }
 
@@ -718,26 +743,32 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            return Entries(true).Where(entry => IsVisible(entry.Message)).ToArray();
+            return Entries(true).Where(entry => IsVisible(entry.Message)
+                && (_history.IsRecent(entry) || Protected(entry, true))).ToArray();
         }
     }
 
     /// <summary>将可见记录复制到可复用的列表，供界面在锁外进行筛选和计数。</summary>
     /// <param name="destination">先清空再填充的目标列表。</param>
     /// <param name="includePins">是否额外补入回看范围外的置顶。</param>
-    public void CopyVisibleTo(List<TimelineEntry> destination, bool includePins)
+    /// <param name="ranges">需要独立列表时传入可复用范围，同时取出各列表的去重并集。</param>
+    public void CopyVisibleTo(List<TimelineEntry> destination, bool includePins, HistoryRanges? ranges = null)
     {
         ArgumentNullException.ThrowIfNull(destination);
         destination.Clear();
         lock (_gate)
         {
-            destination.EnsureCapacity(Rows.Count);
+            if (ranges != null)
+            {
+                _history.CopyRanges(ranges);
+            }
+            destination.EnsureCapacity(ranges == null ? _history.Count : Rows.Count);
             if (!_retained.HasPending && (!includePins || !_pins.Any))
             {
                 // 普通滚动列表直接使用链表的值类型枚举器，不分配合并迭代器。
                 foreach (TimelineEntry entry in Rows)
                 {
-                    if (IsVisible(entry.Message))
+                    if ((ranges != null || _history.IsRecent(entry)) && IsVisible(entry.Message))
                     {
                         destination.Add(entry);
                     }
@@ -748,13 +779,29 @@ public sealed class MessageTimeline
 
             foreach (TimelineEntry entry in Entries(includePins))
             {
-                if (IsVisible(entry.Message))
+                if (!IsVisible(entry.Message))
                 {
-                    destination.Add(entry);
+                    continue;
                 }
+                if (!_history.IsRecent(entry))
+                {
+                    if (Protected(entry, includePins))
+                    {
+                        ranges?.Protect(entry.Sequence);
+                    }
+                    else if (ranges == null)
+                    {
+                        continue;
+                    }
+                }
+                destination.Add(entry);
             }
         }
     }
+
+    private bool Protected(TimelineEntry entry, bool includePins) =>
+        includePins && entry.PinOrder != 0
+        || entry.WasRetained && !entry.IsMarkedRead && _retained.Enabled(entry.Message);
 
     private IEnumerable<TimelineEntry> Entries(bool includePins)
     {

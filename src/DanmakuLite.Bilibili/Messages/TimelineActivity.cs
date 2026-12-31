@@ -6,4 +6,8 @@ namespace DanmakuLite.Bilibili.Messages;
 /// <param name="Evicted">因达到或调低容量而移出最近记录的条数。</param>
 /// <param name="Count">最近记录的条数。</param>
 /// <param name="Capacity">最近记录的上限。</param>
-public readonly record struct TimelineActivity(long Received, long Appended, long Evicted, int Count, int Capacity);
+public readonly record struct TimelineActivity(long Received, long Appended, long Evicted, int Count, int Capacity)
+{
+    /// <summary>仅因分类或组合回看而保留、已离开全房间时间线的去重行数。</summary>
+    public int ExtraHistory { get; init; }
+}

@@ -13,7 +13,7 @@ internal static class PerformanceCsv
         + "gc_gen0,gc_gen1,gc_gen2,gc_pause_ms,ui_fps,ui_delay_max_ms,"
         + "layout_count,layout_mean_ms,layout_p99_ms,layout_max_ms,"
         + "render_count,render_mean_ms,render_p99_ms,render_max_ms,"
-        + "thumbnail_bytes,disk_cache_bytes,disk_hits,disk_reads";
+        + "thumbnail_bytes,disk_cache_bytes,disk_hits,disk_reads,history_extra";
 
     internal static string Format(in PerformanceSample item)
     {
@@ -26,7 +26,7 @@ internal static class PerformanceCsv
             + $"{feed.Limit},{feed.Evicted},{item.CpuPercent:F3},{item.WorkingSet},{item.Heap},{item.Allocated},"
             + $"{item.AllocatedPerSecond:F1},{item.Gen0},{item.Gen1},{item.Gen2},{item.PauseMs:F3},"
             + $"{item.FramesPerSecond:F2},{item.UiDelayMs:F3},{Format(item.Layout)},{Format(item.Render)},"
-            + $"{images.MemoryBytes},{disk},{images.DiskHits},{images.DiskReads}");
+            + $"{images.MemoryBytes},{disk},{images.DiskHits},{images.DiskReads},{feed.ExtraHistory}");
     }
 
     private static string Format(DurationSummary summary) => summary.Count == 0 ? "0,,," :
