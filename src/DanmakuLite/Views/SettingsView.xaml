@@ -417,18 +417,32 @@
                                        VerticalAlignment="Center" FontSize="11" TextWrapping="Wrap"/>
                         </DockPanel>
                     </StackPanel>
-                    <DockPanel Margin="0,2" x:Name="HistoryRow" LastChildFill="False">
-                        <TextBlock Text="历史上限" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <Button x:Name="HistoryChoice" Width="100" Height="28" HorizontalAlignment="Left"
-                                AutomationProperties.Name="消息历史上限" Click="HistoryClick"
-                                Background="{DynamicResource Input}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="HistoryValue" FontSize="12" VerticalAlignment="Center"/>
-                                <Path Data="M0 0 L4 4 L8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
-                                      Margin="8,0,0,0" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </DockPanel>
+                    <WrapPanel Margin="0,2">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                            <TextBlock Text="历史上限" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <Button x:Name="HistoryChoice" Width="92" Height="28" FontSize="12"
+                                    AutomationProperties.Name="消息历史上限" Click="HistoryClick"
+                                    Background="{DynamicResource Input}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="HistoryValue" VerticalAlignment="Center"/>
+                                    <Path Data="M0 0 L4 4 L8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
+                                          Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="每类保底" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <Button x:Name="MinimumChoice" Width="78" Height="28" FontSize="12"
+                                    AutomationProperties.Name="每类保底" Click="HistoryClick"
+                                    Background="{DynamicResource Input}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="MinimumValue" VerticalAlignment="Center"/>
+                                    <Path Data="M0 0 L4 4 L8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
+                                          Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </WrapPanel>
                     <DockPanel>
                         <TextBlock Text="图片缓存" VerticalAlignment="Center"/>
                         <Button x:Name="ClearImageCache" DockPanel.Dock="Right" Style="{StaticResource Link}"

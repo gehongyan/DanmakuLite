@@ -253,7 +253,7 @@ internal sealed class DesktopShell : IRoomHost
         }
         Window.ApplyAppearance();
         Header.Configure();
-        Session?.Timeline.Resize(Settings.HistoryLimit);
+        HistoryLimits.Apply(Session?.Timeline, Settings);
         ConfigureChat();
         UpdatePreferences();
         _connection.UpdatePresence();

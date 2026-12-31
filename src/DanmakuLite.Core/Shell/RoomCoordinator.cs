@@ -1,4 +1,5 @@
 using DanmakuLite.Models;
+using DanmakuLite.Models.Settings;
 using DanmakuLite.Services.Accounts;
 using DanmakuLite.Services.Rooms;
 
@@ -99,6 +100,7 @@ internal sealed class RoomCoordinator(
         StopConnection();
 
         RoomSession session = new(stream, room, Task.Delay, history ?? new MessageTimeline(settings.HistoryLimit));
+        HistoryLimits.Apply(session.Timeline, settings);
         Session = session;
         if (history == null)
         {

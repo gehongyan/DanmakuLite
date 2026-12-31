@@ -65,22 +65,63 @@ internal sealed class AboutSection(DesktopShell shell)
         }
     }
 
-    private Grid HistoryRow()
+    private Control HistoryRow()
     {
-        int[] values = HistoryLimits.Choices.ToArray();
-        ComboBox history = Fields.Choose(Array.ConvertAll(values, HistoryLimits.Label),
-            Array.IndexOf(values, shell.Settings.HistoryLimit), index =>
-            {
-                shell.Settings.HistoryLimit = values[index];
-                shell.ApplySettings();
-            });
-        AutomationProperties.SetName(history, "消息历史上限");
-        ToolTip.SetTip(history, HistoryLimits.Hint);
-        history.HorizontalAlignment = HorizontalAlignment.Left;
-        Grid row = Ui.Row("Auto,*", Ui.Text("历史上限"), history);
-        row.ColumnSpacing = 8;
-        row.Margin = new Thickness(0, 2);
+        AppSettings settings = shell.Settings;
+        TextBlock limit = Ui.Text("");
+        TextBlock minimum = Ui.Text("");
+        Button total = new() { Width = 92 };
+        Button reserve = new() { Width = 78 };
+        Configure(total, "消息历史上限", limit, false);
+        Configure(reserve, "每类保底", minimum, true);
+        ToolTip.SetTip(total, HistoryLimits.Hint);
+        Refresh();
+        WrapPanel row = new() { Margin = new Thickness(0, 2) };
+        StackPanel first = Ui.Inline(6, Ui.Text("历史上限"), total);
+        first.Margin = new Thickness(0, 0, 14, 0);
+        row.Children.Add(first);
+        row.Children.Add(Ui.Inline(6, Ui.Text("每类保底"), reserve));
         return row;
+
+        void Refresh()
+        {
+            int capacity = settings.HistoryLimit;
+            int count = settings.HistoryMinimum;
+            limit.Text = HistoryLimits.Label(capacity);
+            minimum.Text = HistoryLimits.Label(HistoryLimits.EffectiveMinimum(capacity, count));
+            ToolTip.SetTip(reserve, HistoryLimits.MinimumHint(capacity, count));
+        }
+
+        void Configure(Button button, string label, TextBlock value, bool grouped)
+        {
+            value.FontSize = 12;
+            button.Content = Ui.Inline(8, value, Ui.Glyph("\uE70D", 10));
+            button.Height = 28;
+            AutomationProperties.SetName(button, label);
+            button.Click += (_, _) =>
+            {
+                int current = grouped ? settings.HistoryMinimum : settings.HistoryLimit;
+                IEnumerable<int> choices = grouped ? HistoryLimits.Minimums : HistoryLimits.Choices;
+                Ui.OpenMenu(button, choices.Select(count =>
+                {
+                    string name = grouped ? HistoryLimits.OptionLabel(settings.HistoryLimit, count)
+                        : HistoryLimits.Label(count);
+                    return Ui.Menu(name, () =>
+                    {
+                        if (grouped)
+                        {
+                            settings.HistoryMinimum = count;
+                        }
+                        else
+                        {
+                            settings.HistoryLimit = count;
+                        }
+                        Refresh();
+                        shell.ApplySettings();
+                    }, current == count ? "\uE73E" : null);
+                }), true);
+            };
+        }
     }
 
     internal static Control SourceRetry(UpdateWorkflow? workflow, CancellationToken token)

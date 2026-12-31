@@ -37,23 +37,28 @@ internal sealed class RetainedMessages
     internal bool HasPending => _events.Count != 0 && _pending.Count != 0;
 
     internal IEnumerable<TimelineEntry> WithRecent(LinkedList<TimelineEntry> recent) =>
-        !HasPending
-            ? recent : Before(recent.First?.Value.Sequence).Concat(recent);
+        HasPending ? Merge(recent) : recent;
 
-    private IEnumerable<TimelineEntry> Before(long? firstRecent)
+    private IEnumerable<TimelineEntry> Merge(LinkedList<TimelineEntry> recent)
     {
-        // 最近窗口中的记录保留原有位置，只在前面补已经离开窗口的未读项。
-        foreach ((long sequence, TimelineEntry? entry) in _pending)
+        // 分类保底可能让旧记录长期留在最近列表中。以序号双路合并，补回中间被淘汰的未读。
+        LinkedListNode<TimelineEntry>? node = recent.First;
+        foreach ((long sequence, TimelineEntry entry) in _pending)
         {
-            if (sequence >= firstRecent)
+            while (node != null && node.Value.Sequence < sequence)
             {
-                yield break;
+                yield return node.Value;
+                node = node.Next;
             }
-
-            if (Enabled(entry.Message))
+            if (node?.Value.Sequence != sequence && Enabled(entry.Message))
             {
                 yield return entry;
             }
+        }
+        while (node != null)
+        {
+            yield return node.Value;
+            node = node.Next;
         }
     }
 

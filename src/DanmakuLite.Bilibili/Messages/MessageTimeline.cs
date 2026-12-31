@@ -14,7 +14,8 @@ public sealed class MessageTimeline
 
     private readonly Lock _gate = new();
     private readonly object _timelineKey = new();
-    private readonly LinkedList<TimelineEntry> _rows = [];
+    private readonly RecentHistory _history = new();
+    private LinkedList<TimelineEntry> Rows => _history.Rows;
     private readonly RetainedMessages _retained = new();
     private readonly PinnedMessages _pins = new();
     private readonly TimelineStatistics _statistics = new();
@@ -22,7 +23,8 @@ public sealed class MessageTimeline
     private readonly EntranceTracker _entrances;
     private readonly string?[] _guardIcons = new string?[4];
     private int _capacity;
-    private long _evicted;
+    private HistoryCategories? _categories;
+    private int _minimum;
     private HashSet<LiveEventKind>? _visible;
     private bool? _live;
     private long _received;
@@ -42,26 +44,35 @@ public sealed class MessageTimeline
         _entrances = new EntranceTracker(timeProvider ?? TimeProvider.System);
     }
 
-    /// <summary>设置当前房间的回看容量，缩小时只淘汰最早的普通历史引用。</summary>
+    /// <summary>调整最近消息的容量，保留已配置的分类规则。</summary>
     public void Resize(int capacity)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         lock (_gate)
         {
-            if (_capacity == capacity)
+            ConfigureHistory(capacity, _categories, _minimum);
+        }
+    }
+
+    /// <summary>调整回看策略。保底名额从总容量中划分，单类最多占用总量除以类别数。</summary>
+    public void ConfigureHistory(int capacity, HistoryCategories? categories, int minimum)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentOutOfRangeException.ThrowIfNegative(minimum);
+        lock (_gate)
+        {
+            if (_capacity == capacity && _categories == categories && _minimum == minimum)
             {
                 return;
             }
 
+            int count = Rows.Count;
             _capacity = capacity;
+            _categories = categories;
+            _minimum = minimum;
             _identifiers.Resize(capacity);
-            if (_rows.Count > capacity)
+            _history.Configure(capacity, categories, minimum);
+            if (Rows.Count != count)
             {
-                _evicted += _rows.Count - capacity;
-                while (_rows.Count > capacity)
-                {
-                    _rows.RemoveFirst();
-                }
                 Changed();
             }
         }
@@ -75,7 +86,7 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            return new TimelineActivity(_received, _sequence, _evicted, _rows.Count, _capacity);
+            return new TimelineActivity(_received, _sequence, _history.Evicted, Rows.Count, _capacity);
         }
     }
 
@@ -144,7 +155,7 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            if (_retained.Configure(events, _rows))
+            if (_retained.Configure(events, Rows))
             {
                 Changed();
             }
@@ -199,7 +210,7 @@ public sealed class MessageTimeline
 
         return _pins.Find(id) != null
             || _retained.Find(id) is { } saved && !ReferenceEquals(saved, entry)
-            || _rows.Any(row => row.Message.Id == id && !ReferenceEquals(row, entry));
+            || _history.Find(id) is { } current && !ReferenceEquals(current.Value, entry);
     }
 
     private void Invalidate(TimelineEntry entry)
@@ -405,7 +416,7 @@ public sealed class MessageTimeline
 
         // SC 撤回是独立的通知，原留言仍可阅读、置顶和标记已读。
         LiveMessage? original = (_pins.Find(target) ?? _retained.Find(target)
-            ?? _rows.FirstOrDefault(row => row.Message.Id == target))?.Message;
+            ?? _history.Find(target)?.Value)?.Message;
         if (original != null && original.Kind != MessageKind.SuperChat)
         {
             return null;
@@ -427,11 +438,7 @@ public sealed class MessageTimeline
     {
         if (message.Id is { Length: > 0 } id)
         {
-            LinkedListNode<TimelineEntry>? node = _rows.First;
-            while (node != null && node.Value.Message.Id != id)
-            {
-                node = node.Next;
-            }
+            LinkedListNode<TimelineEntry>? node = _history.Find(id);
 
             TimelineEntry? original = node?.Value ?? _retained.Find(id) ?? _pins.Find(id);
             if (original != null && original.Message.Kind != MessageKind.Chat)
@@ -447,7 +454,7 @@ public sealed class MessageTimeline
 
             if (node != null)
             {
-                _rows.Remove(node);
+                _history.Remove(node);
             }
 
             if (original != null)
@@ -490,7 +497,8 @@ public sealed class MessageTimeline
         if (message.Event == LiveEventKind.GuardRenew && !string.IsNullOrEmpty(id))
         {
             upgraded = _identifiers.TakePurchase(id, out TimelineEntry? purchase, out markedRead);
-            TimelineEntry? prior = _retained.Find(id) ?? _pins.Find(id) ?? purchase;
+            LinkedListNode<TimelineEntry>? recent = _history.Find(id);
+            TimelineEntry? prior = _retained.Find(id) ?? _pins.Find(id) ?? recent?.Value ?? purchase;
             if (prior != null)
             {
                 if (prior.Message.Event != LiveEventKind.Guard)
@@ -502,7 +510,10 @@ public sealed class MessageTimeline
                 markedRead = prior.IsMarkedRead;
                 pinOrder = prior.PinOrder;
                 retain |= prior.RetainIfRenewed;
-                _rows.Remove(prior);
+                if (recent != null)
+                {
+                    _history.Remove(recent);
+                }
                 Invalidate(prior);
                 Changed();
             }
@@ -523,7 +534,7 @@ public sealed class MessageTimeline
 
         if (!string.IsNullOrEmpty(id))
         {
-            if (_retained.Find(id) != null || _pins.Find(id) != null)
+            if (_history.Find(id) != null || _retained.Find(id) != null || _pins.Find(id) != null)
             {
                 return;
             }
@@ -574,7 +585,7 @@ public sealed class MessageTimeline
             return accept;
         }
 
-        LinkedListNode<TimelineEntry>? node = _rows.Last;
+        LinkedListNode<TimelineEntry>? node = Rows.Last;
         while (node != null && node.Value.Sequence > paired)
         {
             node = node.Previous;
@@ -615,7 +626,7 @@ public sealed class MessageTimeline
         entry = CompleteEntranceName(entry, prior.Message.Nickname);
         if (node != null)
         {
-            _rows.Remove(node);
+            _history.Remove(node);
         }
 
         entry.IsMarkedRead = prior.IsMarkedRead;
@@ -647,7 +658,7 @@ public sealed class MessageTimeline
         bool changedOthers = !entry.IsEntrance || pinOrder != 0;
         if (!hidden)
         {
-            changedOthers |= AppendRecent(entry);
+            changedOthers |= _history.Append(entry, _capacity);
         }
 
         if (pinOrder != 0)
@@ -668,23 +679,6 @@ public sealed class MessageTimeline
         Changed(changedOthers);
     }
 
-    private bool AppendRecent(TimelineEntry entry)
-    {
-        if (_rows.Count < _capacity || _rows.First is not { } oldest)
-        {
-            _rows.AddLast(entry);
-            return false;
-        }
-
-        // 只复用内部链表节点。已交给界面、未读保留区或置顶区的旧记录仍是独立对象。
-        bool removedNonEntrance = !oldest.Value.IsEntrance;
-        _rows.RemoveFirst();
-        _evicted++;
-        oldest.Value = entry;
-        _rows.AddLast(oldest);
-        return removedNonEntrance;
-    }
-
     /// <summary>按到达顺序读取回看和重要未读，不额外补入已离开回看范围的置顶。</summary>
     /// <param name="kind">只选择指定大类，留空时不限制。</param>
     /// <param name="includeEntrances">是否包含进场。</param>
@@ -695,10 +689,10 @@ public sealed class MessageTimeline
         {
             if (kind == null && includeEntrances && _visible == null && !_retained.HasPending)
             {
-                return _rows.ToArray();
+                return Rows.ToArray();
             }
 
-            return _retained.WithRecent(_rows).Where(e => (includeEntrances || !e.IsEntrance)
+            return _retained.WithRecent(Rows).Where(e => (includeEntrances || !e.IsEntrance)
                 && (kind == null || e.Message.Kind == kind) && IsVisible(e.Message)).ToArray();
         }
     }
@@ -732,11 +726,11 @@ public sealed class MessageTimeline
         destination.Clear();
         lock (_gate)
         {
-            destination.EnsureCapacity(_rows.Count);
+            destination.EnsureCapacity(Rows.Count);
             if (!_retained.HasPending && (!includePins || !_pins.Any))
             {
                 // 普通滚动列表直接使用链表的值类型枚举器，不分配合并迭代器。
-                foreach (TimelineEntry entry in _rows)
+                foreach (TimelineEntry entry in Rows)
                 {
                     if (IsVisible(entry.Message))
                     {
@@ -759,7 +753,7 @@ public sealed class MessageTimeline
 
     private IEnumerable<TimelineEntry> Entries(bool includePins)
     {
-        IEnumerable<TimelineEntry> rows = _retained.WithRecent(_rows);
+        IEnumerable<TimelineEntry> rows = _retained.WithRecent(Rows);
         return includePins && _pins.Any ? _pins.Merge(rows) : rows;
     }
 }

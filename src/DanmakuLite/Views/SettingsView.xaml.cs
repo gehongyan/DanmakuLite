@@ -114,24 +114,53 @@ public partial class SettingsView
         EndRecording();
     }
 
+    private void ShowHistory(AppSettings settings)
+    {
+        int limit = settings.HistoryLimit;
+        int minimum = settings.HistoryMinimum;
+        HistoryValue.Text = HistoryLimits.Label(limit);
+        MinimumValue.Text = HistoryLimits.Label(HistoryLimits.EffectiveMinimum(limit, minimum));
+        MinimumChoice.ToolTip = HistoryLimits.MinimumHint(limit, minimum);
+    }
+
     private void HistoryClick(object sender, RoutedEventArgs e)
     {
+        if (_settings == null)
+        {
+            return;
+        }
+
+        bool reserve = sender == MinimumChoice;
+        int selected = reserve ? _settings.HistoryMinimum : _settings.HistoryLimit;
         ContextMenu menu = new()
         {
-            PlacementTarget = HistoryChoice,
+            PlacementTarget = (Button)sender,
             Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
         };
-        foreach (int limit in HistoryLimits.Choices)
+        menu.SetResourceReference(StyleProperty, "ActionMenu");
+        foreach (int value in reserve ? HistoryLimits.Minimums : HistoryLimits.Choices)
         {
-            MenuItem item = new() { Header = HistoryLimits.Label(limit), IsChecked = _settings?.HistoryLimit == limit };
+            MenuItem item = new()
+            {
+                Header = reserve ? HistoryLimits.OptionLabel(_settings.HistoryLimit, value) : HistoryLimits.Label(value),
+                Icon = selected == value ? "\uE73E" : null
+            };
             item.Click += (_, _) =>
             {
-                if (_settings != null && _settings.HistoryLimit != limit)
+                if (_settings == null || selected == value)
                 {
-                    _settings.HistoryLimit = limit;
-                    HistoryValue.Text = HistoryLimits.Label(limit);
-                    Changed?.Invoke();
+                    return;
                 }
+                if (reserve)
+                {
+                    _settings.HistoryMinimum = value;
+                }
+                else
+                {
+                    _settings.HistoryLimit = value;
+                }
+                ShowHistory(_settings);
+                Changed?.Invoke();
             };
             menu.Items.Add(item);
         }
@@ -163,7 +192,7 @@ public partial class SettingsView
         AnimationOff.IsChecked = settings.AnimationMode == AnimationMode.Off;
         AnimationAuto.IsChecked = settings.AnimationMode == AnimationMode.Automatic;
         AnimationAlways.IsChecked = settings.AnimationMode == AnimationMode.Always;
-        HistoryValue.Text = HistoryLimits.Label(settings.HistoryLimit);
+        ShowHistory(settings);
         FontSlider.Value = settings.FontSize;
         OnTop.IsChecked = settings.OnTop;
     }
