@@ -1,6 +1,7 @@
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
 using DanmakuLite.Desktop.Controls;
 using DanmakuLite.Desktop.Shell;
 using DanmakuLite.Desktop.Views.Composer;
@@ -144,6 +145,43 @@ public sealed class PopupThemeTests(UiHost ui)
             menu.Close();
         }
         Assert.False(menu.IsOpen);
+    });
+
+    [Fact]
+    public Task LongTooltipTextWrapsInsideTheFrameWithoutChangingRichContent() => ui.RunAsync(async () =>
+    {
+        Button anchor = new();
+        using ThemeHost host = new(anchor, 580, 210);
+        ToolTip tip = new() { Content = "历史上限" };
+        ToolTip.SetTip(anchor, tip);
+        ToolTip.SetIsOpen(anchor, true);
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            double singleLine = tip.Bounds.Height;
+            Assert.True(singleLine > 0);
+            foreach (string message in new[] { HistoryLimits.Hint, "C:\\Models\\" + new string('A', 120) })
+            {
+                tip.Content = message;
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                TextBlock text = Assert.Single(tip.GetVisualDescendants().OfType<TextBlock>());
+                Assert.Equal(message, text.Text);
+                Assert.Equal(TextWrapping.Wrap, text.TextWrapping);
+                Assert.Equal(TextTrimming.None, text.TextTrimming);
+                Assert.InRange(tip.Bounds.Width, 1, 420);
+                Assert.True(tip.Bounds.Height > singleLine + 10);
+                Assert.InRange(text.Bounds.Height, 1, tip.Bounds.Height - 11);
+            }
+            Border preview = new() { Width = 100, Height = 60 };
+            tip.Content = preview;
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Same(preview, Part<ContentPresenter>(tip, "PART_ContentPresenter").Child);
+            Assert.Equal(new Size(100, 60), preview.Bounds.Size);
+        }
+        finally
+        {
+            ToolTip.SetIsOpen(anchor, false);
+        }
     });
 
     [Fact]

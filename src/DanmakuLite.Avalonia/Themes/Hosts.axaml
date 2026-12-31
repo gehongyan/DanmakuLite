@@ -84,5 +84,9 @@
         <Setter Property="FontSize" Value="12" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="8,5" />
+        <!-- 仅让呈现器创建的文本换行，表情预览等自定义内容仍由控件自行排版。 -->
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
     </ControlTheme>
 </ResourceDictionary>
