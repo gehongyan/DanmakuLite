@@ -95,6 +95,40 @@ dotnet format style DanmakuLite.slnx --no-restore --severity info --diagnostics 
 3. 单栏、分栏和浮窗通过事件筛选读取同一时间线。新事件应同时检查解析、订阅默认值、阅读策略和分类归属。
    新增显示模板时检查虚拟化复用、窄窗、重置和主题切换。避免为每条消息创建独立计时器或动效。
 
+### 历史保留
+
+[HistoryLimits](../src/DanmakuLite.Core/Models/Settings/HistoryLimits.cs) 根据事件的内置分类建立索引。
+时间线按到达序号维护一份历史，每个分类只引用原来的节点。实际保底取配置值和总容量除以分类数的较小值。
+满载时，[RecentHistory](../src/DanmakuLite.Bilibili/Messages/Timeline/RecentHistory.cs) 检查各分类的队首，
+优先移除保底范围外最老的一条，计入同类新消息即将占用的名额。单次淘汰工作量只取决于分类数。
+展示时再按序号合并重要未读和置顶。调整上限、撤回、续费订正及自定义分组都需要保持去重和时间顺序。
+
+## 性能指标
+
+两个客户端共用 [PerformanceMeter](../src/DanmakuLite.Core/Services/Diagnostics/PerformanceMeter.cs)，
+通过 `System.Diagnostics.Metrics` 暴露名为 `DanmakuLite` 的 Meter。
+在允许附加 .NET 诊断工具的本机，用 `dotnet-counters ps` 查找客户端进程号。将下方的 `<PID>` 换为该进程号。
+
+```powershell
+dotnet-counters monitor --process-id <PID> --counters DanmakuLite,System.Runtime
+dotnet-counters collect --process-id <PID> --counters DanmakuLite --format csv --duration 00:01:00 -o counters
+```
+
+| 指标名，省略 `danmakulite.` | 含义 |
+| --- | --- |
+| `events.received`、`messages.displayed`、`history.evicted` | 进程内累计接收、首次进入可见列表、离开普通回看范围的数量。外部工具可按区间显示速率。 |
+| `messages.pending`、`history.count`、`history.capacity` | 当前房间待同步估算值、常规历史使用量和容量。 |
+| `layout.duration`、`render.duration` | 毫秒直方图。分别测量消息面板的测量方法和消息自绘方法。WPF 统计 ChatBody，Avalonia 统计 MessageRow，不含 GPU 合成。 |
+| `ui.delay`、`ui.frames` | 主线程调度延迟直方图和活跃帧回调计数。仅在打开诊断窗口或记录期间启用探针，消息区静止时停止请求帧。 |
+| `images.memory`、`images.disk.size` | 缩略图估算字节数和最近统计的磁盘图片字节数。磁盘大小为 -1 表示尚未统计。 |
+| `images.disk.hits`、`images.disk.reads` | 累计图片磁盘命中次数及查询次数。 |
+
+仅连接外部监听器也能获取消息计数和排版、绘制耗时，不会自动写入应用的记录文件。
+[诊断窗口](usage.md#性能与诊断)使用独立的 1 秒和 5 秒区间，速率按单调时钟的真实间隔折算。
+两套区间分别计算均值和最大值，P99 最多取每个区间最近 4,096 次测量。UI 线程最多积压一个调度探针。
+应用 CSV 的 `utc` 是区间结束时间，`seconds` 是区间时长，计数按区间给出，`pending`、`history` 和内存等取区间结束时的快照。
+文件写入在后台执行，写入队列持续满载会停止记录并提示。增加字段时只允许数值和时间，禁止写入任何消息原文或用户标识。
+
 ## 发送框与账号状态
 
 [发送框会话](../src/DanmakuLite.Core/Services/Rooms/Composer/ComposerSession.cs) 由房间协调器创建。
