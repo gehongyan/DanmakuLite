@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using DanmakuLite.Desktop.Controls;
@@ -13,6 +14,41 @@ namespace DanmakuLite.Desktop.Tests.Shell;
 [Collection(nameof(UiCollection))]
 public sealed class SettingsInteractionTests(UiHost ui)
 {
+    [Fact]
+    public Task HistoryShrinksImmediatelyAndShowsTheEffectiveFloorInSettings() => ui.RunAsync(async () =>
+    {
+        MainWindow window = new(true, false);
+        try
+        {
+            window.Show();
+            await window.Ready;
+            var shell = window.Shell;
+            MessageTimeline timeline = shell.Timeline.Feed.Timeline;
+            timeline.Accept(new LiveMessage(MessageKind.Gift, "观众", "鲜花", DateTimeOffset.Now, "test-gift"));
+            for (int i = 0; i < 600; i++)
+            {
+                timeline.Accept(new LiveMessage(MessageKind.Chat, "观众", "文字", DateTimeOffset.Now));
+            }
+            Assert.Equal(500, timeline.ReadActivity().Count);
+            shell.Settings.HistoryLimit = 200;
+            shell.ApplySettings();
+            Assert.Equal(200, timeline.ReadActivity().Count);
+            Assert.Contains(timeline.Read(MessageKind.Gift), row => row.Message.Id == "test-gift");
+            shell.Navigate(Screen.Settings);
+            await Flush(window);
+            Button reserve = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => AutomationProperties.GetName(button) == "每类保底");
+            reserve.BringIntoView();
+            await Flush(window);
+            Assert.Contains(reserve.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "25 条");
+            Assert.Equal(50, shell.Settings.HistoryMinimum);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public Task ChannelPickerRequiresExplicitApplyAndResetsOnReopen() => ui.RunAsync(() =>
     {

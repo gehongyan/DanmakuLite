@@ -49,32 +49,37 @@ public sealed class MessageTimeline
     {
         lock (_gate)
         {
-            ConfigureHistory(capacity, _categories, _minimum);
+            ApplyHistory(capacity, _categories, _minimum);
         }
     }
 
     /// <summary>调整回看策略。保底名额从总容量中划分，单类最多占用总量除以类别数。</summary>
     public void ConfigureHistory(int capacity, HistoryCategories? categories, int minimum)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-        ArgumentOutOfRangeException.ThrowIfNegative(minimum);
         lock (_gate)
         {
-            if (_capacity == capacity && _categories == categories && _minimum == minimum)
-            {
-                return;
-            }
+            ApplyHistory(capacity, categories, minimum);
+        }
+    }
 
-            int count = Rows.Count;
-            _capacity = capacity;
-            _categories = categories;
-            _minimum = minimum;
-            _identifiers.Resize(capacity);
-            _history.Configure(capacity, categories, minimum);
-            if (Rows.Count != count)
-            {
-                Changed();
-            }
+    private void ApplyHistory(int capacity, HistoryCategories? categories, int minimum)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentOutOfRangeException.ThrowIfNegative(minimum);
+        if (_capacity == capacity && _categories == categories && _minimum == minimum)
+        {
+            return;
+        }
+
+        int count = Rows.Count;
+        _capacity = capacity;
+        _categories = categories;
+        _minimum = minimum;
+        _identifiers.Resize(capacity);
+        _history.Configure(capacity, categories, minimum);
+        if (Rows.Count != count)
+        {
+            Changed();
         }
     }
 

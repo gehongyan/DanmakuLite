@@ -21,6 +21,7 @@ public sealed class LocalStoreTests : IDisposable
         LocalStore store = new(_folder);
         AppSettings settings = store.ReadSettings();
         Assert.Equal(500, settings.HistoryLimit);
+        Assert.Equal(50, settings.HistoryMinimum);
         foreach (int limit in HistoryLimits.Choices)
         {
             settings.HistoryLimit = limit;
@@ -30,8 +31,21 @@ public sealed class LocalStoreTests : IDisposable
             Assert.Equal(limit, settings.HistoryLimit);
         }
 
+        settings.HistoryLimit = 200;
+        foreach (int minimum in HistoryLimits.Minimums)
+        {
+            settings.HistoryMinimum = minimum;
+            settings.SwitchPreset(settings.AlternatePreset);
+            store.SaveSettings(settings);
+            settings = store.ReadSettings();
+            Assert.Equal(minimum, settings.HistoryMinimum);
+            Assert.Equal(Math.Min(minimum, 25), HistoryLimits.EffectiveMinimum(200, settings.HistoryMinimum));
+        }
+
         settings.HistoryLimit = int.MaxValue;
+        settings.HistoryMinimum = -1;
         Assert.Equal(500, settings.HistoryLimit);
+        Assert.Equal(50, settings.HistoryMinimum);
     }
 
     [Fact]

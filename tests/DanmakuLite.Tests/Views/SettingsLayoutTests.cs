@@ -94,6 +94,27 @@ public sealed class SettingsLayoutTests(WpfTestHost host)
     });
 
     [Fact]
+    public Task HistoryChoicesShowTheEffectiveFloorWithoutChangingTheSavedValue() => host.RunAsync(() =>
+    {
+        SettingsView view = Open();
+        AppSettings settings = new() { HistoryLimit = 200, HistoryMinimum = 200 };
+        view.Open(settings, null, true);
+        Size size = SettingsWindowPlacement.Preferred;
+        Layout(view, size.Width, size.Height);
+        Assert.Equal("25 条", view.MinimumValue.Text);
+        Assert.Equal(200, settings.HistoryMinimum);
+        Assert.Equal("200 条", view.HistoryValue.Text);
+
+        settings.HistoryLimit = 10000;
+        view.Open(settings, null, true);
+        Layout(view, size.Width, size.Height);
+        Assert.Equal("200 条", view.MinimumValue.Text);
+        Assert.Equal(HistoryLimits.Label(10000), view.HistoryValue.Text);
+        Assert.True(view.HistoryValue.ActualWidth < view.HistoryChoice.ActualWidth - 16);
+        Assert.Equal(0, view.SettingsScroll.ScrollableHeight);
+    });
+
+    [Fact]
     public Task ClearingImagesKeepsSettingsAndBothColumnLayoutsStable() => host.RunTaskAsync(async () =>
     {
         TaskCompletionSource<long> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);

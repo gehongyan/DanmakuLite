@@ -11,7 +11,8 @@ internal static class HistoryLimits
     internal const int Default = MessageTimeline.DefaultCapacity;
     internal const string Hint = "当前房间所有面板共享。调低后立即清除超出的旧消息，置顶和独立保留的重要未读不受影响。";
 
-    internal static IReadOnlyList<int> Choices { get; } = Array.AsReadOnly<int>([200, Default, 1000, 2000, 5000, 10000]);
+    internal static IReadOnlyList<int> Choices { get; } =
+        Array.AsReadOnly<int>([200, Default, 1000, 2000, 5000, 10000]);
 
     internal static IReadOnlyList<int> Minimums { get; } = Array.AsReadOnly<int>([0, 20, 50, 100, 200]);
 
@@ -33,6 +34,6 @@ internal static class HistoryLimits
         return $"在总上限内为 {Categories.Count} 个内置消息分类保留最新记录，空余名额共享。{status}";
     }
 
-    internal static void Apply(MessageTimeline? timeline, AppSettings settings) =>
-        timeline?.ConfigureHistory(settings.HistoryLimit, Categories, settings.HistoryMinimum);
+    internal static void Apply(MessageTimeline timeline, AppSettings settings) =>
+        timeline.ConfigureHistory(settings.HistoryLimit, Categories, settings.HistoryMinimum);
 }

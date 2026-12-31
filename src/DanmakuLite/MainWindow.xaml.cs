@@ -688,7 +688,7 @@ public partial class MainWindow
         _shortcuts.Refresh();
         UpdateSampling();
         ApplyAppearance();
-        HistoryLimits.Apply(Session?.Timeline, _settings);
+        HistoryLimits.Apply(Session?.Timeline ?? Chat.Counters.Timeline, _settings);
         Chat.Configure(_settings, _compact, _inputOnly);
         RoomConnection.UpdatePresence();
         Session?.SeedMissingStatistics();
