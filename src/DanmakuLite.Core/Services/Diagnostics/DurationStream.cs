@@ -3,7 +3,7 @@ using System.Diagnostics.Metrics;
 
 namespace DanmakuLite.Services.Diagnostics;
 
-internal sealed class DurationStream(Histogram<double> instrument)
+internal sealed class DurationStream(Histogram<double> instrument, Action<long>? activity = null)
 {
     private readonly Lock _gate = new();
     private DurationBuffer? _live;
@@ -13,7 +13,8 @@ internal sealed class DurationStream(Histogram<double> instrument)
 
     internal void End(long start)
     {
-        double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        long end = Stopwatch.GetTimestamp();
+        double elapsed = Stopwatch.GetElapsedTime(start, end).TotalMilliseconds;
         if (instrument.Enabled)
         {
             instrument.Record(elapsed);
@@ -21,6 +22,7 @@ internal sealed class DurationStream(Histogram<double> instrument)
 
         if (_live != null)
         {
+            activity?.Invoke(end);
             lock (_gate)
             {
                 _live?.Add(elapsed);

@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia.Automation;
 using DanmakuLite.Desktop.Controls.Virtualization;
 using DanmakuLite.Desktop.Rendering;
-
 using DanmakuLite.Services.Diagnostics;
 
 namespace DanmakuLite.Desktop.Views.Feed;

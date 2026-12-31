@@ -7,6 +7,7 @@ using DanmakuLite.ViewModels.Messages;
 
 namespace DanmakuLite.Tests.Services.Diagnostics;
 
+[Collection(nameof(MeterListenerCollection))]
 public sealed class PerformanceMeterTests
 {
     [Fact]
@@ -15,13 +16,13 @@ public sealed class PerformanceMeterTests
         using Meter meter = new("test");
         DurationStream stream = new(meter.CreateHistogram<double>("test.duration"));
         stream.Enable(true, false);
-        using (stream.Begin()) { }
+        stream.Begin().Dispose();
         stream.Enable(true, true);
-        using (stream.Begin()) { }
+        stream.Begin().Dispose();
         Assert.Equal(2, stream.Take(false).Count);
         Assert.Equal(1, stream.Take(true).Count);
         stream.Enable(false, false);
-        using (stream.Begin()) { }
+        stream.Begin().Dispose();
         Assert.Equal(0, stream.Take(false).Count);
 
         DurationBuffer buffer = new();
@@ -51,8 +52,8 @@ public sealed class PerformanceMeterTests
         listener.SetMeasurementEventCallback<double>((i, v, _, _) => values[i.Name] = v);
         listener.Start();
         meter.Feed.Timeline.Accept(new LiveMessage(MessageKind.Chat, "昵称", "内容", DateTimeOffset.Now));
-        using (PerformanceMeter.Layout()) { }
-        using (PerformanceMeter.Render()) { }
+        PerformanceMeter.Layout().Dispose();
+        PerformanceMeter.Render().Dispose();
         listener.RecordObservableInstruments();
 
         Assert.Equal(1, values["danmakulite.events.received"]);

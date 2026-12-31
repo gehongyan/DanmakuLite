@@ -39,7 +39,6 @@ internal sealed class PerformanceMonitor : IDisposable
     }
 
     internal event Action? Updated;
-    internal event Action<bool>? SamplingChanged;
     internal event Action<string>? Failed;
 
     internal bool CanRecord => _files != null;
@@ -50,7 +49,8 @@ internal sealed class PerformanceMonitor : IDisposable
     internal string? Error { get; private set; }
     internal TimeSpan Uptime => _startup + Stopwatch.GetElapsedTime(_started);
 
-    internal void Frame() => _meter.Frame();
+    internal FrameCounter Frames => _meter.Frames;
+    internal void Frame() => Frames.Tick(Stopwatch.GetTimestamp());
 
     internal PerformanceSample[] Samples()
     {
@@ -170,6 +170,7 @@ internal sealed class PerformanceMonitor : IDisposable
     {
         bool active = _observing || Recording;
         bool changed = Sampling != active;
+        long posted = 0;
         lock (_gate)
         {
             _meter.Enable(active, Recording);
@@ -178,7 +179,7 @@ internal sealed class PerformanceMonitor : IDisposable
                 _history.Clear();
                 _previous = PerformanceReading.Capture(_meter, _process);
                 _delay = 0;
-                _posted = 0;
+                posted = _posted = Stopwatch.GetTimestamp();
                 _inspectionTicks = 0;
                 _inspection = new CancellationTokenSource();
                 _ = _meter.RefreshDiskAsync(_inspection.Token);
@@ -189,9 +190,9 @@ internal sealed class PerformanceMonitor : IDisposable
                 StopTimer();
             }
         }
-        if (changed)
+        if (posted != 0)
         {
-            SamplingChanged?.Invoke(active);
+            _post(() => Delivered(posted));
         }
         Updated?.Invoke();
     }
@@ -220,7 +221,7 @@ internal sealed class PerformanceMonitor : IDisposable
             if (_posted != 0)
             {
                 // 界面阻塞时只保留一个探针。即使 UI 线程未返回，后台记录也能看到延迟增长。
-                _delay = Math.Max(_delay, Stopwatch.GetElapsedTime(_posted, now.Timestamp).TotalMilliseconds);
+                TrackDelay(Stopwatch.GetElapsedTime(_posted, now.Timestamp).TotalMilliseconds);
             }
             PerformanceSample sample = PerformanceSample.Between(_previous, now, _delay,
                 _meter.TakeLayout(false), _meter.TakeRender(false));
@@ -231,7 +232,6 @@ internal sealed class PerformanceMonitor : IDisposable
             }
             _history.Enqueue(sample);
 
-            _recordDelay = Math.Max(_recordDelay, _delay);
             _delay = 0;
             if (_recording != null && ++_ticks % 5 == 0)
             {
@@ -261,7 +261,7 @@ internal sealed class PerformanceMonitor : IDisposable
                 return;
             }
             _posted = 0;
-            _delay = Math.Max(_delay, elapsed);
+            TrackDelay(elapsed);
         }
 
         _meter.ReportDelay(elapsed);
@@ -271,8 +271,21 @@ internal sealed class PerformanceMonitor : IDisposable
         }
     }
 
+    private void TrackDelay(double elapsed)
+    {
+        _delay = Math.Max(_delay, elapsed);
+        if (_recording != null)
+        {
+            _recordDelay = Math.Max(_recordDelay, elapsed);
+        }
+    }
+
     private void AppendRecording(PerformanceRecording recording, in PerformanceReading now)
     {
+        if (_posted != 0)
+        {
+            TrackDelay(Stopwatch.GetElapsedTime(_posted, now.Timestamp).TotalMilliseconds);
+        }
         recording.Append(PerformanceSample.Between(_written, now, _recordDelay,
             _meter.TakeLayout(true), _meter.TakeRender(true)));
         _written = now;
@@ -289,11 +302,10 @@ internal sealed class PerformanceMonitor : IDisposable
                 return;
             }
             _disposed = true;
-            StopTimer();
             pending = _recording == null ? _saving : FinishRecording(_recording);
+            StopTimer();
         }
 
-        SamplingChanged?.Invoke(false);
         _meter.Dispose();
         _process.Dispose();
         // 只在退出时等待后台文件关闭，写入器不依赖 UI 上下文。

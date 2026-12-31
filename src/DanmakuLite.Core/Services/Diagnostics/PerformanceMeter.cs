@@ -14,7 +14,6 @@ internal sealed class PerformanceMeter : IDisposable
     private readonly DurationStream _layout;
     private readonly DurationStream _render;
     private readonly Histogram<double> _delay;
-    private long _frames;
 
     internal PerformanceMeter(FeedCounters feed, Func<long> imageBytes, ImageDiskCache? disk)
     {
@@ -35,16 +34,15 @@ internal sealed class PerformanceMeter : IDisposable
             _meter.CreateObservableGauge("danmakulite.images.disk.size", () => disk.LastSize, "By");
         }
 
-        _meter.CreateObservableCounter("danmakulite.ui.frames", () => Frames, "{frame}");
-        _layout = new(_meter.CreateHistogram<double>("danmakulite.layout.duration", "ms"));
-        _render = new(_meter.CreateHistogram<double>("danmakulite.render.duration", "ms"));
+        _meter.CreateObservableCounter("danmakulite.ui.frames", () => Frames.Count, "{frame}");
+        _layout = new(_meter.CreateHistogram<double>("danmakulite.layout.duration", "ms"), Frames.Activity);
+        _render = new(_meter.CreateHistogram<double>("danmakulite.render.duration", "ms"), Frames.Activity);
         _delay = _meter.CreateHistogram<double>("danmakulite.ui.delay", "ms");
         _ui = this;
     }
 
     internal FeedCounters Feed { get; }
-    internal long Frames => Volatile.Read(ref _frames);
-    internal void Frame() => Interlocked.Increment(ref _frames);
+    internal FrameCounter Frames { get; } = new();
     internal void ReportDelay(double milliseconds) => _delay.Record(milliseconds);
     internal static DurationScope Layout() => _ui?._layout.Begin() ?? default;
     internal static DurationScope Render() => _ui?._render.Begin() ?? default;
@@ -64,6 +62,10 @@ internal sealed class PerformanceMeter : IDisposable
     {
         _layout.Enable(sampling, recording);
         _render.Enable(sampling, recording);
+        if (!sampling)
+        {
+            Frames.Stop();
+        }
     }
 
     internal async Task RefreshDiskAsync(CancellationToken token)
@@ -89,6 +91,7 @@ internal sealed class PerformanceMeter : IDisposable
         {
             _ui = null;
         }
+        Enable(false, false);
         _meter.Dispose();
     }
 }

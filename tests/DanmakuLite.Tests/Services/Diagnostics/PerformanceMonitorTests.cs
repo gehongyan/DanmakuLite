@@ -27,18 +27,19 @@ public sealed class PerformanceMonitorTests : IDisposable
             Assert.False(monitor.Sampling);
             monitor.Observe(true);
             Assert.True(monitor.Sampling);
+            Assert.True(callbacks.TryDequeue(out Action? firstProbe));
             monitor.Observe(false);
             Assert.False(monitor.Sampling);
             Assert.False(Directory.Exists(_folder));
 
             monitor.Observe(true);
+            firstProbe();
             monitor.StartRecording();
             monitor.StartRecording();
             monitor.Observe(false);
             Assert.True(monitor.Sampling);
             Assert.True(monitor.Recording);
             counters.Timeline.Accept(new LiveMessage(MessageKind.Chat, "隐私昵称", "私密内容", DateTimeOffset.Now));
-            monitor.Frame();
             await Task.Delay(5500);
             Assert.Single(callbacks);
             Assert.NotEmpty(monitor.Samples());
@@ -55,6 +56,30 @@ public sealed class PerformanceMonitorTests : IDisposable
         Assert.True(lines.Length >= 3);
         Assert.Equal(2, lines.Skip(1).Sum(line => int.Parse(line.Split(',')[2])));
         Assert.DoesNotContain(lines, line => line.Contains("隐私昵称") || line.Contains("私密内容"));
+    }
+
+    [Fact]
+    public async Task RecordingFailureIsRecoverableWithoutStoppingTheLiveView()
+    {
+        Directory.CreateDirectory(_folder);
+        string blocker = Path.Combine(_folder, "Diagnostics");
+        await File.WriteAllTextAsync(blocker, "keep");
+        TaskCompletionSource<string> failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using PerformanceMonitor monitor = new(new(), () => 0, action => action(), _folder, null);
+        monitor.Failed += message => failed.TrySetResult(message);
+        monitor.Observe(true);
+        monitor.StartRecording();
+        string reason = await failed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(reason, monitor.Error);
+        Assert.True(monitor.Sampling);
+        Assert.False(monitor.Recording);
+        Assert.Equal("keep", await File.ReadAllTextAsync(blocker));
+
+        File.Delete(blocker);
+        monitor.StartRecording();
+        await monitor.StopRecordingAsync();
+        Assert.Null(monitor.Error);
+        Assert.Single(Directory.GetFiles(blocker));
     }
 
     [Fact]

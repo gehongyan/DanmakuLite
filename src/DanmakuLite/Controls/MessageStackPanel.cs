@@ -1,7 +1,6 @@
 using DanmakuLite.Effects;
-using DanmakuLite.ViewModels;
-
 using DanmakuLite.Services.Diagnostics;
+using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
 

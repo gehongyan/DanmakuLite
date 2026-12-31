@@ -3,9 +3,8 @@ using System.Windows.Automation;
 using System.Windows.Data;
 using System.Windows.Documents;
 using DanmakuLite.Presentation;
-using DanmakuLite.ViewModels;
-
 using DanmakuLite.Services.Diagnostics;
+using DanmakuLite.ViewModels;
 
 namespace DanmakuLite.Controls;
 

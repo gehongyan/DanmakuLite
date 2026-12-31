@@ -6,7 +6,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DanmakuLite.Presentation.Virtualization;
-
 using DanmakuLite.Services.Diagnostics;
 
 namespace DanmakuLite.Desktop.Controls.Virtualization;
